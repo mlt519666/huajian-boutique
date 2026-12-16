@@ -5,7 +5,7 @@ function check(ok,msg='操作已失效，请重新操作'){if(!ok)throw Error(ms
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 function shop(now,day=1,old={}){
  return {price:[...base],stock:[4,4,4],shelf:[3,3,3],expanded:false,theme:0,revision:0,designs:[null,null,null],layout:[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0],[3,3,-1.5,0],[4,-4.5,3.5,0],[4,4.5,3.5,0]],streak:0,last:'欢迎来到花间衣铺',...old,
- day,sales:0,profit:0,sold:0,lost:0,cut:false,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:12},(_,i)=>i<4?now+i*7-24:1e11)}
+ started:now,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:false,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:12},(_,i)=>i<4?now+i*7-24:1e11)}
 }
 function visitor(s){
  let n=s.sold+s.lost,i=(n+s.day-1)%3,budget=base[i]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s.boost
@@ -47,7 +47,7 @@ export function play(world,u,p,now,live,pose){
  if(s.repair?.job===j.id)s.repair=null
  if(s.ticket?.job===j.id)s.ticket=null
  if(paid&&!j.shift){
- users[j.worker].cash+=j.pay;users[j.worker].earned+=j.pay;s.profit-=j.pay;s.last+=' · 工钱 −'+j.pay
+ users[j.worker].cash+=j.pay;users[j.worker].earned+=j.pay;s.profit-=j.pay;s.wage+=j.pay;s.last+=' · 工钱 −'+j.pay
  }else{users[j.owner].cash+=j.left;s.last='委托结束 · 退回 '+j.left}
  jobs.splice(jobs.indexOf(j),1)
  }
@@ -57,6 +57,23 @@ export function play(world,u,p,now,live,pose){
  if(!s.peak&&n+4<12)s.arrivals[n+4]=Math.max(now,s.arrivals[n+3]+7)
  s.depart=s.depart.filter(e=>e[1]>now-9);s.depart.push([n,now,paid])
  if(paid)s.sold++;else s.lost++
+ }
+ function settle(account,t){
+ if(t.closed)return
+ for(let j of [...jobs])if(place(j)===t)finish(j)
+ if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
+ account.cash-=80
+ let net=t.profit-80
+ t.streak=net<0?t.streak+1:0
+ const reset=t.streak>=3
+ if(reset){t.price=[...base];t.streak=0}
+ t.bill={day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:t.sales-t.profit-t.wage,wage:t.wage,rent:80,net,reset}
+ Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊'})
+ }
+ const duration=t=>(t.hours[1]-t.hours[0]+1440)%1440
+ for(const account of Object.values(users))for(const t of account.shops)if(!t.closed&&now-t.started>=duration(t)){
+ while(t.peak&&visitor(t).n<12&&Math.max(t.peak,t.arrivals[visitor(t).n]+24)+35<=t.started+duration(t))depart(t,false)
+ settle(account,t)
  }
  for(let j of [...jobs])if(j.until<=now)finish(j)
  let s=local()
@@ -87,15 +104,16 @@ export function play(world,u,p,now,live,pose){
  }
  s=local()
  let job=w?.id||null
+ check(!s.closed||['hours','open','switch','branch','layout'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  const g=visitor(s),i=g.i,n=g.n,j=p.i,extra=s.expanded?3:0,active=jobs.filter(q=>place(q)===s)
  let role=({pickup:'补货',unseal:'补货',return:'补货',scan:'收银',talk:'裁剪',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
- check(w?w.role===role:!active.some(q=>q.role===role||a==='close'),'岗位已委托或权限不足')
+ check(w?w.role===role:!active.some(q=>q.role===role),'岗位已委托或权限不足')
  const c=s.cargo
- if(c&&c.job===job)check(['return','unseal','补货'].includes(a),'请先完成搬运')
+ if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
  const near=(x,z)=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<=1.42
  if(['pickup','return','buy','expand','宣传'].includes(a))check(near(0,4.25+extra))
- if(['收银','scan','skip','close','price'].includes(a))check(near(.68,-2.5))
+ if(['收银','scan','skip','price'].includes(a))check(near(.68,-2.5))
  if(role==='裁剪'||a==='design')check(near(-3.65,-2.5))
  const debit=v=>{check(me.cash>=v,'余额不足');me.cash-=v}
  const owner=users[w?.owner||u]
@@ -156,17 +174,19 @@ export function play(world,u,p,now,live,pose){
  check(now>=r.ready);s.repair=null;s.cut=true;owner.cash+=55;s.profit+=55;s.sales+=55;s.last='改衣完成 · 收入 +55'
  }else if(a==='宣传'){
  check(!s.posted&&n<12);s.posted=true;s.boost=10;s.last='客人预算 +10'
+ }else if(a==='hours'){
+ check(Array.isArray(p.hours)&&p.hours.length===2&&p.hours.every(v=>int(v,0,1439))&&p.hours[0]!==p.hours[1],'开门与打烊时间不能相同')
+ s.hours=p.hours;s.last='营业时间已更新'
+ if(now-s.started>=duration(s))settle(me,s)
  }else if(a==='close'){
- check(n===12);me.cash-=80;let net=s.profit-80
- s.streak=net<0?s.streak+1:0
- if(s.streak>=3){s.price=[...base];s.streak=0}
- s.report='昨日成交 '+s.sold+'/12 · 净利 '+net;s.last=s.report
- me.shops[me.at]=shop(now,s.day+1,s)
+ settle(me,s)
+ }else if(a==='open'){
+ check(s.closed);me.shops[me.at]=shop(now,s.day+1,{...s,last:'新一天开始'})
  }else if(a==='branch'){
  check(me.shops.length===1);debit(1400);me.shops.push(shop(now));me.at=1
  }else if(a==='switch'){check(me.shops.length===2);me.at=1-me.at}
  else throw Error('未知操作')
- if(w?.shift){w.left-=w.pay;me.cash+=w.pay;me.earned+=w.pay;s.profit-=w.pay}
+ if(w?.shift){w.left-=w.pay;me.cash+=w.pay;me.earned+=w.pay;s.profit-=w.pay;s.wage+=w.pay}
  else if(w)finish(w,true)
  end(s)
  return view()

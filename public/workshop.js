@@ -109,7 +109,7 @@ export function createWorkshop(lib){
  return animate(ms,a=>{obj.position.copy(start).lerp(to,a);obj.position.y+=Math.sin(a*pi)*arc})
  }
  function reset(){
- items=[];pins.replaceChildren();options.replaceChildren();target=grab=drag=null
+ clearGrip();items=[];pins.replaceChildren();options.replaceChildren();target=grab=drag=null
  }
  function cue(text){reset();prompt.textContent=text}
  function pin(obj,text,fn,dy=.1,offset=null){
@@ -159,33 +159,163 @@ export function createWorkshop(lib){
  }
  return result
  }
+ // Pick a mesh with a camera ray. The drag plane tracks its depth to the destination.
+ const aim=document.createElement('div'),source=document.createElement('div')
+ aim.className='dropRing';source.className='pickRing';div.append(aim,source)
+ let moveJob=null,second=null,spin=0
+ const laser=group(root)
+ const beamMat=new T.MeshBasicMaterial({color:0xff313e,transparent:true,opacity:.68,depthWrite:false})
+ const beam=cyl(laser,beamMat,0,0,0,.003,1),line=box(laser,beamMat,0,0,0,.19,.007,.014)
+ laser.visible=false
+ function clearGrip(){
+ if(moveJob?.restore)moveJob.restore()
+ moveJob=second=drag=grab=null;laser.visible=false;aim.hidden=source.hidden=true
+ canvas.style.cursor='';spin=0
+ }
+ function screen(v){
+ const q=root.localToWorld(v.clone()).project(camera)
+ return {x:(q.x+1)*innerWidth/2,y:(1-q.y)*innerHeight/2}
+ }
+ function mark(el,v){const {x,y}=screen(v);el.style.left=x+'px';el.style.top=y+'px';el.hidden=false}
+ function carry(obj,from,to,hint,commit,opts={}){
+ cue(hint)
+ const saved=obj.position.clone(),angles=obj.rotation.clone()
+ moveJob={obj,from,to,commit,opts,saved,angles}
+ source.classList.remove('hidden');aim.classList.remove('hit')
+ canvas.style.cursor='grab'
+ }
+ function drawGrip(t){
+ const j=moveJob
+ if(!j)return
+ if(!drag){
+ mark(source,j.from)
+ if(j.opts.scan)aim.hidden=true
+ else mark(aim,j.to)
+ }else{
+ source.hidden=true;mark(aim,j.to)
+ if(j.opts.scan&&drag.valid){
+ if(!drag.since)drag.since=t
+ if(t-drag.since>320)finishGrip(true)
+ }
+ }
+ }
  function down(e){
  if(busy)return
  canvas.setPointerCapture(e.pointerId)
+ const j=moveJob
+ if(!j){
  const thing=pick(e)
+ if(thing?.lift){
+ if(!thing.n){notify('已满或无货');return}
+ const at=thing.obj.position.clone()
+ carry(thing.obj,at,at.clone().add(pos(0,.53,0)),'提起纸箱到光圈内',async()=>{
+ if(await submit('pickup',{i:thing.i}))close()
+ },{radius:.22})
+ moveJob.opts.restore=()=>{}
+ moveJob.lift=true
+ return down(e)
+ }
  if(thing)drag={thing,x:e.clientX,y:e.clientY}
+ return
+ }
+ if(drag){
+ if(e.pointerId!==drag.id)second={id:e.pointerId,angle:Math.atan2(e.clientY-drag.y,e.clientX-drag.x),start:spin}
+ return
+ }
+ point(e)
+ const f=screen(j.from)
+ const hit=ray.intersectObject(j.obj,true)[0]
+ if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>23){const alt=pick(e);if(alt)invoke(alt);return}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,valid:false,moved:false}
+ canvas.style.cursor='grabbing'
+ }
+ function manipulate(){
+ const j=moveJob
+ if(!drag||!j||!drag.moved)return
+ const {obj,from,to,opts}=j
+ const f=screen(from),goal=screen(to)
+ const x=drag.x,y=drag.y
+ const t=Math.min(1,Math.max(0,((x-f.x)*(goal.x-f.x)+(y-f.y)*(goal.y-f.y))/Math.max(1,(goal.x-f.x)**2+(goal.y-f.y)**2)))
+ let v=new V()
+ point({clientX:x,clientY:y})
+ const anchor=opts.scan?to:from.clone().lerp(to,t)
+ const normal=opts.scan?pos(0,1,0):camera.getWorldDirection(new V())
+ if(!ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(normal,root.localToWorld(anchor.clone())),v))return
+ root.worldToLocal(v)
+ let valid=false
+ if(opts.scan){
+ // Build the gun pose from the cursor on the counter, then raycast along its physical barrel.
+ obj.rotation.set(-.99,spin,0,'YXZ')
+ const muzzle=pos(0,.247,-.194).applyQuaternion(obj.quaternion)
+ const dir=pos(0,0,-1).applyQuaternion(obj.quaternion)
+ obj.position.copy(v).sub(muzzle).addScaledVector(pos(0,-sin(-.99),Math.cos(-.99)),.45)
+ const origin=obj.position.clone().add(muzzle)
+ const end=new T.Ray(origin,dir).intersectPlane(new T.Plane(pos(0,1,0),-to.y),new V())
+ if(!end)return
+ beam.position.copy(origin).lerp(end,.5);beam.scale.y=origin.distanceTo(end)
+ beam.quaternion.setFromUnitVectors(pos(0,1,0),dir)
+ line.position.copy(end);line.position.y+=.005;line.rotation.y=spin
+ valid=Math.abs(end.x-to.x)<.073&&Math.abs(end.z-to.z)<.058&&Math.abs(Math.cos(spin))>.73
+ laser.visible=true;beamMat.color.set(valid?0x54ffa3:0xff3244)
+ if(!valid)drag.since=0
+ }else{
+ obj.rotation.copy(j.angles);obj.rotation.y+=spin
+ const delta=v.clone().sub(from)
+ if(opts.onMove)opts.onMove(delta,t,j)
+ else obj.position.copy(j.saved).add(delta).addScaledVector(pos(0,1,0),sin(t*pi)*.065)
+ valid=v.distanceTo(to)<(opts.radius||.155)
+ }
+ if(opts.check)valid=valid&&opts.check(t)
+ drag.valid=valid
+ aim.classList.toggle('hit',valid)
  }
  function move(e){
- if(!grab||busy)return
- point(e)
- let v=new V()
- const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),root.localToWorld(grab.anchor.clone()))
- if(ray.ray.intersectPlane(plane,v)){
- v=root.worldToLocal(v)
- v.x=Math.max(-1.1,Math.min(1.1,v.x));v.y=Math.max(.05,Math.min(1.6,v.y))
- grab.obj.position.lerp(v,.34)
+ if(busy||!moveJob||!drag)return
+ if(e.pointerId===second?.id){
+ spin=second.start+Math.atan2(e.clientY-drag.y,e.clientX-drag.x)-second.angle
+ }else if(e.pointerId===drag.id){
+ drag.x=e.clientX;drag.y=e.clientY
+ if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true
  }
+ if(drag.moved){grab={obj:moveJob.obj};manipulate()}
+ }
+ async function finishGrip(ok){
+ const j=moveJob
+ if(!j||!drag)return
+ const changed=drag.moved
+ drag=null;grab=null;second=null;spin=0;laser.visible=false
+ if(!ok){
+ j.obj.position.copy(j.saved);j.obj.rotation.copy(j.angles)
+ j.opts.reset?.()
+ aim.classList.remove('hit')
+ canvas.style.cursor='grab'
+ if(j.lift){clearGrip();clear(table);pickup();return}
+ if(changed)notify(j.opts.scan?'让激光停在条码上，直到变绿':'对准光圈，变绿后松开')
+ return
+ }
+ clearGrip();busy=true
+ const token=serial
+ try{await j.commit()}catch(e){console.error(e);notify('操作中断，请重试');close()}
+ finally{if(token===serial)busy=false}
  }
  function up(e){
- const thing=pick(e)
- if(thing)invoke(thing)
- else if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<12)invoke(drag.thing)
+ if(moveJob){
+ if(e.pointerId===second?.id){second=null;return}
+ if(drag?.id===e.pointerId)finishGrip(e.type!=='pointercancel'&&drag.valid&&drag.moved&&!moveJob.opts.scan)
+ return
+ }
+ if(e.type!=='pointercancel'&&drag?.thing&&drag.thing===pick(e))invoke(drag.thing)
  drag=null
  }
- function hold(obj,anchor){
- obj.position.copy(anchor)
- grab={obj,anchor:anchor.clone()}
+ function rotate(step){
+ if(!moveJob||!drag)return
+ spin+=step;manipulate()
  }
+ canvas.addEventListener('wheel',e=>{if(moveJob&&drag){e.preventDefault();rotate(Math.sign(e.deltaY)*.145)}},{passive:false})
+ addEventListener('keydown',e=>{if(e.code==='KeyQ'||e.code==='KeyR')rotate(e.code==='KeyQ'?-.14:.14)})
+ addEventListener('blur',()=>{if(moveJob&&drag)finishGrip(false)})
+
+
  async function submit(a,fields={}){
  const key=serial
  const ok=await send(a,fields)
@@ -197,7 +327,7 @@ export function createWorkshop(lib){
  state={eye:root.localToWorld(pos(...eye)),look:root.localToWorld(pos(...look))}
  }
  function update(d){
- if(action&&(room!==d.room||data?.work?.id!==d.work?.id||data?.shop.day!==d.shop.day))close()
+ if(action&&(d.shop.closed||room!==d.room||data?.work?.id!==d.work?.id||data?.shop.day!==d.shop.day))close()
  data=d;stateStamp=performance.now();room=d.room
  const key=room+':'+d.shop.day
  if(clientDay!==key){
@@ -220,9 +350,9 @@ export function createWorkshop(lib){
  }
  let dist=p.distanceTo(old)
  avatar(client,dist,dt,dist?Math.atan2(p.x-old.x,p.z-old.z):.29)
- client.root.visible=!s.cut
- machineTray.visible=!s.cut&&!action&&!walking.length
- speech.hidden=!!(s.cut||overview||walking.length||action&&action!=='裁剪')
+ client.root.visible=!s.cut&&!s.closed
+ machineTray.visible=!s.closed&&!s.cut&&!action&&!walking.length
+ speech.hidden=!!(s.closed||s.cut||overview||walking.length||action&&action!=='裁剪')
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){
@@ -230,6 +360,7 @@ export function createWorkshop(lib){
  project(client.root,speech,1.87)
  }
  if(!action)return
+ drawGrip(t)
  if(action==='裁剪'&&s.cut){close();return}
  if(action==='裁剪'&&phase==='waiting'&&!walking.length)repair()
  if(action==='裁剪'&&phase==='receive')client.arms[1].rotation.x=-1.12
@@ -260,20 +391,12 @@ export function createWorkshop(lib){
  if(phase==='talk'){
  cue('与客人交谈，确认她想修改的地方')
  pin(client.root,'交谈',async()=>{if(await submit('talk'))repair()},1.07)
- }else if(phase==='receive'){
- cue('接过客人递来的衣物')
- pin(piece,'接过衣服',async()=>{
- await fly(piece,pos(-.275,.248,.36))
- if(await submit('receive'))repair()
- },.11)
- }else if(phase==='place'){
- cue('把手中的衣物放到缝纫机压脚下')
- hold(piece,pos(-.28,.255,.365))
- pin(machine,'放入机台',async()=>{
- grab=null
- await fly(piece,pos(.132,.131,.129))
+ }else if(phase==='receive'||phase==='place'){
+ carry(piece,pos(-.555,.214,-.205),pos(.139,.191,.104),'拖动衣物，放到压脚下',async()=>{
+ if(phase==='receive'&&!await submit('receive'))return
  if(await submit('place'))repair()
- },.28,pos(.16,0,.12))
+ })
+
  }else if(phase==='stitch'){
  piece.position.set(.132,.13,.114)
  cue('根据客人的要求选择工序')
@@ -290,11 +413,10 @@ export function createWorkshop(lib){
  if(serial!==key)return
  await fly(piece,pos(-.23,.026,.2))
  if(serial!==key)return
- cue('已完成，点击交还衣物并收取 55 金币')
- pin(piece,'交还衣物',async()=>{
- await fly(piece,pos(-.605,.178,-.31))
+ carry(piece,pos(-.23,.113,.2),pos(-.605,.254,-.31),'把改好的衣物递还给客人',async()=>{
  if(await submit('裁剪'))close()
- },.111)
+ })
+
  })()
  }
  }
@@ -303,61 +425,39 @@ export function createWorkshop(lib){
  const s=data.shop,g=data.guest,k=g.i
  stand.visible=false;buyer.visible=true
  let item=folded(table,-.625,.136,-.232,k,s.designs[k]);barcode(item)
- let scanner=gun(table,.17,.176),paper=bag(table,1.096,.015)
- scanner.name='scanner';scanner.rotation.y=-.42
- shade(table,-.27,.17,.69,.49,.003)
- cue('接过顾客手里的'+names[k]+'，放到收银台')
- pin(item,'接过商品',async()=>{
- await fly(item,pos(-.27,.014,.171))
- cue('拿起右侧的扫码枪')
- pin(scanner,'拿扫码枪',async()=>{
- scanner.rotation.y=0
- await fly(scanner,pos(.162,.234,.348))
- hold(scanner,scanner.position)
- cue('对准吊牌条码，点击扫描')
- pin(item,'扫描条码',async()=>{
- grab=null
- await fly(scanner,pos(-.165,.102,.429),320,.04)
- const light=box(table,new T.MeshBasicMaterial({color:0xff1c13}),-.18,.15,.225,.179,.006,.008)
- await animate(450,a=>light.position.z=.166+a*.101)
- light.visible=false
+ let scanner=gun(table,.23,.11),paper=bag(table,1.06,.015)
+ scanner.name='scanner';scanner.rotation.y=-.32
+ shade(table,-.28,.17,.76,.51,.003)
+ carry(item,pos(-.625,.221,-.232),pos(-.32,.095,.19),'将顾客的衣服拖到柜台上',async()=>{
+ item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
+ const tag=pos(-.233,.148,.24)
+ carry(scanner,pos(.23,.273,.11),tag,'按住扫码枪移动红光，对准条码停留',async()=>{
  if(!await submit('scan',{gesture:'barcode'}))return
- scanner.rotation.y=-.42
- await fly(scanner,pos(.17,.06,.176))
- cue('已扫码 · ¥'+s.price[k]+'　拿起衣物准备装袋')
- pin(item,'拿起衣物',async()=>{
- await fly(item,pos(.05,.29,.32));hold(item,item.position)
- cue('将衣物放入右侧纸袋')
- pin(paper,'放进纸袋',async()=>{
- grab=null
- await fly(item,pos(.985,.544,.015));item.scale.z=.64
- await fly(item,pos(.985,.046,.015),390,0)
+ scanner.rotation.set(0,-.32,0)
+ await fly(scanner,pos(.23,.06,.11),240,.05)
+ carry(item,pos(-.32,.103,.19),pos(1.06,.455,.015),'已扫描 · 把衣物拖入袋口',async()=>{
+ item.rotation.set(0,0,0);item.scale.z=.57
+ await fly(item,pos(1.06,.048,.015),310,0)
  paper.attach(item)
- cue('点击购物袋，将它交给顾客并收款')
- pin(paper,'交袋收款',async()=>{
- await fly(paper,pos(-.605,.093,-.25),640,.23)
+ carry(paper,pos(1.06,.243,.015),pos(-.635,.351,-.252),'将纸袋递给客人',async()=>{
  if(await submit('收银',{gesture:'bag',token:data.shop.ticket?.token}))close()
- },.48)
- },.51)
- },.13)
- },.13)
- },.33)
- },.16)
+ },{radius:.205})
+ },{radius:.19})
+ },{scan:true})
+ })
  }
  function pickup(){
  const s=data.shop
- cue('按货架空位领货 · 选一箱抱起，最多 3 件')
+ cue('按住一箱货，向上提起')
  for(let i=0;i<3;i++){
- let pack=parcel(table);pack.position.set((i-1)*.81,.225,0)
- let n=Math.min(3,s.stock[i],6-s.shelf[i])
- label(pack,names[i],0,.068,.247,.362,.093,'#efe2bb','#402e1d')
- pin(pack,n?names[i]+' × '+n:s.stock[i]?'架满':'缺货',async()=>{
- if(!n){notify('请先检查库存或货架空位');return}
- await fly(pack,pos(0,.465,.366))
- if(await submit('pickup',{i}))close()
- },.31)
+ const pack=parcel(table);pack.position.set((i-1)*.805,.225,0)
+ const n=Math.min(3,s.stock[i],6-s.shelf[i])
+ label(pack,names[i]+(n?'  × '+n:'  —'),0,.067,.247,.44,.103,'#efe2bb','#402e1d')
+ items.push({obj:pack,lift:true,i,n})
  }
  }
+
+
  function unload(){
  let c=data.shop.cargo
  if(!c){close();return}
@@ -385,39 +485,39 @@ export function createWorkshop(lib){
  for(let n=0;n<cargo.left;n++)stack.push(folded(slot,0,.24+n*.089,.86,c.i,data.shop.designs[c.i]))
  if(!cargo.opened)return
  let top=stack.at(-1)
- cue('箱内还有 '+cargo.left+' 件 · 抓取最上面一件')
- pin(top,'拿起'+names[c.i],async()=>{
- await fly(top,pos(-.33,.83,.74))
- top.visible=false
- let shirt=group(slot,-.342,1.272,.727),spec=data.shop.designs[c.i]
- garment(shirt,c.i,spec?.color||shadeColors[c.i],0,spec);shirt.scale.setScalar(.72)
- hold(shirt,shirt.position)
- cue('把衣钩移到黄铜挂杆上，点击挂好')
- let ring=box(slot,'#eabb50',.438,1.715,0,.429,.056,.054)
- pin(ring,'挂上衣杆',async()=>{
- grab=null
- await fly(shirt,pos(.438,1.536,.024),430,.179)
+ const shirt=group(slot),spec=data.shop.designs[c.i]
+ garment(shirt,c.i,spec?.color||shadeColors[c.i],0,spec)
+ shirt.visible=false;shirt.scale.setScalar(.76)
+ let x=[-.69,-.414,-.138,.138,.414,.69][Math.min(5,data.shop.shelf[c.i])]
+ const rail=box(slot,'#eabb50',x,1.715,0,.165,.066,.056)
+ const from=pos(0,top.position.y+.088,.86),to=pos(x,1.716,.014)
+ carry(top,from,to,'按住箱内衣服，将衣钩拖到亮起的挂位',async()=>{
+ rail.visible=false;shirt.rotation.set(0,-.61,0)
+ await fly(shirt,pos(x,1.56,0),150,.018)
  if(await submit('补货',{gesture:'hang',box:c.id,i:c.i,left:cargo.left}))next()
- },.078)
- },.105)
+ },{radius:.117,onMove(delta,t){
+ top.visible=t<.11;shirt.visible=t>=.11;shirt.rotation.y=spin
+ top.position.copy(moveJob.saved).add(delta)
+ shirt.position.copy(from).add(delta);shirt.position.y-=.15
+ },reset(){top.visible=true;shirt.visible=false}})
  }
  next()
  if(c.opened)return
- cue('先撕开箱顶的封条')
- pin(tape,'撕开封条',async()=>{
- await animate(490,a=>{tape.scale.x=.76*(1-a);tape.position.x=.38*a})
+ carry(tape,pos(-.32,.553,.852),pos(.352,.553,.852),'沿着封条从左向右撕开',async()=>{
  tape.visible=false
  const open=i=>{
- cue('掀起'+(i?'前':'后')+'侧箱盖')
- pin(flaps[i],i?'打开前盖':'打开后盖',async()=>{
- await animate(440,a=>flaps[i].rotation.x=(i?1:-1)*2.53*a)
+ const a=i?1:-1
+ const f=flaps[i]
+ carry(f,pos(0,.534,.852+a*.133),pos(0,.534,.852+a*.558),i?'把前盖向外翻开':'将后盖推向另一侧',async()=>{
+ f.rotation.x=a*2.53
  if(!i)open(1)
  else if(await submit('unseal',{gesture:'cut',box:c.id,i:c.i}))next()
- },.05)
+ },{onMove(delta,t){f.rotation.x=a*t*2.53},radius:.133})
  }
  open(0)
- },.073)
+ },{onMove(delta,t){tape.scale.x=.76*(1-t);tape.position.x=.38*t},reset(){tape.scale.x=.76;tape.position.x=0}})
  }
+
 
  function design(){
  let k=0,spec,model=group(table,-.6,.88,.012)
@@ -436,7 +536,7 @@ export function createWorkshop(lib){
  render()
  }
  select()
- cue('点击桌上的线轴选色 · 调整样衣后，把布料送入机台')
+ carry(model,pos(-.6,.62,.012),pos(.13,.185,.14),'线轴选色 · 将样衣拖入机台',make)
  for(let i=0;i<6;i++){
  let spool=cyl(table,textile(swatches[i]),-.84+i*.138,.09,.365,.055,.163)
  cyl(table,cream,-.84+i*.138,.181,.365,.051,.023)
@@ -469,16 +569,16 @@ export function createWorkshop(lib){
  option('手绘印花',()=>{board.hidden=!board.hidden;paint()})
  option('清除印花',()=>{spec.motif.fill(0);paint();render()})
  refresh()
- pin(machine,'送入机台',async()=>{
+ async function make(){
  cue('正在缝制 · 自动送料')
- model.visible=false
+ model.position.set(-.6,.88,.012);model.rotation.set(0,0,0);model.visible=false
  let cloth=folded(table,-.46,.042,.05,k,spec)
  await fly(cloth,pos(.15,.128,.063))
  await operateMachine(cloth,2600)
  cloth.visible=false;model.visible=true
  cue('检查完成的样衣，确认后应用到本店该款')
  pin(model,'确认上新',async()=>{if(await submit('design',{i:k,design:spec,gesture:'sew'}))close()},.075)
- },.65)
+ }
  }
  function sidewalk(a){
  const item=group(table)

@@ -83,3 +83,35 @@ nav{gap:1px;padding:4px;bottom:10px}nav button{font-size:11px;padding:5px 8px}
 #choices input{height:43px;padding:3px;width:54px}
 #toast{z-index:10}
 @media(max-width:720px),(max-height:530px){#cue{max-width:65vw;font-size:13px;padding:6px 10px;left:42%;width:max-content;top:2%}#leaveDesk{top:2%}#thought,.pin{font-size:12px;padding:6px 9px}#choices{gap:3px;bottom:2%}#choices button{font-size:13px}}
+/* V0.6: keep the floor clear */
+#head{inset:18px 22px auto;justify-content:space-between}
+#head button,.context{background:#112e29df;backdrop-filter:blur(14px);border:1px solid #fff4ce44;box-shadow:0 3px 15px #1c201c20;pointer-events:auto}
+#head .clock{height:39px;font-size:13px;border-radius:25px;font-weight:500;padding:0 15px}
+.clock b{font:600 15px ui-monospace,monospace;color:#f8d8a8}
+.round{border-radius:50%;height:44px;width:44px;padding:0}
+#guide,#nav,#tools,#queue:empty,#service:empty{display:none}
+#queue{top:72px;right:22px;min-width:0;font-size:13px}
+#service{right:22px;bottom:24px}
+#service .context{height:45px;border-radius:32px;font-size:14px;padding:8px 18px;color:#fff3d8}
+#pad{width:88px;height:88px;bottom:26px;left:28px;opacity:.64}
+#pad i{width:34px;height:34px}
+@media(pointer:fine){#pad{display:none}}
+#focus{width:5px;height:5px;opacity:.62}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.grid button{display:flex;flex-direction:column;font-size:14px;gap:6px;min-height:63px;background:#ede9dc}
+.grid button:hover{background:#d6e6da}
+.grid svg{color:#265747}
+.muted{color:#7e6a50;font-size:14px}
+input[type=time]{width:132px;display:block}
+.receipt{border-block:1px dashed #9d8a6c;margin:16px 0;padding:9px 0}
+.receipt .row{margin:10px 0}
+.receipt .row:last-child{font-size:20px;color:#175844}
+.dropRing,.pickRing{position:fixed;translate:-50% -50%;pointer-events:none;z-index:4;border-radius:50%;width:46px;height:46px;border:2px dashed #ffe59e;box-shadow:0 0 6px #20181385,inset 0 0 9px #e4bb7680;background:#fff4c633}
+.pickRing{width:20px;height:20px;border:2px solid #fff;outline:1px solid #0003;background:#ffffff66;animation:pulse 1.6s infinite}
+.dropRing.hit{border:3px solid #99ffb6;background:#59df8966}
+@keyframes pulse{50%{box-shadow:0 0 0 9px #fffaee50,0 0 3px #161217}}
+#cue{font-size:14px;padding:9px 19px}
+#leaveDesk{border-radius:50%;font-size:0;width:39px;height:39px;padding:0}
+#leaveDesk:after{content:'×';font-size:23px}
+#thought{font-size:13px;padding:7px 12px}
+@media(max-width:720px){#head{inset:10px 13px auto}#service{right:14px;bottom:18px}#cue{top:8px;font-size:12px;padding:7px 12px}#pad{left:17px;bottom:16px}}

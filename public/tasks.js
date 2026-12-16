@@ -20,6 +20,8 @@ function workPanel(title,body){
 }
 function atTask(a){
  frame=jobContext()
+ if(s.closed)return openPage('时间')
+ if(a==='收银'&&g.n<12&&!g.ok)return openPage('经营')
  if(a==='收银'&&(g.n>=12||s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账')
  if(a==='裁剪'&&s.cut)return toast('今日改衣已完成，明天会有新需求')
  if(a==='扩建'&&(s.expanded||d.cash<360))return toast(s.expanded?'已完成扩建':'扩建需要 360 金币')
@@ -33,12 +35,13 @@ else if(a==='进货'||a==='定价'){
  else openPage(a)
 }
 let target=''
-const captions={rack:'对应衣架',收银:'收银台',裁剪:'裁剪台',设计:'设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',定价:'收银台定价',进货:'门口进货',close:'柜台打烊',skip:'柜台送客'}
+const captions={rack:'对应衣架',收银:'收银台',裁剪:'裁剪台',设计:'设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',定价:'收银台定价',进货:'门口进货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
 }
 function visit(a){
+ if(s.closed)return openPage('时间')
  let cargo=carrying()
  if(cargo&&!['rack','退箱'].includes(a))a='rack'
  if(d.work&&a!==d.work.role&&!(d.work.role==='补货'&&['退箱','rack'].includes(a)))return toast('当前岗位是'+d.work.role)
@@ -46,34 +49,38 @@ function visit(a){
  if(nearTask(a)>1.06){
    target=a
    floor3d.goto(...dest(a))
-   toast('前往'+captions[a]+' · 到达后按 E 或再次点选')
+
  }else{
    target='';floor3d.stop()
    atTask(a)
  }
 }
 function interact(){
+ if(s.closed)return openPage('时间')
  if(target)return visit(target)
+ if(floor3d.pose()[1]*1>door()+.9)return openPage('时间')
  let a=carrying()?'rack':d.work?.role||['收银','裁剪','补货'].sort((a,b)=>nearTask(a)-nearTask(b))[0]
- if(nearTask(a)>1.06)return toast('请靠近工位或使用底栏导航')
+
  visit(a)
 }
 function taskResult(p){
  let a=p.action
- if(a==='pickup')toast('货箱已抱起 · 点「搬到衣架」或自己走过去')
+ if(a==='pickup')toast('货箱已抱起 · 点右下角衣架提示或自己走过去')
  if(a==='buy'||a==='price')atTask(a==='buy'?'进货':'定价')
 }
 function taskHud(){
- let w=d.work,c=carrying(),done=g.n===12,ready=!done&&s.arrivals[g.n]+24<=d.now
+ const c=carrying(),w=d.work
  if(target==='rack'&&!c)target=''
- let task=target||(c?'rack':w?.role||'')
- let distance=task?nearTask(task):0
- let label=target?(distance<=1.06?'E · '+captions[target]:captions[target]+' '+distance.toFixed(1)+'m'):c?(distance<=1.06?(c.opened?'逐件上架':'拆箱'):'搬到衣架'):w?.role
- let main=task?btn(label,'task','gold'):done?btn('打烊','close','gold'):ready?(g.ok?btn('扫码 ¥'+s.price[g.i],'收银','gold','cash'):btn(s.shelf[g.i]?'改价':'领箱',s.shelf[g.i]?'定价':'补货','gold')):btn('领箱上架','补货','gold')
- set('#service',main+(c?btn('退箱','退箱'):!w?(!s.peak&&!done?btn('开启高峰','rush','','chart'):'')+(ready&&!g.ok?btn('送客','skip'):''):''))
- set('#nav',w?btn('查看委托','联机','','people'):btn('收银台','收银','','cash')+btn('领箱','补货','','box')+btn('设计','设计','','shirt')+btn('裁剪','裁剪','','cut')+btn('招工 / 打工','联机','','people')+btn('经营','经营','','chart'))
- if(c)set('#guide','<b>'+names[c.i]+' · 搬运中 × '+c.left+'</b><small>到对应衣架旁拆封，逐件拖挂</small>')
+ const outdoors=Number(floor3d.pose()[1])>door()+.9
+ let a=target||(c?'rack':w?.role||['收银','裁剪','补货'].find(k=>nearTask(k)<1.06))
+ if(!target&&a==='收银'&&g.n>=12)a=null
+ let label=a?captions[a]:''
+ if(a&&nearTask(a)>1.06)label+=' · '+nearTask(a).toFixed(1)+' m'
+ if(outdoors&&!target)label='营业时间'
+ if(s.closed)label='查看结算'
+ set('#service',label?btn(label,s.closed?'日报':'task','context',a==='收银'?'cash':a==='裁剪'?'cut':'shop'):'')
 }
-
 window.feedback=toast
 window.workAction=(a,fields)=>hand(a,fields)
+
+window.storeHours=()=>openPage('时间')

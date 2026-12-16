@@ -80,9 +80,22 @@ class ShopTest(unittest.TestCase):
         self.assertEqual((view()['cash'],view('B')['cash']),(996,920))
     def test_timeout(self):
         self.hire()
-        with patch('server.time.time',return_value=9999999999):
+        with patch('server.time.time',return_value=10181):
             self.assertEqual(view()['cash'],880)
             self.assertIsNone(view('B')['work'])
+    def test_hours(self):
+        with self.assertRaises(ValueError):command('A','hours',hours=[60,60])
+        command('A','hours',hours=[1438,2])
+        self.hire(shift=True)
+        act('B','收银')
+        self.clock.return_value+=4
+        self.assertEqual(view()['shop']['bill']['net'],68-34-20-80)
+        self.assertEqual(view()['cash'],848)
+        self.assertFalse(view('B')['work'])
+        with self.assertRaises(ValueError):command('A','close')
+        self.assertEqual(view()['cash'],848)
+        self.assertEqual(command('A','open')['shop']['day'],2)
+        self.assertEqual(view()['shop']['hours'],[1438,2])
     def test_cargo(self):
         self.hire('补货')
         c=command('B','pickup',i=0)['shop']['cargo']
@@ -112,6 +125,7 @@ class ShopTest(unittest.TestCase):
                 self.clock.return_value+=7
                 command('A','skip')
             command('A','close')
+            command('A','open')
     def test_physical_sale(self):
         with self.assertRaises(ValueError):command('A','收银')
         with self.assertRaises(ValueError):command('A','scan',pos=[0,4],gesture='barcode')
@@ -164,6 +178,7 @@ class ShopTest(unittest.TestCase):
                 self.clock.return_value+=7
                 act('A','skip')
             act('A','close')
+            act('A','open')
         self.assertEqual(view()['shop']['price'][0],68)
 
     def test_team(self):

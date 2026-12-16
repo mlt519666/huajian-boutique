@@ -1,10 +1,10 @@
 {
- "name":"huajian-studio-v05-b73ac",
+ "name":"huajian-studio-v06-r72fp",
  "main":"worker.js",
  "compatibility_date":"2025-09-01",
  "workers_dev":true,
  "preview_urls":false,
- "assets":{"directory":"../.local/dist05","run_worker_first":["/api"]},
+ "assets":{"directory":"../.local/dist06","run_worker_first":["/api"]},
  "durable_objects":{"bindings":[{"name":"SHOP","class_name":"Boutique"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["Boutique"]}]
 }

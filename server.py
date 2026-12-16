@@ -10,7 +10,7 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v05.sqlite'
+DEFAULT_DB=ROOT/'boutique-v06.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
@@ -50,11 +50,31 @@ def run(world,u,p,now):
             worker['cash']+=x['pay']
             worker['earned']+=x['pay']
             place(x)['profit']-=x['pay']
+            place(x)['wage']+=x['pay']
             place(x)['last']+=' · 已付工钱 '+str(x['pay'])
         else:
             owner['cash']+=x.get('left',x['pay'])
             place(x)['last']='委托结束 · 退回 '+str(x.get('left',x['pay']))+' 金币'
         jobs.remove(x)
+    def settle(account,t):
+        if t['closed']:return
+        for j in jobs[:]:
+            if place(j) is t:finish(j,False)
+        atelier.release(t,None)
+        account['cash']-=80
+        net=t['profit']-80
+        t['streak']=t['streak']+1 if net<0 else 0
+        reset=t['streak']>=3
+        if reset:t.update(price=BASE.copy(),streak=0)
+        t.update(closed=True,peak=0,last='今日已打烊',bill=dict(day=t['day'],sold=t['sold'],lost=t['lost'],
+            sales=t['sales'],cost=t['sales']-t['profit']-t['wage'],wage=t['wage'],rent=80,net=net,reset=reset))
+    for account in users.values():
+        for t in account['shops']:
+            floor.init_store(t,now)
+            start,stop=t['hours']
+            if not t['closed'] and now-t['started']>=(stop-start)%1440:
+                floor.tick(t,t['started']+(stop-start)%1440)
+                settle(account,t)
     for x in jobs[:]:
         if x['until']<=now:
             finish(x,False)
@@ -109,6 +129,7 @@ def run(world,u,p,now):
     check(p.get('job')==(w['id'] if w else None) and p['at']==me['at'])
     s=place(w) if w else me['shops'][me['at']]
     check(p['day']==s['day'])
+    check(not s['closed'] or a in ('hours','open','switch','branch','layout'),'已打烊，请先开门')
     g=visitor(s)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -118,11 +139,11 @@ def run(world,u,p,now):
     if w:
         check(role==w['role'],'仅可执行约定岗位')
     elif active:
-        check(a!='close' and all(role!=x['role'] for x in active),'请先完成或撤回该岗位委托')
+        check(all(role!=x['role'] for x in active),'请先完成或撤回该岗位委托')
     job=w['id'] if w else None
     if s['cargo'] and s['cargo']['job']==job:
-        check(a in ('unseal','return','补货'),'双手正搬着货箱，先上架或送回门口')
-    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','expand','buy','price','close'):
+        check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
+    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','expand','buy','price'):
         atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足')
@@ -210,20 +231,19 @@ def run(world,u,p,now):
     elif a=='宣传':
         available(a)
         s.update(posted=True,boost=10,last='街头宣传成功 · 今日顾客预算 +10')
+    elif a=='hours':
+        times=p['hours']
+        check(isinstance(times,list) and len(times)==2 and all(type(v)==int and 0<=v<1440 for v in times) and times[0]!=times[1],'开门与打烊时间不能相同')
+        s.update(hours=times,last='营业时间已更新')
+        if now-s['started']>=(times[1]-times[0])%1440:settle(me,s)
     elif a=='close':
-        check(g['n']>=12,'还有客人在等候')
-        profit=s['profit']-80
-        streak=s['streak']+1 if profit<0 else 0
-        me['cash']-=80
-        report=f"昨日成交 {s['sold']}/12 · 营收 {s['sales']} · 扣租后净利 {profit}"
-        if streak>=3:
-            s['price']=BASE.copy()
-            streak=0
-            report+=' · 连亏重整，恢复建议价'
-        s.update(store() | {k:s[k] for k in ['stock','price','shelf']})
+        settle(me,s)
+    elif a=='open':
+        check(s['closed'],'店铺已营业')
+        keep={k:s[k] for k in ['stock','price','shelf','streak']}
+        s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair'):s.pop(field,None)
-        s.update(day=p['day']+1,last=report,streak=streak)
-        s['report']=report
+        s.update(day=p['day']+1,started=now,closed=False,wage=0)
     elif a=='branch':
         check(len(me['shops'])==1)
         debit(1400)
@@ -239,6 +259,7 @@ def run(world,u,p,now):
         me['cash']+=w['pay']
         me['earned']+=w['pay']
         s['profit']-=w['pay']
+        s['wage']+=w['pay']
         s['last']+=' · 工钱 −'+str(w['pay'])
         if visitor(s)['n']==12:
             finish(w,True)
@@ -321,7 +342,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
 def init():
-    previous=ROOT/'boutique-v04.sqlite'
+    previous=ROOT/'boutique-v05.sqlite'
+    if not previous.exists():previous=ROOT/'boutique-v04.sqlite'
     if not previous.exists():previous=ROOT/'boutique-v03.sqlite'
     if not previous.exists():previous=ROOT/'save.sqlite'
     if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists() and previous.exists():
@@ -335,7 +357,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8768)
+    parser.add_argument('--port',type=int,default=8769)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')
