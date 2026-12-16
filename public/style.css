@@ -46,3 +46,24 @@ nav{gap:1px;padding:4px;bottom:10px}nav button{font-size:11px;padding:5px 8px}
 .bar{font-size:12px;gap:4px;bottom:9px}.bar:first-child{top:9px}
 }
 @media(max-width:680px){#pad,#service{bottom:92px}nav{max-width:99vw}nav button{padding:6px 5px}.brand{letter-spacing:0}.tiny{display:none}.chip{padding:6px}dialog{padding:14px}.line{padding:8px}.bar{width:96vw}}
+.track{position:relative;height:148px;overflow:hidden;border-radius:18px;background:#d6c6aa;margin:12px 0;--p:0%;touch-action:none}
+.track.cut{background:linear-gradient(#ac744b,#e2b37a 47%,#644025 48% 52%,#dca96c 53%,#b37d52)}
+.track.scan{background:linear-gradient(90deg,#173c37,#20403c 49%,#fc8278 49.8% 50.2%,#20403c 51%,#163b37)}
+.track.hang,.track.bag{background:#d8c7ad}.track.sew,.track.tailor{background:repeating-linear-gradient(45deg,#27574d 0 3px,#295e55 3px 6px)}
+.trace{position:absolute;left:40px;right:40px;top:50%;height:5px;background:linear-gradient(90deg,#f9b94c var(--p),#fff5dd8a var(--p));border-top:2px dashed #fff}
+.grip,.drop{display:grid;place-items:center;align-content:center;gap:4px;width:76px;height:94px;position:absolute;top:27px;border-radius:10px;font-weight:bold;font-size:13px}
+.grip{cursor:grab;touch-action:none;left:9px;color:#423325;background:#fff6dc;box-shadow:0 6px 10px #30251f44}
+.drop{right:9px;background:#163b38c9;color:#fff3d7;border:2px dashed #fff9}.ok .grip{background:#bcecae}
+.grip svg,.drop svg{width:40px;height:40px}.barcode{background:repeating-linear-gradient(90deg,#121815 0 2px,transparent 2px 4px,#121815 4px 5px,transparent 5px 8px,#121815 8px 12px,transparent 12px 13px);width:57px;height:39px}
+.studio{display:grid;grid-template-columns:1fr 46%;gap:14px;align-items:center}#sample{width:100%;background:radial-gradient(#fffdfa,#e6d8bd);border-radius:17px}
+.swatches{display:grid;gap:7px;min-width:0}.swatches select{width:100%}.swatches input{height:38px;padding:1px;vertical-align:middle;max-width:50%}
+@media(max-height:520px){.track{height:108px}.grip,.drop{top:7px}.studio{grid-template-columns:30% 1fr}.swatches{grid-template-columns:1fr 1fr}.swatches select{padding:5px}.swatches input{width:44px}dialog{padding:12px}dialog h2{font-size:18px;margin:0}}
+.track.lift{height:clamp(155px,32vh,268px);background:linear-gradient(110deg,#e7d4b9,#f9eedc)}
+.lift .drop,.lift .grip{height:66px;top:7px;left:calc(50% - 38px);gap:0}
+.lift .grip{background:#45766d;color:white}.hang .grip,.bag .drop{top:auto;bottom:7px}
+.lift .trace{top:35px;bottom:35px;width:4px;left:50%;height:auto;border:0;background:repeating-linear-gradient(#866544 0 5px,transparent 5px 10px)}
+.hang:before{content:"";position:absolute;left:0;right:0;top:30px;height:10px;background:linear-gradient(#90602d,#f5ce8c,#895528)}
+.lift.ok .grip{color:#144c39;background:#beefb3}.bag .drop{width:136px;left:calc(50% - 68px);background:#b88a55;border:2px solid #9c734a}.grip{user-select:none}
+#motif{width:96px;height:96px;image-rendering:pixelated;touch-action:none;cursor:crosshair;background:#25463e}
+.printrow{display:flex;align-items:center;gap:14px;margin-top:10px}
+@media(max-height:540px){.studio #sample{max-height:142px;object-fit:contain}#motif{height:65px;width:65px}.printrow{margin-top:4px}}

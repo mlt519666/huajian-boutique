@@ -5,12 +5,12 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
-import floor, hashlib, threading
+import floor, atelier, hashlib, threading
 positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v03.sqlite'
+DEFAULT_DB=ROOT/'boutique-v04.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
@@ -44,6 +44,7 @@ def run(world,u,p,now):
         return users[x['owner']]['shops'][x['at']]
     def finish(x,paid):
         owner=users[x['owner']]
+        atelier.release(place(x),x['id'])
         if paid and not x.get('shift'):
             worker=users[x['worker']]
             worker['cash']+=x['pay']
@@ -60,6 +61,7 @@ def run(world,u,p,now):
     owner,at=current()
     room=users[owner]['shops'][at]
     floor.tick(room,now)
+    atelier.init(room)
     for x in jobs[:]:
         if place(x) is room and room['sold']+room['lost']==12 and x['role'] in ('收银','宣传'):
             finish(x,False)
@@ -72,6 +74,7 @@ def run(world,u,p,now):
         own=next((x for x in jobs if x['owner']==u and x['at']==me['at']),None)
         s=place(work) if work else me['shops'][me['at']]
         floor.init_store(s,now)
+        atelier.init(s)
         who,idx=current()
         members={who:'店长'}
         for j in jobs:
@@ -87,6 +90,7 @@ def run(world,u,p,now):
     a=p['action']
     w=mine()
     if a in ('accept','match'):
+        check(not room['cargo'],'请先上架或归还货箱')
         if a=='match':
             x=next((x for x in jobs if not x['worker'] and x['owner']!=u
                     and p['role'] in ('不限',x['role']) and x['pay']>=p['minPay']
@@ -109,10 +113,16 @@ def run(world,u,p,now):
     i=g['i']
     active=[x for x in jobs if place(x) is s]
     own=next((x for x in active if x['role']=='收银'),None)
+    role={'pickup':'补货','unseal':'补货','return':'补货','scan':'收银'}.get(a,a)
     if w:
-        check(a==w['role'],'仅可执行约定岗位')
+        check(role==w['role'],'仅可执行约定岗位')
     elif active:
-        check(a!='close' and all(a!=x['role'] for x in active),'请先完成或撤回该岗位委托')
+        check(a!='close' and all(role!=x['role'] for x in active),'请先完成或撤回该岗位委托')
+    job=w['id'] if w else None
+    if s['cargo'] and s['cargo']['job']==job:
+        check(a in ('unseal','return','补货'),'双手正搬着货箱，先上架或送回门口')
+    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','expand','buy','price','close'):
+        atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足')
         me['cash']-=cost
@@ -120,14 +130,28 @@ def run(world,u,p,now):
         if role=='收银':
             check(g['n']<12 and g['ok'],'请先补货、调整售价或送客')
         if role=='补货':
+            check(not s['cargo'],'已经有人在搬箱')
             check(any(k and h<6 for k,h in zip(s['stock'],s['shelf'])),'需要仓库有货且货架有空位')
         if role=='裁剪':
             check(not s['cut'],'今天的定制已经完成')
         if role=='宣传':
             check(not s['posted'] and g['n']<12,'今日宣传已结束')
-    if a=='layout':
+    if a=='expand':
+        check(not s['expanded'] and not s['cargo'],'已扩建或有货物在途')
+        check(p.get('gesture')=='build','请完成放线')
+        debit(360)
+        s.update(expanded=True,revision=s['revision']+1,last='扩建完成 · 新增 36 平方米，家具上限增至 20')
+    elif a=='design':
+        atelier.save_design(s,p)
+    elif a=='scan':
+        atelier.checkout(s,g,p,job,now)
+        return view()
+    elif role=='补货':
+        if not atelier.cargo(s,p,job):return view()
+    elif a=='layout':
+        check(not s['cargo'],'搬货时不能移动货架')
         check(p['revision']==s['revision'],'布局已更改，请重新装修')
-        floor.validate(p['items'])
+        floor.validate(p['items'],s['expanded'])
         check(type(p['theme'])==int and p['theme'] in range(3))
         s.update(layout=p['items'],theme=p['theme'],revision=s['revision']+1,last='装修已保存')
     elif a=='rush':
@@ -143,7 +167,7 @@ def run(world,u,p,now):
         debit(left)
         jobs.append(dict(owner=u,at=me['at'],role=role,pay=p['pay'],shift=shift,left=left,id=uuid.uuid4().hex,worker=None,until=now+300))
         s['last']='已发布'+role+'委托，工钱已托管'
-    elif a in ('buy','price','补货'):
+    elif a in ('buy','price'):
         j=p['i']
         check(type(j)==int and 0<=j<3)
         if a=='buy':
@@ -155,12 +179,6 @@ def run(world,u,p,now):
             check(type(p['value'])==int and 1<=p['value']<=999,'售价范围 1–999')
             s['price'][j]=p['value']
             s['last']='新标价已生效'
-        else:
-            q=min(6-s['shelf'][j],s['stock'][j])
-            check(q>0,'货架已满或仓库无货')
-            s['shelf'][j]+=q
-            s['stock'][j]-=q
-            s['last']=f'补货完成 · 上架 {q} 件'
     elif a in ('收银','skip'):
         check(g['n']<12 and p['n']==g['n'])
         check(s['arrivals'][g['n']]+24<=now,'顾客还在挑选或试穿')
@@ -171,6 +189,7 @@ def run(world,u,p,now):
             s['last']='客人去了邻店'
         else:
             available(a)
+            atelier.checkout(s,g,p,job,now)
             check(p['value']==s['price'][i])
             v=s['price'][i]
             s['shelf'][i]-=1
@@ -201,7 +220,7 @@ def run(world,u,p,now):
             streak=0
             report+=' · 连亏重整，恢复建议价'
         s.update(store() | {k:s[k] for k in ['stock','price','shelf']})
-        for field in ('arrivals','depart','peak'):s.pop(field,None)
+        for field in ('arrivals','depart','peak','ticket'):s.pop(field,None)
         s.update(day=p['day']+1,last=report,streak=streak)
         s['report']=report
     elif a=='branch':
@@ -265,7 +284,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if self.path not in ['/','/app.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if self.path not in ['/','/app.js','/tasks.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):
@@ -301,8 +320,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
 def init():
-    if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists() and (ROOT/'save.sqlite').exists():
-        with closing(sqlite3.connect(ROOT/'save.sqlite')) as old, closing(sqlite3.connect(DEFAULT_DB)) as new:
+    previous=ROOT/'boutique-v03.sqlite'
+    if not previous.exists():previous=ROOT/'save.sqlite'
+    if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists() and previous.exists():
+        with closing(sqlite3.connect(previous)) as old, closing(sqlite3.connect(DEFAULT_DB)) as new:
             old.backup(new)
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('create table if not exists state(data text)')
@@ -312,7 +333,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8766)
+    parser.add_argument('--port',type=int,default=8767)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')

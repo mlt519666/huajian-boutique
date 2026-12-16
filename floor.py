@@ -6,9 +6,10 @@ def default_layout():
     return [[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0],[3,3,-1.5,0],
             [4,-4.5,3.5,0],[4,4.5,3.5,0]]
 
-def validate(items):
-    if not isinstance(items,list) or not 3<=len(items)<=14:
-        raise ValueError('家具数量需为 3 至 14')
+def validate(items,expanded=False):
+    extra=3 if expanded else 0
+    if not isinstance(items,list) or not 3<=len(items)<=14+2*extra:
+        raise ValueError('家具数量超出该店面积限制')
     bounds=[]
     for item in items:
         if not isinstance(item,list) or len(item)!=4:
@@ -20,7 +21,7 @@ def validate(items):
             raise ValueError('无效款式')
         w,h=(.4,.4) if k==4 else (1,.4)
         if r%2:w,h=h,w
-        if abs(x)+w>5.1 or abs(x)-w<1 or z-h< -2.55 or z+h>4.6:
+        if abs(x)+w>5.1 or abs(x)-w<1 or z-h< -2.55 or z+h>4.6+extra:
             raise ValueError('请避开主通道、墙面和工作区')
         for X,Z,W,H in bounds:
             if abs(x-X)<w+W+.18 and abs(z-Z)<h+H+.18:
@@ -34,7 +35,7 @@ def validate(items):
     while todo:
         a,b=todo.pop()
         for c,d in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
-            if (c,d) in seen or abs(c)>20 or not -10<=d<=17:continue
+            if (c,d) in seen or abs(c)>20 or not -10<=d<=17+extra*4:continue
             if any(abs(c/4-x)<w+.25 and abs(d/4-z)<h+.25 for x,z,w,h in bounds):continue
             seen.add((c,d))
             todo.append((c,d))

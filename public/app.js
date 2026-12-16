@@ -32,17 +32,15 @@ function draw(){
  let jobs=d.team.filter(j=>j.taken).length
  set('#head','<div class="chip brand">'+icon('shop')+(w?w.name:d.name)+((w?w.at:d.at)?' · 分店':'')+'</div><div class="chip"><i class="led"></i>'+status+'</div><div class="spacer"></div><div class="chip tiny">第 '+s.day+' 天</div><div class="chip money">'+icon('coin')+fmt(d.cash)+'</div><div class="chip wide">'+icon('bag')+'今日营收　¥'+s.sales+'</div>')
  let step=w?'我的岗位 · '+w.role+'　¥'+w.pay:done?'今日已接待 12 人':ready?names[i]+'　¥'+s.price[i]+' · 预算 '+g.budget:'顾客正在选购 / 试穿'
- set('#guide','<b>'+step+'</b><small>'+(w?'剩余 '+Math.ceil(w.until-d.now)+' 秒 · 累计工钱 '+d.earned:ready?(!s.shelf[i]?'缺货，请先补货':!g.ok?'超出预算，建议降价或宣传':'货架 '+s.shelf[i]+' 件　仓库 '+s.stock[i]+' 件'):'点击衣架补货，点击地面前往')+'</small>')
+ set('#guide','<b>'+step+'</b><small>'+(w?'剩余 '+Math.ceil(w.until-d.now)+' 秒 · 累计工钱 '+d.earned:ready?(!s.shelf[i]?'缺货，请先补货':!g.ok?'超出预算，建议降价或宣传':'货架 '+s.shelf[i]+' 件　仓库 '+s.stock[i]+' 件'):'点击底栏导航 · 到位后按 E')+'</small>')
  set('#queue','店内 '+people+'　<b>排队 '+q+'</b>　成交 '+s.sold+'<small>'+(s.peak&&ready?'队首耐心 '+time+' 秒 · ':jobs+' 位帮手在岗 · ')+'流失 '+s.lost+' 人</small>')
  set('#tools',btn('视角','view','','sun')+(!w?btn('装修','edit','','shop')+btn('操作','帮助','','people'):btn('离岗','leave')))
- set('#service',w?btn('执行'+w.role,w.role,'gold'):done?btn('打烊结算','close','gold'):(!ready?btn('选购中 · '+Math.ceil(s.arrivals[g.n]+24-d.now)+' 秒','帮助'):g.ok?btn('收银 ¥'+s.price[i],'收银','gold','cash'):btn(s.shelf[i]?'调整售价':'补货',s.shelf[i]?'货品':'补货','gold'))+(!s.peak?btn('开启高峰','rush','','chart'):'')+(ready&&!g.ok?btn('送客','skip'):''))
- set('#nav',w?btn('查看委托','联机','','people'):btn('进货定价','货品','','box')+btn('招工'+(d.hall.length?'·'+d.hall.length:' / 打工'),'联机','','people')+btn('补货','补货','','shirt')+btn('裁剪','裁剪','','cut')+btn('宣传','宣传','','call')+btn('经营','经营','','chart'))
+ taskHud()
 }
 window.station=(a,i)=>{
- if(d.work&&a!==d.work.role)return toast('请执行 '+d.work.role+' 岗位')
- if(a==='收银'){if(g.n>=12||s.arrivals[g.n]+24>d.now)return toast('暂无顾客排队');return sync({action:a,day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:d.work?.id||null})}
- openPage(a)
- if(i!=null){const b=$('[data-a=fill'+i+']');if(b)b.focus()}
+ if(a==='E')return interact()
+ if(a==='补货'&&carrying()&&carrying().i!==i)return toast('请找'+names[carrying().i]+'衣架')
+ visit(a)
 }
 function openPage(a){
  page=a
@@ -50,12 +48,9 @@ function openPage(a){
  let html='',title=a
  if(a=='帮助'){
  title='逛店与经营'
- html='<p>拖动屏幕转头，使用 WASD 或左下摇杆走动，也可以点击地面自动前往。方向键转向，视角按钮切换全店俯视。</p><p>点击衣架补货。点击收银台、右下收银按钮或按 E 结账。先宣传提升预算，再及时补足货架。</p><p>高峰期间排队 35 秒会流失。可以先招募三个不同岗位，其他浏览器在同一地址接单。</p><p>装修时点选并拖动家具，或点选后点地面。按 R 旋转。布局保存在当前店铺。</p>'
+ html='<p>拖动转头，WASD 或摇杆走动。点击地面或底栏工位可以寻路，到位后按 E 或再点按钮。</p><p>领箱后走到对应衣架，划开封条，把衣服逐件拖挂。收银时扫描吊牌再装袋。设计台能改变面料与版型。</p><p>经营菜单可导航至门口进货、扩建、宣传或柜台改价。高峰排队 35 秒后顾客离店。</p>'
  }else if(a=='经营'){
- html='<div class="row">'+btn('商圈','商圈')+btn('分店','分店')+btn('日报','日报')+btn('操作说明','帮助')+'</div><p>'+s.last+'</p>'
- }else if(a=='货品'||a=='补货'){
- title=a=='货品'?'进货与定价':'仓库补货'
- html=(a=='货品'?'进货每批 3 件，入仓后需补到货架。':'每款最多上架 6 件，点击一次尽量补满。')+names.map((t,i)=>'<div class="line"><div><b>'+t+'</b><small>在架 '+s.shelf[i]+' · 仓库 '+s.stock[i]+'</small><small>成本 '+cost[i]+' · 街价 '+base[i]+'</small></div>'+(a=='货品'?'<input aria-label="'+t+'售价" type=number id="v'+i+'" value="'+s.price[i]+'">'+btn('改价','price'+i)+btn('进货 −'+3*cost[i],'buy'+i,'green'):btn('补上货架','fill'+i,'green'))+'</div>').join('')
+ html='<div class="line">'+['进货','定价','宣传','扩建'].map(t=>btn(t,t,'green')).join('')+'</div><div class="row">'+btn('商圈','商圈')+btn('分店','分店')+btn('日报','日报')+btn('操作说明','帮助')+'</div><p>'+(s.expanded?'已扩建 · 156 m²':'120 m² · 扩建费用 360')+'</p><small style="color:#755">'+s.last+'</small>'
  }else if(a=='裁剪'){
  title='裁剪台 · 修改腰围'
  html=s.cut?'今日定制已完成':'<p>客人想把旗袍腰围改到 <b>'+g.measure+' 厘米</b>，选对尺寸收取 55 金币。</p><div class="row">'+[68,72,76].map(v=>btn(v+' cm','size'+v,'green')).join('')+'</div>'
@@ -96,13 +91,14 @@ async function sync(p){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=await fetch(url,p?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{})
+ let r=await fetch(url,p?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{})
  let data=await r.json()
  if(data.error){toast(data.error);return}
  const changed=d&&data.work?.id!==d.work?.id
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
  if(p||changed)modal.close()
+ if(changed||p?.action==='switch'||p?.action==='branch')target=''
  if(p?.action==='layout')floor3d.revert()
  draw()
  if(prev&&prev!==s.last&&!modal.open)toast(s.last)
@@ -117,7 +113,7 @@ async function sync(p){
    $('#role')?.onchange()
  }
  seen=sig
- if(p&&['buy','price'].includes(p.action))openPage('货品')
+ if(p)taskResult(p)
  if(changed&&!d.work)toast('已返回自己的店 · 累计工钱 '+d.earned)
  }catch(e){toast('连接中断，等待恢复…');console.error(e)}finally{busy=false}
 }
@@ -125,9 +121,14 @@ document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.a
  if(!a||!d)return
  if(a=='exit')return modal.close()
+ if(a=='task')return visit(target||(carrying()?'rack':d.work.role))
+ if(Object.hasOwn(captions,a)){modal.close();return visit(a)}
+ if(a.startsWith('pick'))return hand('pickup',{i:+a.slice(4)})
+ if(a==='sew')return
+ if(a==='edit'&&carrying())return toast('先完成搬运或退箱')
  if(a=='view'){toast(floor3d.view()?'俯视全店 · 点击地面移动':'第一人称 · 拖动转向');return}
  if(['edit','rotate','remove','theme','revert'].includes(a))return floor3d[a]()
- if(a=='add'){if(!floor3d.add($('#furniture').selectedIndex))toast('最多摆放 14 件');return}
+ if(a=='add'){if(!floor3d.add($('#furniture').selectedIndex))toast('家具数量达到上限');return}
  if(a=='save')return sync({...floor3d.payload(),day:s.day,at:d.at,job:null})
  if(['帮助','经营','货品','补货','联机','日报','分店','商圈','宣传','裁剪'].includes(a))return openPage(a)
  let p=modal.open?{...frame}:{day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:d.work?.id||null}
@@ -136,10 +137,10 @@ document.onclick=e=>{
  if(a=='match'){p.role=$('#wanted').value;p.minPay=+$('#floor').value;p.long=$('#long').checked}
  if(a.includes(':'))[p.action,p.job]=a.split(':')
  if(/^(buy|price|fill)/.test(a)){p.i=+a.slice(-1);p.action=a.slice(0,-1);if(p.action=='fill')p.action='补货';if(p.action=='price')p.value=+$('#v'+p.i).value}
- if(a.startsWith('size')){p.action='裁剪';p.size=+a.slice(4)}
+ if(a.startsWith('size'))return slide('tailor','目标腰围 '+g.measure+' cm',()=>hand('裁剪',{size:+a.slice(4)}))
  if(a=='show')p.action='宣传'
  sync(p)
 }
-addEventListener('floorready',()=>{if(d)draw();toast('WASD / 摇杆移动 · 拖动转向 · E 收银')})
+addEventListener('floorready',()=>{if(d)draw();toast('WASD / 摇杆移动 · 拖动转向 · 到位按 E 操作')})
 sync();setInterval(()=>sync(),360)
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)
