@@ -1,0 +1,6 @@
+.local/
+__pycache__/
+*.sqlite*
+*.zip
+*.log
+public/shop.png

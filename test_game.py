@@ -1,0 +1,135 @@
+import unittest, tempfile, uuid, concurrent.futures, threading
+from unittest.mock import patch
+import server as game
+
+def view(u='A'):
+    return game.request(u,None)
+
+def act(u,a,**kw):
+    d=view(u)
+    g=d['guest']
+    s=d['shop']
+    return game.request(u,dict(dict(key=uuid.uuid4().hex,action=a,at=d['at'],day=s['day'],
+        n=g['n'],value=s['price'][g['i']],job=(d['work'] or {}).get('id')),**kw))
+
+class ShopTest(unittest.TestCase):
+    def setUp(self):
+        fake=patch('server.time.time',return_value=10000)
+        self.clock=fake.start()
+        self.addCleanup(fake.stop)
+        t=tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        game.DB=t.name+'/db'
+        game.init()
+        for u in 'ABC':view(u)
+    def hire(self,r='收银',shift=False):
+        job=act('A','post',role=r,pay=20,shift=shift)['own']['id']
+        act('B','accept',job=job)
+        return job
+    def test_race(self):
+        j=act('A','post',role='收银',pay=20)['own']['id']
+        b=threading.Barrier(2)
+        def take(u):
+            b.wait()
+            try:
+                act(u,'accept',job=j)
+                return 1
+            except ValueError:
+                return 0
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(take,'BC')),1)
+        self.assertEqual(sum(bool(view(u)['work']) for u in 'BC'),1)
+    def test_replay(self):
+        j=self.hire()
+        p=dict(key='one',action='收银',at=0,day=1,n=0,value=68,job=j)
+        with self.assertRaises(ValueError):game.request('B',dict(p,value=69))
+        for _ in range(2):game.request('B',p)
+        with self.assertRaises(ValueError):game.request('B',dict(p,value=69))
+        self.assertEqual((view()['cash'],view('B')['cash'],view()['shop']['shelf'][0]),(928,900,2))
+    def test_shift(self):
+        self.hire(shift=True)
+        self.assertEqual(view()['cash'],640)
+        with self.assertRaises(ValueError):act('B','buy',i=1)
+        with self.assertRaises(ValueError):act('A','收银')
+        act('B','收银')
+        self.clock.return_value+=7
+        act('B','收银')
+        act('B','leave')
+        self.assertEqual((view()['cash'],view('B')['cash']),(996,920))
+    def test_timeout(self):
+        self.hire()
+        with patch('server.time.time',return_value=9999999999):
+            self.assertEqual(view()['cash'],880)
+            self.assertIsNone(view('B')['work'])
+    def test_all(self):
+        for role,kw in [('补货',dict(i=0)),('宣传',{}),('裁剪',dict(size=72))]:
+            self.hire(role)
+            act('B',role,**kw)
+        self.assertEqual(view('B')['earned'],60)
+        self.hire(shift=True)
+        for k in range(12):
+            self.clock.return_value+=7
+            if k in (9,10,11):act('A','补货',i=k-9)
+            act('B','收银')
+        self.assertFalse(view('B')['work'])
+        self.assertEqual(view('B')['earned'],300)
+        self.assertEqual(act('A','close')['cash'],1651)
+        self.assertEqual(act('A','branch')['at'],1)
+        act('A','price',i=1,value=97)
+        self.assertEqual(act('A','switch')['shop']['price'][1],88)
+    def test_cancel(self):
+        j=act('A','post',role='收银',pay=20)['own']['id']
+        with self.assertRaises(ValueError):act('A','accept',job=j)
+        self.assertEqual(act('A','cancel',job=j)['cash'],880)
+        with self.assertRaises(ValueError):act('B','accept',job=j)
+    def test_match(self):
+        act('A','post',role='收银',pay=20,shift=True)
+        act('C','post',role='裁剪',pay=12)
+        with self.assertRaises(ValueError):act('B','match',role='不限',minPay=13,long=False)
+        self.assertEqual(act('B','match',role='不限',minPay=12,long=False)['work']['role'],'裁剪')
+        act('B','leave')
+        self.assertEqual(act('B','match',role='收银',minPay=20,long=True)['work']['role'],'收银')
+    def test_loss(self):
+        act('A','price',i=0,value=999)
+        for i in range(3):
+            for k in range(12):
+                self.clock.return_value+=7
+                act('A','skip')
+            act('A','close')
+        self.assertEqual(view()['shop']['price'][0],68)
+
+    def test_team(self):
+        self.hire(shift=True)
+        j=act('A','post',role='补货',pay=13)['team'][1]
+        act('C','accept',job=j['id'])
+        j=act('A','post',role='裁剪',pay=15)['team'][2]
+        act('D','accept',job=j['id'])
+        with self.assertRaises(ValueError):act('A','post',role='宣传',pay=10)
+        with self.assertRaises(ValueError):act('C','收银')
+        act('B','收银')
+        act('C','补货',i=0)
+        act('D','裁剪',size=72)
+        self.assertEqual(view()['shop']['shelf'][0],6)
+        self.assertEqual([view(u)['earned'] for u in 'BCD'],[20,13,15])
+        self.assertEqual(len(view()['team']),1)
+
+    def test_rush(self):
+        self.hire(shift=True)
+        act('A','rush')
+        act('B','收银')
+        with self.assertRaises(ValueError):act('B','收银')
+        self.clock.return_value+=90
+        self.assertEqual(view()['shop']['lost'],11)
+        self.assertEqual(view()['cash'],928)
+        self.assertIsNone(view('B')['work'])
+
+    def test_layout(self):
+        items=view()['shop']['layout']
+        items[0][1]=0
+        with self.assertRaises(ValueError):act('A','layout',items=items,theme=1,revision=0)
+        items[0][1]=-3.5
+        act('A','layout',items=items,theme=1,revision=0)
+        with self.assertRaises(ValueError):act('A','layout',items=items,theme=0,revision=0)
+        self.assertEqual(view()['shop']['theme'],1)
+
+if __name__=='__main__':unittest.main()
