@@ -24,7 +24,7 @@ def act(u,a,**kw):
         now.return_value+=3
     if a=='收银':
         t=command(u,'scan',gesture='barcode')['shop']['ticket']
-        kw.update(token=t['token'],gesture='bag')
+        kw.update(token=t['token'],gesture='bag',method=t['method'],amount=t['value'],change=max(0,t['tender']-t['value']))
     if a=='补货':
         c=command(u,'pickup',**kw)['shop']['cargo']
         command(u,'unseal',box=c['id'],gesture='cut',**kw)
@@ -43,6 +43,24 @@ class ShopTest(unittest.TestCase):
         game.DB=t.name+'/db'
         game.init()
         for u in 'ABC':view(u)
+    def test_payments(self):
+        self.clock.return_value+=80
+        act('A','宣传')
+        for method in ('qr','cash','pos'):
+            t=command('A','scan',gesture='barcode')['shop']['ticket']
+            self.assertEqual(t['method'],method)
+            params=dict(token=t['token'],gesture='bag',method=method,amount=t['value'],change=max(0,t['tender']-t['value']))
+            for bad in [dict(method='wrong'),dict(amount=1),dict(change=1)]:
+                with self.assertRaises(ValueError):command('A','收银',**(params|bad))
+            command('A','收银',**params)
+            with self.assertRaises(ValueError):command('A','收银',**params)
+
+    def test_stock_gestures(self):
+        c=command('A','pickup',i=0)['shop']['cargo']
+        command('A','补货',box=c['id'],i=0,left=c['left'],gesture='swipe')
+        with self.assertRaises(ValueError):command('A','补货',box=c['id'],i=0,left=c['left'],gesture='bulk')
+        self.assertIsNone(command('A','补货',box=c['id'],i=0,left=c['left']-1,gesture='bulk')['shop']['cargo'])
+
     def hire(self,r='收银',shift=False):
         job=act('A','post',role=r,pay=20,shift=shift)['own']['id']
         act('B','accept',job=job)
@@ -63,7 +81,7 @@ class ShopTest(unittest.TestCase):
     def test_replay(self):
         j=self.hire()
         t=command('B','scan',gesture='barcode')['shop']['ticket']
-        p=dict(key='one',action='收银',at=0,day=1,n=0,value=68,job=j,pos=[.68,-2.5],token=t['token'],gesture='bag')
+        p=dict(key='one',action='收银',at=0,day=1,n=0,value=68,job=j,pos=[.68,-2.5],method='qr',amount=68,change=0,token=t['token'],gesture='bag')
         with self.assertRaises(ValueError):game.request('B',dict(p,value=69))
         for _ in range(2):game.request('B',p)
         with self.assertRaises(ValueError):game.request('B',dict(p,value=69))

@@ -10,7 +10,7 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v06.sqlite'
+DEFAULT_DB=ROOT/'boutique-v07.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
@@ -342,7 +342,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
 def init():
-    previous=ROOT/'boutique-v05.sqlite'
+    previous=ROOT/'boutique-v06.sqlite'
+    if not previous.exists():previous=ROOT/'boutique-v05.sqlite'
     if not previous.exists():previous=ROOT/'boutique-v04.sqlite'
     if not previous.exists():previous=ROOT/'boutique-v03.sqlite'
     if not previous.exists():previous=ROOT/'save.sqlite'
@@ -357,7 +358,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8769)
+    parser.add_argument('--port',type=int,default=8770)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')

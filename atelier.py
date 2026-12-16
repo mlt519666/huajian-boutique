@@ -21,7 +21,8 @@ def release(s,job):
 
 def point(s,action,i=0):
     end=7.5 if s['expanded'] else 4.5
-    if action in ('pickup','宣传','expand','buy','return'):return [(0,end-.25)]
+    if action=='pickup':return [(-1.07,end-.94)]
+    if action in ('宣传','expand','buy','return'):return [(0,end-.25)]
     if action in ('design','裁剪','talk','receive','place','stitch'):return [(-3.65,-2.5)]
     if action in ('unseal','补货'):return [(x,z) for k,x,z,r in s['layout'] if k==i]
     return [(.68,-2.5)]
@@ -69,7 +70,7 @@ def cargo(s,p,job):
         require(n>0,'货架已满或仓库无货')
         s['stock'][i]-=n
         s['cargo']=dict(i=i,left=n,opened=False,job=job,id=uuid.uuid4().hex)
-        s['last']='已领箱，搬到对应衣架后拆封'
+        s['last']='已领箱，搬到对应衣架上货'
         return False
     require(c and (c['id'],c['job'],c['i'])==(p.get('box'),job,i),'货箱或款式不匹配')
     if a=='unseal':
@@ -77,10 +78,12 @@ def cargo(s,p,job):
         c['opened']=True
         s['last']='封条已拆，请逐件挂上衣架'
         return False
-    require(c['opened'] and c['left']==p.get('left') and p.get('gesture')=='hang','请按顺序逐件上架')
+    require(c['left']==p.get('left') and (p.get('gesture') in ('swipe','bulk') or (c['opened'] and p.get('gesture')=='hang')),'请按顺序逐件上架')
     require(s['shelf'][i]<6,'货架已满')
-    s['shelf'][i]+=1
-    c['left']-=1
+    count=c['left'] if p['gesture']=='bulk' else 1
+    require(s['shelf'][i]+count<=6,'货架容量不足')
+    s['shelf'][i]+=count
+    c['left']-=count
     s['last']=f"已上架一件，箱内剩余 {c['left']} 件"
     if not c['left']:
         s.update(cargo=None,last='整箱上架完成')
@@ -94,11 +97,14 @@ def checkout(s,g,p,job,now):
     require(g['ok'] and p['value']==s['price'][i],'请核对售价、库存与顾客预算')
     if p['action']=='scan':
         require(p.get('gesture')=='barcode','请扫描吊牌')
-        s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,value=p['value'],day=s['day'],expires=now+45)
+        s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,value=p['value'],day=s['day'],expires=now+150,method=['qr','cash','pos'][n%3],tender=((p['value']//100+1)*100 if n%3==1 else 0))
         return
     t=s['ticket']
     require(t and (t['token'],t['n'],t['job'],t['day'],t['value'])==
         (p.get('token'),n,job,s['day'],p['value']) and t['expires']>=now and p.get('gesture')=='bag','请重新扫码、装袋')
+    change=t['tender']-t['value'] if t['method']=='cash' else 0
+    require(p.get('method')==t['method'] and type(p.get('amount')) is int and p['amount']==t['value']
+        and type(p.get('change')) is int and p['change']==change,'收款方式、金额或找零错误')
     s['ticket']=None
 
 def save_design(s,p):

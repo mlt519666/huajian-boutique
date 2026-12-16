@@ -167,6 +167,8 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  link(g,gold,[.029*(1-cos(t)),.177+.035*sin(t),0],[.029*(1-cos(t+.51)),.177+.035*sin(t+.51),0],.005)
  }
  }
+ const edging=mesh(g,new T.TorusGeometry(hem,.0032,5,48),trim,0,-len+.018,0)
+ edging.rotation.x=pi/2;edging.scale.y=.45;edging.userData.hem=true
  if(k==1){
  drape(g,fabric,[[hem,-len],[.292,-len*.85],[.264,-len*.63],[.215,-len*.22],[.18,-.03],[.185,0]],.45,.089)
  cyl(g,trim,0,-.014,0,.192,.041,.089)
@@ -213,6 +215,7 @@ function parcel(parent){
  return g
 }
 const storefront=group(scene),extension=group(scene),extraCeiling=group(scene)
+const deliveries=[]
 let depth=0
 function extend(enabled){
  depth=enabled?3:0;storefront.position.z=depth;extension.visible=enabled
@@ -228,9 +231,11 @@ function addBay(){
  cyl(extraCeiling,lamp,x*.52,3.74,6.5,.31,.095)
  }
  for(let i=0;i<3;i++){
- let p=parcel(storefront);p.position.set(-1.53,.21+i*.425,4.82);p.rotation.y=pi
+ let p=parcel(storefront);p.position.set(-1.07,.218+i*.43,3.56);p.rotation.y=.95
+ label(p,['短衫','半裙','旗袍'][i],0,-.095,.251,.31,.117,sage)
+ p.traverse(m=>m.userData.racked=true);deliveries.push(p)
  }
- label(storefront,'收 货 区',-1.53,1.62,4.85,1.1,.29,sage).rotation.y=pi
+ label(storefront,'收 货 区',-1.07,1.46,3.56,.76,.19,sage).rotation.y=.95
 }
 
 
@@ -245,7 +250,7 @@ function rack(p,k,count,price){
  for(let i=0;i<count;i++){
  let g=group(p,-.69+i*.276,1.53,0);g.rotation.y=-.61
  let spec=data.shop.designs[k];garment(g,k,spec?.color||palettes[k][i],0,spec)
- batch(g);g.traverse(m=>m.userData.racked=true);displayItems.push({node:g,k})
+ batch(g);g.traverse(m=>m.userData.racked=true);displayItems.push({node:g,k,home:g.position.clone()})
  }
  for(let a of [0,pi]){
  let g=group(p);g.rotation.y=a
@@ -332,6 +337,29 @@ function room(){
  for(let x of [-3.55,3.55])box(storefront,'#895637',x,.23,4.93,5,.46,.12)
  label(storefront,'出 口   /   EXIT',0,3.25,4.865,1.3,.32,'#24493e').rotation.y=pi
  addBay();batch(storefront)
+ // Brass inlays, a stepped cornice and two tiers of opal pendants.
+ for(const side of [-1,1]){
+ for(const x of [1.21,1.27])box(main,gold,side*x,.006,0,.014,.008,9.96)
+ for(const y of [3.24,3.34,3.71]){
+ box(main,gold,side*5.53,y,0,.16,.044,9.92)
+ box(main,gold,0,y,-4.83,11.1,.044,.12)
+ }
+ box(main,sage,side*5.63,3.51,0,.23,.53,9.95)
+ for(let n=0;n<26;n++)box(main,gold,side*5.49,3.51,n*.39-4.88,.032,.33,.015)
+ }
+ for(const z of [-1.19,1.58]){
+ cyl(ceiling,gold,0,3.55,z,.024,.52)
+ for(const radius of [.76,.41]){
+ const y=radius>.6?3.34:3.11
+ mesh(ceiling,new T.TorusGeometry(radius,.023,8,56),gold,0,y,z).rotation.x=pi/2
+ for(let j=0;j<12;j++){
+ const a=j*pi/6,x=radius*cos(a),v=z+radius*sin(a)
+ if(j%3===0)link(ceiling,gold,[0,3.75,z],[x,y,v],.008)
+ cyl(ceiling,gold,x,y-.071,v,.013,.15)
+ oval(ceiling,lamp,x,y-.166,v,.054,.112,.054)
+ }
+ }
+ }
  batch(main);batch(ceiling);shadows(main)
 }
 room()
@@ -415,6 +443,10 @@ function person(id,staff){
  cyl(torso,skin,0,1.427,0,.061,.17,.068)
  const head=group(torso,0,1.59,.006)
  form(head,skin,[[.019,-.141],[.061,-.126],[.087,-.092],[.106,-.038],[.11,.011],[.107,.088],[.088,.118],[.02,.145]],0,0,.008,1.08)
+ for(let strand=-8;strand<=8;strand++){
+ const t=strand*.146
+ oval(head,id%2?'#48342b':'#302423',.105*sin(t),.091,.097*cos(t)-.019,.014,.072,.03).rotation.z=-.36+t*.34
+ }
  oval(head,hair,0,.072,-.024,.12,.104,.139)
  oval(head,hair,0,.009,-.079,.119,.139,.079)
  oval(head,skin,0,-.023,.122,.014,.033,.017)
@@ -472,7 +504,11 @@ function person(id,staff){
  oval(elbow,skin,0,0,0,.045,.046,.045)
  form(elbow,skin,[[.026,-.242],[.031,-.185],[.043,-.052],[.041,0]],0,0,0,1.04)
  if(a===1)cyl(elbow,gold,0,-.207,0,.035,.016)
- oval(elbow,skin,0,-.263,0,.031,.064,.039)
+ oval(elbow,skin,0,-.257,0,.026,.045,.039)
+ for(let finger=0;finger<4;finger++){
+ let z=.026-finger*.017,l=[.047,.055,.05,.041][finger]
+ oval(elbow,skin,-a*.004,-.282-l/2,z,.011,l*.65,.009).rotation.z=-a*.17
+ }
  oval(elbow,skin,-.022*a,-.249,.027,.014,.031,.016)
  arm.rotation.z=a*.071
  }
@@ -498,13 +534,14 @@ function person(id,staff){
 
 
 const walkers=new Map(), peers=new Map()
-let data,layout=[],draft=null,sel=-1,signature='',theme=0,edit=false,overview=false,goal=[],yaw=0,pitch=-.095,player=new V(.06,1.61,4.27),stamp=0
+let data,layout=[],draft=null,sel=-1,signature='',theme=0,edit=false,goal=[],yaw=0,pitch=-.19,player=new V(.06,1.61,4.27),stamp=0
 const keys=new Set(),stick={x:0,z:0}
 let hit=[],pointer=null,selectedBox
 function rebuild(items,t){
  let key=JSON.stringify([items,t,data.shop.shelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
  if(key===signature)return
  signature=key
+ if(grip)putDown()
  extend(data.shop.expanded);clear(decor);displayItems.length=0;backdrop(t);layout=items;hit=[]
  items.forEach(([k,x,z,r],i)=>{
  let g=group(decor,x,0,z);g.rotation.y=r*pi/2
@@ -538,6 +575,7 @@ function rebuild(items,t){
  for(let w of walkers.values())w.routeKey=''
 }
 function free(x,z){
+ if(Math.abs(x+1.07)<.53&&Math.abs(z-3.56-depth)<.51)return false
  if(Math.abs(x)>5.04||z>9.22+depth||z< -4.48)return false
  if(z>4.58+depth&&z<5.32+depth&&Math.abs(x)>.74)return false
  if(z>=5.32+depth){
@@ -663,7 +701,7 @@ function dressGuest(w,k,s,id,age,phase,dt){
  if(atShelf&&!w.reached)w.reached=age
  const reached=age-(w.reached??age)
  const inCubicle=phase==='试穿'&&!w.path.length
- const shelf=displayItems.filter(a=>a.k===k&&!a.claim)
+ const shelf=displayItems.filter(a=>a.k===k&&!a.claim&&a!==grip?.a)
  if((atShelf&&reached>.44)||age>=9)w.selected=shelf.length>0
  if(inCubicle&&age>=14)w.entered=true
  if(age>=18&&w.selected)w.changed=true
@@ -737,7 +775,7 @@ function animatePeople(dt){
  const x=p.x,z=p.z
  let distance=steer(w,dt,phase=='离店'?1.86:1.54)
  if(distance)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=!(phase=='试穿'&&!w.path.length&&age>14||depart&&!w.path.length||(!edit&&!overview&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
+ w.root.visible=!(phase=='试穿'&&!w.path.length&&age>14||depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
  if(phase=='试穿'&&age>14&&!w.path.length)fitting[id%2].visible=true
  w.bag.visible=!!depart?.[2]
  avatar(w,distance,dt,angle)
@@ -756,7 +794,7 @@ function animatePeople(dt){
  let w=peers.get(role),p=w.root.position,prev=p.clone()
  w.box.visible=!!s.cargo&&(s.cargo.job?'补货':'店长')===role
  p.lerp(point(x,z),1-Math.exp(-dt*8));avatar(w,p.distanceTo(prev),dt,pi-a)
- w.root.visible=overview||edit||Math.hypot(player.x-x,player.z-z)>.5
+ w.root.visible=edit||Math.hypot(player.x-x,player.z-z)>.5
  }
 }
 function resize(){
@@ -788,28 +826,193 @@ function moveItem(v){
  draft[sel][1]=Math.round(clamp(v.x,-5,5)*2)/2;draft[sel][2]=Math.round(clamp(v.z,-3,4.5+depth)*2)/2
  updateEdit()
 }
+const hands=[-1,1].map(side=>{
+ const h=group(camera),skin='#dc9e78'
+ h.scale.x=side
+ const sleeve=link(h,sage,[.11,-.145,.24],[.035,-.035,.072],.057)
+ h.userData.sleeve=sleeve
+ link(h,cream,[.044,-.05,.09],[.029,-.029,.06],.047)
+ link(h,gold,[.033,-.034,.067],[.029,-.029,.06],.048)
+ oval(h,skin,0,0,.012,.047,.026,.067)
+ oval(h,skin,-.043,.001,-.004,.021,.022,.039).rotation.y=.65
+ oval(h,skin,-.061,.005,-.028,.014,.014,.024).rotation.y=.46
+ for(let i=0;i<4;i++){
+ const x=(i-1.5)*.021,z=-[.085,.093,.086,.072][i]
+ oval(h,skin,x,0,-.043,.012,.014,.024)
+ link(h,skin,[x,0,-.05],[x-.006,.005,z],.011)
+ oval(h,skin,x-.006,.004,z,.011,.012,.013)
+ link(h,skin,[x-.006,.005,z],[x-.011,-.014,z-.02],.01)
+ oval(h,skin,x-.011,-.014,z-.02,.01,.011,.011)
+ oval(h,'#edbc9f',x-.011,-.007,z-.026,.007,.008,.004)
+ }
+ h.rotation.set(-.29,side*.52,-side*.59);batch(h)
+ return h
+})
+let grip=null,twist=null
+const forearm=cyl(camera,sage,0,0,0,.039,1)
+const rising=[]
+function showStock(i,n){
+ const rack=hit.filter(o=>o.k===i).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
+ if(!rack)return
+ const a=displayItems.filter(a=>a.k===i&&a.node.parent.position.x===rack.x&&a.node.parent.position.z===rack.z)
+ for(const m of a.slice(-n)){
+ const origin=m.node.parent.worldToLocal(camera.localToWorld(new V(0,-.32,-.53)))
+ rising.push({m,origin,start:performance.now()+n--*80})
+ }
+}
+function animateStock(t){
+ for(let i=rising.length-1;i>=0;i--){
+ const {m,start,origin}=rising[i]
+ if(!displayItems.includes(m)||m===grip?.a){rising.splice(i,1);continue}
+ const u=clamp((t-start)/440,0,1)
+ m.node.position.copy(origin).lerp(m.home,u*(2-u));m.node.position.y+=.21*sin(pi*u)
+ m.node.scale.setScalar(.36+.64*u)
+ if(u===1)rising.splice(i,1)
+ }
+}
+const heldCargo=()=>data?.shop.cargo&&data.shop.cargo.job===(data.work?.id||null)?data.shop.cargo:null
+const byRack=i=>hit.some(a=>a.k===i&&Math.hypot(player.x-a.x,player.z-a.z)<1.4)
+function garmentAt(){
+ let nearest=2.15,match=null
+ for(const a of displayItems){
+ if(a.claim||rising.some(r=>r.m===a))continue
+ const h=ray.intersectObject(a.node,true)[0]
+ if(h&&h.distance<nearest){nearest=h.distance;match=a}
+ }
+ return match
+}
+function lift(a,e){
+ // Keep a separate drape buffer for the moving sample only.
+ const obj=a.node,parts=[]
+ obj.traverse(m=>{
+ if(m.userData.hem)m.visible=false
+ if(!m.isMesh||m.isInstancedMesh||!m.geometry.index||m.geometry.attributes.position.count%65)return
+ const base=m.geometry
+ m.geometry=base.clone();parts.push({m,base})
+ })
+ grip={a,obj,parts,x:e.clientX,y:e.clientY,angle:0,swing:0,v:0}
+ goal=[]
+}
+function putDown(e){
+ if(!grip)return
+ const {obj,parts,a,angle}=grip
+ obj.traverse(m=>{if(m.userData.hem)m.visible=true})
+ for(const {m,base} of parts){m.geometry.dispose();m.geometry=base}
+ grip=twist=null
+ const v=e&&cast(e),h=e&&hit[hitItem()]
+ obj.scale.setScalar(1);obj.rotation.set(0,-.61,0);obj.position.copy(a.home)
+ if(!v)return
+ const near=h&&Math.hypot(h.x-player.x,h.z-player.z)<2.6
+ if(near&&h.k<3){
+ if(h.k===a.k){
+ const q=ray.ray.intersectPlane(new T.Plane(new V(0,1,0),-1.35),new V())
+ if(q&&Math.hypot(q.x-h.x,q.z-h.z)<1.3){
+ q.y=1.53
+ if(h.w>.5){q.z=h.z;q.x=clamp(q.x,h.x-.82,h.x+.82)}
+ else {q.x=h.x;q.z=clamp(q.z,h.z-.82,h.z+.82)}
+ obj.position.copy(obj.parent.worldToLocal(q))
+ obj.rotation.y+=angle
+ }
+ }
+ return
+ }
+ const surface=near&&[3,5].includes(h.k)
+ if(surface)v.set(h.x,h.k===3?1.21:.535,h.z)
+ else {
+ const delta=v.clone().sub(new V(player.x,0,player.z)).clampLength(0,2)
+ v.set(player.x+delta.x,.13,player.z+delta.z)
+ if(!free(v.x,v.z))return
+ }
+ obj.position.copy(obj.parent.worldToLocal(v))
+ obj.rotation.set(-pi/2,0,angle+yaw,'YXZ')
+}
+function updateHands(t,dt,held){
+ animateStock(t)
+ forearm.visible=!!grip
+ hands[1].userData.sleeve.visible=!grip
+ hands[1].scale.setScalar(grip?.73:1)
+ const bob=.005*sin(t*.004),sx=Math.min(.244,camera.aspect*.21)
+ for(const [n,h] of hands.entries()){
+ h.visible=!held&&!(n&&work.grip())
+ h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
+ h.position.set((n?1:-1)*sx,-.282+bob-.015*n,-.438)
+ }
+ if(!grip)return
+ const {obj,parts,angle,x,y}=grip
+ const q=new V(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera)
+ camera.worldToLocal(q);q.multiplyScalar(-.98/q.z)
+ q.y=clamp(q.y+.18,-.21,.34)
+ q.multiplyScalar(.49)
+ obj.scale.setScalar(.49)
+ hands[1].rotation.set(-.52,.58,-.69)
+ hands[1].position.copy(q).add(new V(.049,.061,.056))
+ hands[1].updateMatrix()
+ const start=new V(.03,-.03,.062).applyMatrix4(hands[1].matrix),end=new V(.47,-.39,-.24)
+ forearm.position.copy(start).lerp(end,.5);forearm.scale.y=start.distanceTo(end)
+ forearm.quaternion.setFromUnitVectors(new V(0,1,0),end.sub(start).normalize())
+ obj.position.copy(obj.parent.worldToLocal(camera.localToWorld(q)))
+ obj.quaternion.copy(obj.parent.getWorldQuaternion(new T.Quaternion()).invert()).multiply(new T.Quaternion().setFromAxisAngle(new V(0,1,0),angle-yaw))
+ for(let left=dt;left>0;left-=.012){
+ const d=Math.min(.012,left)
+ grip.v-=d*(39*grip.swing+4.9*grip.v)
+ grip.swing=clamp(grip.swing+d*grip.v,-.26,.26)
+ }
+ obj.rotateZ(grip.swing*.38)
+ for(const {m,base} of parts){
+ const src=base.attributes.position,out=m.geometry.attributes.position
+ for(let i=0;i<src.count;i++){
+ const w=Math.max(0,-src.getY(i)),s=grip.swing*w*w
+ out.setXYZ(i,src.getX(i)+s,src.getY(i)+s*s*.5,src.getZ(i)+s*.21*sin(w*8+t*.009))
+ }
+ out.needsUpdate=true
+ }
+}
+function roll(angle){if(grip){grip.angle+=angle;grip.v+=angle*.65}}
+canvas.addEventListener('wheel',e=>{if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}},{passive:false})
+
+
 canvas.onpointerdown=e=>{
- if(work.active())return work.down(e)
+ if(grip&&pointer&&e.pointerId!==pointer.id){
+ canvas.setPointerCapture(e.pointerId)
+ twist={id:e.pointerId,start:grip.angle,a:Math.atan2(e.clientY-grip.y,e.clientX-grip.x)};return
+ }
+ if(work.active()){work.down(e);if(work.engaged())return}
  if(!data||pointer)return
  canvas.setPointerCapture(e.pointerId)
  let v=cast(e),i=hitItem()
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,i}
+ if(!edit&&!work.active()&&!heldCargo()&&!data.shop.closed){
+ if(Math.hypot(player.x+1.07,player.z-3.56-depth)<1.41){
+ pointer.crate=deliveries.findIndex(m=>ray.intersectObject(m,true).length)
+ }
+ pointer.garment=garmentAt()
+ }
+ if(!edit&&heldCargo()&&byRack(heldCargo().i)&&e.clientY>innerHeight*.52)pointer.stockY=e.clientY
  if(edit&&i>=0){sel=i;updateEdit()}
 }
 canvas.onpointermove=e=>{
- if(work.active())return work.move(e)
+ if(twist?.id===e.pointerId){grip.angle=twist.start+Math.atan2(e.clientY-grip.y,e.clientX-grip.x)-twist.a;return}
+ if(work.active()&&!pointer)return work.move(e)
  if(!pointer||pointer.id!==e.pointerId)return
  let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
  if(!pointer.drag&&Math.hypot(dx,dy)<4)return
+ if(!pointer.drag&&pointer.garment&&displayItems.includes(pointer.garment))lift(pointer.garment,e)
  pointer.drag=true;pointer.x=e.clientX;pointer.y=e.clientY
- if(edit){if(pointer.i>=0)moveItem(cast(e));return}
- if(!overview){yaw+=dx*.005;pitch=clamp(pitch-dy*.004,-1.34,1.18)}
+ if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
+ if(pointer.stockY&&pointer.stockY>e.clientY+3)return
+ if(edit&&pointer.i>=0){moveItem(cast(e));return}
+ yaw+=dx*.005;pitch=clamp(pitch-dy*.004,-1.34,1.18)
 }
-canvas.onpointercancel=e=>{if(work.active())work.up(e);pointer=null}
+canvas.onpointercancel=e=>{if(work.active())work.up(e);putDown();pointer=null}
 canvas.onpointerup=e=>{
- if(work.active())return work.up(e)
+ if(twist?.id===e.pointerId){twist=null;return}
+ if(work.active()&&!pointer)return work.up(e)
  if(!pointer||pointer.id!==e.pointerId)return
- let {drag,i}=pointer;pointer=null
+ let {drag,i,crate,stockY}=pointer;pointer=null
+ if(grip)return putDown(e)
+ if(work.active())return
+ if(stockY-e.clientY>Math.min(61,innerHeight*.12))return window.stockUp('swipe')
+ if(!drag&&crate>=0)return window.takeBox(crate)
  if(drag)return
  let v=cast(e)
  if(edit){if(i<0)moveItem(v);return}
@@ -823,13 +1026,14 @@ canvas.onpointerup=e=>{
  if(v)goal=route(player.x,player.z,v.x,v.z)
 }
 addEventListener('keydown',e=>{
- if(work.active()||document.querySelector('dialog[open]'))return
+ if(document.querySelector('dialog[open]')||work.active()&&!e.code.startsWith('Arrow'))return
+ if(grip&&['KeyQ','KeyR'].includes(e.code)){roll(e.code==='KeyQ'?-.22:.22);return}
  if(e.code=='KeyR'&&edit&&!e.repeat)actions.rotate()
  if(e.code=='KeyE'&&!edit&&!e.repeat)window.station('E')
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();pointer=null;stick.x=stick.z=0})
+addEventListener('blur',()=>{keys.clear();putDown();pointer=null;stick.x=stick.z=0})
 let pad=document.querySelector('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
@@ -839,62 +1043,44 @@ pad.onpointermove=e=>{
  pad.firstChild.style.transform='translate('+stick.x*27+'px,'+stick.z*27+'px)'
 }
 pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform=''}
-let last=performance.now(),face=null
-const localAvatar=person(4,true)
+let last=performance.now()
 scene.add(camera)
 const load=group(camera,0,-.47,-.94),crate=parcel(load)
 for(let a of [-1,1]){
  link(load,sage,[a*.32,-.28,.62],[a*.35,-.08,.13],.075)
  oval(load,'#dfa881',a*.348,-.05,.097,.052,.071,.108)
+ for(let n=0;n<4;n++)oval(load,'#dfa881',a*.348,.007-n*.032,.189,.022,.018,.065)
+ oval(load,'#e5ad86',a*.337,.032,.107,.041,.032,.067)
 }
-const overhead=parcel(localAvatar.root);overhead.position.set(0,1.04,.4);overhead.scale.setScalar(.8)
 const beacon=group(scene)
 cyl(beacon,gold,0,.028,0,.26,.033)
 cyl(beacon,cream,0,.052,0,.15,.021)
 
-const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,hit:()=>hit,notify:window.feedback,send:window.workAction})
-let marker=localAvatar.root;cyl(marker,'#e9b455',0,.01,0,.33,.018)
+const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
 function render(t){
  let dt=clamp((t-last)/1000,0,.1);last=t
- let bird=!work.active()&&(overview||edit)
- let held=data?.shop.cargo&&data.shop.cargo.job===(data.work?.id||null)
- load.visible=!!held&&!bird&&!work.active();overhead.visible=!!held
+ const held=heldCargo()
+ load.visible=!!held&&!work.active()
  load.position.y=-.47+Math.sin(t*.004)*.005
  let pace=held?2.19:3.13
- extraCeiling.visible=!bird&&depth>0
- if(!work.active()&&!edit&&!document.querySelector('dialog[open]')){
+ extraCeiling.visible=depth>0
+ if(!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
- if(!bird){yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.8;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.3,1.15)}
- if(x||z){
- goal=[];face=null
- let a=bird?0:yaw,l=dt*pace/Math.max(1,Math.hypot(x,z)),dx=(x*cos(a)-z*sin(a))*l,dz=(x*sin(a)+z*cos(a))*l
+ yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.8;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.34,1.18)
+ if(work.active()){goal=[]}
+ else if(x||z){
+ goal=[]
+ let a=yaw,l=dt*pace/Math.max(1,Math.hypot(x,z)),dx=(x*cos(a)-z*sin(a))*l,dz=(x*sin(a)+z*cos(a))*l
  if(free(player.x+dx,player.z))player.x+=dx
  if(free(player.x,player.z+dz))player.z+=dz
  }else{
  walk(player,goal,dt*pace)
- if(face&&!bird){
- let aim=goal.length>1?goal[Math.min(4,goal.length-1)]:face
- let diff=Math.atan2(aim.x-player.x,player.z-aim.z)-yaw
- yaw+=Math.atan2(sin(diff),cos(diff))*Math.min(1,dt*6)
- pitch+=((goal.length?-.18:player.z>5.3+depth?.035:-.4)-pitch)*Math.min(1,dt*5)
- if(!goal.length&&Math.cos(diff)>.999)face=null
- }
  }
  }
  beacon.visible=!!goal.length&&!edit
  if(goal.length)beacon.position.copy(goal.at(-1))
- ceiling.visible=!bird;marker.visible=bird&&!edit
- let mx=player.x-marker.position.x,mz=player.z-marker.position.z
- marker.position.set(player.x,0,player.z)
- if(marker.visible)avatar(localAvatar,Math.hypot(mx,mz),dt,mx||mz?Math.atan2(mx,mz):marker.rotation.y)
- if(bird){
- let h=Math.max(6.55,6.45/camera.aspect)/Math.tan(camera.fov*pi/360)
- camera.position.set(0,h+.85+depth*.66,.72+depth/2);camera.lookAt(0,0,depth/2)
- }else{
  camera.position.copy(player);camera.rotation.set(pitch,-yaw,0,'YXZ')
- }
- if(work.active())work.positionCamera()
  camera.updateMatrixWorld()
  animatePeople(dt)
  if(work.active()){
@@ -903,7 +1089,9 @@ function render(t){
  if(loc.z> -1.8&&Math.abs(loc.x)<1.1)w.root.visible=false
  }
  }
- work.frame(t,dt,bird)
+ work.frame(t,dt)
+ if(grip)document.querySelector('#thought').hidden=true
+ updateHands(t,dt,held)
  R.render(scene,camera)
  requestAnimationFrame(render)
 }
@@ -917,7 +1105,7 @@ const actions={
  if(data&&(data.room!=d.room||data.shop.day!=d.shop.day)){
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
- player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.095;goal=[]
+ player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.19;goal=[]
  }
  if(!data&&d.shop.expanded)player.z+=3
  data=d;stamp=performance.now();work.update(d);updateBoard(d.shop)
@@ -926,9 +1114,8 @@ const actions={
  work,
  goto(x,z){
  goal=route(player.x,player.z,x,z)
- face=z===-2.5?point(x,-3.55):z===4.25+depth?point(-1.5,4.82+depth):hit.find(h=>h.k===data.shop.cargo?.i&&Math.hypot(h.x-x,h.z-z)<1)
  },
- stop(){goal=[];face=null;keys.clear()},
+ stop(){goal=[];keys.clear()},
  rackPlace(i){
  let best=null
  for(let a of hit.filter(a=>a.k===i))for(let side of [1,-1]){
@@ -939,8 +1126,8 @@ const actions={
  }
  return best?best.slice(0,2):shoppingSpot(i,0).slice(0,2)
  },
- outside(){overview=false;goal=route(player.x,player.z,0,8.75+depth);face=point(0,4.76+depth)},
- view(){overview=!overview;return overview},
+ outside(){goal=route(player.x,player.z,0,8.75+depth)},
+ byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
  edit(){edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
  rotate(){if(sel>=0){draft[sel][3]=(draft[sel][3]+1)%4;updateEdit()}},
@@ -949,7 +1136,9 @@ const actions={
  theme(){theme=(theme+1)%3;updateEdit()},
  revert:exitEdit,
  payload(){return {action:'layout',items:draft,theme,revision:actions.rev}},
- debug(){return {yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
+ debug(){return {pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ deliveries:deliveries.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
+ samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible})),
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }

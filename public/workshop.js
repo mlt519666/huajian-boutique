@@ -1,8 +1,8 @@
 // Interactive meshes share the store camera and lighting. Only the hint and object captions are HTML.
 export function createWorkshop(lib){
- const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,hit,notify,send}=lib
+ const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
  const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
- let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,state,items=[],motions=[],target=null,grab=null,drag=null,serial=0
+ let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
  const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices')
  const requests=['这条裤子太长了，帮我收短 3 厘米吧。','腰围有些松，帮我收紧 2 厘米吧。','拉链卡住了，可以换条新的吗？','袖口磨破了，能帮我补一下吗？']
  const types=['改裤长','改腰围','换拉链','补破洞'],names=['桃花短衫','青黛半裙','杏色旗袍']
@@ -90,7 +90,7 @@ export function createWorkshop(lib){
  cyl(machine,gold,.69,.471,.24,.03,.014).rotation.x=Math.PI/2
  box(machine,cream,.437,.595,.014,.302,.028,.041)
  for(let x of [.293,.575])box(machine,cream,x,.565,.014,.026,.075,.041)
- const cashierBoy=person(6),buyer=cashierBoy.root
+ let cashierBoy=person(0),buyer=cashierBoy.root,buyerId=0
  buyer.position.set(-.69,0,-4.36);buyer.visible=false
  const gift=folded(counter,-.66,.156,-.27,0);gift.visible=false
  const machineTray=folded(machine,-.51,0,.056,1);machineTray.visible=false
@@ -109,7 +109,7 @@ export function createWorkshop(lib){
  return animate(ms,a=>{obj.position.copy(start).lerp(to,a);obj.position.y+=Math.sin(a*pi)*arc})
  }
  function reset(){
- clearGrip();items=[];pins.replaceChildren();options.replaceChildren();target=grab=drag=null
+ clearGrip();items=[];pins.replaceChildren();options.replaceChildren();grab=drag=null
  }
  function cue(text){reset();prompt.textContent=text}
  function pin(obj,text,fn,dy=.1,offset=null){
@@ -142,7 +142,7 @@ export function createWorkshop(lib){
  el.style.top=Math.max(54,Math.min(innerHeight-80,(1-v.y)*innerHeight/2))+'px'
  }
  function close(){
- serial++;reset();action='';busy=false;clear(table);document.body.classList.remove('working');hand.visible=false
+ terminal.hidden=true;paymentKey=null;table.children.forEach(o=>o.userData.dispose?.());serial++;reset();action='';busy=false;clear(table);document.body.classList.remove('working');hand.visible=false
  stand.visible=true;buyer.visible=gift.visible=machineTray.visible=false
  needle.position.y=.19;options.replaceChildren()
  if(client)client.arms.forEach(a=>a.rotation.x=0)
@@ -176,7 +176,7 @@ export function createWorkshop(lib){
  const q=root.localToWorld(v.clone()).project(camera)
  return {x:(q.x+1)*innerWidth/2,y:(1-q.y)*innerHeight/2}
  }
- function mark(el,v){const {x,y}=screen(v);el.style.left=x+'px';el.style.top=y+'px';el.hidden=false}
+ function mark(el,v){const {x,y}=screen(v);el.style.left=x+'px';el.style.top=y+'px';el.hidden=root.localToWorld(v.clone()).project(camera).z>1}
  function carry(obj,from,to,hint,commit,opts={}){
  cue(hint)
  const saved=obj.position.clone(),angles=obj.rotation.clone()
@@ -184,7 +184,19 @@ export function createWorkshop(lib){
  source.classList.remove('hidden');aim.classList.remove('hit')
  canvas.style.cursor='grab'
  }
+ const turn=document.createElement('div')
+ turn.id='turnHint';div.append(turn)
  function drawGrip(t){
+ turn.hidden=true
+ if((moveJob||items.length)&&!drag){
+ const v=moveJob?root.localToWorld(moveJob.from.clone()):pof(items[0].obj).add(pos(0,items[0].dy||0,0))
+ camera.worldToLocal(v)
+ const q=v.clone().applyMatrix4(camera.projectionMatrix)
+ if(v.z>=0||Math.abs(q.x)>.96||Math.abs(q.y)>.93){
+ turn.hidden=false
+ turn.textContent='拖动空白处 · '+(v.z>=0||Math.abs(q.x)>.96?(v.x>0?'向右转 →':'← 向左转'):(v.y>0?'向上看 ↑':'向下看 ↓'))
+ }
+ }
  const j=moveJob
  if(!j)return
  if(!drag){
@@ -205,16 +217,6 @@ export function createWorkshop(lib){
  const j=moveJob
  if(!j){
  const thing=pick(e)
- if(thing?.lift){
- if(!thing.n){notify('已满或无货');return}
- const at=thing.obj.position.clone()
- carry(thing.obj,at,at.clone().add(pos(0,.53,0)),'提起纸箱到光圈内',async()=>{
- if(await submit('pickup',{i:thing.i}))close()
- },{radius:.22})
- moveJob.opts.restore=()=>{}
- moveJob.lift=true
- return down(e)
- }
  if(thing)drag={thing,x:e.clientX,y:e.clientY}
  return
  }
@@ -225,7 +227,7 @@ export function createWorkshop(lib){
  point(e)
  const f=screen(j.from)
  const hit=ray.intersectObject(j.obj,true)[0]
- if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>23){const alt=pick(e);if(alt)invoke(alt);return}
+ if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>31){const alt=pick(e);if(alt)invoke(alt);return}
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,valid:false,moved:false}
  canvas.style.cursor='grabbing'
  }
@@ -289,7 +291,6 @@ export function createWorkshop(lib){
  j.opts.reset?.()
  aim.classList.remove('hit')
  canvas.style.cursor='grab'
- if(j.lift){clearGrip();clear(table);pickup();return}
  if(changed)notify(j.opts.scan?'让激光停在条码上，直到变绿':'对准光圈，变绿后松开')
  return
  }
@@ -322,9 +323,9 @@ export function createWorkshop(lib){
  if(!ok&&serial===key)close()
  return ok&&serial===key
  }
- function focus(x,y,z,rot,eye,look){
+ function locateStation(x,y,z,rot){
  root.position.set(x,y,z);root.rotation.y=rot;root.updateMatrixWorld()
- state={eye:root.localToWorld(pos(...eye)),look:root.localToWorld(pos(...look))}
+
  }
  function update(d){
  if(action&&(d.shop.closed||room!==d.room||data?.work?.id!==d.work?.id||data?.shop.day!==d.shop.day))close()
@@ -339,7 +340,7 @@ export function createWorkshop(lib){
  if(d.now>=d.shop.clientAt){client.root.position.copy(walking.at(-1));walking=[]}
  }
  }
- function frame(t,dt,overview){
+ function frame(t,dt){
  if(!data)return
  motions=motions.filter(fn=>fn(t))
  const s=data.shop,r=s.repair,p=client.root.position
@@ -352,7 +353,7 @@ export function createWorkshop(lib){
  avatar(client,dist,dt,dist?Math.atan2(p.x-old.x,p.z-old.z):.29)
  client.root.visible=!s.cut&&!s.closed
  machineTray.visible=!s.closed&&!s.cut&&!action&&!walking.length
- speech.hidden=!!(s.closed||s.cut||overview||walking.length||action&&action!=='裁剪')
+ speech.hidden=!!(s.closed||s.cut||walking.length||action&&action!=='裁剪')
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){
@@ -366,11 +367,6 @@ export function createWorkshop(lib){
  if(action==='裁剪'&&phase==='receive')client.arms[1].rotation.x=-1.12
  if(action==='收银'){cashierBoy.arms[1].rotation.x=-1.12;cashierBoy.head.rotation.y=.19}
  for(let item of items)if(item.el)project(item.obj,item.el,item.dy,item.offset)
- }
- function positionCamera(){
- let eye=state.eye.clone(),look=state.look
- eye.sub(look).multiplyScalar(Math.max(1,1.26/camera.aspect)).add(look)
- camera.position.copy(eye);camera.lookAt(look);camera.updateMatrixWorld()
  }
  async function operateMachine(fabric,ms){
  const initial=fabric.position.clone()
@@ -423,9 +419,13 @@ export function createWorkshop(lib){
  const sin=Math.sin
  function checkout(){
  const s=data.shop,g=data.guest,k=g.i
+ if(buyerId!==g.n){
+ scene.remove(buyer);clear(buyer);buyerId=g.n
+ cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
+ }
  stand.visible=false;buyer.visible=true
  let item=folded(table,-.625,.136,-.232,k,s.designs[k]);barcode(item)
- let scanner=gun(table,.23,.11),paper=bag(table,1.06,.015)
+ let scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
  shade(table,-.28,.17,.76,.51,.003)
  carry(item,pos(-.625,.221,-.232),pos(-.32,.095,.19),'将顾客的衣服拖到柜台上',async()=>{
@@ -435,89 +435,97 @@ export function createWorkshop(lib){
  if(!await submit('scan',{gesture:'barcode'}))return
  scanner.rotation.set(0,-.32,0)
  await fly(scanner,pos(.23,.06,.11),240,.05)
- carry(item,pos(-.32,.103,.19),pos(1.06,.455,.015),'已扫描 · 把衣物拖入袋口',async()=>{
+ const ticket=data.shop.ticket
+ if(!ticket||ticket.n!==g.n){close();return}
+ payment(ticket,k,proof=>{
+ carry(item,pos(-.32,.103,.19),pos(.68,.455,.015),'已扫描 · 把衣物拖入袋口',async()=>{
  item.rotation.set(0,0,0);item.scale.z=.57
- await fly(item,pos(1.06,.048,.015),310,0)
+ await fly(item,pos(.68,.048,.015),310,0)
  paper.attach(item)
- carry(paper,pos(1.06,.243,.015),pos(-.635,.351,-.252),'将纸袋递给客人',async()=>{
- if(await submit('收银',{gesture:'bag',token:data.shop.ticket?.token}))close()
+ carry(paper,pos(.68,.243,.015),pos(-.635,.351,-.252),'将纸袋递给客人',async()=>{
+ if(await submit('收银',{gesture:'bag',token:ticket.token,...proof}))close()
  },{radius:.205})
  },{radius:.19})
+ })
  },{scan:true})
  })
  }
- function pickup(){
- const s=data.shop
- cue('按住一箱货，向上提起')
- for(let i=0;i<3;i++){
- const pack=parcel(table);pack.position.set((i-1)*.805,.225,0)
- const n=Math.min(3,s.stock[i],6-s.shelf[i])
- label(pack,names[i]+(n?'  × '+n:'  —'),0,.067,.247,.44,.103,'#efe2bb','#402e1d')
- items.push({obj:pack,lift:true,i,n})
+ // Game tender only. The phone graphic carries no account or payment data.
+ const terminal=document.createElement('section')
+ terminal.id='terminal';terminal.hidden=true;div.append(terminal)
+ let paymentKey=null
+ function calculate(input){
+ const tokens=input.match(/\d+|[+−×÷]/g)
+ if(!tokens||tokens.join('')!==input||tokens.length%2===0) return NaN
+ let total=0,term=Number(tokens[0])
+ for(let i=1;i<tokens.length;i+=2){
+ const op=tokens[i],n=Number(tokens[i+1])
+ if(op==='×')term*=n
+ else if(op==='÷')term/=n
+ else{total+=term;term=op==='+'?n:-n}
  }
+ return total+term
  }
-
-
- function unload(){
- let c=data.shop.cargo
- if(!c){close();return}
- const carton=group(table,0,.18,.852)
- box(carton,'#905a33',0,.028,0,.77,.049,.57)
- for(let a of [-1,1]){
- box(carton,'#c08c51',a*.373,.177,0,.034,.347,.58)
- box(carton,'#cc995d',0,.177,a*.28,.752,.347,.029)
+ function payment(t,k,done){
+ document.querySelector('#toast').textContent=''
+ cue('核对款项 · '+names[k])
+ const cash=t.method==='cash',qr=t.method==='qr',change=cash?t.tender-t.value:0
+ const title=cash?'现金找零':qr?'扫码收款':'信用卡 · POS'
+ const amount=cash?change:t.value
+ const device=group(table,-.48,.28,-.04)
+ device.rotation.x=-.46
+ box(device,qr?ink:cash?'#ae4743':sage,0,0,0,.205,qr?.366:.138,.025)
+ label(device,cash?'¥100':qr?'付款码':'FLEUR   VISA',0,qr?.131:0,.014,.185,.05)
+ terminal.hidden=false
+ terminal.innerHTML='<aside><strong>'+title+'</strong><canvas width="100" height="100" '+(qr?'':'hidden')+'></canvas><small>'+names[k]+'　¥'+t.value+' × 1</small>应收 ¥'+t.value+
+ (cash?'<small>收到 ¥100 × '+t.tender/100+'</small>应找 ¥'+change:'<small>'+(qr?'顾客出示付款码':'顾客已插卡')+'</small>')+
+ '</aside><section><output></output><div></div><button class="gold">'+(cash?'确认找零':'确认收款')+'</button></section>'
+ if(!qr&&!cash){
+ const posUnit=group(table,.21,.11,.24)
+ box(posUnit,ink,0,0,0,.245,.17,.314)
+ box(posUnit,sage,0,.089,-.083,.185,.008,.1)
+ label(posUnit,'¥ '+t.value,0,.098,-.083,.174,.072).rotation.x=-pi/2
+ for(let i=0;i<12;i++)box(posUnit,i===11?gold:cream,(i%3-1)*.057,.092,.009+Math.floor(i/3)*.038,.046,.011,.028)
+ device.position.set(.21,.176,.081)
  }
- label(carton,'F L E U R',0,.174,.3,.41,.091,'','#483623')
- let flaps=[-1,1].map(a=>{
- let flap=group(carton,0,.35,a*.284)
- box(flap,'#e0b076',0,0,-a*.14,.764,.02,.281)
- flap.rotation.x=c.opened?a*2.53:0
- return flap
+ if(qr){
+ const c=terminal.querySelector('canvas'),ctx=c.getContext('2d')
+ ctx.fillStyle='white';ctx.fillRect(0,0,100,100);ctx.fillStyle='#173632'
+ for(let i=0;i<21;i++)for(let j=0;j<21;j++){
+ let x=i>13?20-i:i,y=j>13?20-j:j
+ if((x<7&&y<7&&(i<7||j<7))?[0,2,3].includes(Math.min(x,y,6-x,6-y)):(i*j+i*3+j+t.n)%7<3)ctx.fillRect(8+4*i,8+4*j,4,4)
+ }
+ const tile=box(device,white,0,-.015,.017,.19,.19,.004)
+ tile.material=new T.MeshBasicMaterial({map:new T.CanvasTexture(c)})
+ device.userData.dispose=()=>{tile.material.map.dispose();tile.material.dispose()}
+ }
+ let input=''
+ const out=terminal.querySelector('output')
+ function press(key){
+ if(key==='确认'){
+ if(Math.abs(calculate(input)-amount)<1e-8){
+ terminal.hidden=true;paymentKey=null;device.userData.dispose?.();device.removeFromParent()
+ done({method:t.method,amount:t.value,change});return
+ }
+ input='';out.textContent=cash?'找零不符，请重输':'金额不符，请重输';return
+ }
+ if(key==='C')input=''
+ else if(key==='⌫')input=input.slice(0,-1)
+ else if(key==='='){let n=calculate(input);if(Number.isSafeInteger(n)&&n>=0)input=String(n);else{out.textContent='请输入有效整数算式';input='';return}}
+ else if(input.length<16&&(/\d/.test(key)||/\d$/.test(input)))input+=key
+ out.textContent=input||(cash?'输入找零':'输入金额')
+ }
+ for(let key of '789÷456×123−C0⌫+='){
+ let b=document.createElement('button');b.textContent=key;b.onclick=()=>press(key);terminal.querySelector('div').append(b)
+ }
+ terminal.querySelector('.gold').onclick=()=>press('确认')
+ paymentKey=press;press('C')
+ }
+ addEventListener('keydown',e=>{
+ if(!paymentKey)return
+ const k=({Enter:'确认',Backspace:'⌫',Delete:'C','*':'×','/':'÷','-':'−'})[e.key]||e.key
+ if(k==='确认'||/^[0-9C⌫×÷+−=]$/.test(k)){e.preventDefault();paymentKey(k)}
  })
- let tape=box(carton,'#deb955',0,.373,0,.761,.022,.067)
- tape.visible=!c.opened
- let slot=group(table)
- function next(){
- clear(slot)
- const cargo=data.shop.cargo
- if(!cargo){close();return}
- let stack=[]
- for(let n=0;n<cargo.left;n++)stack.push(folded(slot,0,.24+n*.089,.86,c.i,data.shop.designs[c.i]))
- if(!cargo.opened)return
- let top=stack.at(-1)
- const shirt=group(slot),spec=data.shop.designs[c.i]
- garment(shirt,c.i,spec?.color||shadeColors[c.i],0,spec)
- shirt.visible=false;shirt.scale.setScalar(.76)
- let x=[-.69,-.414,-.138,.138,.414,.69][Math.min(5,data.shop.shelf[c.i])]
- const rail=box(slot,'#eabb50',x,1.715,0,.165,.066,.056)
- const from=pos(0,top.position.y+.088,.86),to=pos(x,1.716,.014)
- carry(top,from,to,'按住箱内衣服，将衣钩拖到亮起的挂位',async()=>{
- rail.visible=false;shirt.rotation.set(0,-.61,0)
- await fly(shirt,pos(x,1.56,0),150,.018)
- if(await submit('补货',{gesture:'hang',box:c.id,i:c.i,left:cargo.left}))next()
- },{radius:.117,onMove(delta,t){
- top.visible=t<.11;shirt.visible=t>=.11;shirt.rotation.y=spin
- top.position.copy(moveJob.saved).add(delta)
- shirt.position.copy(from).add(delta);shirt.position.y-=.15
- },reset(){top.visible=true;shirt.visible=false}})
- }
- next()
- if(c.opened)return
- carry(tape,pos(-.32,.553,.852),pos(.352,.553,.852),'沿着封条从左向右撕开',async()=>{
- tape.visible=false
- const open=i=>{
- const a=i?1:-1
- const f=flaps[i]
- carry(f,pos(0,.534,.852+a*.133),pos(0,.534,.852+a*.558),i?'把前盖向外翻开':'将后盖推向另一侧',async()=>{
- f.rotation.x=a*2.53
- if(!i)open(1)
- else if(await submit('unseal',{gesture:'cut',box:c.id,i:c.i}))next()
- },{onMove(delta,t){f.rotation.x=a*t*2.53},radius:.133})
- }
- open(0)
- },{onMove(delta,t){tape.scale.x=.76*(1-t);tape.position.x=.38*t},reset(){tape.scale.x=.76;tape.position.x=0}})
- }
-
 
  function design(){
  let k=0,spec,model=group(table,-.6,.88,.012)
@@ -610,23 +618,18 @@ export function createWorkshop(lib){
  close();action=a;document.body.classList.add('working');document.querySelector('#toast').textContent=''
  phase='';root.visible=true
  if(a==='裁剪'||a==='设计'){
- focus(-3.65,.967,-3.8,0,[.03,1.19,1.51],[0,.365,0])
+ locateStation(-3.65,.967,-3.8,0)
  if(a==='裁剪')repair();else design()
  }else if(a==='收银'){
- focus(0,1.08,-3.38,0,[.18,1.29,1.549],[.12,.165,-.06])
+ locateStation(0,1.08,-3.38,0)
  checkout()
- }else if(a==='rack'){
- let rack=hit().filter(h=>h.k===data.shop.cargo.i).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
- let rot=rack.w<.5?(player.x>rack.x?pi/2:-pi/2):player.z>rack.z?0:pi
- focus(rack.x,0,rack.z,rot,[0,1.68,2.28],[0,1.003,.44])
- unload()
  }else{
- focus(0,0,4.48+(data.shop.expanded?3:0),pi,[0,1.475,1.3],[0,.224,0])
- if(a==='补货')pickup();else sidewalk(a)
+ locateStation(0,0,4.48+(data.shop.expanded?3:0),pi)
+ sidewalk(a)
  }
  }
  document.querySelector('#leaveDesk').onclick=close
  addEventListener('keydown',e=>{if(e.code==='Escape'&&action)close()})
  speech.onclick=()=>window.station('裁剪')
- return {begin,update,frame,positionCamera,down,move,up,close,active:()=>action,client:()=>client}
+ return {begin,update,frame,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
 }

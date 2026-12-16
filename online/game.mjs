@@ -112,7 +112,8 @@ export function play(world,u,p,now,live,pose){
  const c=s.cargo
  if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
  const near=(x,z)=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<=1.42
- if(['pickup','return','buy','expand','宣传'].includes(a))check(near(0,4.25+extra))
+ if(a==='pickup')check(near(-1.07,3.56+extra))
+ if(['return','buy','expand','宣传'].includes(a))check(near(0,4.25+extra))
  if(['收银','scan','skip','price'].includes(a))check(near(.68,-2.5))
  if(role==='裁剪'||a==='design')check(near(-3.65,-2.5))
  const debit=v=>{check(me.cash>=v,'余额不足');me.cash-=v}
@@ -152,16 +153,18 @@ export function play(world,u,p,now,live,pose){
  }
  check(c&&c.id===p.box&&c.job===job&&c.i===j&&s.layout.some(([k,x,z])=>k===j&&near(x,z)))
  if(a==='unseal'){check(!c.opened&&p.gesture==='cut');c.opened=true;return view()}
- check(c.opened&&p.gesture==='hang'&&c.left===p.left&&s.shelf[j]<6)
- s.shelf[j]++;c.left--;if(c.left)return view();s.cargo=null;s.last='本箱上架完成'
+ const count=p.gesture==='bulk'?c.left:1
+ check((['swipe','bulk'].includes(p.gesture)||c.opened&&p.gesture==='hang')&&c.left===p.left&&s.shelf[j]+count<=6)
+ s.shelf[j]+=count;c.left-=count;if(c.left)return view();s.cargo=null;s.last='本箱上架完成'
  }else if(['scan','收银','skip'].includes(a)){
  check(n<12&&p.n===n&&s.arrivals[n]+24<=now,'顾客还未到达或已离开')
  if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false)}
  else{
  check(g.ok&&p.value===s.price[i],'价格或库存发生变化')
- if(a==='scan'){check(p.gesture==='barcode');s.ticket={token:id(),n,job,value:p.value,day:s.day,expires:now+45};return view()}
+ if(a==='scan'){check(p.gesture==='barcode');s.ticket={token:id(),n,job,value:p.value,day:s.day,expires:now+150,method:['qr','cash','pos'][n%3],tender:n%3===1?(Math.floor(p.value/100)+1)*100:0};return view()}
  let t=s.ticket
  check(t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.value===p.value&&t.job===job&&now<=t.expires&&p.gesture==='bag','请重新扫码')
+ check(p.method===t.method&&p.amount===t.value&&p.change===(t.method==='cash'?t.tender-t.value:0),'收款方式、金额或找零错误')
  s.ticket=null;s.shelf[i]--;depart(s,true);s.sales+=p.value;s.profit+=p.value-cost[i];owner.cash+=p.value;s.last='成交 +'+p.value
  }
  }else if(role==='裁剪'){

@@ -46,7 +46,7 @@ function openPage(a){
  if(a==='菜单'){
  title=d.work?'代班 · '+d.work.role:d.name+(d.at?' · 分店':'')
  const grids=entries=>'<div class="grid">'+entries.map(([t,k,i])=>btn(t,k,'',i)).join('')+'</div>'
- const basic=[['视角','view','sun'],['操作','帮助','shirt']]
+ const basic=[['操作','帮助','shirt']]
  html='<div class="row muted"><span>'+hoursText()+'</span><b>余额 '+fmt(d.cash)+'</b></div>'
  if(d.work)html+=grids([[d.work.role,d.work.role,'bag'],['委托详情','联机','people'],['离岗','leave','box'],...basic])
  else if(carrying())html+=grids([['去衣架','rack','shirt'],['退箱','退箱','box'],...basic])
@@ -64,7 +64,7 @@ function openPage(a){
  html='<p>将结束委托、退回余款和在途商品，未完成的服务不计收入。每天只收一次 80 金币租金。</p>'+btn('打烊并查看账单','close','green')
  }else if(a==='帮助'){
  title='店长手册'
- html='<p>拖动转头，用 WASD、摇杆或点地面走动。右上菜单可导航，靠近后按 E。出门可点挂牌设置营业时间。</p><p>按住实物拖动，绿色圈内松手。滚轮、Q / R 或第二根手指绕转可旋转。扫码时让红光对准条码，保持到变绿。</p><p>顾客自行取衣、试穿和排队。收银台若缺货或超预算，请先补货、调价或宣传。收工后看账单。</p>'
+ html='<p>拖动空白处转头，用 WASD、摇杆或点地面走动。右上菜单可导航，靠近后按 E。工位保留朝向，拖动空白处可继续转头。出门可点挂牌设置营业时间。</p><p>靠近入口左侧的货箱，点一下扛箱。走到同款衣架旁，向上划一次挂一件，或点整箱上货。拖动架上衣服可自由查看和放置，陈列预览不改变库存。</p><p>按住实物拖动，绿色圈内松手。滚轮、Q / R 或第二根手指绕转可旋转。扫码时让红光对准条码，保持到变绿。按顾客支付方式输入应收金额或现金找零，装袋后递给顾客才入账。</p><p>顾客自行取衣、试穿和排队。收银台若缺货或超预算，请先补货、调价或宣传。收工后看账单。</p>'
  }else if(a==='经营'){
  html='<p>可用余额 '+d.cash+'　·　'+(s.expanded?'156 m²':'120 m²')+'</p><div class="grid">'+['进货','定价','宣传','扩建','商圈','分店','日报','时间'].map(t=>btn(t==='时间'?'营业时间':t,t)).join('')+'</div>'
  if(g.n<12&&s.arrivals[g.n]+24<=d.now)html+='<div class="line">'+names[g.i]+' · 预算 '+g.budget+' · 现价 '+s.price[g.i]+btn('送客','skip')+'</div>'
@@ -141,6 +141,8 @@ document.onclick=e=>{
  if(!a||!d)return
  if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}
  if(a=='exit')return modal.close()
+ if(a==='bulk')return window.stockUp('bulk')
+ if(a.startsWith('crate'))return window.takeBox(Number(a.at(-1)))
  if(a==='task')return interact()
  if(['菜单','时间','关店'].includes(a))return openPage(a)
  if(a==='hours'){
@@ -153,7 +155,6 @@ document.onclick=e=>{
  if(a==='街道'){target='';floor3d.outside();return}
  if(Object.hasOwn(captions,a)){modal.close();return visit(a)}
  if(a==='edit'&&carrying())return toast('先完成搬运或退箱')
- if(a=='view'){toast(floor3d.view()?'俯视全店 · 点击地面移动':'第一人称 · 拖动转向');return}
  if(['edit','rotate','remove','theme','revert'].includes(a))return floor3d[a]()
  if(a=='add'){if(!floor3d.add($('#furniture').selectedIndex))toast('家具数量达到上限');return}
  if(a=='save')return sync({...floor3d.payload(),day:s.day,at:d.at,job:null})
