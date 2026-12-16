@@ -352,12 +352,26 @@ export function createWorkshop(lib){
  root.position.set(x,y,z);root.rotation.y=rot;root.updateMatrixWorld()
 
  }
+ const leaving=[]
+ function waveGoodbye(w,s){
+ const bag=w.bag
+ bag.visible=true
+ const path=[pos(-5.1,0,-4.4),pos(-5.1,0,-3),pos(-4.93,0,-2.58),...route(-4.93,-2.58,.12,s.expanded?10.6:7.6)]
+ leaving.push({w,path,wait:.52})
+ }
  function update(d){
+ const returning=client&&room===d.room&&data.shop.day===d.shop.day&&d.shop.cut>data.shop.cut
+ if(client&&(room!==d.room||data.shop.day!==d.shop.day)){
+ for(const e of leaving)scene.remove(e.w.root)
+ leaving.length=0
+ }
+
  if(action&&(d.shop.closed||room!==d.room||data?.work?.id!==d.work?.id||data?.shop.day!==d.shop.day))close()
  data=d;stateStamp=performance.now();room=d.room
  const key=room+':'+d.shop.day+':'+d.shop.cut+':'+d.shop.setup
  if(clientDay!==key){
- if(client)scene.remove(client.root)
+ if(returning)waveGoodbye(client,d.shop)
+ else if(client)scene.remove(client.root)
  clientDay=key;client=person(2+d.shop.cut);client.root.scale.setScalar(1.02)
  client.root.position.set(.3,0,d.shop.expanded?7.4:4.4)
  walking=route(client.root.position.x,client.root.position.z,-4.95,-2.55)
@@ -368,6 +382,15 @@ export function createWorkshop(lib){
  function frame(t,dt){
  if(!data)return
  motions=motions.filter(fn=>fn(t))
+ for(let j=leaving.length-1;j>=0;j--){
+ const e=leaving[j],p=e.w.root.position,before=p.clone()
+ e.wait-=dt
+ if(e.wait>0){e.w.head.rotation.x=.19*sin(e.wait*6);continue}
+ walk(p,e.path,dt*1.52)
+ avatar(e.w,p.distanceTo(before),dt,Math.atan2(p.x-before.x,p.z-before.z))
+ e.w.arms[1].rotation.x=-.27
+ if(!e.path.length){scene.remove(e.w.root);clear(e.w.root);leaving.splice(j,1)}
+ }
  const s=data.shop,r=s.repair,p=client.root.position
  const old=p.clone(),remaining=s.clientAt-now()
  if(walking.length){
@@ -448,24 +471,35 @@ export function createWorkshop(lib){
  cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
  }
  stand.visible=false;buyer.visible=true
- let item=folded(table,-.625,.136,-.232,s.designs[k]?.kind??k,s.designs[k]);barcode(item)
- let scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
+ const pieces=g.basket.map((id,n)=>{
+ const o=folded(table,-.625,.136+n*.111,-.232,s.designs[id]?.kind??id,s.designs[id]);barcode(o);return o
+ })
+ const scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
  shade(table,-.28,.17,.76,.51,.003)
- carry(item,pos(-.625,.221,-.232),pos(-.32,.095,.19),'将顾客的衣服拖到柜台上',async()=>{
+ let ticket=null
+ const stacked=group(table,-.32,.014,.19)
+ function next(slot){
+ const id=g.basket[slot],item=pieces[slot],progress=(slot+1)+' / '+pieces.length+'　'+window.itemName(id)
+ const total=ticket?'　已扫 ¥'+ticket.value:''
+ carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),progress+' · 拖至柜台'+total,async()=>{
  item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
  const tag=pos(-.233,.148,.24)
- carry(scanner,pos(.23,.273,.11),tag,'按住扫码枪移动红光，对准条码停留',async()=>{
- if(!await submit('scan',{gesture:'barcode'}))return
+ carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码'+total,async()=>{
+ if(!await submit('scan',{gesture:'barcode',slot,sku:id,token:ticket?.token}))return
+ ticket=data.shop.ticket
  scanner.rotation.set(0,-.32,0)
- await fly(scanner,pos(.23,.06,.11),240,.05)
- const ticket=data.shop.ticket
- if(!ticket||ticket.n!==g.n){close();return}
+ if(!ticket||ticket.n!==g.n||ticket.scanned!==slot+1){close();return}
+ const key=serial
+ await Promise.all([fly(scanner,pos(.23,.06,.11),220,.05),fly(item,pos(.045,.014+slot*.11,-.26),255,.04)])
+ if(serial!==key)return
+ if(slot+1<pieces.length)return next(slot+1)
  payment(ticket,k,proof=>{
- carry(item,pos(-.32,.103,.19),pos(.68,.455,.015),'已扫描 · 把衣物拖入袋口',async()=>{
- item.rotation.set(0,0,0);item.scale.z=.57
- await fly(item,pos(.68,.048,.015),310,0)
- paper.attach(item)
+ pieces.forEach((o,n)=>{stacked.add(o);o.position.set(0,.094*n,0);o.scale.z=.57})
+ carry(stacked,pos(-.32,.103,.19),pos(.68,.455,.015),'已付 ¥'+ticket.value+' · 将 '+pieces.length+' 件衣服一起装袋',async()=>{
+ stacked.rotation.set(0,0,0)
+ await fly(stacked,pos(.68,.048,.015),310,0)
+ paper.attach(stacked)
  carry(paper,pos(.68,.243,.015),pos(-.635,.351,-.252),'将纸袋递给客人',async()=>{
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof}))close()
  },{radius:.205})
@@ -474,13 +508,16 @@ export function createWorkshop(lib){
  },{scan:true})
  })
  }
+ next(0)
+ }
+
  // Game tender only. The phone graphic carries no account or payment data.
  const terminal=document.createElement('section')
  terminal.id='terminal';terminal.hidden=true;div.append(terminal)
  let paymentKey=null
  function payment(t,k,done){
  document.querySelector('#toast').textContent=''
- cue('核对款项 · '+window.itemName(k))
+ cue('共 '+t.lines.length+' 件 · 合计 ¥'+t.value.toFixed(2))
  const cash=t.method==='cash',qr=t.method==='qr',change=cash?Math.round((t.tender-t.value)*10)/10:0
  const title=cash?'现金找零':qr?'扫码收款':'信用卡 · POS'
  const amount=cash?change:t.value
@@ -514,6 +551,7 @@ export function createWorkshop(lib){
  tile.material=new T.MeshBasicMaterial({map:new T.CanvasTexture(c)})
  device.userData.dispose=()=>{tile.material.map.dispose();tile.material.dispose()}
  }
+ terminal.querySelector('.display').title=t.lines.map(([id,p])=>window.itemName(id)+' ¥'+p).join(' / ')
  const field=terminal.querySelector('input'),ok=terminal.querySelector('.gold')
  const picked=[]
  let paid=0
@@ -562,8 +600,8 @@ export function createWorkshop(lib){
  garment(model,k,spec.color,0,spec);model.scale.setScalar(.73)
  }
  function select(){
- spec=structuredClone(data.shop.designs[k]||{color:shadeColors[k],pattern:0,length:1,sleeve:1,trim:1,motif:Array(12).fill(0)})
- spec.motif??=Array(12).fill(0)
+ spec=structuredClone(data.shop.designs[k]||{color:shadeColors[k],pattern:0,length:1,sleeve:1,trim:1,motif:''})
+ spec.motif??=''
  render()
  }
  select()
@@ -580,37 +618,98 @@ export function createWorkshop(lib){
  function option(text,fn){
  let el=document.createElement('button');el.textContent=text;el.onclick=()=>fn(el);options.append(el);return el
  }
- let type=option(names[k],el=>{k=(k+1)%3;select();el.textContent=names[k];dye.value=spec.color;refresh()})
+ let type=option(names[k],el=>{k=(k+1)%3;select();spec.motif=paths.join('.');render();paint();el.textContent=names[k];dye.value=spec.color;refresh()})
  let fields=[['pattern',['素面','条纹','格纹','波点']],['sleeve',['无袖','短袖','长袖']],['length',['短款','标准衣长','长款']],['trim',['同色边','白边','金边']]]
  let controls=fields.map(([attr,names])=>option(names[spec[attr]],el=>{spec[attr]=(spec[attr]+1)%names.length;render();refresh()}))
  function refresh(){controls.forEach((el,i)=>{el.textContent=fields[i][1][spec[fields[i][0]]];el.disabled=i===1&&k===1})}
- const board=document.createElement('canvas');board.width=board.height=12;board.hidden=true
- board.id='motif';options.append(board)
+ const title=document.createElement('input')
+ title.id='patternName';title.maxLength=12;title.placeholder='给新款命名';title.setAttribute('aria-label','原创款名')
+ options.prepend(title)
+ title.onkeydown=e=>e.stopPropagation()
+ const panel=document.createElement('div');panel.id='inkStudio';panel.hidden=true;options.append(panel)
+ panel.innerHTML='<div class="inkTop">手绘印花 <button type="button" aria-label="撤销笔画">↶</button><button type="button">清空</button><button type="button">完成</button></div><canvas width="768" height="768" id="motif"></canvas><div class="palette"></div>'
+ const board=panel.querySelector('canvas'),swatch=panel.querySelector('.palette')
+ let paths=[],tone=0,weight=1,activeStroke=null
  function paint(){
- const ctx=board.getContext('2d');ctx.clearRect(0,0,12,12);ctx.fillStyle='#fff4d2'
- spec.motif.forEach((n,y)=>{for(let x=0;x<12;x++)if(n&(1<<x))ctx.fillRect(x,y,1,1)})
+ const ctx=board.getContext('2d');ctx.clearRect(0,0,768,768);board.style.background=spec.color
+ window.drawPrint(ctx,paths.join('.'),768)
  }
- board.onpointerdown=e=>{board.setPointerCapture(e.pointerId);board.onpointermove(e)}
- board.onpointermove=e=>{
- if(!board.hasPointerCapture(e.pointerId))return
- let r=board.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*12/r.width),y=Math.floor((e.clientY-r.top)*12/r.height)
- if(x>=0&&x<12&&y>=0&&y<12){spec.motif[y]|=1<<x;paint()}
+ function syncPrint(){
+ spec.motif=paths.join('.');paint();render()
  }
- board.onpointerup=render
- option('手绘印花',()=>{board.hidden=!board.hidden;paint()})
- option('清除印花',()=>{spec.motif.fill(0);paint();render()})
+ panel.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i===0)paths.pop();if(i===1)paths=[];if(i===2)panel.hidden=true;syncPrint()})
+ for(const [i,color] of window.inks.entries()){
+ const b=document.createElement('button');b.style.background=color;b.title=['奶白','金线','绯红','松绿','墨黑'][i]
+ b.classList.toggle('on',!i);b.onclick=()=>{tone=i;swatch.querySelector('.on')?.classList.remove('on');b.classList.add('on')};swatch.append(b)
+ }
+ const width=document.createElement('select')
+ width.innerHTML='<option>细笔</option><option selected>中笔</option><option>粗笔</option>'
+ width.onchange=()=>weight=width.selectedIndex;swatch.append(width)
+ const hex=n=>Math.max(0,Math.min(255,Math.round(n*255))).toString(16).padStart(2,'0')
+ function ink(e){
+ const r=board.getBoundingClientRect(),v=hex((e.clientX-r.left)/r.width)+hex((e.clientY-r.top)/r.height)
+ if(paths.join('.').length>2596)return
+ const j=paths.length-1
+ if(paths[j].endsWith(v))return
+ paths[j]+=v;paint()
+ }
+ const bloom=document.createElement('button')
+ bloom.textContent='✿';bloom.title='添加花形印章'
+ bloom.onclick=()=>{
+ let path=''+tone+weight
+ for(let i=0;i<=125;i++){
+ const a=i*2*pi/125,r=.27+.135*Math.cos(a*5)
+ path+=hex(.5+r*Math.sin(a))+hex(.5-r*Math.cos(a))
+ }
+ if(paths.join('.').length+path.length>=2598)return notify('印花已满，先撤回一笔')
+ paths.push(path);syncPrint()
+ }
+ panel.querySelector('.inkTop').prepend(bloom)
+ board.onpointerdown=e=>{
+ if(activeStroke!==null)return
+ if(paths.join('.').length>2592)return notify('画布已满，可撤销上一笔')
+ activeStroke=e.pointerId;board.setPointerCapture(activeStroke);paths.push(''+tone+weight);ink(e)
+ }
+ board.onpointermove=e=>{if(e.pointerId===activeStroke)ink(e)}
+ board.onpointerup=board.onpointercancel=board.onlostpointercapture=e=>{if(e.pointerId===activeStroke){activeStroke=null;syncPrint()}}
+ option('手绘印花',()=>{library.hidden=true;panel.hidden=!panel.hidden;paint()})
+ const library=document.createElement('div');library.id='patterns';library.hidden=true;options.append(library)
+ option('★ 版型册',()=>{
+ panel.hidden=true;library.hidden=!library.hidden
+ library.replaceChildren()
+ if(data.shop.designs.length===3){library.textContent='确认上新后，版型会自动保存在这里。';return}
+ for(let j=3;j<data.shop.designs.length;j++){
+ const q=data.shop.designs[j],b=document.createElement('button')
+ b.innerHTML=window.productIcon(q.kind,q.color)+'<span>'+window.itemName(j)+'<small>库存 '+data.shop.stock[j]+' · 复产 10 件</small></span>'
+ b.onclick=()=>{
+ if(busy)return
+ k=q.kind;spec=structuredClone(q);render()
+ cue('正在复产 · '+window.itemName(j))
+ const key=serial
+ make(j).catch(()=>{if(key===serial)close()})
+ }
+ library.append(b)
+ }
+ })
  refresh()
- async function make(){
- cue('正在缝制 · 自动送料')
+ async function make(repeat){
+ const saved=Number.isInteger(repeat),name=title.value.trim()
+ if(!saved&&name&&!/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(name)){notify('请使用中文、字母、数字或短横线');close();return}
+ const key=serial
+ cue(saved?'正在复产 · '+window.itemName(repeat):'正在缝制 · 自动送料')
  model.position.set(-.6,.88,.012);model.rotation.set(0,0,0);model.visible=false
  let cloth=folded(table,-.46,.042,.05,k,spec)
  await fly(cloth,pos(.15,.128,.063))
+ if(key!==serial)return
  await operateMachine(cloth,2600)
+ if(key!==serial)return
  cloth.visible=false;model.visible=true
- cue('检查样衣 · 确认后独立入库 10 件')
- pin(model,'确认上新 · 生产 10 件',async()=>{if(await submit('design',{i:k,design:spec,gesture:'sew'}))close()},.075)
+ if(saved){if(await submit('reproduce',{i:repeat,gesture:'sew'}))close();return}
+ cue('检查样衣 · '+(name||'原创 '+(data.shop.price.length-2)))
+ pin(model,'确认上新 · 保存版型并生产 10 件',async()=>{if(await submit('design',{i:k,design:spec,name,gesture:'sew'}))close()},.075)
  }
  }
+
  function sidewalk(a){
  const item=group(table)
  if(a==='扩建'){
@@ -658,5 +757,5 @@ export function createWorkshop(lib){
  document.querySelector('#leaveDesk').onclick=close
  addEventListener('keydown',e=>{if(e.code==='Escape'&&action)close()})
  speech.onclick=()=>window.station('裁剪')
- return {begin,update,frame,studioHit:()=>!!ray.intersectObject(studio,true).length,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
+ return {begin,update,frame,departing:()=>leaving.map(e=>e.w.root.position.toArray()),studioHit:()=>!!ray.intersectObject(studio,true).length,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
 }

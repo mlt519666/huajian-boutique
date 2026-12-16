@@ -10,7 +10,7 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v08.sqlite'
+DEFAULT_DB=ROOT/'boutique-v09.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
@@ -31,7 +31,13 @@ def visitor(s):
     first=(n+s['day']-1)%len(catalog)
     i=next((j for j in catalog[first:]+catalog[:first] if s['shelf'][j]),catalog[first])
     budget=BASE[i if i<3 else s['designs'][i]['kind']]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']
-    return dict(i=i,budget=budget,ok=s['price'][i]<=budget and s['shelf'][i]>0,
+    basket=[i]
+    limit=3 if n%6==4 else 2 if n%3==1 else 1
+    for offset in range(1,len(catalog)*limit+1):
+        if len(basket)>=limit:break
+        j=catalog[(catalog.index(i)+offset)%len(catalog)]
+        if s['shelf'][j]>basket.count(j) and s['price'][j]<=BASE[j if j<3 else s['designs'][j]['kind']]+s['boost']:basket.append(j)
+    return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and s['shelf'][i]>0,
                 measure=[68,72,76][s['day']%3],n=n)
 
 def run(world,u,p,now):
@@ -142,7 +148,7 @@ def run(world,u,p,now):
     i=g['i']
     active=[x for x in jobs if place(x) is s]
     own=next((x for x in active if x['role']=='收银'),None)
-    role={'design':'设计','pickup':'补货','unseal':'补货','return':'补货','scan':'收银'}.get(a,a)
+    role={'reproduce':'设计','design':'设计','pickup':'补货','unseal':'补货','return':'补货','scan':'收银'}.get(a,a)
     if a in ('talk','receive','place','stitch'):role='裁剪'
     if w:
         check(role==w['role'],'仅可执行约定岗位')
@@ -151,7 +157,7 @@ def run(world,u,p,now):
     job=w['id'] if w else None
     if s['cargo'] and s['cargo']['job']==job:
         check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
-    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','expand','buy','price'):
+    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','reproduce','label','expand','buy','price'):
         atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足')
@@ -189,6 +195,18 @@ def run(world,u,p,now):
         debit([65,140,25,55][j])
         s['owned'][j]+=1
         s['last']='家具已入库 · 在装修中摆放'
+    elif a=='label':
+        j=p['i']
+        check(not w and not own and floor.allowed(s,j))
+        check(type(p['value']) in (float,int) and 1<=p['value']<=999 and round(p['value'],1)==p['value'])
+        if j>=3:s['designs'][j]['name']=atelier.checked_name(p['name'])
+        s['price'][j]=p['value']
+        s.update(ticket=None,last='价签已更新')
+    elif a=='reproduce':
+        j=p['i']
+        check(type(j)==int and 3<=j<len(s['designs']) and p.get('gesture')=='sew')
+        s['stock'][j]+=10
+        s['last']='复产完成 · 10 件'
     elif a=='design':
         atelier.save_design(s,p)
     elif a=='scan':
@@ -248,12 +266,10 @@ def run(world,u,p,now):
             s['last']='客人去了邻店'
         else:
             available(a)
-            atelier.checkout(s,g,p,job,now)
-            check(p['value']==s['price'][i])
-            v=s['price'][i]
-            s['shelf'][i]-=1
+            v=atelier.checkout(s,g,p,job,now)
+            for j in g['basket']:s['shelf'][j]-=1
             s['sold']+=1
-            unit=COST[i] if i<3 else 0
+            unit=sum(COST[j] for j in g['basket'] if j<3)
             s['sales']=round(s['sales']+v,1)
             s['profit']=round(s['profit']+v-unit,1)
             users[w['owner'] if w else u]['cash']+=v
@@ -388,7 +404,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8771)
+    parser.add_argument('--port',type=int,default=8772)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')

@@ -1,5 +1,5 @@
 import {mkdirSync,copyFileSync} from 'node:fs'
-const out=new URL('../.local/dist08/',import.meta.url)
+const out=new URL('../.local/dist09/',import.meta.url)
 mkdirSync(out,{recursive:true})
 for(let name of ['index.html','app.js','scene.js','tasks.js','style.css','three.core.min.js','three.module.min.js','workshop.js'])
  copyFileSync(new URL('../public/'+name,import.meta.url),new URL(name,out))

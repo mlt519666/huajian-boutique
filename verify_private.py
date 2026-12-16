@@ -5,7 +5,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
  url=os.getenv('DEMO_URL','http://127.0.0.1:18769')
  proc=None
  if not os.getenv('DEMO_URL'):
-    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private08/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
+    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private09/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
  errors=[]
  try:
     browser=pw.chromium.launch(channel='msedge',headless=True,args=['--enable-unsafe-swiftshader'])
@@ -64,6 +64,17 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a=page(844,390,url)
     a.wait_for_timeout(1400)
     assert a.locator('#pad').is_visible()
+    click(a,'订货')
+    click(a,'buy0')
+    a.wait_for_function("s.stock[0]===3")
+    a.keyboard.press('Escape')
+    click(a,'补货')
+    click(a,'crate0')
+    a.wait_for_function("!!s.cargo")
+    click(a,'task')
+    a.wait_for_selector('[data-a=bulk]')
+    click(a,'bulk')
+    a.wait_for_function('s.shelf[0]===6')
     for n,method,expr in [(0,'qr','68'),(1,'cash','67.4'),(2,'pos','60')]:
         if n:
             click(a,'经营')
@@ -76,14 +87,21 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
         drag(a)
         a.wait_for_function("document.querySelector('#cue').textContent.includes('扫码枪')")
         drag(a,scan=True)
+        if n==1:
+            a.wait_for_function('s.ticket?.scanned===1')
+            assert a.locator('#terminal').is_hidden()
+            drag(a)
+            a.wait_for_function("document.querySelector('#cue').textContent.includes('扫码枪')")
+            shot(a,'multi')
+            drag(a,scan=True)
         a.wait_for_selector('#terminal:not([hidden])')
         assert a.evaluate('s.ticket.method')==method
         shot(a,'.local/'+method)
         if n==1:
-            for v in [500,0,200,100,10,5,1]:
+            for v in [500,0,500,100,50]:
                 a.locator('#undo' if not v else f'.notes button[value="{v}"]').tap()
             assert a.locator('#terminal .gold').is_disabled()
-            for v in [10]:
+            for v in [1,1]:
                 a.locator(f'.notes button[value="{v}"]').tap()
             assert a.locator('#terminal .gold').is_enabled()
             shot(a,'cash')
@@ -95,7 +113,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
         a.wait_for_function('s.sold==='+str(n+1))
         print(method,'OK',flush=True)
     a.reload()
-    a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===195.4')
+    a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===262.8')
     print('reload OK')
     assert not errors,errors
  except Exception:

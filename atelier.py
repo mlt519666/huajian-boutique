@@ -1,5 +1,5 @@
 """Physical tasks for the trusted local server. Coordinates are in metres."""
-import math,uuid,floor
+import math,uuid,floor,re
 
 def require(ok,message):
     if not ok:raise ValueError(message)
@@ -23,9 +23,9 @@ def point(s,action,i=0):
     end=7.5 if s['expanded'] else 4.5
     if action=='pickup':return [(-1.07,end-.94)]
     if action in ('宣传','expand','buy','return'):return [(0,end-.25)]
-    if action=='design':return [(3.15,3.32)]
+    if action in ('design','reproduce'):return [(3.15,3.32)]
     if action in ('裁剪','talk','receive','place','stitch'):return [(-3.65,-2.5)]
-    if action in ('unseal','补货'):return [a[1:3] for a in s['layout'] if floor.sku(a)==i]
+    if action in ('unseal','补货','label'):return [a[1:3] for a in s['layout'] if floor.sku(a)==i]
     return [(.68,-2.5)]
 
 def repair(s,p,job,now):
@@ -95,17 +95,30 @@ def checkout(s,g,p,job,now):
     i=g['i']
     require(n==p['n'] and s['arrivals'][n]+24<=now,'队首已变化，请重新扫码')
     require(g['ok'] and p['value']==s['price'][i],'请核对售价、库存与顾客预算')
-    if p['action']=='scan':
-        require(p.get('gesture')=='barcode','请扫描吊牌')
-        s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,value=p['value'],day=s['day'],expires=now+150,method=['qr','cash','pos'][n%3],tender=((p['value']//100+1)*100 if n%3==1 else 0))
-        return
+    lines=[[j,s['price'][j]] for j in g['basket']]
     t=s['ticket']
-    require(t and (t['token'],t['n'],t['job'],t['day'],t['value'])==
-        (p.get('token'),n,job,s['day'],p['value']) and t['expires']>=now and p.get('gesture')=='bag','请重新扫码、装袋')
+    def current():
+        return t and (t['token'],t['n'],t['job'],t['day'],t['lines'])==(p.get('token'),n,job,s['day'],lines) and t['expires']>=now
+    if p['action']=='scan':
+        slot=p.get('slot')
+        require(type(slot)==int and 0<=slot<len(lines) and p.get('gesture')=='barcode' and p.get('sku')==lines[slot][0],'条码与清单不符')
+        if slot==0:
+            require(not p.get('token'),'请从首件开始')
+            t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,value=0,day=s['day'],method=['qr','cash','pos'][n%3])
+        else:require(current() and t['scanned']==slot,'扫码顺序错误')
+        t.update(scanned=slot+1,expires=now+150,value=round(t['value']+lines[slot][1],1))
+        t['tender']=(int(t['value']//100)+1)*100 if t['method']=='cash' else 0
+        return
+    require(current() and t['scanned']==len(lines) and p.get('gesture')=='bag','请逐件扫码后装袋')
     change=round(t['tender']-t['value'],1) if t['method']=='cash' else 0
     require(p.get('method')==t['method'] and type(p.get('amount')) in (int,float) and p['amount']==t['value']
         and type(p.get('change')) in (int,float) and p['change']==change,'收款方式、金额或找零错误')
     s['ticket']=None
+    return t['value']
+
+def checked_name(name):
+    require(isinstance(name,str) and name.strip() and re.fullmatch('[一-鿿A-Za-z0-9 ·_-]{1,12}',name),'请输入 1–12 字的款名')
+    return name.strip()
 
 def save_design(s,p):
     i=p['i']
@@ -117,16 +130,12 @@ def save_design(s,p):
     require(isinstance(color,str) and len(color)==7 and color[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in color[1:]),'无效面料')
     require(p.get('gesture')=='sew','请完成缝制')
     item={k:spec[k] for k in ('pattern','length','trim','sleeve','color')}
-    motif=spec.get('motif')
-    if motif is not None:
-        require(isinstance(motif,list) and len(motif)==12 and all(type(row)==int and 0<=row<4096 for row in motif),'图案格式不正确')
-        item['motif']=motif
-    item['kind']=i
-    if item not in s['designs']:
-        require(len(s['price'])<67,'原创款目录已满')
-        s['designs'].append(item)
-        s['price'].append([68,88,118][i])
-        s['stock'].append(0)
-        s['shelf'].append(0)
-    s['stock'][s['designs'].index(item)]+=10
-    s['last']='原创款完成 10 件 · 已入收货区'
+    motif=spec.get('motif','')
+    require(isinstance(motif,str) and len(motif)<=2600 and (not motif or all(re.fullmatch('[0-4][0-2](?:[0-9a-f]{4})+',v) for v in motif.split('.'))),'图案格式不正确')
+    require(len(s['price'])<67,'原创款目录已满')
+    item.update(kind=i,motif=motif,name=checked_name(p.get('name') or '原创 '+str(len(s['price'])-2)))
+    s['designs'].append(item)
+    s['price'].append([68,88,118][i])
+    s['stock'].append(10)
+    s['shelf'].append(0)
+    s['last']='★ '+item['name']+' · 版型已保存，入库 10 件'

@@ -25,14 +25,22 @@ run('宣传',{pos:[0,4.25]})
 for(const [n,method] of ['qr','cash','pos'].entries()){
  const value=[68,67.4,60][n]
  run('price',{i:0,value})
- const {ticket}=run('scan',{n,value,gesture:'barcode'})
+ let {ticket}=run('scan',{n,value,gesture:'barcode',slot:0,sku:0})
+ if(n===1){
+ assert.throws(()=>run('收银',{n,value,gesture:'bag',token:ticket.token,method,amount:value,change:32.6}))
+ const line={n,value,gesture:'barcode',slot:1,sku:0,token:ticket.token}
+ assert.throws(()=>run('scan',{...line,sku:1}))
+ ticket=run('scan',line).ticket
+ assert.throws(()=>run('scan',line))
+ assert.equal(ticket.value,134.8)
+ }
  assert.equal(ticket.method,method)
- const p={n,value,gesture:'bag',token:ticket.token,method,amount:value,change:n===1?32.6:0}
+ const p={n,value,gesture:'bag',token:ticket.token,method,amount:ticket.value,change:n===1?65.2:0}
  for(const bad of [{method:'wrong'},{amount:0},{change:1},{token:'stale'}])assert.throws(()=>run('收银',{...p,...bad}))
  assert.equal(run('收银',p).sold,n+1)
  assert.throws(()=>run('收银',p))
 }
-assert.equal(run().sales,195.4)
+assert.equal(run().sales,262.8)
 now+=24
 for(let n=3;n<17;n++){now+=8;run('skip',{n})}
 assert.equal(run().lost,14)
@@ -45,7 +53,7 @@ for(let i=1;i<=4;i++){
 assert.equal(run().level,3)
 run('supplier',{i:2})
 run('fixture',{i:1})
-const design={color:'#feaa33',length:1,sleeve:0,trim:1,pattern:1,motif:Array(12).fill(0)}
+const design={color:'#feaa33',length:1,sleeve:0,trim:1,pattern:1,motif:'01ffff1111'}
 assert.throws(()=>run('design',{i:0,pos,gesture:'sew',design}))
 assert.throws(()=>run('talk',{pos:[3.15,3.32]}))
 run('design',{i:0,pos:[3.15,3.32],gesture:'sew',design})
@@ -53,5 +61,10 @@ assert.equal(run().stock[3],10)
 assert.throws(()=>run('buy',{i:3,qty:2,pos:[0,4.25]}))
 run('layout',{revision:0,theme:0,items:[[3,-3,1,0,3]]})
 assert.equal(run().shelf[0],0)
-assert.equal(run().stock[0],3)
+assert.equal(run().stock[0],2)
+run('reproduce',{i:3,pos:[3.15,3.32],gesture:'sew'})
+assert.equal(run().stock[3],20)
+assert.throws(()=>run('label',{i:3,pos:[-3,1],name:'<b>',value:90}))
+run('label',{i:3,pos:[-3,1],name:'云杉',value:90})
+assert.equal(run().designs[3].name,'云杉')
 console.log('Stock, till validation and replay OK')

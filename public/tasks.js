@@ -81,7 +81,11 @@ function taskResult(p){
  if(a==='补货')floor3d.showStock(p.i,p.gesture==='bulk'?p.left:1)
  if(a==='pickup'){target='';modal.close();toast('已扛起货箱 · 走到'+lineName(p.i)+'架旁上货')}
  if(a==='design'&&!d.work)toast('原创款已完成 10 件 · 在装修中点选衣架并换款')
- if(a==='fixture'||a==='supplier')openPage('商城')
+ if(a==='fixture'||a==='supplier'){
+ openPage('商城')
+ const badge=document.createElement('b');badge.className='acquired';badge.textContent=a==='fixture'?'✦ 已入库 +1':'✦ 签约成功'
+ $('#turntable').append(badge);setTimeout(()=>badge.remove(),1800)
+ }
  if(a==='buy'||a==='price')atTask(a==='buy'?'进货':'定价')
 }
 function taskHud(){

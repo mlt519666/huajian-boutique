@@ -10,12 +10,19 @@ function shop(now,day=1,old={}){
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)
 const capacity=(s,i)=>6*s.layout.filter(a=>sku(a)===i).length
 const allowed=(s,i)=>int(i,0,s.price.length-1)&&(i>=3||s.suppliers.includes(i))
+const validName=v=>typeof v==='string'&&/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(v)&&v.trim().length>0
+const validInk=m=>typeof m==='string'&&m.length<=2600&&(!m||m.split('.').every(row=>/^[0-4][0-2](?:[0-9a-f]{4})+$/.test(row)))
 const money=v=>Math.round(v*10)/10
 function visitor(s){
  const all=[...new Set(s.layout.map(sku).filter(i=>i>=0))]
  const n=s.sold+s.lost,first=(n+s.day-1)%all.length
  let i=all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first],budget=base[s.designs[i]?.kind??i]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s.boost
- return {i,n,budget,ok:s.price[i]<=budget&&s.shelf[i]>0,measure:[68,72,76][s.day%3]}
+ const basket=[i],limit=n%6===4?3:n%3===1?2:1
+ for(let offset=1;offset<=all.length*limit&&basket.length<limit;offset++){
+ const j=all[(all.indexOf(i)+offset)%all.length]
+ if(s.shelf[j]>basket.filter(k=>k===j).length&&s.price[j]<=base[s.designs[j]?.kind??j]+s.boost)basket.push(j)
+ }
+ return {i,n,budget,basket,ok:s.price[i]<=budget&&s.shelf[i]>0,measure:[68,72,76][s.day%3]}
 }
 function layout(items,extra,s){
  check(Array.isArray(items)&&int(items.length,1,14+extra*2))
@@ -122,7 +129,7 @@ export function play(world,u,p,now,live,pose){
  check(!s.closed||['hours','open','switch','branch','layout'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  const g=visitor(s),i=g.i,n=g.n,j=p.i,extra=s.expanded?3:0,active=jobs.filter(q=>place(q)===s)
- let role=({design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',talk:'裁剪',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
+ let role=({reproduce:'设计',design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',talk:'裁剪',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
  check(w?w.role===role:!active.some(q=>q.role===role),'岗位已委托或权限不足')
  const c=s.cargo
  if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
@@ -131,7 +138,7 @@ export function play(world,u,p,now,live,pose){
  if(['return','buy','expand','宣传'].includes(a))check(near(0,4.25+extra))
  if(['收银','scan','skip','price'].includes(a))check(near(.68,-2.5))
  if(role==='裁剪')check(near(-3.65,-2.5))
- if(a==='design')check(near(3.15,3.32),'请到进门右侧的原创设计台')
+ if(a==='design'||a==='reproduce')check(near(3.15,3.32),'请到进门右侧的原创设计台')
  const debit=v=>{check(me.cash>=v,'余额不足');me.cash-=v}
  const owner=users[w?.owner||u]
  check(s.setup||a==='setup','请先布置新店')
@@ -166,16 +173,23 @@ export function play(world,u,p,now,live,pose){
  s.last='高峰开始 · 排队耐心 35 秒'
  }else if(a==='expand'){
  check(!s.expanded&&!c&&p.gesture==='build');debit(360);s.expanded=true;s.revision++;s.last='新店面已开放'
+ }else if(a==='label'){
+ check(!w&&allowed(s,j)&&s.layout.some(x=>sku(x)===j&&near(x[1],x[2])),'请靠近对应价签')
+ check(!cashier&&Number.isFinite(p.value)&&money(p.value)===p.value&&p.value>=1&&p.value<=999,'请检查金额或收银委托')
+ if(j>=3){check(validName(p.name),'请输入 1–12 字的款名');s.designs[j].name=p.name.trim()}
+ s.price[j]=p.value;s.ticket=null;s.last='价签已更新'
+ }else if(a==='reproduce'){
+ check(int(j,3,s.designs.length-1)&&p.gesture==='sew')
+ s.stock[j]+=10;s.last='★ '+s.designs[j].name+' · 复产 10 件'
  }else if(a==='design'){
  let q=p.design
- check(int(j,0,2)&&p.gesture==='sew'&&typeof q.color==='string'&&/^#[0-9a-f]{6}$/i.test(q.color)&&int(q.pattern,0,3)&&[q.sleeve,q.length,q.trim].every(v=>int(v,0,2))&&Array.isArray(q.motif)&&q.motif.length===12&&q.motif.every(v=>int(v,0,4095)))
+ check(int(j,0,2)&&p.gesture==='sew'&&typeof q.color==='string'&&/^#[0-9a-f]{6}$/i.test(q.color)&&int(q.pattern,0,3)&&[q.sleeve,q.length,q.trim].every(v=>int(v,0,2))&&validInk(q.motif))
  const spec={kind:j,color:q.color,pattern:q.pattern,sleeve:q.sleeve,length:q.length,trim:q.trim,motif:q.motif}
- let index=s.designs.findIndex(x=>JSON.stringify(x)===JSON.stringify(spec))
- if(index<0){
  check(s.price.length<67,'原创款目录已满')
- index=s.price.length;s.price.push(base[j]);s.shelf.push(0);s.stock.push(0);s.designs.push(spec)
- }
- s.stock[index]+=10;s.last='原创款 '+(index-2)+' · 完成 10 件，已入收货区'
+ const name=p.name||'原创 '+(s.price.length-2)
+ check(validName(name),'请输入 1–12 字的款名')
+ s.designs.push({...spec,name:name.trim()});s.price.push(base[j]);s.shelf.push(0);s.stock.push(10)
+ s.last='★ '+name+' · 版型已保存，入库 10 件'
  }else if(a==='buy'||a==='price'){
  check(allowed(s,j),'请先签约供应商')
  if(a==='buy'){
@@ -199,11 +213,24 @@ export function play(world,u,p,now,live,pose){
  if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false)}
  else{
  check(g.ok&&p.value===s.price[i],'价格或库存发生变化')
- if(a==='scan'){check(p.gesture==='barcode');s.ticket={token:id(),n,job,value:p.value,day:s.day,expires:now+150,method:['qr','cash','pos'][n%3],tender:n%3===1?(Math.floor(p.value/100)+1)*100:0};return view()}
+ const lines=g.basket.map(k=>[k,s.price[k]])
  let t=s.ticket
- check(t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.value===p.value&&t.job===job&&now<=t.expires&&p.gesture==='bag','请重新扫码')
+ const current=()=>t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.job===job&&now<=t.expires&&JSON.stringify(t.lines)===JSON.stringify(lines)
+ if(a==='scan'){
+ check(p.gesture==='barcode'&&int(p.slot,0,lines.length-1)&&p.sku===lines[p.slot][0],'条码与清单不符')
+ if(p.slot===0){
+ check(!p.token)
+ t=s.ticket={token:id(),n,job,lines,scanned:0,value:0,day:s.day,method:['qr','cash','pos'][n%3]}
+ }else check(current()&&t.scanned===p.slot,'请重新核对扫码顺序')
+ t.scanned++;t.value=money(t.value+lines[p.slot][1]);t.expires=now+150
+ t.tender=t.method==='cash'?(Math.floor(t.value/100)+1)*100:0
+ return view()
+ }
+ check(current()&&t.scanned===lines.length&&p.gesture==='bag','请逐件扫码后装袋')
  check(p.method===t.method&&p.amount===t.value&&p.change===(t.method==='cash'?money(t.tender-t.value):0),'收款方式、金额或找零错误')
- s.ticket=null;s.shelf[i]--;depart(s,true);s.sales=money(s.sales+p.value);s.profit=money(s.profit+p.value-(cost[i]||0));owner.cash=money(owner.cash+p.value);s.last='成交 +'+p.value
+ const expense=g.basket.reduce((v,j)=>v+(cost[j]||0),0)
+ for(const j of g.basket)s.shelf[j]--
+ depart(s,true);s.sales=money(s.sales+t.value);s.profit=money(s.profit+t.value-expense);owner.cash=money(owner.cash+t.value);s.last='成交 '+lines.length+' 件 +'+t.value
  }
  }else if(role==='裁剪'){
  check(now>=s.clientAt,'顾客还没到或已完成')
