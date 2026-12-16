@@ -1,6 +1,10 @@
 # 花间衣铺 · V0.5
 
-[私人在线试玩](https://fleur-boutique-private-05-h7q.inquisitivefjord5.chatgpt.site) 适合店长独自体验。该站点仅限所有者访问，进度保存在当前浏览器。清理站点数据会清除进度。需要多人协作时使用下方本地服务版。
+[公网多人试玩](https://huajian-studio-v05-b73ac.pig-ong.workers.dev/) 已开放。首次进入会创建一个随机房间。店长点击「招工 / 打工」，发布工作并复制联机邀请链接。另一位玩家用独立浏览器或设备打开完整链接，再进入招工大厅接单。请保留网址中 # 后的房间标识，单独发送首页会加入不同房间。仅将房间链接分享给希望邀请的玩家。
+
+公网版采用匿名浏览器身份，进度保存在独立的房间存储中，保留原浏览器 Cookie 和完整网址才能继续原来的店铺。每房间最多创建 16 个试玩身份，同一店铺最多一位店长和三位帮手。请勿上传个人信息或把试玩进度当作永久资产。
+
+[私人单机试玩](https://fleur-boutique-private-05-h7q.inquisitivefjord5.chatgpt.site) 仅限所有者访问，进度保存在当前浏览器。清理站点数据会清除进度。另可使用本地服务版。
 
 ![店内实景](preview.png)
 
@@ -34,7 +38,7 @@ Windows 安装 Python 3.10 或以上，双击 start.cmd，或输入 python serve
 
 - [工位与交接说明](docs/06-V0.5.md) · [V0.4 历史记录](docs/05-V0.4.md) · [Three.js 许可](THREE-LICENSE.txt)
 - python -m unittest -v 运行服务端回归。可选的 python verify_ui.py 需要 Playwright 和 Edge，在临时库运行两名玩家的整套流程并刷新截图。
-- 用 Node 24 运行 node online/private-build.mjs 生成单机网页，python verify_private.py 可在隔离浏览器验证同一套玩法与刷新恢复。online/worker.js 为另行准备的多人托管适配，当前未上线。
+- 用 Node 24 运行 node online/private-build.mjs 生成单机网页，python verify_private.py 可在隔离浏览器验证同一套玩法与刷新恢复。在线多人版由 online/worker.js 与 online/game.mjs 实现。node online/build.mjs 生成供 Wrangler 使用的静态资源，配置见 online/wrangler.jsonc。
 - 游戏素材为程序生成的三维模型。当前原型尚未接入 TapTap、实名认证和安卓打包。
 
 ## Architecture & Playbook
