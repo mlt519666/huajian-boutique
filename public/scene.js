@@ -1,3 +1,4 @@
+import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.035,60), ray=new T.Raycaster()
@@ -64,9 +65,20 @@ function grain(wood){
 }
 const wood=new T.MeshStandardMaterial({map:grain(true)}),tiles=grain(false);tiles.repeat.set(10,9)
 const stone=new T.MeshStandardMaterial({map:tiles,roughness:.44}),lamp=new T.MeshBasicMaterial({color:0xfff4d2})
-const sky=new T.HemisphereLight(0xfff9ee,0xf2d9cc,1.74);scene.add(sky)
-const sun=new T.DirectionalLight(0xfff1d8,1.65);sun.position.set(-4,9,6);scene.add(sun)
-for(let x of [-3,3]){let l=new T.PointLight(0xffe2b3,9,6,1.6);l.position.set(x,3,-2);scene.add(l)}
+const sky=new T.HemisphereLight(0xfffaf0,0xc3b8ad,1.44);scene.add(sky)
+const sun=new T.DirectionalLight(0xfff1d8,1.8);sun.position.set(-4,9,6);scene.add(sun)
+for(let x of [-3,3]){let l=new T.PointLight(0xffdfb5,5.7,6,1.6);l.position.set(x,3,-2);scene.add(l)}
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap
+sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
+Object.assign(sun.shadow.camera,{left:-9,right:9,bottom:-9,top:9,near:.4,far:26})
+sun.shadow.normalBias=.009;sun.shadow.bias=-.00032;sun.shadow.radius=3
+function shadows(obj){
+ obj.traverse(m=>{
+ if(!m.isMesh||m.material.transparent)return
+ m.receiveShadow=true
+ m.castShadow=m.geometry!==plane&&m.scale.y<3.35
+ })
+}
 // Batch repeated geometry. Material and primitive buffers stay shared across edits.
 function batch(root){
  root.updateWorldMatrix(true,true)
@@ -149,6 +161,10 @@ function garment(p,k,c,y=0,spec=null){
  let len=[.8,1,1.19][spec?.length??1]*(k==0?.58:k==1?.8:1.02), hem=k?.303:.238
  for(let a of [-1,1])link(g,walnut,[0,.115,0],[a*.22,0,0],.018)
  cyl(g,gold,0,.143,0,.009,.087)
+ for(let a=0;a<7;a++){
+ let t=a*.51
+ link(g,gold,[.029*(1-cos(t)),.177+.035*sin(t),0],[.029*(1-cos(t+.51)),.177+.035*sin(t+.51),0],.005)
+ }
  if(k==1){
  drape(g,fabric,[[hem,-len],[.292,-len*.85],[.264,-len*.63],[.215,-len*.22],[.18,-.03],[.185,0]],.45,.089)
  cyl(g,trim,0,-.014,0,.192,.041,.089)
@@ -171,6 +187,15 @@ function garment(p,k,c,y=0,spec=null){
  if(k)box(g,trim,b,h,.101,.046,.006,.008)
  }
  link(g,trim,[k?.068:0,-.38,.095],[k?.068:0,.023,.095],.003)
+ if(!k){
+ box(g,fabric,-.12,-.169,.093,.092,.102,.008)
+ box(g,trim,-.12,-.12,.101,.095,.007,.006)
+ }
+ if(k===2)for(let n=0;n<3;n++){
+ for(let a=0;a<5;a++){
+ let v=a*1.257
+ oval(g,trim,-.125+.016*sin(v),-.468-n*.064+.016*cos(v),.094,.008,.011,.004).rotation.z=-v
+ }}
  }
  drape(g,trim,[[hem+.001,-len-.003],[hem+.001,-len+.012]],.463,k===1?.08:.037)
  return g
@@ -287,9 +312,6 @@ function room(){
  // Work table
  box(main,wood,-3.76,.91,-3.89,2.43,.11,1)
  for(let x of [-4.8,-2.72])box(main,walnut,x,.46,-3.88,.09,.92,.87)
- for(let i=0;i<7;i++)box(main,palettes[0][i%6],-4.52,1.01+i*.08,-3.92,.58,.076,.65)
- box(main,cream,-3.29,1.03,-3.8,.7,.14,.37);box(main,cream,-3.06,1.18,-3.8,.19,.41,.3)
- box(main,cream,-3.3,1.37,-3.8,.63,.17,.29);cyl(main,ink,-3.53,1.2,-3.8,.016,.25)
  label(main,'裁 剪 工 坊',-3.8,2.26,-4.88,2,.43,'#534233')
  plant(main,-2,-3.67,.94);plant(main,1.9,-3.66,.83)
  // Glazed storefront with sunlit pavement and trees
@@ -306,7 +328,7 @@ function room(){
  for(let x of [-3.55,3.55])box(storefront,'#895637',x,.23,4.93,5,.46,.12)
  label(storefront,'出 口   /   EXIT',0,3.25,4.865,1.3,.32,'#24493e').rotation.y=pi
  addBay();batch(storefront)
- batch(main);batch(ceiling)
+ batch(main);batch(ceiling);shadows(main)
 }
 room()
 function backdrop(t){
@@ -338,17 +360,23 @@ function person(id,staff){
  oval(head,hair,0,.009,-.079,.119,.139,.079)
  oval(head,skin,0,-.023,.122,.014,.033,.017)
  oval(head,skin,0,-.045,.129,.018,.013,.015)
- oval(head,female?'#9c534a':'#965d53',0,-.076,.101,.029,.006,.006)
+ oval(head,female?'#9c534a':'#965d53',0,-.069,.11,.025,.006,.005)
+ oval(head,female?'#c77768':'#a26b5d',0,-.076,.107,.021,.005,.004)
  oval(head,skin,0,-.101,.08,.046,.024,.02)
  if(id%3===0)oval(head,hair,0,.095,-.151,.082,.078,.076)
  for(let i=-5;i<=5;i++){
  let a=i*.243
- let lock=oval(head,hair,.092*sin(a),.098-.027*Math.abs(i)/5,.099*cos(a)-.008,.027,.056,.032)
- lock.rotation.z=-.41+.12*a
+ let lock=oval(head,hair,.092*sin(a),.122-.044*Math.abs(i)/5,.099*cos(a)-.01,.029,.054,.035)
+ lock.rotation.z=-.67+.16*a
  }
  for(let a of [-1,1]){
  oval(head,'#fff5ea',a*.043,.001,.116,.021,.007,.005)
  oval(head,'#332118',a*.043,.001,.121,.008,.008,.003)
+ oval(head,white,a*.043+.002,.004,.124,.0027,.0027,.001)
+ oval(head,hair,a*.044,.009,.117,.021,.0017,.003).rotation.z=a*.1
+ if(female)for(let n=0;n<4;n++){
+ oval(head,hair,a*(.095+.006*n),-.034+n*.006,-.013*n,.025,.157+n*.012,.052).rotation.z=a*.062
+ }
  oval(head,hair,a*.044,.023,.114,.026,.004,.005).rotation.z=-a*.12
  oval(head,skin,a*.108,-.019,0,.022,.033,.02)
  if(female){
@@ -360,7 +388,7 @@ function person(id,staff){
  for(let i=0;i<4;i++)oval(torso,cream,0,1.286-.068*i,.137-i*.009,.007,.007,.008)
  const legs=[],arms=[],knees=[],elbows=[],sleeves=[]
  const skirt=female?drape(torso,textile(bottom),[[.222,.505],[.21,.62],[.198,.867],[.178,.97]],.75,.049):null
- cyl(torso,'#493327',0,.97,0,.189,.041,.136)
+ cyl(torso,'#493327',0,.971,0,.204,.05,.152)
  box(torso,gold,0,.97,.137,.049,.032,.008)
  if(staff)box(torso,cream,.093,1.298,.124,.083,.046,.014)
  for(let a of [-1,1]){
@@ -395,6 +423,7 @@ function person(id,staff){
  bag.visible=false
  if(typeof staff=='string')label(root,staff,0,1.99,0,.85,.26,'#19493f')
  root.scale.setScalar(.96+id%4*.026)
+ shadows(root)
  return {root,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,step:0}
 }
 
@@ -431,7 +460,7 @@ function rebuild(items,t){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,1.04)
  }
  })
- batch(decor)
+ batch(decor);shadows(decor)
  if(!free(player.x,player.z)){player.x=0;player.z=4}
  if(goal.length){
  const end=goal.at(-1)
@@ -493,7 +522,7 @@ function steer(w,dt,speed){
  let spot=route(0,0,p.x,p.z).at(-1)||point(0,0)
  p.copy(spot);w.routeKey='';w.path=[]
  }
- const others=[player]
+ const others=[player];if(work.client()?.root.visible)others.push(work.client().root.position)
  for(let m of [...walkers.values(),...peers.values()]){
  if(m!==w&&m.root.visible&&m.root.position.distanceToSquared(p)<1.9)others.push(m.root.position)
  }
@@ -634,6 +663,7 @@ function moveItem(v){
  updateEdit()
 }
 canvas.onpointerdown=e=>{
+ if(work.active())return work.down(e)
  if(!data||pointer)return
  canvas.setPointerCapture(e.pointerId)
  let v=cast(e),i=hitItem()
@@ -641,6 +671,7 @@ canvas.onpointerdown=e=>{
  if(edit&&i>=0){sel=i;updateEdit()}
 }
 canvas.onpointermove=e=>{
+ if(work.active())return work.move(e)
  if(!pointer||pointer.id!==e.pointerId)return
  let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
  if(!pointer.drag&&Math.hypot(dx,dy)<4)return
@@ -650,6 +681,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointercancel=()=>pointer=null
 canvas.onpointerup=e=>{
+ if(work.active())return work.up(e)
  if(!pointer||pointer.id!==e.pointerId)return
  let {drag,i}=pointer;pointer=null
  if(drag)return
@@ -664,7 +696,7 @@ canvas.onpointerup=e=>{
  if(v)goal=route(player.x,player.z,v.x,v.z)
 }
 addEventListener('keydown',e=>{
- if(document.querySelector('dialog[open]'))return
+ if(work.active()||document.querySelector('dialog[open]'))return
  if(e.code=='KeyR'&&edit&&!e.repeat)actions.rotate()
  if(e.code=='KeyE'&&!edit&&!e.repeat)window.station('E')
  keys.add(e.code)
@@ -693,16 +725,17 @@ const beacon=group(scene)
 cyl(beacon,gold,0,.028,0,.26,.033)
 cyl(beacon,cream,0,.052,0,.15,.021)
 
+const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,hit:()=>hit,notify:window.feedback,send:window.workAction})
 let marker=localAvatar.root;cyl(marker,'#e9b455',0,.01,0,.33,.018)
 function render(t){
  let dt=clamp((t-last)/1000,0,.1);last=t
- let bird=overview||edit
+ let bird=!work.active()&&(overview||edit)
  let held=data?.shop.cargo&&data.shop.cargo.job===(data.work?.id||null)
- load.visible=!!held&&!bird;overhead.visible=!!held
+ load.visible=!!held&&!bird&&!work.active();overhead.visible=!!held
  load.position.y=-.47+Math.sin(t*.004)*.005
  let pace=held?2.19:3.13
  extraCeiling.visible=!bird&&depth>0
- if(!edit&&!document.querySelector('dialog[open]')){
+ if(!work.active()&&!edit&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
  if(!bird){yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.8;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.3,1.15)}
@@ -734,7 +767,16 @@ function render(t){
  }else{
  camera.position.copy(player);camera.rotation.set(pitch,-yaw,0,'YXZ')
  }
+ if(work.active())work.positionCamera()
+ camera.updateMatrixWorld()
  animatePeople(dt)
+ if(work.active()){
+ for(let w of [...walkers.values(),...peers.values()]){
+ const loc=camera.worldToLocal(w.root.position.clone().add(new V(0,1.15,0)))
+ if(loc.z> -1.8&&Math.abs(loc.x)<1.1)w.root.visible=false
+ }
+ }
+ work.frame(t,dt,bird)
  R.render(scene,camera)
  requestAnimationFrame(render)
 }
@@ -751,9 +793,10 @@ const actions={
  player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.095;goal=[]
  }
  if(!data&&d.shop.expanded)player.z+=3
- data=d;stamp=performance.now()
+ data=d;stamp=performance.now();work.update(d)
  if(!edit)rebuild(d.shop.layout,d.shop.theme)
  },
+ work,
  goto(x,z){
  goal=route(player.x,player.z,x,z)
  face=z===-2.5?point(x,-3.55):z===4.25+depth?point(-1.5,4.82+depth):hit.find(h=>h.k===data.shop.cargo?.i&&Math.hypot(h.x-x,h.z-z)<1)

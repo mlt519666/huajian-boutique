@@ -14,6 +14,14 @@ def command(u,a,**kw):
         n=g['n'],value=s['price'][g['i']],job=(d['work'] or {}).get('id')),**kw))
 
 def act(u,a,**kw):
+    if a=='裁剪':
+        now=game.time.time
+        now.return_value+=7
+        command(u,'talk')
+        command(u,'receive')
+        command(u,'place')
+        command(u,'stitch',kind=view(u)['shop']['day']%4)
+        now.return_value+=3
     if a=='收银':
         t=command(u,'scan',gesture='barcode')['shop']['ticket']
         kw.update(token=t['token'],gesture='bag')
@@ -86,6 +94,24 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(view('B')['earned'],0)
         act('B','leave')
         self.assertEqual((view()['shop']['shelf'][0],view()['shop']['stock'][0]),(4,3))
+    def test_tailor(self):
+        with self.assertRaises(ValueError):command('A','talk')
+        for k in range(4):
+            self.clock.return_value+=7
+            command('A','talk')
+            with self.assertRaises(ValueError):command('A','place')
+            command('A','receive')
+            command('A','place')
+            with self.assertRaises(ValueError):command('A','stitch',kind=k)
+            command('A','stitch',kind=(k+1)%4)
+            with self.assertRaises(ValueError):command('A','裁剪')
+            self.clock.return_value+=3
+            self.assertEqual(command('A','裁剪')['shop']['sales'],55)
+            with self.assertRaises(ValueError):command('A','裁剪')
+            for _ in range(12):
+                self.clock.return_value+=7
+                command('A','skip')
+            command('A','close')
     def test_physical_sale(self):
         with self.assertRaises(ValueError):command('A','收银')
         with self.assertRaises(ValueError):command('A','scan',pos=[0,4],gesture='barcode')

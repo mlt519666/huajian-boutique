@@ -10,7 +10,7 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v04.sqlite'
+DEFAULT_DB=ROOT/'boutique-v05.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
@@ -114,6 +114,7 @@ def run(world,u,p,now):
     active=[x for x in jobs if place(x) is s]
     own=next((x for x in active if x['role']=='收银'),None)
     role={'pickup':'补货','unseal':'补货','return':'补货','scan':'收银'}.get(a,a)
+    if a in ('talk','receive','place','stitch'):role='裁剪'
     if w:
         check(role==w['role'],'仅可执行约定岗位')
     elif active:
@@ -133,7 +134,7 @@ def run(world,u,p,now):
             check(not s['cargo'],'已经有人在搬箱')
             check(any(k and h<6 for k,h in zip(s['stock'],s['shelf'])),'需要仓库有货且货架有空位')
         if role=='裁剪':
-            check(not s['cut'],'今天的定制已经完成')
+            check(not s['cut'] and not s['repair'],'本店已接待该客人')
         if role=='宣传':
             check(not s['posted'] and g['n']<12,'今日宣传已结束')
     if a=='expand':
@@ -198,9 +199,9 @@ def run(world,u,p,now):
             s['profit']+=v-COST[i]
             users[w['owner'] if w else u]['cash']+=v
             s['last']=f'成交 +{v} · 毛利 {v-COST[i]}'
-    elif a=='裁剪':
-        available(a)
-        check(p['size']==g['measure'],'腰围不符，请重新选尺码')
+    elif role=='裁剪':
+        atelier.near(s,p)
+        if not atelier.repair(s,p,job,now):return view()
         s['cut']=True
         s['sales']+=55
         s['profit']+=55
@@ -220,7 +221,7 @@ def run(world,u,p,now):
             streak=0
             report+=' · 连亏重整，恢复建议价'
         s.update(store() | {k:s[k] for k in ['stock','price','shelf']})
-        for field in ('arrivals','depart','peak','ticket'):s.pop(field,None)
+        for field in ('arrivals','depart','peak','ticket','clientAt','repair'):s.pop(field,None)
         s.update(day=p['day']+1,last=report,streak=streak)
         s['report']=report
     elif a=='branch':
@@ -284,7 +285,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if self.path not in ['/','/app.js','/tasks.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if self.path not in ['/','/app.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):
@@ -320,7 +321,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
 def init():
-    previous=ROOT/'boutique-v03.sqlite'
+    previous=ROOT/'boutique-v04.sqlite'
+    if not previous.exists():previous=ROOT/'boutique-v03.sqlite'
     if not previous.exists():previous=ROOT/'save.sqlite'
     if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists() and previous.exists():
         with closing(sqlite3.connect(previous)) as old, closing(sqlite3.connect(DEFAULT_DB)) as new:
@@ -333,7 +335,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8767)
+    parser.add_argument('--port',type=int,default=8768)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')

@@ -11,6 +11,7 @@ def init(s):
     s.setdefault('ticket',None)
 
 def release(s,job):
+    if s.get('repair') and s['repair']['job']==job:s['repair']=None
     c=s.get('cargo')
     if c and c['job']==job:
         s['stock'][c['i']]+=c['left']
@@ -21,9 +22,30 @@ def release(s,job):
 def point(s,action,i=0):
     end=7.5 if s['expanded'] else 4.5
     if action in ('pickup','宣传','expand','buy','return'):return [(0,end-.25)]
-    if action in ('design','裁剪'):return [(-3.65,-2.5)]
+    if action in ('design','裁剪','talk','receive','place','stitch'):return [(-3.65,-2.5)]
     if action in ('unseal','补货'):return [(x,z) for k,x,z,r in s['layout'] if k==i]
     return [(.68,-2.5)]
+
+def repair(s,p,job,now):
+    action=p['action']
+    require(not s['cut'],'今天的改衣已经完成')
+    require(now>=s['clientAt'],'客人正在走向服务台')
+    r=s.get('repair')
+    if action=='talk':
+        require(not r,'这位顾客已经交代过需求')
+        s['repair']=dict(stage='receive',job=job)
+        return False
+    require(r and r['stage']==action and r['job']==job,'请按顾客交接顺序操作')
+    if action=='receive':r['stage']='place'
+    elif action=='place':r['stage']='stitch'
+    elif action=='stitch':
+        require(p['kind']==s['day']%4,'请再听听客人的需求')
+        r.update(stage='裁剪',ready=now+2.6)
+    else:
+        require(now>=r['ready'],'机缝尚未完成')
+        s['repair']=None
+        return True
+    return False
 
 def near(s,p):
     a=p['action']

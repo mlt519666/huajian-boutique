@@ -48,14 +48,9 @@ function openPage(a){
  let html='',title=a
  if(a=='帮助'){
  title='逛店与经营'
- html='<p>拖动转头，WASD 或摇杆走动。点击地面或底栏工位可以寻路，到位后按 E 或再点按钮。</p><p>领箱后走到对应衣架，划开封条，把衣服逐件拖挂。收银时扫描吊牌再装袋。设计台能改变面料与版型。</p><p>经营菜单可导航至门口进货、扩建、宣传或柜台改价。高峰排队 35 秒后顾客离店。</p>'
+ html='<p>拖动转头，WASD 或摇杆走动。点击地面或底栏工位可以寻路，到位后按 E 或再点按钮。</p><p>领箱后走到对应衣架，撕开封条、掀开两侧箱盖、拿衣再挂杆。收银时接衣、取枪、扫描条码、装袋并交付。点击顾客的气泡可前往改衣台。</p><p>经营菜单可导航至门口进货、扩建、宣传或柜台改价。高峰排队 35 秒后顾客离店。</p>'
  }else if(a=='经营'){
  html='<div class="line">'+['进货','定价','宣传','扩建'].map(t=>btn(t,t,'green')).join('')+'</div><div class="row">'+btn('商圈','商圈')+btn('分店','分店')+btn('日报','日报')+btn('操作说明','帮助')+'</div><p>'+(s.expanded?'已扩建 · 156 m²':'120 m² · 扩建费用 360')+'</p><small style="color:#755">'+s.last+'</small>'
- }else if(a=='裁剪'){
- title='裁剪台 · 修改腰围'
- html=s.cut?'今日定制已完成':'<p>客人想把旗袍腰围改到 <b>'+g.measure+' 厘米</b>，选对尺寸收取 55 金币。</p><div class="row">'+[68,72,76].map(v=>btn(v+' cm','size'+v,'green')).join('')+'</div>'
- }else if(a=='宣传'){
- html=s.posted?'今日已宣传':'<p>到街口展示新款，今天剩余客人的预算都增加 10 金币。每天限一次。</p>'+btn('来看看春日新款！','show','coral','call')
  }else if(a=='联机'){
  title='春日街 · 互助大厅'
  const x=d.work
@@ -63,6 +58,7 @@ function openPage(a){
  if(!d.work)html=d.team.map(j=>'<div class="line">'+j.role+(j.shift?'整班':'')+' · 托管 '+j.left+' · '+(j.taken?'在岗 '+Math.ceil(j.until-d.now)+' 秒':btn('撤回','cancel:'+j.id))+'</div>').join('')+html
  if(!d.work)html+='<b>附近的工作</b> · 累计赚取 '+d.earned+(d.hall.map(x=>'<div class="line"><div>'+x.name+(x.at?' 分店':'')+'<small>'+x.role+(x.shift?'整班 · 每单 ':'一次 · 工钱 ')+x.pay+'</small></div>'+btn('接单','accept:'+x.id,'green')+'</div>').join('')||'<p>暂无其他店长求助。</p>')+'<small>用无痕窗口打开相同网址，就能以另一位店长身份接单。单次限 3 分钟，整班收银限 10 分钟，按成交逐笔到账。</small>'
  if(!d.work)html+='<div class="line"><select id="wanted" aria-label="想做的岗位">'+['不限',...roles].map(t=>'<option>'+t+'</option>').join('')+'</select>最低工钱<input type=number id="floor" value="5"><label><input style="width:auto" type=checkbox id="long">接受整班</label>'+btn('一键匹配并接单','match','green')+'</div>'
+ if(online)html=btn('复制联机邀请链接','copy','green')+html
  }else if(a=='商圈'){
  title='春日街 · 客流争夺'
  let list=[['本店',s.sold],['小满布坊',Math.ceil(s.lost*.6)],['山茶成衣',Math.floor(s.lost*.4)]].sort((a,b)=>b[1]-a[1])
@@ -83,7 +79,7 @@ function openPage(a){
  }
 }
 async function sync(p){
- if(busy){if(p)setTimeout(()=>sync(p),55);return}
+ if(busy){if(!p)return;await new Promise(resolve=>setTimeout(resolve,70));return sync(p)}
  busy=true
  try{
  let url='/api'
@@ -91,7 +87,7 @@ async function sync(p){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=await fetch(url,p?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{})
+ let r=await fetch(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders})
  let data=await r.json()
  if(data.error){toast(data.error);return}
  const changed=d&&data.work?.id!==d.work?.id
@@ -115,16 +111,16 @@ async function sync(p){
  seen=sig
  if(p)taskResult(p)
  if(changed&&!d.work)toast('已返回自己的店 · 累计工钱 '+d.earned)
+ return true
  }catch(e){toast('连接中断，等待恢复…');console.error(e)}finally{busy=false}
 }
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.a
  if(!a||!d)return
+ if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}
  if(a=='exit')return modal.close()
  if(a=='task')return visit(target||(carrying()?'rack':d.work.role))
  if(Object.hasOwn(captions,a)){modal.close();return visit(a)}
- if(a.startsWith('pick'))return hand('pickup',{i:+a.slice(4)})
- if(a==='sew')return
  if(a==='edit'&&carrying())return toast('先完成搬运或退箱')
  if(a=='view'){toast(floor3d.view()?'俯视全店 · 点击地面移动':'第一人称 · 拖动转向');return}
  if(['edit','rotate','remove','theme','revert'].includes(a))return floor3d[a]()
@@ -137,10 +133,15 @@ document.onclick=e=>{
  if(a=='match'){p.role=$('#wanted').value;p.minPay=+$('#floor').value;p.long=$('#long').checked}
  if(a.includes(':'))[p.action,p.job]=a.split(':')
  if(/^(buy|price|fill)/.test(a)){p.i=+a.slice(-1);p.action=a.slice(0,-1);if(p.action=='fill')p.action='补货';if(p.action=='price')p.value=+$('#v'+p.i).value}
- if(a.startsWith('size'))return slide('tailor','目标腰围 '+g.measure+' cm',()=>hand('裁剪',{size:+a.slice(4)}))
- if(a=='show')p.action='宣传'
  sync(p)
 }
 addEventListener('floorready',()=>{if(d)draw();toast('WASD / 摇杆移动 · 拖动转向 · 到位按 E 操作')})
-sync();setInterval(()=>sync(),360)
+const online=location.protocol==='https:'
+let invite=location.hash.slice(1)
+if(!/^[0-9a-f]{32}$/.test(invite))invite=localStorage.getItem('fleur-demo')||crypto.getRandomValues(new Uint8Array(16)).reduce((s,n)=>s+n.toString(16).padStart(2,'0'),'')
+localStorage.setItem('fleur-demo',invite)
+if(online)history.replaceState(null,'','#'+invite)
+const demoHeaders={'X-Boutique':invite}
+sync();setInterval(()=>{if(!document.hidden)sync()},online?850:360)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)

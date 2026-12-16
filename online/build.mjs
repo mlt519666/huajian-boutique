@@ -1,0 +1,6 @@
+import {mkdirSync,copyFileSync} from 'node:fs'
+const out=new URL('../.local/dist05/',import.meta.url)
+mkdirSync(out,{recursive:true})
+for(let name of ['index.html','app.js','scene.js','tasks.js','style.css','three.core.min.js','three.module.min.js','workshop.js'])
+ copyFileSync(new URL('../public/'+name,import.meta.url),new URL(name,out))
+copyFileSync(new URL('../THREE-LICENSE.txt',import.meta.url),new URL('THREE-LICENSE.txt',out))

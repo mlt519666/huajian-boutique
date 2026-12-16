@@ -45,6 +45,8 @@ def validate(items,expanded=False):
             raise ValueError('请给每个货架至少留一侧选购空间')
 
 def init_store(s,now):
+    s.setdefault('clientAt',now+6)
+    s.setdefault('repair',None)
     s.setdefault('layout',default_layout())
     s.setdefault('theme',0)
     s.setdefault('revision',0)

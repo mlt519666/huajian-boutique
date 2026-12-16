@@ -67,3 +67,19 @@ nav{gap:1px;padding:4px;bottom:10px}nav button{font-size:11px;padding:5px 8px}
 #motif{width:96px;height:96px;image-rendering:pixelated;touch-action:none;cursor:crosshair;background:#25463e}
 .printrow{display:flex;align-items:center;gap:14px;margin-top:10px}
 @media(max-height:540px){.studio #sample{max-height:142px;object-fit:contain}#motif{height:65px;width:65px}.printrow{margin-top:4px}}
+[hidden],#work,.working .play,.working #builder,.editing #thought{display:none!important}
+.working #work{display:block!important}
+#cue,#leaveDesk,#thought,.pin,#choices{position:absolute;z-index:6;touch-action:none}
+#cue{left:50%;top:4%;translate:-50%;padding:11px 24px;background:#142d29ed;color:#fff7de;border-radius:23px;border:1px solid #ffffff4d;text-align:center;pointer-events:none;max-width:70vw;font-size:16px}
+#leaveDesk{top:4%;right:2%;color:#ffe1aa}
+#thought{background:#fffaed;color:#37271a;translate:-50% -108%;border-radius:23px;padding:10px 17px;max-width:235px;white-space:normal;z-index:3;box-shadow:0 5px 19px #261b133a}
+#thought:after{content:'';position:absolute;bottom:-9px;left:54%;width:14px;height:14px;border-radius:50%;background:#fff9ed;box-shadow:8px 10px 0 -3px #fff9ed}
+.working #thought{pointer-events:none}
+.pin{background:#173d34ed;border:1px solid #f6d798;color:#fff9e6;translate:-50% -122%;font-size:14px;border-radius:24px;box-shadow:0 3px 13px #37241e33;padding:7px 15px}
+.pin:after{content:'';position:absolute;bottom:-12px;left:calc(50% - 5px);width:8px;height:8px;border-radius:50%;background:#ffcf77;border:2px solid white;box-shadow:0 0 0 4px #ffb44652}
+#choices{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;bottom:5%;left:50%;width:min(97%,890px);translate:-50%}
+#choices button{background:#143d35f5;color:#fff7df;font-size:15px}
+#choices button:disabled{opacity:.48}
+#choices input{height:43px;padding:3px;width:54px}
+#toast{z-index:10}
+@media(max-width:720px),(max-height:530px){#cue{max-width:65vw;font-size:13px;padding:6px 10px;left:42%;width:max-content;top:2%}#leaveDesk{top:2%}#thought,.pin{font-size:12px;padding:6px 9px}#choices{gap:3px;bottom:2%}#choices button{font-size:13px}}

@@ -1,37 +1,42 @@
-# 花间衣铺 · V0.4
+# 花间衣铺 · V0.5
 
-第一人称 3D 服装店经营游戏。到工位后亲手完成搬箱、拆封、挂衣、扫码装袋和缝制。支持同服店长和最多三名不同岗位的帮手一起经营。
+[私人在线试玩](https://fleur-boutique-private-05-h7q.inquisitivefjord5.chatgpt.site) 适合店长独自体验。该站点仅限所有者访问，进度保存在当前浏览器。清理站点数据会清除进度。需要多人协作时使用下方本地服务版。
 
-![店内视角](preview.png)
+![店内实景](preview.png)
 
-## 本地启动
+## 先做一单改衣
 
-安装 Python 3.10 或以上，双击 start.cmd 或在项目根目录执行 python server.py。打开 [本机试玩](http://127.0.0.1:8767/)。浏览器需要 WebGL 2，推荐桌面或手机横屏。无需 npm 和外部资源。端口冲突可以用 python server.py --port 8768 并对应修改网址。终端启动时按 Ctrl+C 关闭。
+1. 进店后等约六秒，客人会走向左后方的服务台。点头顶气泡或底部「裁剪」走过去，到达后按 E 或再点一次。
+2. 点击客人交谈，再接过衣物，点机台把衣物放到压脚下。可点三维物件或跟随物体的文字提示。
+3. 第一天客人想收紧腰围，选「改腰围」。机针、手轮和布料会自动运动，约 2.6 秒后点衣服交还，到账 55 金币。改裤长、换拉链、补破洞在不同营业日轮换。
+4. 点「离开工位」或按 Esc 退回店内。自由走动用 WASD、屏幕摇杆或点击地面，拖动转头。横屏效果更好。
 
-首次启动会把同目录的 boutique-v03.sqlite 复制成 boutique-v04.sqlite。没有 V0.3 存档时尝试 save.sqlite，否则新建。请沿用原来的浏览器配置与主机名。不同版本运行时要使用各自的源码目录。停服后再备份数据库，切勿将存档、Cookie 或密钥放入仓库。
+![改衣台](tailor.png)
 
-## 第一天怎么玩
+## 在三维场景中经营
 
-WASD、摇杆或点击地面移动，拖动转向，方向键调视角。底栏或右下角按钮可导航到工位，靠近后再按 E 或再次点选。操作通过鼠标或触屏拖动完成。
+- 收银台接过商品，拿枪，点衣服上的条码。扫描通过后再拿起衣物、放入纸袋、交袋收款。预算或库存不合要求时先处理缺货、改价或宣传。
+- 门口选箱，搬到对应款式的货架。撕封条、开后盖、开前盖，拿出最上面的衣物，挂到金色横杆。每件单独计数。搬运途中可退回门口还箱。
+- 设计台点击线轴换色，调整款式、纹样、袖型、衣长和滚边。手绘印花可在小画布上自由绘制。点机台自动缝制，检查样衣后确认上新。
+- 经营菜单提供进货、定价、宣传、扩建、分店、商圈和日报。扩建需到店门前拉出卷尺并确认。装修保留可达性校验。
 
-1. 出生点就在领货区。点领箱选短衫，点搬到衣架或走到左侧短衫架。沿封条向右划开，把衣服逐件向上拖挂。剩货可带回门口退箱。
-2. 点收银台前往柜台。到位后把吊牌从左往右划过扫描线，再把衣服拖进下方购物袋。顾客超预算时，可在经营菜单选择宣传或定价。
-3. 左后方的设计台可选款式、颜色、纹样、衣长、袖型和滚边。用手绘区画印花，点击开始缝制，完成车缝后返回货架查看。
-4. 经营菜单里选择扩建，到门口拉动卷尺。一次支付 360 金币，可多布置 36 平方米。右侧装修可添加、拖动、旋转、移除家具并换墙色。
-5. 招工 / 打工可发布委托。另开无痕窗口或独立浏览器配置接单。普通标签页共享玩家。高峰每个营业日一次，排队超过 35 秒的客人会流失，熟悉各岗位后再开。
+![柜台实景](checkout.png)
 
-![搬运中的货箱](cargo.png)
+## 多人试玩与部署
 
-![设计台](design.png)
+Windows 安装 Python 3.10 或以上，双击 start.cmd，或输入 python server.py，再打开 [本机店铺](http://127.0.0.1:8768/)。安装包自带 Three.js，无需 npm。需 WebGL 2。端口冲突时用 python server.py --port 8769 并更改网址。
 
-同一可信局域网联机时，用 python server.py --host 主机局域网IPv4 启动。其他设备访问该主机的 8767 端口。匿名身份与位置上报仅用于小范围体验，不适合公开部署。
+同机使用无痕窗口或独立浏览器接单。局域网主机运行 python server.py --host 主机局域网IPv4，其他设备访问该主机的 8768 端口。一店最多三名不同岗位帮手，单次委托自动验收，整班收银逐件付薪。店长与店员都要到对应工位操作。仅用于可信网络，不要将本地端口暴露到公网。
 
-## 开发与验收
+首次运行会将同目录 boutique-v04.sqlite 复制到 boutique-v05.sqlite，不改旧库。若没有 V0.4 则尝试 V0.3 和初始库。继续使用同一主机名和浏览器配置才能找回身份。不同版本请用独立源码目录。在线私人存档与本机 SQLite 存档相互独立。
 
-- [V0.4 交互、数据与实测](docs/05-V0.4.md) · [V0.3 历史说明](docs/04-V0.3.md)。原始需求分析、PRD、技术选型和阅读手册保留在 docs，旧版本的快捷操作与端口不再适用。
-- 运行 python -m unittest -v 做临时库回归。可选验证 python verify_ui.py 需要 Playwright 与 Edge，使用 18767 端口和临时数据库，会更新截图。python verify_crowd.py 用 18768 端口采样可见顾客间距。
-- 运行所需 Three.js 0.183.2 已随包提供，见 [许可](THREE-LICENSE.txt)。本版尚未接入 TapTap 或打包 Android 客户端。
+## 说明与测试
+
+- [工位与交接说明](docs/06-V0.5.md) · [V0.4 历史记录](docs/05-V0.4.md) · [Three.js 许可](THREE-LICENSE.txt)
+- python -m unittest -v 运行服务端回归。可选的 python verify_ui.py 需要 Playwright 和 Edge，在临时库运行两名玩家的整套流程并刷新截图。
+- 用 Node 24 运行 node online/private-build.mjs 生成单机网页，python verify_private.py 可在隔离浏览器验证同一套玩法与刷新恢复。online/worker.js 为另行准备的多人托管适配，当前未上线。
+- 游戏素材为程序生成的三维模型。当前原型尚未接入 TapTap、实名认证和安卓打包。
 
 ## Architecture & Playbook
 
-采用[分段履约](https://github.com/mlt519666/engineering-playbook/blob/main/cases/partial-release.md)和[布局可达性](https://github.com/mlt519666/engineering-playbook/blob/main/cases/layout-revision.md)。[逐件交付与整单支付](https://github.com/mlt519666/engineering-playbook/blob/main/cases/batch-custody.md)对应 atelier.cargo、atelier.release 和 test_cargo。
+延续 [分段履约](https://github.com/mlt519666/engineering-playbook/blob/main/cases/partial-release.md)、[布局可达性](https://github.com/mlt519666/engineering-playbook/blob/main/cases/layout-revision.md)和[逐件交付](https://github.com/mlt519666/engineering-playbook/blob/main/cases/batch-custody.md)。新增[交接状态与动画恢复](https://github.com/mlt519666/engineering-playbook/blob/main/cases/timed-handoff.md)对应 atelier.repair、public/workshop.js 与 test_tailor。

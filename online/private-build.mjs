@@ -1,0 +1,33 @@
+// Private, browser-only preview. No database, Worker, account, server secrets or backend source.
+import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs'
+const dest=new URL('../.local/fleur-private05/dist/',import.meta.url)
+mkdirSync(dest,{recursive:true})
+const client=f=>new URL('../public/'+f,import.meta.url)
+const file=(name,body)=>writeFileSync(new URL(name,dest),body)
+for(const f of ['index.html','scene.js','style.css','workshop.js','tasks.js','three.module.min.js','three.core.min.js'])copyFileSync(client(f),new URL(f,dest))
+copyFileSync(new URL('../THREE-LICENSE.txt',import.meta.url),new URL('THREE-LICENSE.txt',dest))
+const rules=readFileSync(new URL('game.mjs',import.meta.url),'utf8').replace('export function play','function play')
+const local=`const privateGame=(()=>{
+${rules}
+const key='fleur-save-05',live=new Map()
+const actor=crypto.randomUUID()
+return async (url,options)=>{
+const update=()=>{
+ const world=JSON.parse(localStorage.getItem(key)||'{"users":{},"jobs":[]}')
+ const u='owner'
+ try{
+ const p=options.body?JSON.parse(options.body):null
+ const result=play(world,u,p,Date.now()/1000,live,null)
+ const next=JSON.stringify(world)
+ if(next!==localStorage.getItem(key))localStorage.setItem(key,next)
+ return Response.json(result)
+ }catch(e){return Response.json({error:e.message})}
+}
+return navigator.locks? navigator.locks.request(key,update):update()
+}
+})()
+`
+let app=readFileSync(client('app.js'),'utf8').replace("const online=location.protocol==='https:'","const online=false").replace("await fetch(url,","await privateGame(url,")
+app=app.replace("title='春日街 · 互助大厅'","title='私人试玩 · 单人经营';workPanel(title,'<p>本页的进度只存在当前浏览器。真人联机请使用本地服务版，连接同一台主机。</p>');return")
+file('app.js',local+app)
+file('tasks.js',readFileSync(client('tasks.js'),'utf8').replace("'招工 / 打工'","'试玩说明'"))
