@@ -2,10 +2,10 @@
 import os,sys,subprocess,tempfile
 from playwright.sync_api import sync_playwright
 with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
- url=os.getenv('DEMO_URL','http://127.0.0.1:18764')
+ url=os.getenv('DEMO_URL','http://127.0.0.1:18769')
  proc=None
  if not os.getenv('DEMO_URL'):
-    proc=subprocess.Popen([sys.executable,'-m','http.server','18764','--bind','127.0.0.1','--directory','.local/fleur-private07/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
+    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private08/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
  errors=[]
  try:
     browser=pw.chromium.launch(channel='msedge',headless=True,args=['--enable-unsafe-swiftshader'])
@@ -15,6 +15,9 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
         a.on('pageerror',lambda e:(print('browser error',e,flush=True),errors.append(str(e))))
         a.on('response',lambda r:print('HTTP',r.status,r.url.split('?')[0],flush=True) if r.status>=400 else None)
         a.goto(target)
+        a.wait_for_selector('[data-a=setup]')
+        a.locator('[data-a=setup]').click()
+        a.wait_for_function("s.setup")
         print('loaded',a.title(),flush=True)
         a.wait_for_function("window.floor3d && d && floor3d.debug().walkers>0")
         return a
@@ -61,13 +64,13 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a=page(844,390,url)
     a.wait_for_timeout(1400)
     assert a.locator('#pad').is_visible()
-    for n,method,expr in [(0,'qr','136÷2'),(1,'cash','100−88'),(2,'pos','105+5')]:
-        if n==2:
+    for n,method,expr in [(0,'qr','68'),(1,'cash','67.4'),(2,'pos','60')]:
+        if n:
             click(a,'经营')
             click(a,'定价')
-            a.fill('#v2','110')
-            click(a,'price2')
-            a.wait_for_function('s.price[2]===110')
+            a.fill('#v0',expr)
+            click(a,'price0')
+            a.wait_for_function('s.price[0]==='+expr)
             a.keyboard.press('Escape')
         go(a,'收银')
         drag(a)
@@ -76,14 +79,23 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
         a.wait_for_selector('#terminal:not([hidden])')
         assert a.evaluate('s.ticket.method')==method
         shot(a,'.local/'+method)
-        for key in expr:a.get_by_role('button',name=key,exact=True).tap()
+        if n==1:
+            for v in [500,0,200,100,10,5,1]:
+                a.locator('#undo' if not v else f'.notes button[value="{v}"]').tap()
+            assert a.locator('#terminal .gold').is_disabled()
+            for v in [10]:
+                a.locator(f'.notes button[value="{v}"]').tap()
+            assert a.locator('#terminal .gold').is_enabled()
+            shot(a,'cash')
+        else:
+            a.fill('#terminal input',expr)
         a.locator('#terminal .gold').tap()
         drag(a)
         drag(a)
         a.wait_for_function('s.sold==='+str(n+1))
         print(method,'OK',flush=True)
     a.reload()
-    a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===266')
+    a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===195.4')
     print('reload OK')
     assert not errors,errors
  except Exception:

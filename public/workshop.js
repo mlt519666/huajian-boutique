@@ -93,6 +93,31 @@ export function createWorkshop(lib){
  let cashierBoy=person(0),buyer=cashierBoy.root,buyerId=0
  buyer.position.set(-.69,0,-4.36);buyer.visible=false
  const gift=folded(counter,-.66,.156,-.27,0);gift.visible=false
+ // Local +Z faces the aisle. Keep the animation pivots distinct on the two machines.
+ needle.name='needle';wheel.name='flywheel'
+ const studio=machine.clone(true)
+ studio.position.set(4.87,.967,3.32);studio.rotation.y=-pi/2;scene.add(studio)
+ const studioNeedle=studio.getObjectByName('needle'),studioWheel=studio.getObjectByName('flywheel')
+ box(studio,wood,0,-.056,0,2.32,.11,1.02)
+ box(studio,sage,0,-.47,.415,2.24,.77,.087)
+ for(let a of [-1,1]){
+ box(studio,wood,1.06*a,-.48,0,.13,.96,.89)
+ box(studio,gold,1.034*a,-.47,.465,.022,.75,.014)
+ box(studio,gold,0,-.47+.34*a,.465,2.08,.018,.014)
+ }
+ label(studio,'F L E U R    /    原 创',0,-.43,.465,1.38,.24)
+ box(studio,wood,0,1.22,-.437,1.94,.369,.063)
+ label(studio,'原 创 设 计 台',0,1.22,-.396,1.89,.32,sage)
+ for(let i=0;i<6;i++){
+ const fabric=['#cc7259','#e3b981',cream,'#718a77','#365574','#72455d'][i]
+ cyl(studio,fabric,-1+i*.134,.255,-.328,.061,.5+i*.026)
+ cyl(studio,cream,-1+i*.134,.509+i*.013,-.328,.031,.012)
+ box(studio,fabric,.96,.026+i*.049,-.06,.25,.047,.49)
+ }
+ const sample=group(studio,-.6,.85,.08)
+ cyl(sample,gold,0,-.44,-.18,.016,.85)
+ cyl(sample,gold,0,-.823,-.18,.156,.033)
+ garment(sample,2,'#aa513c',0,{pattern:1,trim:2,length:1,sleeve:1}).scale.setScalar(.68)
  const machineTray=folded(machine,-.51,0,.056,1);machineTray.visible=false
  function animate(ms,fn){
  const key=serial,start=performance.now()
@@ -144,7 +169,7 @@ export function createWorkshop(lib){
  function close(){
  terminal.hidden=true;paymentKey=null;table.children.forEach(o=>o.userData.dispose?.());serial++;reset();action='';busy=false;clear(table);document.body.classList.remove('working');hand.visible=false
  stand.visible=true;buyer.visible=gift.visible=machineTray.visible=false
- needle.position.y=.19;options.replaceChildren()
+ needle.position.y=studioNeedle.position.y=.19;sample.visible=true;options.replaceChildren()
  if(client)client.arms.forEach(a=>a.rotation.x=0)
  }
  function point(e){
@@ -330,10 +355,10 @@ export function createWorkshop(lib){
  function update(d){
  if(action&&(d.shop.closed||room!==d.room||data?.work?.id!==d.work?.id||data?.shop.day!==d.shop.day))close()
  data=d;stateStamp=performance.now();room=d.room
- const key=room+':'+d.shop.day
+ const key=room+':'+d.shop.day+':'+d.shop.cut+':'+d.shop.setup
  if(clientDay!==key){
  if(client)scene.remove(client.root)
- clientDay=key;client=person(2);client.root.scale.setScalar(1.02)
+ clientDay=key;client=person(2+d.shop.cut);client.root.scale.setScalar(1.02)
  client.root.position.set(.3,0,d.shop.expanded?7.4:4.4)
  walking=route(client.root.position.x,client.root.position.z,-4.95,-2.55)
  walking.push(pos(-5.13,0,-3.03),pos(-5.12,0,-4.42),pos(-4.38,0,-4.45))
@@ -351,37 +376,36 @@ export function createWorkshop(lib){
  }
  let dist=p.distanceTo(old)
  avatar(client,dist,dt,dist?Math.atan2(p.x-old.x,p.z-old.z):.29)
- client.root.visible=!s.cut&&!s.closed
- machineTray.visible=!s.closed&&!s.cut&&!action&&!walking.length
- speech.hidden=!!(s.closed||s.cut||walking.length||action&&action!=='裁剪')
+ client.root.visible=s.setup&&!s.closed
+ machineTray.visible=s.setup&&!s.closed&&!action&&!walking.length
+ speech.hidden=!!(!s.setup||s.closed||walking.length||action&&action!=='裁剪')
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){
- speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+3.65,player.z+2.5)<2?requests[s.day%4]:'想改件衣服…'
+ speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+3.65,player.z+2.5)<2?requests[(s.day+s.cut)%4]:'想改件衣服…'
  project(client.root,speech,1.87)
  }
  if(!action)return
  drawGrip(t)
- if(action==='裁剪'&&s.cut){close();return}
  if(action==='裁剪'&&phase==='waiting'&&!walking.length)repair()
  if(action==='裁剪'&&phase==='receive')client.arms[1].rotation.x=-1.12
  if(action==='收银'){cashierBoy.arms[1].rotation.x=-1.12;cashierBoy.head.rotation.y=.19}
  for(let item of items)if(item.el)project(item.obj,item.el,item.dy,item.offset)
  }
  async function operateMachine(fabric,ms){
+ const needlePart=action==='设计'?studioNeedle:needle,drive=action==='设计'?studioWheel:wheel
  const initial=fabric.position.clone()
  await animate(ms,a=>{
- needle.position.y=.19+.038*sin(a*142);wheel.rotation.x=a*48
+ needlePart.position.y=.19+.038*sin(a*142);drive.rotation.x=a*48
  fabric.position.z=initial.z+.13*a
  fabric.position.x=initial.x+.019*sin(a*19)
  })
- needle.position.y=.19
+ needlePart.position.y=.19
  }
  function repair(){
  clear(table)
  const s=data.shop,r=s.repair
- if(s.cut){close();return}
- if(walking.length){phase='waiting';cue('客人正在走向改衣台，请稍候');return}
+ if(walking.length||now()<s.clientAt){phase='waiting';cue('客人正在走向改衣台，请稍候');return}
  phase=r?.stage||'talk'
  let piece=folded(table,-.555,.127,-.205,1)
  if(phase==='talk'){
@@ -397,12 +421,12 @@ export function createWorkshop(lib){
  piece.position.set(.132,.13,.114)
  cue('根据客人的要求选择工序')
  choose(types,async i=>{
- if(i!==s.day%4){notify('客人想要的是「'+types[s.day%4]+'」');return}
+ if(i!==(s.day+s.cut)%4){notify('客人想要的是「'+types[(s.day+s.cut)%4]+'」');return}
  if(await submit('stitch',{kind:i}))repair()
  })
  }else{
  piece.position.set(.132,.13,.114)
- cue('正在'+types[s.day%4]+' · 机缝中')
+ cue('正在'+types[(s.day+s.cut)%4]+' · 机缝中')
  let key=serial
  ;(async()=>{
  await operateMachine(piece,Math.max(50,(r.ready-now())*1000+150))
@@ -424,7 +448,7 @@ export function createWorkshop(lib){
  cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
  }
  stand.visible=false;buyer.visible=true
- let item=folded(table,-.625,.136,-.232,k,s.designs[k]);barcode(item)
+ let item=folded(table,-.625,.136,-.232,s.designs[k]?.kind??k,s.designs[k]);barcode(item)
  let scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
  shade(table,-.28,.17,.76,.51,.003)
@@ -454,22 +478,10 @@ export function createWorkshop(lib){
  const terminal=document.createElement('section')
  terminal.id='terminal';terminal.hidden=true;div.append(terminal)
  let paymentKey=null
- function calculate(input){
- const tokens=input.match(/\d+|[+−×÷]/g)
- if(!tokens||tokens.join('')!==input||tokens.length%2===0) return NaN
- let total=0,term=Number(tokens[0])
- for(let i=1;i<tokens.length;i+=2){
- const op=tokens[i],n=Number(tokens[i+1])
- if(op==='×')term*=n
- else if(op==='÷')term/=n
- else{total+=term;term=op==='+'?n:-n}
- }
- return total+term
- }
  function payment(t,k,done){
  document.querySelector('#toast').textContent=''
- cue('核对款项 · '+names[k])
- const cash=t.method==='cash',qr=t.method==='qr',change=cash?t.tender-t.value:0
+ cue('核对款项 · '+window.itemName(k))
+ const cash=t.method==='cash',qr=t.method==='qr',change=cash?Math.round((t.tender-t.value)*10)/10:0
  const title=cash?'现金找零':qr?'扫码收款':'信用卡 · POS'
  const amount=cash?change:t.value
  const device=group(table,-.48,.28,-.04)
@@ -477,9 +489,12 @@ export function createWorkshop(lib){
  box(device,qr?ink:cash?'#ae4743':sage,0,0,0,.205,qr?.366:.138,.025)
  label(device,cash?'¥100':qr?'付款码':'FLEUR   VISA',0,qr?.131:0,.014,.185,.05)
  terminal.hidden=false
- terminal.innerHTML='<aside><strong>'+title+'</strong><canvas width="100" height="100" '+(qr?'':'hidden')+'></canvas><small>'+names[k]+'　¥'+t.value+' × 1</small>应收 ¥'+t.value+
- (cash?'<small>收到 ¥100 × '+t.tender/100+'</small>应找 ¥'+change:'<small>'+(qr?'顾客出示付款码':'顾客已插卡')+'</small>')+
- '</aside><section><output></output><div></div><button class="gold">'+(cash?'确认找零':'确认收款')+'</button></section>'
+ terminal.className=cash?'cashDrawer':''
+ terminal.innerHTML='<header><b>F L E U R</b><span>'+title+'</span></header><canvas hidden width="100" height="100"></canvas>'+
+ '<div class="display"><small>'+(cash?'应收 ¥'+t.value+'　已收 ¥'+t.tender:'请输入收款金额')+'</small>'+
+ '<strong>'+(cash?'应找':'应收')+'　¥'+amount.toFixed(2)+'</strong></div>'+
+ (cash?'<div class="notes"></div><div class="row"><output></output><button id="undo">撤回</button></div>':'<input type="text" inputmode="decimal" autocomplete="off" maxlength="7" aria-label="收款金额" placeholder="¥ 0.00">')+
+ '<button class="gold">'+(cash?'交付找零':'确认收款')+'</button>'
  if(!qr&&!cash){
  const posUnit=group(table,.21,.11,.24)
  box(posUnit,ink,0,0,0,.245,.17,.314)
@@ -499,33 +514,41 @@ export function createWorkshop(lib){
  tile.material=new T.MeshBasicMaterial({map:new T.CanvasTexture(c)})
  device.userData.dispose=()=>{tile.material.map.dispose();tile.material.dispose()}
  }
- let input=''
- const out=terminal.querySelector('output')
- function press(key){
- if(key==='确认'){
- if(Math.abs(calculate(input)-amount)<1e-8){
+ const field=terminal.querySelector('input'),ok=terminal.querySelector('.gold')
+ const picked=[]
+ let paid=0
+ function display(){
+ const left=Math.round(amount*10)-paid
+ terminal.querySelector('output').textContent='已取 ¥'+(paid/10).toFixed(2)+(left?'　'+(left>0?'还差':'多取')+' ¥'+Math.abs(left)/10:'　✓ 正确')
+ terminal.querySelector('#undo').disabled=!picked.length
+ ok.disabled=!!left
+ for(const b of terminal.querySelectorAll('.notes button')){
+ const n=picked.filter(v=>v===+b.value).length
+ b.querySelector('i').textContent=n?'×'+n:''
+ }
+ }
+ if(cash){
+ for(const v of [100,50,20,10,5,1,.5,.1]){
+ const b=document.createElement('button')
+ b.value=Math.round(v*10);b.className=v<=1?'coin':'note'
+ b.innerHTML='<span>¥'+v+'</span><i></i>';b.onclick=()=>{picked.push(+b.value);paid+=+b.value;display()}
+ terminal.querySelector('.notes').append(b)
+ }
+ terminal.querySelector('#undo').onclick=()=>{paid-=picked.pop()||0;display()}
+ display()
+ }else{
+ field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}}
+ field.focus({preventScroll:true})
+ }
+ paymentKey=true
+ ok.onclick=()=>{
+ if(cash?paid!==Math.round(amount*10):!/^\d{1,3}(?:\.\d{1,2})?$/.test(field.value)||Number(field.value)!==amount){
+ notify('请按显示屏金额输入');field?.select();return
+ }
  terminal.hidden=true;paymentKey=null;device.userData.dispose?.();device.removeFromParent()
- done({method:t.method,amount:t.value,change});return
+ done({method:t.method,amount:t.value,change})
  }
- input='';out.textContent=cash?'找零不符，请重输':'金额不符，请重输';return
  }
- if(key==='C')input=''
- else if(key==='⌫')input=input.slice(0,-1)
- else if(key==='='){let n=calculate(input);if(Number.isSafeInteger(n)&&n>=0)input=String(n);else{out.textContent='请输入有效整数算式';input='';return}}
- else if(input.length<16&&(/\d/.test(key)||/\d$/.test(input)))input+=key
- out.textContent=input||(cash?'输入找零':'输入金额')
- }
- for(let key of '789÷456×123−C0⌫+='){
- let b=document.createElement('button');b.textContent=key;b.onclick=()=>press(key);terminal.querySelector('div').append(b)
- }
- terminal.querySelector('.gold').onclick=()=>press('确认')
- paymentKey=press;press('C')
- }
- addEventListener('keydown',e=>{
- if(!paymentKey)return
- const k=({Enter:'确认',Backspace:'⌫',Delete:'C','*':'×','/':'÷','-':'−'})[e.key]||e.key
- if(k==='确认'||/^[0-9C⌫×÷+−=]$/.test(k)){e.preventDefault();paymentKey(k)}
- })
 
  function design(){
  let k=0,spec,model=group(table,-.6,.88,.012)
@@ -584,8 +607,8 @@ export function createWorkshop(lib){
  await fly(cloth,pos(.15,.128,.063))
  await operateMachine(cloth,2600)
  cloth.visible=false;model.visible=true
- cue('检查完成的样衣，确认后应用到本店该款')
- pin(model,'确认上新',async()=>{if(await submit('design',{i:k,design:spec,gesture:'sew'}))close()},.075)
+ cue('检查样衣 · 确认后独立入库 10 件')
+ pin(model,'确认上新 · 生产 10 件',async()=>{if(await submit('design',{i:k,design:spec,gesture:'sew'}))close()},.075)
  }
  }
  function sidewalk(a){
@@ -617,9 +640,13 @@ export function createWorkshop(lib){
  function begin(a){
  close();action=a;document.body.classList.add('working');document.querySelector('#toast').textContent=''
  phase='';root.visible=true
- if(a==='裁剪'||a==='设计'){
+ if(a==='裁剪'){
  locateStation(-3.65,.967,-3.8,0)
- if(a==='裁剪')repair();else design()
+ repair()
+ }else if(a==='设计'){
+ sample.visible=false
+ locateStation(studio.position.x,studio.position.y,studio.position.z,studio.rotation.y)
+ design()
  }else if(a==='收银'){
  locateStation(0,1.08,-3.38,0)
  checkout()
@@ -631,5 +658,5 @@ export function createWorkshop(lib){
  document.querySelector('#leaveDesk').onclick=close
  addEventListener('keydown',e=>{if(e.code==='Escape'&&action)close()})
  speech.onclick=()=>window.station('裁剪')
- return {begin,update,frame,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
+ return {begin,update,frame,studioHit:()=>!!ray.intersectObject(studio,true).length,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
 }

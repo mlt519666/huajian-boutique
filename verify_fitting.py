@@ -8,6 +8,8 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a=browser.new_page(viewport={'width':1150,'height':721})
     a.on('pageerror',lambda x:print('error',x))
     a.goto('http://127.0.0.1:18766/')
+    a.locator('[data-a=setup]').click()
+    a.wait_for_function('s.setup')
     a.wait_for_function("window.floor3d && d && floor3d.debug().walkers>0")
     start=time.monotonic()
     seen={}

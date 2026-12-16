@@ -8,8 +8,11 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.set_default_timeout(12000)
     a.on('pageerror',lambda x:print('error',x))
     a.goto('http://127.0.0.1:18768')
+    a.locator('[data-a=setup]').click()
+    a.wait_for_function('s.setup')
+    a.locator('[data-a=菜单]').click()
     a.locator('[data-a="rush"]').click()
-    a.locator('[data-a="view"]').click()
+
     start=time.monotonic()
     samples=[]
     while time.monotonic()-start<32:

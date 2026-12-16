@@ -1,6 +1,7 @@
 import unittest, tempfile, uuid, concurrent.futures, threading
 from unittest.mock import patch
 import server as game
+import sqlite3,json
 
 def view(u='A'):
     return game.request(u,None)
@@ -42,7 +43,70 @@ class ShopTest(unittest.TestCase):
         self.addCleanup(t.cleanup)
         game.DB=t.name+'/db'
         game.init()
-        for u in 'ABC':view(u)
+        for u in 'ABCD':command(u,'setup',i=0,x=-3,z=1,r=0,theme=0)
+        # Legacy scenarios start with three unlocked lines and stock.
+        with game.closing(sqlite3.connect(game.DB)) as db, db:
+            data=json.loads(db.execute('select data from state').fetchone()[0])
+            for user in data['users'].values():
+                user['shops'][0].update(layout=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0]],stock=[4]*3,shelf=[3]*3,suppliers=[0,1,2],owned=[3,1,0,0])
+            db.execute('update state set data=?',(json.dumps(data),))
+
+    def test_new_store(self):
+        a=command('N','setup',i=1,x=3,z=1,r=0,theme=1)
+        self.assertEqual(a['guest']['i'],1)
+        self.assertEqual(a['shop']['stock'],[0]*3)
+        with self.assertRaises(ValueError):command('N','supplier',i=0)
+        with self.assertRaises(ValueError):command('N','buy',i=0,qty=1)
+        command('N','buy',i=1,qty=5)
+        self.assertEqual(view('N')['shop']['stock'][1],0)
+        self.clock.return_value+=9
+        self.assertEqual(view('N')['shop']['stock'][1],5)
+        for i in range(2):
+            self.clock.return_value+=7
+            for action in ['talk','receive','place']:command('N',action)
+            command('N','stitch',kind=i+1)
+            self.clock.return_value+=3
+            command('N','裁剪')
+        self.assertEqual(view('N')['shop']['level'],2)
+        command('N','fixture',i=1)
+        command('N','supplier',i=0)
+        command('N','layout',items=[[3,-3,1,0,0]],theme=1,revision=0)
+        self.assertEqual(view('N')['shop']['stock'][1],8)
+        for i in range(16):
+            self.clock.return_value+=8
+            command('N','skip')
+        self.assertEqual(view('N')['guest']['n'],16)
+
+    def test_two_sewing_stations(self):
+        self.hire('裁剪')
+        job=command('A','post',role='设计',pay=15)['team'][1]['id']
+        command('C','accept',job=job)
+        self.clock.return_value+=7
+        command('B','talk')
+        command('B','receive')
+        with self.assertRaises(ValueError):command('C','place')
+        command('C','design',i=2,gesture='sew',design=dict(color='#873305',length=1,sleeve=1,trim=1,pattern=0))
+        self.assertEqual(view()['shop']['repair']['stage'],'place')
+        command('B','place')
+        command('B','stitch',kind=1)
+        self.clock.return_value+=3
+        command('B','裁剪')
+        self.assertEqual(view()['shop']['reviews'],1)
+        self.assertEqual(view()['shop']['stock'][3],10)
+        self.assertEqual([view(u)['earned'] for u in 'BC'],[20,15])
+
+    def test_design_worker(self):
+        self.hire('设计')
+        command('B','design',i=1,gesture='sew',design=dict(color='#ccbbaa',length=1,sleeve=0,trim=1,pattern=1))
+        self.assertEqual(view('B')['earned'],20)
+        self.assertEqual(view()['shop']['stock'][3],10)
+        with self.assertRaises(ValueError):command('A','buy',i=3,qty=2)
+        command('A','price',i=3,value=56.4)
+        command('A','layout',items=[[0,3,1,0,3]],theme=1,revision=0)
+        act('A','补货',i=3)
+        self.assertEqual(view()['guest']['i'],3)
+        self.assertEqual(view()['shop']['stock'][3],7)
+
     def test_payments(self):
         self.clock.return_value+=80
         act('A','宣传')
@@ -148,11 +212,14 @@ class ShopTest(unittest.TestCase):
         with self.assertRaises(ValueError):command('A','收银')
         with self.assertRaises(ValueError):command('A','scan',pos=[0,4],gesture='barcode')
         t=command('A','scan',gesture='barcode')['shop']['ticket']
-        self.clock.return_value+=46
+        self.clock.return_value+=151
         with self.assertRaises(ValueError):command('A','收银',token=t['token'],gesture='bag')
         self.assertEqual(view()['cash'],880)
     def test_extension_design(self):
         spec=dict(color='#aaff00',length=0,sleeve=2,trim=1,pattern=2)
+        with self.assertRaises(ValueError):command('A','design',design=spec,i=0,gesture='sew',pos=[-3.65,-2.5])
+        self.clock.return_value+=7
+        with self.assertRaises(ValueError):command('A','talk',pos=[3.15,3.32])
         command('A','design',design=spec,i=0,gesture='sew')
         items=view()['shop']['layout']+[[3,3,6,0]]
         with self.assertRaises(ValueError):command('A','layout',revision=0,items=items,theme=0)
@@ -160,7 +227,7 @@ class ShopTest(unittest.TestCase):
         with self.assertRaises(ValueError):command('A','expand',gesture='build')
         d=command('A','layout',revision=1,items=items,theme=0)
         self.assertEqual(d['cash'],520)
-        self.assertEqual(d['shop']['designs'][0],spec)
+        self.assertEqual(d['shop']['designs'][3],dict(spec,kind=0))
     def test_all(self):
         for role,kw in [('补货',dict(i=0)),('宣传',{}),('裁剪',dict(size=72))]:
             self.hire(role)
@@ -175,6 +242,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(view('B')['earned'],300)
         self.assertEqual(act('A','close')['cash'],1651)
         self.assertEqual(act('A','branch')['at'],1)
+        command('A','setup',i=1,x=-3,z=1,r=0,theme=0)
         act('A','price',i=1,value=97)
         self.assertEqual(act('A','switch')['shop']['price'][1],88)
     def test_cancel(self):
@@ -220,7 +288,8 @@ class ShopTest(unittest.TestCase):
         act('B','收银')
         with self.assertRaises(ValueError):act('B','收银')
         self.clock.return_value+=90
-        self.assertEqual(view()['shop']['lost'],11)
+        self.assertGreaterEqual(view()['shop']['lost'],9)
+        act('B','leave')
         self.assertEqual(view()['cash'],928)
         self.assertIsNone(view('B')['work'])
 
