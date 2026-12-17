@@ -1,6 +1,6 @@
 // Private, browser-only preview. No database, Worker, account, server secrets or backend source.
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs'
-const dest=new URL('../.local/fleur-private10/dist/',import.meta.url)
+const dest=new URL('../.local/fleur-private11/dist/',import.meta.url)
 mkdirSync(dest,{recursive:true})
 const client=f=>new URL('../public/'+f,import.meta.url)
 const file=(name,body)=>writeFileSync(new URL(name,dest),body)
@@ -9,7 +9,7 @@ copyFileSync(new URL('../THREE-LICENSE.txt',import.meta.url),new URL('THREE-LICE
 const rules=readFileSync(new URL('game.mjs',import.meta.url),'utf8').replace('export function play','function play')
 const local=`const privateGame=(()=>{
 ${rules}
-const key='fleur-save-10',live=new Map()
+const key='fleur-save-11',live=new Map()
 const actor=crypto.randomUUID()
 return async (url,options)=>{
 const update=()=>{

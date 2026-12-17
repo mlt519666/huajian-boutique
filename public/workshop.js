@@ -5,8 +5,8 @@ export function createWorkshop(lib){
  let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
  const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices')
  const requests=['这条裤子太长了，帮我收短 3 厘米吧。','腰围有些松，帮我收紧 2 厘米吧。','拉链卡住了，可以换条新的吗？','袖口磨破了，能帮我补一下吗？']
- const types=['改裤长','改腰围','换拉链','补破洞'],names=['桃花短衫','青黛半裙','杏色旗袍']
- const shadeColors=['#ad4839','#375875','#c9874d']
+ const types=['改裤长','改腰围','换拉链','补破洞'],names=['桃花短衫','青黛半裙','杏色旗袍','云纱长裙','墨竹风衣','月白汉裳']
+ const shadeColors=['#ad4839','#375875','#c9874d','#c999a8','#335147','#dbe4e6']
  const pos=(x,y,z)=>new V(x,y,z)
  const pof=o=>o.getWorldPosition(new V())
  const local=o=>root.worldToLocal(pof(o))
@@ -455,6 +455,7 @@ export function createWorkshop(lib){
  if(!action)return
  drawGrip(t)
  if(action==='裁剪'&&phase==='waiting'&&!walking.length)repair()
+ if(action==='收银'&&phase==='waitingNext'&&!data.shop.closed&&data.guest.ok&&data.shop.arrivals[data.guest.n]+24<=now()){phase='';checkout()}
  if(action==='裁剪'&&phase==='receive'){
  client.arms[1].rotation.x=-1.08+.048*sin(t*.004)
  client.elbows[1].rotation.x=-.36
@@ -515,7 +516,15 @@ export function createWorkshop(lib){
  }
  const sin=Math.sin
  function checkout(){
+ clear(table);items.length=0;pins.replaceChildren();options.replaceChildren()
  const s=data.shop,g=data.guest,k=g.i
+ if(!g.ok||s.arrivals[g.n]+24>now()){
+ phase='waitingNext'
+ stand.visible=true;buyer.visible=false
+ cue(!g.ok?'下一位缺货或预算不足 · 点右上 × 退出处理':'连续收银待命 · 下一位顾客正在赶来（点 × 退出）')
+ return
+ }
+ phase='serving'
  if(buyerId!==g.n){
  scene.remove(buyer);clear(buyer);buyerId=g.n
  cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
@@ -562,7 +571,13 @@ export function createWorkshop(lib){
  paper.attach(obj)
  if(n+1<pieces.length)return pack(n+1)
  carry(paper,pos(.68,.243,.015),pos(-.635,.351,-.252),'已装 '+pieces.length+' 件 · 递给客人',async()=>{
- if(await submit('收银',{gesture:'bag',token:ticket.token,...proof}))close()
+ const key=serial
+ if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
+ if(key!==serial||action!=='收银')return
+ notify('本单完成 · 继续接待下一位（点右上 × 退出收银）')
+ await sleep(260)
+ if(key===serial&&action==='收银')checkout()
+ }
  },{radius:.205})
  },{radius:.19})
  }
@@ -681,7 +696,7 @@ export function createWorkshop(lib){
  function option(text,fn){
  let el=document.createElement('button');el.textContent=text;el.onclick=()=>fn(el);options.append(el);return el
  }
- let type=option(names[k],el=>{k=(k+1)%3;select();spec.motif=paths.join('.');render();paint();el.textContent=names[k];dye.value=spec.color;refresh()})
+ let type=option(names[k],el=>{k=(k+1)%6;select();spec.motif=paths.join('.');render();paint();el.textContent=names[k];dye.value=spec.color;refresh()})
  let fields=[['pattern',['素面','条纹','格纹','波点']],['sleeve',['无袖','短袖','长袖']],['length',['短款','标准衣长','长款']],['trim',['同色边','白边','金边']]]
  let controls=fields.map(([attr,names])=>option(names[spec[attr]],el=>{spec[attr]=(spec[attr]+1)%names.length;render();refresh()}))
  function refresh(){controls.forEach((el,i)=>{el.textContent=fields[i][1][spec[fields[i][0]]];el.disabled=i===1&&k===1})}
@@ -740,8 +755,8 @@ export function createWorkshop(lib){
  option('★ 版型册',()=>{
  panel.hidden=true;library.hidden=!library.hidden
  library.replaceChildren()
- if(data.shop.designs.length===3){library.textContent='确认上新后，版型会自动保存在这里。';return}
- for(let j=3;j<data.shop.designs.length;j++){
+ if(data.shop.designs.length===6){library.textContent='确认上新后，版型会自动保存在这里。';return}
+ for(let j=6;j<data.shop.designs.length;j++){
  const q=data.shop.designs[j],b=document.createElement('button')
  b.innerHTML=window.productIcon(q.kind,q.color)+'<span>'+window.itemName(j)+'<small>库存 '+data.shop.stock[j]+' · 复产 10 件</small></span>'
  b.onclick=()=>{
@@ -768,7 +783,7 @@ export function createWorkshop(lib){
  if(key!==serial)return
  cloth.visible=false;model.visible=true
  if(saved){if(await submit('reproduce',{i:repeat,gesture:'sew'}))close();return}
- cue('检查样衣 · '+(name||'原创 '+(data.shop.price.length-2)))
+ cue('检查样衣 · '+(name||'原创 '+(data.shop.price.length-5)))
  pin(model,'确认上新 · 保存版型并生产 10 件',async()=>{if(await submit('design',{i:k,design:spec,name,gesture:'sew'}))close()},.075)
  }
  }
@@ -790,12 +805,14 @@ export function createWorkshop(lib){
  box(item,walnut,0,.51,0,.98,1.02,.067)
  label(item,'春 日 新 款',0,.73,.04,.92,.21,sage)
  label(item,'F L E U R',0,.37,.04,.91,.4,'#deb278','#522f16')
+ const horn=group(item,.62,.42,.2)
+ cyl(horn,gold,0,0,0,.04,.16);cyl(horn,'#be6943',0,.1,.08,.11,.18,.04).rotation.x=pi/2
  item.scale.y=.15
- cue('在店门前拉起新款海报')
- pin(item,'展开海报',async()=>{
- await animate(660,t=>item.scale.y=.15+.85*t)
- cue('向街上的客人展示新品')
- pin(item,'招呼客人',async()=>{if(await submit('宣传'))close()},.55)
+ cue('在店门前拉起新款海报，吹响街头喇叭')
+ pin(item,'展开海报并拿喇叭',async()=>{
+ await animate(660,t=>{item.scale.y=.15+.85*t;horn.rotation.z=.22*Math.sin(t*18)})
+ cue('举起喇叭向街上的客人吆喝宣传')
+ pin(item,'喇叭吆喝迎客',async()=>{if(await submit('宣传'))close()},.55)
  },.25)
  }
  }

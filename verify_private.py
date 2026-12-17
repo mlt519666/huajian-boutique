@@ -5,7 +5,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
  url=os.getenv('DEMO_URL','http://127.0.0.1:18769')
  proc=None
  if not os.getenv('DEMO_URL'):
-    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private10/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
+    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private11/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
  errors=[]
  try:
     browser=pw.chromium.launch(channel='msedge',headless=True,args=['--enable-unsafe-swiftshader'])
@@ -140,6 +140,9 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
             a.wait_for_function(f's.ticket?.packed==={j+1} && s.sold==={n}')
         drag(a)
         a.wait_for_function('s.sold==='+str(n+1))
+        assert a.evaluate("floor3d.work.active()==='收银'")
+        a.locator('#leaveDesk').click()
+        a.wait_for_function('!floor3d.work.active()')
         print(method,'OK',flush=True)
     a.reload()
     a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===262.8')

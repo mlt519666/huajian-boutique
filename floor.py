@@ -1,21 +1,32 @@
-"""Shared layout and service clock for local stores."""
+"""Shared layout, satisfaction mood and service clock for local stores."""
 from math import isfinite
+
+BASE_COUNT = 6
+DISPLAY_KINDS = (0, 1, 2, 3, 6, 7)
+SMALL_KINDS = (4, 7, 8, 9, 10)
+REACH_KINDS = (0, 1, 2, 3, 6, 7, 8, 9)
 
 def sku(a):
     return a[4] if len(a)==5 else a[0] if a[0]<3 else -1
 
+def slot_cap(k):
+    return 8 if k==6 else 2 if k==7 else 6
+
 def capacity(s,i):
-    return 6*sum(sku(a)==i for a in s['layout'])
+    return sum(slot_cap(a[0]) for a in s['layout'] if sku(a)==i)
 
 def allowed(s,i):
-    return type(i)==int and 0<=i<len(s['price']) and (i>=3 or i in s['suppliers'])
+    return type(i)==int and 0<=i<len(s['price']) and (i>=BASE_COUNT or i in s['suppliers'])
 
 def default_layout():
     return [[0,-3,1,0]]
 
+def owned_index(k):
+    return max(0,k-2)
+
 def validate(items,expanded=False):
     extra=3 if expanded else 0
-    if not isinstance(items,list) or not 1<=len(items)<=14+2*extra:
+    if not isinstance(items,list) or not 1<=len(items)<=16+2*extra:
         raise ValueError('家具数量超出该店面积限制')
     bounds=[]
     for item in items:
@@ -24,9 +35,9 @@ def validate(items,expanded=False):
         k,x,z,r=item[:4]
         if any(type(n) not in (float,int) or not isfinite(n) or n*2!=int(n*2) for n in item):
             raise ValueError('请对齐半米网格')
-        if type(k)!=int or k not in range(6) or type(r)!=int or r not in range(4):
+        if type(k)!=int or k not in range(11) or type(r)!=int or r not in range(4):
             raise ValueError('无效款式')
-        w,h=(.4,.4) if k==4 else (1,.4)
+        w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
         if r%2:w,h=h,w
         if x+w>2.38 and z+h>2.1 and z-h<4.7:raise ValueError('请保留原创设计台前的操作位置')
         if abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise ValueError("请留出收货区")
@@ -49,9 +60,27 @@ def validate(items,expanded=False):
             seen.add((c,d))
             todo.append((c,d))
     for k,x,z,r,*_ in items:
-        if k<=3 and not any((int(4*x)+a,int(4*z)+b) in seen for a,b in
-                           ([(3,0),(-3,0)] if r%2 else [(0,3),(0,-3)])):
-            raise ValueError('请给每个货架至少留一侧选购空间')
+        if k in REACH_KINDS:
+            offsets=[(3,0),(-3,0),(0,3),(0,-3)] if k in SMALL_KINDS else ([(3,0),(-3,0)] if r%2 else [(0,3),(0,-3)])
+            if not any((int(4*x)+a,int(4*z)+b) in seen for a,b in offsets):
+                raise ValueError('请给每个货架和设备至少留一侧操作空间')
+
+def comfort_bonus(s):
+    return min(18, 5*sum(1 for a in s['layout'] if a[0] in (4,5,10)))
+
+def guest_mood(s,k,now):
+    if k>=len(s['arrivals']):return 'happy'
+    arrived=s['arrivals'][k]+24
+    if now<arrived:return 'happy'
+    wait=now-(max(s['peak'],arrived) if s['peak'] else arrived)
+    bonus=comfort_bonus(s)
+    if s['peak']:
+        if wait<16+bonus:return 'happy'
+        if wait<35+bonus:return 'neutral'
+        return 'angry'
+    if wait<26+bonus:return 'happy'
+    if wait<55+bonus:return 'neutral'
+    return 'angry'
 
 def init_store(s,now):
     s.setdefault('hours',[600,1140])
@@ -63,6 +92,20 @@ def init_store(s,now):
     s.setdefault('layout',default_layout())
     s.setdefault('theme',0)
     s.setdefault('revision',0)
+    s.setdefault('satisfaction',80)
+    s.setdefault('penalized',[])
+    s.setdefault('poster',None)
+    s.setdefault('posterBoost',False)
+    s.setdefault('promoUntil',0)
+    s.setdefault('pitchUntil',0)
+    s.setdefault('pitchSku',0)
+    s.setdefault('pitchCount',0)
+    s.setdefault('gachaCount',0)
+    s.setdefault('lastGacha',None)
+    s.setdefault('selfAt',0)
+    s.setdefault('selfUsed',0)
+    s.setdefault('stories',[])
+    s.setdefault('totalSales',0)
     n=s['sold']+s['lost']
     s.setdefault('arrivals',[now+7*(k-n)-24 for k in range(n+4)])
     s.setdefault('peak',0)
@@ -74,7 +117,7 @@ def rush(s,now):
     s['arrivals'].extend([now+20]*6)
     for k in range(s['sold']+s['lost'],len(s['arrivals'])):
         s['arrivals'][k]=min(s['arrivals'][k],now+2*(k-s['sold']-s['lost']))
-    s['last']='高峰开始 · 排队超过 35 秒的顾客会离开'
+    s['last']='高峰开始 · 排队过久会降低满意度，顾客不会离开'
 
 def depart(s,now,sold):
     n=s['sold']+s['lost']
@@ -83,9 +126,11 @@ def depart(s,now,sold):
 
 def tick(s,now):
     init_store(s,now)
-    while s['peak']:
-        n=s['sold']+s['lost']
-        if max(s['peak'],s['arrivals'][n]+24)+35>now:break
-        depart(s,now,False)
-        s['lost']+=1
-        s['last']='顾客等太久，去了邻店'
+    if not s['setup'] or s['closed']:return
+    start_k=s['sold']+s['lost']
+    for k in range(start_k,len(s['arrivals'])):
+        if k in s['penalized']:continue
+        if guest_mood(s,k,now)=='angry':
+            s['penalized'].append(k)
+            s['satisfaction']=max(0,s['satisfaction']-5)
+            s['last']='排队过久，顾客露出不满（满意度 −5）'

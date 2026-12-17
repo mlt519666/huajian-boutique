@@ -61,7 +61,7 @@ class ShopTest(unittest.TestCase):
         with game.closing(sqlite3.connect(game.DB)) as db, db:
             data=json.loads(db.execute('select data from state').fetchone()[0])
             for user in data['users'].values():
-                user['shops'][0].update(trials={'2':{'state':'none'},'3':{'state':'none'}},layout=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0]],stock=[4]*3,shelf=[3]*3,suppliers=[0,1,2],owned=[3,1,0,0])
+                user['shops'][0].update(trials={'2':{'state':'none'},'3':{'state':'none'}},layout=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0]],stock=[4]*6,shelf=[3]*6,suppliers=[0,1,2,3,4,5],owned=[3,1,1,1,1,1,1,1,1])
             db.execute('update state set data=?',(json.dumps(data),))
 
     def test_trial_cycle(self):
@@ -99,7 +99,7 @@ class ShopTest(unittest.TestCase):
     def test_new_store(self):
         a=command('N','setup',i=1,x=3,z=1,r=0,theme=1)
         self.assertEqual(a['guest']['i'],1)
-        self.assertEqual(a['shop']['stock'],[0]*3)
+        self.assertEqual(a['shop']['stock'],[0]*6)
         with self.assertRaises(ValueError):command('N','supplier',i=0)
         with self.assertRaises(ValueError):command('N','buy',i=0,qty=1)
         command('N','buy',i=1,qty=5)
@@ -139,7 +139,7 @@ class ShopTest(unittest.TestCase):
         self.clock.return_value+=3
         command('B','裁剪')
         self.assertEqual(view()['shop']['reviews'],1)
-        self.assertEqual(view()['shop']['stock'][3],10)
+        self.assertEqual(view()['shop']['stock'][6],10)
         self.assertEqual([view(u)['earned'] for u in 'BC'],[20,15])
 
     def test_three_lines_once(self):
@@ -153,21 +153,21 @@ class ShopTest(unittest.TestCase):
         quantities=result['shop']['shelf'].copy()
         for trial in result['shop']['trials'].values():
             if trial['state'] in ('trying','returning','left'):quantities[trial['i']]+=1
-        self.assertEqual(quantities,[2,2,2])
+        self.assertEqual(quantities,[2,2,2,3,3,3])
         self.assertEqual(result['shop']['sold'],1)
         self.assertEqual(result['shop']['profit'],134)
 
     def test_pattern_label_and_reproduction(self):
         spec=dict(color='#226644',length=0,sleeve=1,trim=0,pattern=2,motif='01ffafee3300ab')
         command('A','design',i=2,name='玉兰',design=spec,gesture='sew')
-        command('A','layout',items=[[3,3,1,0,3]],revision=0,theme=0)
-        with self.assertRaises(ValueError):command('A','label',i=3,pos=[0,0],name='新款',value=60)
-        with self.assertRaises(ValueError):command('A','label',i=3,name='<x>',value=60)
-        command('A','label',i=3,name='玉兰初绽',value=66.6)
-        command('A','reproduce',i=3,gesture='sew')
-        self.assertEqual(view()['shop']['stock'][3],20)
-        self.assertEqual(view()['shop']['price'][3],66.6)
-        self.assertEqual(view()['shop']['designs'][3],dict(spec,kind=2,name='玉兰初绽'))
+        command('A','layout',items=[[3,3,1,0,6]],revision=0,theme=0)
+        with self.assertRaises(ValueError):command('A','label',i=6,pos=[0,0],name='新款',value=60)
+        with self.assertRaises(ValueError):command('A','label',i=6,name='<x>',value=60)
+        command('A','label',i=6,name='玉兰初绽',value=66.6)
+        command('A','reproduce',i=6,gesture='sew')
+        self.assertEqual(view()['shop']['stock'][6],20)
+        self.assertEqual(view()['shop']['price'][6],66.6)
+        self.assertEqual(view()['shop']['designs'][6],dict(spec,kind=2,name='玉兰初绽'))
 
     def test_ticket_order(self):
         act('A','收银')
@@ -181,19 +181,19 @@ class ShopTest(unittest.TestCase):
         with self.assertRaises(ValueError):command('A','scan',**req)
         command('A','price',i=2,value=117)
         with self.assertRaises(ValueError):command('A','收银',amount=206,change=94,method='cash',gesture='bag',token=t['token'])
-        self.assertEqual(view()['shop']['shelf'],[2,3,3])
+        self.assertEqual(view()['shop']['shelf'],[2,3,3,3,3,3])
 
     def test_design_worker(self):
         self.hire('设计')
         command('B','design',i=1,gesture='sew',design=dict(color='#ccbbaa',length=1,sleeve=0,trim=1,pattern=1))
         self.assertEqual(view('B')['earned'],20)
-        self.assertEqual(view()['shop']['stock'][3],10)
-        with self.assertRaises(ValueError):command('A','buy',i=3,qty=2)
-        command('A','price',i=3,value=56.4)
-        command('A','layout',items=[[0,3,1,0,3]],theme=1,revision=0)
-        act('A','补货',i=3)
-        self.assertEqual(view()['guest']['i'],3)
-        self.assertEqual(view()['shop']['stock'][3],7)
+        self.assertEqual(view()['shop']['stock'][6],10)
+        with self.assertRaises(ValueError):command('A','buy',i=6,qty=2)
+        command('A','price',i=6,value=56.4)
+        command('A','layout',items=[[0,3,1,0,6]],theme=1,revision=0)
+        act('A','补货',i=6)
+        self.assertEqual(view()['guest']['i'],6)
+        self.assertEqual(view()['shop']['stock'][6],7)
 
     def test_payments(self):
         self.clock.return_value+=80
@@ -315,7 +315,7 @@ class ShopTest(unittest.TestCase):
         with self.assertRaises(ValueError):command('A','expand',gesture='build')
         d=command('A','layout',revision=1,items=items,theme=0)
         self.assertEqual(d['cash'],520)
-        self.assertEqual(d['shop']['designs'][3],dict(spec,kind=0,name='原创 1',motif=''))
+        self.assertEqual(d['shop']['designs'][6],dict(spec,kind=0,name='原创 1',motif=''))
     def test_all(self):
         for role,kw in [('补货',dict(i=0)),('宣传',{}),('裁剪',dict(size=72))]:
             self.hire(role)
@@ -380,10 +380,49 @@ class ShopTest(unittest.TestCase):
         act('B','收银')
         with self.assertRaises(ValueError):act('B','收银')
         self.clock.return_value+=90
-        self.assertGreaterEqual(view()['shop']['lost'],9)
+        v=view()
+        self.assertEqual(v['shop']['lost'],0)
+        self.assertEqual(v['guest']['mood'],'angry')
+        self.assertLess(v['shop']['satisfaction'],80)
         act('B','leave')
         self.assertEqual(view()['cash'],928)
         self.assertIsNone(view('B')['work'])
+
+    def test_v11_promo_poster_pitch(self):
+        d=command('A','poster',i=0)
+        self.assertEqual(d['shop']['poster']['i'],0)
+        self.assertEqual(d['shop']['boost'],6)
+        d=act('A','宣传')
+        self.assertGreater(d['shop']['promoUntil'],10000)
+        self.assertEqual(d['shop']['boost'],16)
+        self.hire('推销')
+        command('B','推销',i=0)
+        self.assertEqual(view('A')['shop']['pitchCount'],1)
+        self.assertGreater(view('A')['shop']['pitchUntil'],10000)
+        self.assertEqual(view('B')['earned'],20)
+
+    def test_v11_equipment_and_story(self):
+        for k in range(4):
+            self.clock.return_value+=7
+            command('A','receive');command('A','place')
+            command('A','stitch',kind=(k+1)%4)
+            self.clock.return_value+=3
+            command('A','裁剪')
+        self.assertEqual(view()['shop']['level'],3)
+        items=[[6,-3,1,0,0],[7,3,1,0,1],[8,-3,-1.5,0],[9,3,-1.5,0],[10,-3,3.5,0]]
+        command('A','layout',items=items,theme=0,revision=0)
+        self.assertEqual(game.floor.capacity(view()['shop'],0),8)
+        self.assertEqual(game.floor.capacity(view()['shop'],1),2)
+        d=command('A','self_checkout')
+        self.assertEqual(d['shop']['sold'],1)
+        self.assertEqual(d['shop']['selfUsed'],1)
+        with self.assertRaises(ValueError):command('A','self_checkout')
+        g1=command('A','gacha')
+        self.assertEqual(g1['shop']['gachaCount'],1)
+        self.assertIsNotNone(g1['shop']['lastGacha'])
+        st=command('A','story',chapter=0)
+        self.assertIn(0,st['shop']['stories'])
+        with self.assertRaises(ValueError):command('A','story',chapter=0)
 
     def test_layout(self):
         items=view()['shop']['layout']

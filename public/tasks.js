@@ -8,7 +8,10 @@ function dest(a){
  if(a==='设计')return [3.15,3.32]
  if(a==='裁剪')return [-3.65,-2.03]
  if(a==='补货')return [0,door()-.15]
- if(['扩建','宣传','退箱'].includes(a))return [0,door()]
+ if(['扩建','宣传','退箱','poster'].includes(a))return [0,door()]
+ if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
+ if(a==='gacha'){const f=s.layout.find(x=>x[0]===9);return f?[f[1],f[2]]:[0,0]}
+ if(a==='推销')return [0,0]
  return [.05,-1.98]
 }
 function jobContext(){
@@ -37,6 +40,7 @@ function atTask(a){
  return workPanel('收货区', (rows||'<p>这里暂时没有货箱。</p>')+transit()+(!d.work?btn('向供应商订货','进货','green'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
+ if(['poster','推销','gacha','self_checkout'].includes(a))return openPage(a)
  if(['整理','收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
  if(a==='退箱')hand('return')
  else if(a==='定价'){
@@ -45,7 +49,7 @@ function atTask(a){
  else openPage(a)
 }
 let target=''
-const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
+const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',self_checkout:'自助收银机',gacha:'花间扭蛋机',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
@@ -59,6 +63,8 @@ function visit(a){
  const [x,z]=floor3d.pose()
  const outOfReach=a==='补货'?Math.hypot(+x+1.07,+z-door()+.69)>1.41:
    a==='rack'?!floor3d.byRack(cargo.i):
+   a==='推销'?nearTask(a)>3.2:
+   a==='poster'||a==='self_checkout'||a==='gacha'?nearTask(a)>1.85:
    a==='收银'||a==='定价'||a==='skip'?Math.hypot(x-.68,+z+2.5)>1.41||nearTask(a)>1.06:
    a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.41||nearTask(a)>1.06:nearTask(a)>1.06
  if(outOfReach){
@@ -91,6 +97,10 @@ function taskResult(p){
  }
  if(a==='price')atTask('定价')
  if(a==='buy'){openPage('电脑');showPurchase()}
+ if(a==='gacha')openPage('gacha')
+ if(a==='story')openPage('剧情')
+ if(a==='poster')toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')
+ if(a==='推销')toast('店内员工正在向顾客举衣推销！')
 }
 function taskHud(){
  if(editingControls)return

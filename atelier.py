@@ -1,12 +1,14 @@
 """Physical tasks for the trusted local server. Coordinates are in metres."""
 import math,uuid,floor,re
 
+BASE=[68,88,118,142,168,208]
+
 def require(ok,message):
     if not ok:raise ValueError(message)
 
 def init(s):
     s.setdefault('expanded',False)
-    s.setdefault('designs',[None,None,None])
+    s.setdefault('designs',[None]*floor.BASE_COUNT)
     s.setdefault('cargo',None)
     s.setdefault('ticket',None)
 
@@ -23,10 +25,13 @@ def point(s,action,i=0):
     end=7.5 if s['expanded'] else 4.5
     if action=='pickup':return [(-1.07,end-.94)]
     if action=='整理':return [(2.12,-2.12)]
-    if action in ('宣传','expand','return'):return [(0,end-.25)]
+    if action in ('宣传','expand','return','poster'):return [(0,end-.25)]
     if action in ('design','reproduce'):return [(3.15,3.32)]
     if action in ('裁剪','receive','place','stitch'):return [(-3.65,-2.5)]
     if action in ('unseal','补货','label'):return [a[1:3] for a in s['layout'] if floor.sku(a)==i]
+    if action=='self_checkout':return [a[1:3] for a in s['layout'] if a[0]==8] or [(.68,-2.5)]
+    if action=='gacha':return [a[1:3] for a in s['layout'] if a[0]==9] or [(0,0)]
+    if action=='推销':return [(0,0)]+[a[1:3] for a in s['layout'] if floor.sku(a)>=0]
     return [(.68,-2.5)]
 
 def repair(s,p,job,now):
@@ -52,7 +57,8 @@ def near(s,p):
     a=p['action']
     x,z=p['pos']
     loc=point(s,a,p.get('i'))
-    require(any(math.hypot(x-X,z-Z)<=1.42 for X,Z in loc),'请走到对应工位再操作')
+    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha') else 1.42
+    require(any(math.hypot(x-X,z-Z)<=radius for X,Z in loc),'请走到对应工位再操作')
 
 def cargo(s,p,job):
     a=p['action']
@@ -128,7 +134,7 @@ def checked_name(name):
 
 def save_design(s,p):
     i=p['i']
-    require(type(i)==int and i in range(3),'无效款式')
+    require(type(i)==int and i in range(floor.BASE_COUNT),'无效款式')
     spec=p['design']
     for key,limit in [('pattern',4),('length',3),('trim',3),('sleeve',3)]:
         require(type(spec[key])==int and spec[key] in range(limit),'无效版型')
@@ -138,10 +144,10 @@ def save_design(s,p):
     item={k:spec[k] for k in ('pattern','length','trim','sleeve','color')}
     motif=spec.get('motif','')
     require(isinstance(motif,str) and len(motif)<=2600 and (not motif or all(re.fullmatch('[0-4][0-2](?:[0-9a-f]{4})+',v) for v in motif.split('.'))),'图案格式不正确')
-    require(len(s['price'])<67,'原创款目录已满')
-    item.update(kind=i,motif=motif,name=checked_name(p.get('name') or '原创 '+str(len(s['price'])-2)))
+    require(len(s['price'])<70,'原创款目录已满')
+    item.update(kind=i,motif=motif,name=checked_name(p.get('name') or '原创 '+str(len(s['price'])-floor.BASE_COUNT+1)))
     s['designs'].append(item)
-    s['price'].append([68,88,118][i])
+    s['price'].append(BASE[i])
     s['stock'].append(10)
     s['shelf'].append(0)
     s['last']='★ '+item['name']+' · 版型已保存，入库 10 件'

@@ -322,3 +322,47 @@ dialog[data-screen="经营"]{background:linear-gradient(170deg,#fcf6e8,#f3e8d2);
 #wheelSize{display:inline-block;min-width:44px;color:#ffe2a2;font:600 13px ui-monospace,monospace;margin-left:4px}
 @media(max-width:640px),(max-height:500px){.setupCards{grid-template-columns:1fr;gap:8px}.setupCards button{min-height:38px;padding:6px}.setupCards svg.mini{width:28px;height:28px}}
 @media(max-height:460px){.setupCards{grid-template-columns:1fr 1fr;gap:6px}.first{padding:11px 14px;margin:-14px -14px 8px}.first h2{font-size:18px;margin-top:4px}.setupBlock b{font-size:11px}.setupCards button{font-size:11px;padding:4px 5px;min-height:34px}}
+
+/* V1.1: satisfaction HUD, story chapters, gacha dome, poster/pitch cards, 9-fixture showcase & co-op invite */
+.headLeft{display:flex;align-items:center;gap:8px;flex-wrap:wrap;pointer-events:none}
+.satPill{position:relative;color:#ffeab8}
+.satPill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffcf56;box-shadow:0 0 0 3px #ffcf5644;animation:pulse 1.6s infinite}
+.shelves>div.shelfGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.shelfGrid button.swatch{flex-direction:column;gap:2px;padding:6px 3px;font-size:11px;text-align:center}
+.shelfGrid svg.mini{width:32px;height:32px}
+.swatches10{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.swatches10 button{min-width:0;padding:5px 2px}
+.storyList{display:grid;gap:10px;margin-top:8px}
+.storyCard{background:#fffdf6;border:1.5px solid #dfd0b2;border-radius:15px;padding:12px 14px;display:grid;gap:6px}
+.storyCard.ready{border-color:#d8a13f;background:#fff9e8;box-shadow:0 4px 14px #c8912e22}
+.storyCard.done{border-color:#4b8f74;background:#f2faf6}
+.npcBadge{background:#1b4b3f;color:#ffebb7;font-size:11px;padding:3px 9px;border-radius:12px}
+.storyCard .quote{margin:2px 0;font-size:13px;color:#5c4833;font-style:italic}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks span{font-size:12px;padding:3px 8px;border-radius:10px;background:#efe6d5;color:#6c5c49}
+.checks span.ok{background:#d7efe3;color:#17543d;font-weight:600}
+.claimed{color:#1b664b;font-weight:700;font-size:13px}.locked{color:#8b7b66;font-size:12px}
+.victoryBanner{background:linear-gradient(120deg,#b8832f,#e7bd65);color:#2d1e0c;font-weight:700;padding:11px 14px;border-radius:14px;text-align:center;margin-bottom:10px;box-shadow:0 4px 12px #8e611a33}
+.cardGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.itemCard{flex-direction:column;gap:4px;padding:10px 6px;background:#f9f1e2;border:1.5px solid #d9c49d;color:#2c3a32;font-size:13px}
+.itemCard.picked{background:#1c4d41;color:#fff4d8;border-color:#ecc87c}
+.itemCard.picked small{color:#e8d6b0}
+.kioskCard{background:linear-gradient(145deg,#163d35,#23584b);color:#fff6dd;padding:16px;border-radius:16px;border:2px solid #d4b26e;display:grid;gap:10px;margin:10px 0}
+.kioskCard small{color:#d3e4da}
+.gachaStage{display:grid;gap:12px;justify-items:center;text-align:center;padding:6px 0}
+.gachaDome{position:relative;width:136px;height:136px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffffdd,#d9f2ec99 65%,#7bb3a688);border:4px solid #cca158;box-shadow:inset 0 6px 14px #ffffffaa,0 8px 18px #1a372f29;overflow:hidden}
+.gachaDome i{position:absolute;width:34px;height:34px;border-radius:50%;border:2px solid #fff8;box-shadow:inset -4px -4px 8px #0003;animation:bob 2.2s ease-in-out infinite}
+.gachaDome i:nth-child(1){left:18px;top:68px;animation-delay:0s}
+.gachaDome i:nth-child(2){left:52px;top:76px;animation-delay:.3s}
+.gachaDome i:nth-child(3){left:84px;top:64px;animation-delay:.6s}
+.gachaDome i:nth-child(4){left:34px;top:42px;animation-delay:.9s}
+.gachaDome i:nth-child(5){left:70px;top:38px;animation-delay:1.2s}
+@keyframes bob{50%{transform:translateY(-8px) rotate(14deg)}}
+.prizePop{width:100%;padding:12px;border-radius:14px;background:#fffaf0;border:2px solid #e0b35a;animation:obtain .45s ease-out}
+.prizePop b{font-size:17px;color:#1d4e40}
+.inviteHub{background:#f7f2e4;border:1.5px solid #d2bc91;border-radius:15px;padding:11px 12px;margin-bottom:10px;display:grid;gap:8px}
+.codePill{display:inline-block;padding:2px 10px;border-radius:8px;background:#19473d;color:#ffe299;font:700 16px ui-monospace,monospace;letter-spacing:2px;margin-left:4px}
+.joinRow input{flex:1;min-width:120px;text-transform:uppercase;letter-spacing:2px;font-weight:700}
+.qrBox{display:grid;justify-items:center;gap:6px;padding:8px;background:white;border-radius:12px;border:1px dashed #c8b288}
+.qrBox canvas{border-radius:8px;border:1px solid #e5d8bc}
+@media(max-width:640px),(max-height:500px){.cardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.shelves>div.shelfGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.headLeft{gap:4px}.satPill{font-size:12px;padding:0 10px}}
