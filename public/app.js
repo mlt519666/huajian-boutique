@@ -364,6 +364,8 @@ function deviceAction(a){
  if(a.startsWith('buildFloor:')){sync({...jobContext(),action:'build_floor',floor:+a.slice(11)});return true}
  if(a.startsWith('buildTransit:')){sync({...jobContext(),action:'build_transit',kind:a.slice(13)});return true}
  if(a.startsWith('switchFloor:')){sync({...jobContext(),action:'switch_floor',floor:+a.slice(12)});return true}
+ if(a==='walkToEsc'){modal.close();floor3d.goto(-2.35,3.85+((s.scale||0)>=2?6:s.expanded?3:0));return true}
+ if(a==='walkToElv'){modal.close();floor3d.goto(2.35,3.85+((s.scale||0)>=2?6:s.expanded?3:0));return true}
  if(a.startsWith('hireStaff:')){sync({...jobContext(),action:'hire_staff',role:a.slice(10),floor:s.currentFloor||1});return true}
  if(a.startsWith('trainStaff:')){sync({...jobContext(),action:'train_staff',id:a.slice(11)});return true}
  if(a.startsWith('assignStaff:')){const [,sid,fl]=a.split(':');sync({...jobContext(),action:'assign_staff',id:sid,floor:+fl});return true}
@@ -612,6 +614,7 @@ function draw(){
  if(!editingControls){taskHud();renderStoryHud()}
  applyControls()
 }
+window.rideFloor=fl=>{if(s&&(s.currentFloor||1)!==fl)sync({...jobContext(),action:'switch_floor',floor:fl})}
 window.station=(a,i)=>{
  if(a==='E')return interact()
  if(a==='补货'&&carrying()&&carrying().i!==i)return toast('请找'+lineName(carrying().i)+'衣架')
@@ -705,20 +708,23 @@ function openPage(a){
  html='<div class="ambLabel">💡 3D 实时灯光情绪</div><div class="lightGrid">'+lights.map(([t,sub,grad],idx)=>'<button type="button" data-a="setLight:'+idx+'" class="lightCard'+(lm===idx?' picked':'')+'"><i class="orb" style="background:linear-gradient(135deg,'+grad+')"></i><b>'+t+'</b><small>'+sub+'</small></button>').join('')+'</div>'+
  groups.map(grp=>'<div class="ambLabel">'+gIcons[grp]+'</div><div class="decorGrid">'+themes.filter(x=>x.style===grp).map(x=>'<button type="button" data-a="setTheme:'+x.id+'" class="decorCard'+(th===x.id?' picked':'')+'"><i class="decorOrb" style="background:linear-gradient(135deg,'+x.wall+' 58%,'+x.trim+' 58%)"></i><div><b>'+x.name+'</b><small>'+x.desc+'</small></div></button>').join('')+'</div>').join('')
  }else if(a==='floors'){
- title='🛗 店铺规模、多楼层与垂直交通'
+ title='🛗 观光电梯与立体楼层蓝图'
  const fl=s.floors||1,cur=s.currentFloor||1,sc=s.scale||(s.expanded?1:0),tr=s.transit||{}
  const areas=['96㎡ 基础店','156㎡ 扩建华堂','220㎡ 旗舰广场']
  const flInfo=[
-  [3,'3F · 童装乐园与VIP沙龙','童装 50 款 · 亲子陈列 · VIP 黑卡沙龙',1480,'含 3D 观光电梯'],
-  [2,'2F · 男装绅士与配饰馆','男装 50 款 · 珠宝饰品 50 款',960,'含 3D 自动扶梯'],
-  [1,'1F · 女装高定主厅','女装 50 款 · 收银改衣设计主大厅',0,'已开业']
+  [3,'3F','童装乐园与VIP沙龙','童装 50 款 · 亲子陈列 · 黑卡沙龙',1480,'含 3D 观光电梯'],
+  [2,'2F','男装绅士与配饰馆','男装 50 款 · 珠宝饰品 50 款',960,'含 3D 自动扶梯'],
+  [1,'1F','女装高定主厅','女装 50 款 · 收银改衣设计大厅',0,'主厅']
  ]
- html='<div class="scaleBar"><div><b>当前规模：'+areas[Math.min(2,sc)]+'</b><small>已开放 '+fl+' 层 · 扶梯 '+(tr.escalator?'✅':'未装')+' · 观光电梯 '+(tr.elevator?'✅':'未装')+'</small></div>'+
- (sc<2?btn(sc===0?'扩建至 156㎡ · ¥360':'扩建至 220㎡ · ¥680','expandScale','gold','shop'):'<span class="claimed">✓ 旗舰满面积</span>')+'</div>'+
- '<div class="floorStack">'+flInfo.map(([n,nm,sub,pr,tag])=>{
+ html='<div class="scaleBar"><div><b>当前面积：'+areas[Math.min(2,sc)]+'</b><small>🚶 走近大厅入口可直接【踏上3D扶梯】或【步入观光电梯】自动乘梯上下楼！</small></div>'+
+ (sc<2?btn(sc===0?'扩建至 156㎡ · ¥360':'扩建至 220㎡ · ¥680','expandScale','gold','shop'):'<span class="claimed">✓ 220㎡ 旗舰满配</span>')+'</div>'+
+ (fl>1&&(tr.escalator||tr.elevator)?'<div class="transitWalkRow">'+(tr.escalator?btn('⬆ 自动走上 3D 扶梯','walkToEsc','gold','door'):'')+(tr.elevator?btn('🛗 自动步入 3D 观光电梯','walkToElv','green','door'):'')+'</div>':'')+
+ '<div class="elvPanel">'+flInfo.map(([n,code,nm,sub,pr,tag])=>{
   const open=n<=fl,here=cur===n,canBuild=n===fl+1
-  return '<div class="floorCard'+(here?' active':open?'':' locked')+'"><div><b>'+nm+'</b><small>'+sub+' · '+tag+'</small></div>'+
-  (here?'<span class="claimed">📍 当前所在</span>':open?btn('乘梯前往 '+n+'F','switchFloor:'+n,'green','door'):canBuild?btn('扩建 '+n+'F · ¥'+pr,'buildFloor:'+n,'gold','coin'):'<span class="locked">请先建 '+(n-1)+'F</span>')+'</div>'
+  return '<div class="elvRow'+(here?' lit':open?'':' locked')+'">'+
+  '<button type="button" class="elvDial'+(here?' on':'')+'" '+(open&&!here?'data-a="switchFloor:'+n+'"':'disabled')+'>'+code+'</button>'+
+  '<div class="elvMeta"><b>'+nm+'</b><small>'+sub+' · '+tag+'</small></div>'+
+  (here?'<span class="claimed">📍 当前楼层</span>':open?btn('直达','switchFloor:'+n,'green','door'):canBuild?btn('扩建 ¥'+pr,'buildFloor:'+n,'gold','coin'):'<span class="locked">需先建 '+(n-1)+'F</span>')+'</div>'
  }).join('')+'</div>'+
  '<div class="row">'+(tr.escalator?'':'<button type="button" data-a="buildTransit:escalator">⬆ 安装 3D 自动扶梯 · ¥420</button>')+(tr.elevator?'':'<button type="button" data-a="buildTransit:elevator">🛗 安装 3D 观光电梯 · ¥680</button>')+'</div>'
  }else if(a==='staff'){
@@ -777,14 +783,24 @@ function openPage(a){
  if(!d.work)html+='<div class="shiftGrid">'+shifts.map(([t,sub,f,u],idx)=>'<button type="button" data-a="shiftPreset:'+idx+'" class="shiftCard'+(s.hours[0]===f&&s.hours[1]===u?' picked':'')+'"><b>'+t+'</b><small>'+sub+'</small></button>').join('')+'</div>'+
  '<div class="row"><label>开门 <input id="from" type="time" value="'+clockText(s.hours[0])+'"></label><label>打烊 <input id="until" type="time" value="'+clockText(s.hours[1])+'"></label></div><div class="row">'+btn('保存时间','hours','green')+(s.closed?btn('次日开门','open'):btn('提前打烊','关店'))+'</div>'
  }else if(a==='关店'){
- title='结束今天的营业？'
- html='<p>将结束委托、退回余款和在途商品，未完成的服务不计收入。每天只收一次 80 金币租金。</p>'+btn('打烊并查看账单','close','green')
+ title='🌙 拉下卷帘门 · 今日打烊'
+ html='<div class="kioskCard"><div class="row"><b>第 '+s.day+' 天营业总结预览</b><span>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%</span></div>'+
+ '<div class="perkRow"><span>'+icon('coin')+'营收 ¥'+fmt(s.sales)+'</span><span>'+icon('bag')+'成交 '+s.sold+' 单</span><span>'+icon('receipt')+'日租 −¥80</span></div>'+
+ '<small>打烊后自动结算账单、退回未完成委托与在途货款，次日可随时重新开门。</small>'+btn('拉下卷帘门并打印账单','close','gold wide','receipt')+'</div>'
  }else if(a==='帮助'){
- title='店长手册'
- html='<p>店内所有经营功能均已具象化为 3D 实物，直接走近点击即可使用：柜台电话（招工）、皮面账本（账本）、小票机（日报）、黄铜价签架（价签）、店务电脑（货箱采购）、左墙样衣图册（签约/设施）与工具箱（装修）、右架分店模型（分店）与推荐立牌（推销），以及门外海报架与营业牌。</p><p>左上角浮窗会自动引导五章花间物语的下一步目标；每完成一章任务都会自动弹出奖励与升级贺卡，领取即可获得奖金与店铺升级。</p><p>高峰期顾客排队久了不会走开，但头顶表情会从 😄 变为 😐 再到 😠 并降低店铺满意度；摆放绿植、长凳、落地镜可延长顾客耐心。进入收银台即可连续为多位顾客结账，按右上 × 或 Esc 离开。</p><p>招工大厅支持复制链接、6 位房间口令加入及扫码进房三种联机方式。</p>'
+ title='📖 3D 店铺交互图鉴'
+ const guides=[
+  ['🛗 实景乘梯','直接走到大厅左侧【3D自动扶梯】或右侧【3D玻璃观光电梯】上，人物会自动乘梯上下 1F/2F/3F！'],
+  ['🖥 200款采购电脑','点击柜台电脑，在女装/男装/童装/饰品 4 大分区中 3D 旋转挑款、下单与调价。'],
+  ['🛍 60种3D设施与10装潢','点击左墙图册逛 60 种设施，点击右墙调光开关一键切换华丽/朴素/时尚 10 种装潢。'],
+  ['🚶 热闹春日商业街','走出大门可漫步商业街，逛左侧 24H 晴空便利店、右侧麦香面包房与街边行人和花艺咖啡馆。'],
+  ['👥 6岗员工与T台大秀','招募 6 类专职员工并特训提升熟练度，点击秀场立牌即可开启中央红毯 3D 霓裳 T 台走秀！'],
+  ['🤝 三种联机协作','点击柜台电话，通过复制链接、6 位房间口令或扫码卡片邀请好友共管店铺。']
+ ]
+ html='<div class="guideGrid">'+guides.map(([t,desc])=>'<div class="guideTile"><b>'+t+'</b><small>'+desc+'</small></div>').join('')+'</div>'
  }else if(a==='经营'){
  html=manage()
- if(s.arrivals[g.n]+24<=d.now)html+='<div class="line">'+lineName(g.i)+' · 预算 '+g.budget+' · 现价 '+s.price[g.i]+btn('送客','skip')+'</div>'
+ if(s.arrivals[g.n]+24<=d.now)html+='<div class="guestBanner">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div><b>当前队首：'+lineName(g.i)+'</b><small>预算 ¥'+g.budget+' · 本店现价 ¥'+s.price[g.i]+' · '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+btn('礼貌送客','skip','','door')+'</div>'
  }else if(a=='联机'){
  title='春日街 · 互助大厅'
  const x=d.work,roomCode=invite.slice(0,6).toUpperCase()
@@ -803,9 +819,9 @@ function openPage(a){
  html='<p class="muted">今日持续接待顾客。高峰排队不会流失，保持高满意度即可稳居街区榜首。</p>'+list.map(([t,n],i)=>'<div class="line streetRow'+(t==='本店'?' mine':'')+'"><span class="medal">'+medals[i]+'</span><div><b>'+t+'</b><div class="stockBar"><i style="width:'+Math.round(n/Math.max(1,s.sold+s.lost)*100)+'%"></i><span>'+n+' 位成交</span></div></div></div>').join('')+'<div class="row muted"><span>街价参考</span><b>短衫 ¥68 · 半裙 ¥88 · 旗袍 ¥118 · 长裙 ¥142 · 风衣 ¥168 · 汉裳 ¥208</b></div>'
  }else if(a=='日报'){
  const r=s.bill
- title=r?'第 '+r.day+' 天 · 营业结算':'营业结算'
- html=r?'<div class="receipt"><h3>F L E U R　·　营业小票</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales],['售出成本',-r.cost],['员工薪酬',-r.wage],['房租',-r.rent],['净利润',r.net]].map(([k,v])=>'<div class="row">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<p>首张账单将在今天打烊后生成。</p>'
- if(s.closed&&!d.work)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','green')
+ title=r?'🧾 第 '+r.day+' 天 · 营业结算小票':'🧾 营业结算小票'
+ html=r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>F L E U R　·　营业小票</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['员工薪酬',-r.wage,'people'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>'
+ if(s.closed&&!d.work)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop')
  }else if(a=='分店'){
  title='🏬 花间连锁分店（最多 3 间）'
  const bNames=['总店 · 女装旗舰总馆','分店 1 · 绅士轻奢馆','分店 2 · 童趣高定馆']

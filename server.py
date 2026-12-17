@@ -82,7 +82,7 @@ def flagship_store(now):
         showUntil=now+26, showCount=1, vipCount=12,
         trials={'2':dict(i=0,at=now-20,leave=True,state='left')},
         stories=[0,1,2], totalSales=3680, sold=12, sales=1420, profit=960, cut=4,
-        arrivals=[now-36,now-34,now-32,now-30,now-28,now-26,now-25,now-24,now-18,now-10],
+        arrivals=[now-60+k*2 for k in range(12)]+[now-30,now-25,now-16,now-11,now-5,now+2],
         started=now, lastTick=now, clockElapsed=120.0, clockSpeed=1, hours=[540,1260],
         last='欢迎来到花间 3 层高配旗舰殿堂 · 200款全品类、60种设施、6名金牌员工已就绪！'
     )

@@ -39,6 +39,12 @@ function migrateShop(s,now){
  }
  s._v11migrated=true
  while(s.owned.length<fixtureCount)s.owned.push(0)
+ const n=(s.sold||0)+(s.lost||0)
+ s.arrivals??=Array.from({length:n+4},(_,k)=>now+7*(k-n)-24)
+ while(s.arrivals.length<n+4){
+  const lastAt=s.arrivals.length?s.arrivals.at(-1):now-24
+  s.arrivals.push(Math.max(now-24,lastAt+6))
+ }
 }
 function flagshipShop(now){
  const extUnlocked=Array.from({length:194},(_,k)=>k+6)
@@ -77,7 +83,7 @@ function flagshipShop(now){
  })
  Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:now+26,showCount:1,vipCount:12,
  trials:{2:{i:0,at:now-20,leave:true,state:'left'}},sold:12,sales:1420,profit:960,cut:4,clockElapsed:120,
- arrivals:[now-36,now-34,now-32,now-30,now-28,now-26,now-25,now-24,now-18,now-10]})
+ arrivals:[...Array.from({length:12},(_,k)=>now-60+k*2),now-30,now-25,now-16,now-11,now-5,now+2]})
  return s
 }
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)

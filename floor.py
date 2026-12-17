@@ -186,6 +186,9 @@ def migrate_store(s,now):
     s.setdefault('lost',0)
     n=s['sold']+s['lost']
     s.setdefault('arrivals',[now+7*(k-n)-24 for k in range(n+4)])
+    while len(s['arrivals'])<n+4:
+        last_at=s['arrivals'][-1] if s['arrivals'] else now-24
+        s['arrivals'].append(max(now-24,last_at+6))
     s.setdefault('peak',0)
     s.setdefault('depart',[])
 

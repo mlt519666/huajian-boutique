@@ -695,7 +695,15 @@ room()
  }
 function street(){
  scene.background=new T.Color('#d1e7ec')
- mesh(outer,plane,stone,0,-.014,7.18,17,4.5).rotation.x=-pi/2
+ // Extended sidewalk + asphalt road + opposite sidewalk
+ mesh(outer,plane,stone,0,-.014,6.4,34,3.4).rotation.x=-pi/2
+ box(outer,'#4d5259',0,-.028,8.7,38,.04,2.8)
+ mesh(outer,plane,stone,0,-.014,10.6,34,1.6).rotation.x=-pi/2
+ // Road curbs, dashed center lane & zebra crosswalk in front of our entrance
+ for(const cz of [7.35,10.05])box(outer,'#cfc5b2',0,.03,cz,34,.09,.16)
+ for(let lx=-14;lx<=14;lx+=2.4)box(outer,'#f4eedc',lx,-.002,8.7,1.2,.01,.12)
+ for(let cz=7.65;cz<=9.75;cz+=.35)box(outer,'#fff9eb',0,-.001,cz,1.8,.01,.18)
+ // Our store facade
  for(let x of [-5.65,-3.1,-1.07,1.07,3.1,5.65]){
  box(outer,sage,x,1.55,5,.119,3.1,.16)
  }
@@ -715,6 +723,64 @@ function street(){
  plant(outer,x,5.67,1.36)
  box(outer,ink,x,2.21,5.21,.21,.46,.25)
  box(outer,lamp,x,2.21,5.36,.162,.318,.078)
+ }
+ // LEFT NEIGHBOR: 24H 晴空便利店 (Convenience Store)
+ const conv=group(outer,-9.4,0,4.95)
+ box(conv,'#f2f6f8',0,1.95,-1.5,6.6,3.9,3.1)
+ box(conv,'#23789c',0,3.52,.12,6.6,.88,.24)
+ box(conv,'#5ec492',0,3.12,.14,6.6,.14,.25)
+ box(conv,'#f29b4b',0,3.0,.14,6.6,.1,.25)
+ label(conv,'24H  晴 空 便 利 店  ·  MART',0,3.54,.26,5.8,.54,'#185a78','#ffffff')
+ box(conv,'#dff3f7',-.8,1.5,.06,4.2,2.2,.08)
+ // Colorful 3D drink & snack shelves visible inside convenience store window
+ for(let row=0;row<3;row++){
+  box(conv,'#d8e2e6',-.8,.82+row*.56,-.35,3.8,.08,.35)
+  for(let b=0;b<10;b++)cyl(conv,['#e85f5c','#f2c44d','#49b682','#5398e0','#f29b4b'][b%5],-2.35+b*.34,.98+row*.56,-.35,.06,.24)
+ }
+ box(conv,'#1c4f63',2.2,1.35,.06,1.3,2.5,.1)
+ label(conv,'OPEN 24H',2.2,2.3,.14,1.1,.28,'#e85f5c','#fff6d6')
+ // Outdoor beverage vending machine
+ box(conv,'#2882a6',-2.7,.92,.55,.85,1.82,.56)
+ box(conv,'#eaf8fc',-2.7,1.18,.84,.68,.92,.04)
+ for(let r=0;r<3;r++)for(let c=0;c<4;c++)box(conv,['#e85f5c','#49b682','#f2c44d','#5398e0'][(r+c)%4],-2.92+c*.15,1.44-r*.24,.87,.09,.16,.04)
+ box(conv,ink,-2.7,.34,.84,.58,.24,.04)
+
+ // RIGHT NEIGHBOR: 麦香法式面包房 (Artisan Bakery & Café)
+ const bak=group(outer,9.4,0,4.95)
+ box(bak,'#f6ead8',0,1.95,-1.5,6.6,3.9,3.1)
+ box(bak,'#8c4a32',0,3.52,.12,6.6,.88,.24)
+ label(bak,'🥐  麦 香 面 包 房  ·  BAKERY',0,3.54,.26,5.8,.54,'#6e3522','#ffe8b0')
+ for(let i=-8;i<=8;i++){
+  const col=i%2?'#b8543c':'#faf0dc'
+  box(bak,col,i*.38,2.96,.55,.38,.06,1.02).rotation.x=.26
+ }
+ box(bak,'#fcecd2',.7,1.5,.06,4.2,2.2,.08)
+ // Golden bread & pastry shelves inside bakery window
+ for(let row=0;row<3;row++){
+  box(bak,walnut,.7,.84+row*.54,-.32,3.8,.08,.36)
+  for(let b=0;b<7;b++)oval(bak,['#d69448','#e8b366','#c4723c','#f2d29b'][b%4],-.85+b*.52,.98+row*.54,-.32,.14,.09,.1)
+ }
+ box(bak,walnut,-2.2,1.35,.06,1.3,2.5,.1)
+ // Outdoor bistro tables + striped umbrellas + bakery A-frame sign
+ for(const tx of [1.2,2.8]){
+  cyl(bak,ink,tx,.42,1.15,.04,.82);cyl(bak,cream,tx,.82,1.15,.44,.05)
+  cyl(bak,gold,tx,1.52,1.15,.03,1.5)
+  cyl(bak,'#c45d42',tx,2.22,1.15,.85,.14)
+  for(const cx of [-.52,.52]){cyl(bak,walnut,tx+cx,.24,1.15,.16,.44);box(bak,'#d8a26a',tx+cx,.46,1.15,.34,.06,.34)}
+ }
+ box(bak,walnut,-1.1,.52,.85,.62,.92,.14)
+ label(bak,'🥐 现烤可颂 ¥18',-1.1,.62,.94,.56,.26,'#2a3530','#ffe6a6')
+
+ // Vintage cast-iron streetlamps & benches along the boulevard
+ for(const lx of [-12.5,-6.2,6.2,12.5]){
+  cyl(outer,ink,lx,1.75,7.05,.06,3.5)
+  cyl(outer,ink,lx,.18,7.05,.18,.36)
+  oval(outer,lamp,lx,3.55,7.05,.22,.26,.22)
+ }
+ for(const bx of [-3.4,3.4]){
+  box(outer,walnut,bx,.32,7.05,1.4,.08,.42)
+  box(outer,walnut,bx,.58,7.22,1.4,.32,.06)
+  for(const s of [-.58,.58])box(outer,ink,bx+s,.22,7.05,.08,.44,.38)
  }
  for(const [x,action,title] of [[-2.22,'宣传','新款推广'],[2.22,'扩建','扩建图纸']]){
  const sign=prop(action,x,1.58,4.88,pi)
@@ -740,15 +806,28 @@ function street(){
  box(noticeBoard,'#163d35',0,.759,.058,.796,.911,.04)
  label(noticeBoard,'营业时间',0,1.073,.092,.75,.16)
  label(noticeBoard,'F L E U R',0,.401,.092,.6,.091)
+ const oppShops=[
+  ['🌸 繁花花艺屋','#7a4b58','#e9b4c0'],
+  ['☕ 街角手冲咖啡','#46372e','#c9a070'],
+  ['🍦 仲夏手工冰激凌','#2d6d75','#a4dde3'],
+  ['📚 慢时光独立书店','#374c63','#c4d5e8'],
+  ['🍰 蜜糖甜品工坊','#8c4a52','#f5ccd4']
+ ]
  for(let i=-2;i<=2;i++){
- let x=i*5
- label(outer,['BLOOM','CAFÉ  03','ATELIER','MARCHÉ','BREAD'][i+2],x,3.52,10.82,3.48,.6,'#695346').rotation.y=pi
+ let x=i*5.6
+ const [sname,sbg,sfg]=oppShops[i+2]
+ box(outer,i%2?'#efe5d4':'#f7f0e2',x,2.6,11.6,5.5,5.4,.35)
+ box(outer,'#d6eef2',x,1.5,11.38,3.6,2.1,.08)
+ label(outer,sname,x,3.52,11.35,4.2,.62,sbg,sfg).rotation.y=pi
  for(let j=-3;j<=3;j++){
- box(outer,j%2?'#f8e1bc':i%2?'#8b5147':'#44655b',x+j*.7,2.98,10.28,.702,.19,1.48).rotation.x=-.21
+ box(outer,j%2?'#f8e1bc':sbg,x+j*.74,2.96,10.82,.74,.16,1.32).rotation.x=-.22
  }
- if(i!==0)for(let k=0;k<11;k++){
- let a=k*2.399
- oval(outer,['#51754b','#74924c','#859e58'][k%3],x+1+sin(a)*1.48,3.14+.61*cos(k),8.5+cos(a)*1.22,.75,.8,.69)
+ if(i!==0){
+  cyl(outer,walnut,x+2.4,1.4,10.2,.12,2.8)
+  for(let k=0;k<9;k++){
+  let a=k*2.399
+  oval(outer,['#51754b','#74924c','#859e58'][k%3],x+2.4+sin(a)*.95,3.05+.48*cos(k),10.2+cos(a)*.85,.62,.66,.58)
+  }
  }
  }
  batch(outer);shadows(outer)
@@ -791,27 +870,47 @@ function backdrop(t){
  let e=oval(structure,th.trim,sin(a)*.137,3.12+cos(a)*.137,-4.762,.062,.135,.018);e.rotation.z=-a
  }
  const tr=data?.shop?.transit||{}
+ const tz=3.85+(depth||0),nextFl=(fl%(data?.shop?.floors||1))+1
  if(tr.escalator){
-  const esc=group(structure,-4.7,0,4.2+(depth||0)*.5)
-  box(esc,ink,0,.95,0,.96,1.9,2.1)
-  box(esc,gold,-.48,1.2,0,.05,1.8,2.2);box(esc,gold,.48,1.2,0,.05,1.8,2.2)
-  const glass=new T.MeshStandardMaterial({color:'#bce3e8',transparent:true,opacity:.32,roughness:.12})
-  box(esc,glass,-.48,1.55,0,.03,.9,2.1);box(esc,glass,.48,1.55,0,.03,.9,2.1)
-  for(let st=0;st<8;st++){
-   const step=box(esc,'#5d686a',0,.15+st*.22,.9-st*.24,.84,.08,.22)
+  const esc=group(structure,-2.35,0,tz)
+  esc.userData.walkTransit='esc'
+  // Glowing walk-on boarding mat right on the reachable floor!
+  box(esc,'#e6bf6e',0,.016,.15,1.14,.024,.82)
+  label(esc,'⬆ 踏上扶梯 → '+nextFl+'F',0,.034,.15,1.06,.34,'#19493f','#ffe7a4').rotation.x=-pi/2
+  // Inclined moving escalator chassis & glass balustrades
+  box(esc,ink,-.54,.85,-.75,.09,1.7,2.1);box(esc,ink,.54,.85,-.75,.09,1.7,2.1)
+  const glass=new T.MeshStandardMaterial({color:'#bce8ee',transparent:true,opacity:.32,roughness:.12})
+  box(esc,glass,-.54,1.35,-.75,.035,1.0,2.05);box(esc,glass,.54,1.35,-.75,.035,1.0,2.05)
+  link(esc,gold,[-.54,.95,.28],[-.54,2.45,-1.75],.038)
+  link(esc,gold,[.54,.95,.28],[.54,2.45,-1.75],.038)
+  for(let st=0;st<9;st++){
+   const step=box(esc,'#5d686a',0,.1+st*.2,.15-st*.22,.94,.075,.24)
+   box(step,gold,0,.042,.1,.92,.015,.025)
    step.userData.escStep=st;step.userData.racked=true
   }
-  label(esc,'⬆ 3D 自动扶梯 · '+fl+'F',0,2.55,0,1.35,.28,sage,'#ffe6a6').rotation.y=pi/2
+  label(esc,'⬆ 3D 自动扶梯 · 直走上 '+nextFl+'F',0,2.75,-.55,1.7,.34,'#18473d','#ffe8a8')
  }
  if(tr.elevator){
-  const elv=group(structure,4.85,0,4.8+(depth||0)*.5)
-  for(const sx of [-.52,.52])for(const sz of [-.52,.52])cyl(elv,gold,sx,1.9,sz,.04,3.8)
-  const cab=group(elv,0,1.2,0);cab.userData.elevCab=true
-  const glass=new T.MeshStandardMaterial({color:'#d8f3f7',transparent:true,opacity:.28,roughness:.08})
-  box(cab,gold,0,-.82,0,.96,.08,.96);box(cab,gold,0,.82,0,.96,.08,.96)
-  box(cab,glass,0,0,0,.92,1.56,.92)
-  box(cab,lamp,0,.74,0,.6,.04,.6)
-  label(elv,'🛗 观光电梯 · '+fl+'F',0,3.15,0,1.35,.28,'#1b453b','#ffe7a8').rotation.y=-pi/2
+  const elv=group(structure,2.35,0,tz)
+  elv.userData.walkTransit='elv'
+  box(elv,'#e6bf6e',0,.016,-.78,1.12,.024,.66)
+  label(elv,'🛗 步入电梯 → '+nextFl+'F',0,.034,-.78,1.04,.32,'#19493f','#ffe7a4').rotation.x=-pi/2
+  for(const sx of [-.62,.62])for(const sz of [-.62,.62])cyl(elv,gold,sx,1.9,sz,.045,3.8)
+  const cab=group(elv,0,0,0);cab.userData.elevCab=true
+  const glass=new T.MeshStandardMaterial({color:'#d8f3f7',transparent:true,opacity:.26,roughness:.08})
+  box(cab,gold,0,.04,0,1.22,.08,1.22)
+  box(cab,'#35594f',0,.09,0,1.12,.03,1.12)
+  box(cab,gold,0,2.38,0,1.24,.09,1.24)
+  box(cab,lamp,0,2.31,0,.85,.04,.85)
+  // Glass back & side walls
+  box(cab,glass,0,1.2,.58,1.16,2.24,.04)
+  box(cab,glass,-.58,1.2,0,.04,2.24,1.16)
+  box(cab,glass,.58,1.2,0,.04,2.24,1.16)
+  // Animated sliding glass front doors (facing -Z toward store interior!)
+  const dL=box(cab,glass,-.28,1.2,-.58,.54,2.22,.04);dL.userData.elvDoorL=true;dL.userData.racked=true
+  const dR=box(cab,glass,.28,1.2,-.58,.54,2.22,.04);dR.userData.elvDoorR=true;dR.userData.racked=true
+  box(dL,gold,.26,0,0,.03,2.22,.05);box(dR,gold,-.26,0,0,.03,2.22,.05)
+  label(elv,'🛗 观光电梯 · '+fl+'F → '+nextFl+'F',0,2.78,-.62,1.55,.32,'#1b453b','#ffe7a8').rotation.y=pi
  }
  batch(structure)
 }
@@ -1193,14 +1292,15 @@ function rebuild(items,t){
  for(let w of walkers.values())w.routeKey=''
 }
 function free(x,z){
+ if(z>=5.32+depth){
+  if(Math.abs(x)>12.8||z>10.2+depth)return false
+  if(Math.abs(x-1.56)<.69&&Math.abs(z-5.64-depth)<.37)return false
+  return true
+ }
  if(x>4.08&&z>1.94&&z<4.69)return false
  if(deliveries[0].visible&&Math.abs(x+1.07)<.53&&Math.abs(z-3.56-depth)<.51)return false
  if(Math.abs(x)>5.04||z>9.22+depth||z< -4.48)return false
  if(z>4.58+depth&&z<5.32+depth&&Math.abs(x)>.74)return false
- if(z>=5.32+depth){
- if(Math.abs(x-1.56)<.69&&Math.abs(z-5.64-depth)<.37||Math.abs(x)>4.17&&z<6.3+depth)return false
- if(Math.abs(x)>2&&Math.abs(x-Math.round((x-1)/5)*5-1)<.4&&Math.abs(z-8.5-depth)<.4)return false
- }
  if(z< -2.79&&(Math.abs(x)<1.88&&z> -4.21||x>1.6||x< -1.6))return false
  return !hit.some(a=>Math.abs(x-a.x)<a.w+.24&&Math.abs(z-a.z)<a.d+.24)
 }
@@ -1460,7 +1560,7 @@ function animatePeople(dt){
  const x=p.x,z=p.z
  let distance=steer(w,dt,phase=='离店'?1.86:1.54)
  if(distance)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
+ w.root.visible=(data.shop.currentFloor||1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
@@ -2054,6 +2154,14 @@ canvas.onpointerup=e=>{
  }
  if(!heldCargo()&&work.studioHit()&&hitItem()<0)return window.station('设计')
  if(!heldCargo()&&baySign.visible&&ray.intersectObject(baySign,true).length)return window.station('补货')
+ if(!heldCargo()&&(data?.shop?.floors||1)>1){
+  const th=ray.intersectObject(structure,true)[0]
+  if(th){
+   let o=th.object;while(o&&!o.userData.walkTransit)o=o.parent
+   if(o?.userData.walkTransit==='esc'){actions.goto(-2.35,3.85+depth);return}
+   if(o?.userData.walkTransit==='elv'){actions.goto(2.35,3.85+depth);return}
+  }
+ }
  if(player.z>5.17+depth&&ray.intersectObject(noticeBoard,true).length){window.storeHours();return}
  if(i>=0&&hit[i].fixture===8&&!heldCargo()){window.station('self_checkout');return}
  if(i>=0&&hit[i].fixture===9&&!heldCargo()){window.station('gacha');return}
@@ -2123,7 +2231,38 @@ box(runwayGroup,gold,0,.022,1.5,1.65,.02,7.52)
 for(let n=-2;n<=2;n++)for(const s of [-.86,.86])cyl(runwayGroup,gold,s,.18,1.5+n*1.5,.035,.32)
 const runwayModels=[person(11,'✨ 高定模特'),person(14,'✨ 秀场主角')]
 runwayModels.forEach((m,i)=>{runwayGroup.add(m.root);m.root.position.set(i?.28:-.28,0,-1.5+i*3)})
-let velX=0,velZ=0,walkBob=0,floorGlide=0,prevFloor=1
+// 10 lively 3D street pedestrians strolling along Spring Street sidewalks (past 便利店, 花间衣铺, 面包房 & opposite shops)
+const streetWalkers=Array.from({length:10},(_,i)=>{
+ const av=person(30+i)
+ const lane=i<6?(6.05+(i%3)*.34):(10.25+(i%2)*.35)
+ const dir=i%2?1:-1,x=-13+i*2.9,spd=1.15+(i%4)*.18
+ av.bag.visible=i%3===0
+ av.root.position.set(x,0,lane)
+ av.root.rotation.y=dir>0?pi/2:-pi/2
+ outer.add(av.root)
+ return {av,lane,dir,spd,x}
+})
+// 2 vintage pastel street cars cruising gently along Spring Street boulevard
+function makeCar(color){
+ const c=group(outer)
+ box(c,color,0,.44,0,2.35,.52,1.12)
+ box(c,cream,-.12,.86,0,1.35,.42,1.02)
+ box(c,'#bde3ec',-.12,.86,0,1.25,.34,1.05)
+ for(const wx of [-.75,.75])for(const wz of [-.54,.54])cyl(c,ink,wx,.22,wz,.22,.16).rotation.x=pi/2
+ for(const hz of [-.36,.36]){oval(c,lamp,1.18,.46,hz,.06,.1,.1);oval(c,'#e04a3f',-1.18,.46,hz,.05,.09,.1)}
+ return c
+}
+const streetCars=[
+ {mesh:makeCar('#7cb5a8'),z:8.15,dir:1,x:-12,spd:3.1},
+ {mesh:makeCar('#e3a28c'),z:9.25,dir:-1,x:11,spd:2.7}
+]
+streetCars.forEach(c=>{c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.dir>0?0:pi})
+// 4 ambient upper-floor shoppers so 2F & 3F also feel bustling and alive!
+const upperShoppers=Array.from({length:4},(_,i)=>{
+ const av=person(42+i);av.root.visible=false;av.bag.visible=i%2===0
+ return {av,ang:i*1.57,rad:1.8+(i%2)*.7}
+})
+let velX=0,velZ=0,walkBob=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function syncStaff(s){
  const fl=s.currentFloor||1,list=(s.staff||[]).filter(st=>st.floor===fl)
  const keep=new Set(list.map(st=>st.id))
@@ -2153,7 +2292,33 @@ function render(t){
  let pace=held?2.35:3.45
  extraCeiling.visible=depth>=3;extraCeiling2.visible=depth>=6
  let movedStep=0
- if(!editingControls&&!document.querySelector('dialog[open]')){
+ if(rideCooldown>0)rideCooldown=Math.max(0,rideCooldown-dt)
+ const curFl=data?.shop?.currentFloor||1,tr=data?.shop?.transit||{},tz=3.85+depth
+ // Walk-on 3D Escalator & Walk-in 3D Glass Elevator (ZERO button click needed!)
+ if(ride){
+  ride.t+=dt/ride.dur
+  const u=clamp(ride.t,0,1)
+  if(ride.type==='escalator'){
+   player.x=T.MathUtils.lerp(ride.startX,-2.35,Math.min(1,u*3))
+   player.z=T.MathUtils.lerp(ride.startZ,tz-1.5,u)
+   if(u<.55){floorGlide=ride.dir*(u/.55)*1.75}
+   else{
+    if(!ride.switched){ride.switched=true;window.rideFloor?.(ride.targetFloor)}
+    floorGlide=-ride.dir*((1-u)/.45)*1.35
+   }
+  }else{
+   // Elevator: 0..0.25 doors close, 0.25..0.75 glass cabin rises/descends, 0.75..1.0 doors open & step out
+   player.x=T.MathUtils.lerp(player.x,2.35,Math.min(1,dt*8))
+   if(u<.75)player.z=T.MathUtils.lerp(player.z,tz,Math.min(1,dt*8))
+   else player.z=T.MathUtils.lerp(tz,tz-1.35,(u-.75)/.25)
+   if(u>=.25&&u<.55)floorGlide=ride.dir*((u-.25)/.3)*2.1
+   else if(u>=.55&&u<.75){
+    if(!ride.switched){ride.switched=true;window.rideFloor?.(ride.targetFloor)}
+    floorGlide=-ride.dir*((.75-u)/.2)*1.6
+   }else if(u>=.75){floorGlide=0}
+  }
+  if(u>=1){ride=null;rideCooldown=2.4;floorGlide=0}
+ }else if(!editingControls&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
  yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.9;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.34,1.18)
@@ -2161,9 +2326,9 @@ function render(t){
  else if(x||z){
  goal=[]
  const mag=Math.max(1,Math.hypot(x,z)),a=yaw
- const tx=(x*cos(a)-z*sin(a))/mag*pace,tz=(x*sin(a)+z*cos(a))/mag*pace
+ const tx=(x*cos(a)-z*sin(a))/mag*pace,tzVel=(x*sin(a)+z*cos(a))/mag*pace
  const damp=1-Math.exp(-15*dt)
- velX=T.MathUtils.lerp(velX,tx,damp);velZ=T.MathUtils.lerp(velZ,tz,damp)
+ velX=T.MathUtils.lerp(velX,tx,damp);velZ=T.MathUtils.lerp(velZ,tzVel,damp)
  const dx=velX*dt,dz=velZ*dt
  if(!braked){
  braked=brake(dx,dz)
@@ -2185,22 +2350,63 @@ function render(t){
  if(gap<.015){goal=[];stopAt=null}
  movedStep+=walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
  }
+ // Auto-board when walking directly onto Escalator pad or into Glass Elevator cabin!
+ if(data&&(data.shop.floors||1)>1&&!work.active()&&!edit&&!held&&rideCooldown<=0){
+  const nextFloor=(curFl%data.shop.floors)+1,dir=nextFloor>curFl?1:-1
+  if(tr.escalator&&Math.hypot(player.x+2.35,player.z-tz)<.92){
+   goal=[];velX=velZ=0
+   ride={type:'escalator',t:0,dur:1.55,startX:player.x,startZ:player.z,dir,targetFloor:nextFloor,switched:false}
+   window.sfx?.play('open');window.feedback?.('⬆ 正在搭乘 3D 自动扶梯前往 '+nextFloor+'F…')
+  }else if(tr.elevator&&Math.hypot(player.x-2.35,player.z-tz)<.88){
+   goal=[];velX=velZ=0
+   ride={type:'elevator',t:0,dur:1.85,dir,targetFloor:nextFloor,switched:false}
+   window.sfx?.play('scan');window.feedback?.('🛗 观光电梯门已关闭 · 正在前往 '+nextFloor+'F…')
+  }
+ }
  }
  if(movedStep>.002)walkBob+=movedStep*6.2
- floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
- const curFl=data?.shop?.currentFloor||1
+ if(!ride)floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
  for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
  const inRange=!!held&&byRack(held.i)
  if(inRange!==rackNear){rackNear=inRange;taskHud();applyControls()}
  beacon.visible=!!goal.length&&!edit
  if(goal.length)beacon.position.copy(goal.at(-1))
- const bobY=movedStep>.002?sin(walkBob)*.018:0
+ const bobY=movedStep>.002&&!ride?sin(walkBob)*.018:0
  camera.position.set(player.x,player.y+bobY+floorGlide,player.z);camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.updateMatrixWorld()
  posterSheet.rotation.x=.055*sin(t*.0026)
+ const nearElv=tr.elevator&&Math.hypot(player.x-2.35,player.z-(tz-.7))<2.25
+ const doorOpen=ride?.type==='elevator'?(ride.t<.18||ride.t>.76?1:0):(nearElv?1:0)
  structure.traverse(o=>{
-  if(o.userData.escStep!==undefined){const ph=(t*.0006+o.userData.escStep/8)%1;o.position.y=.12+ph*1.76;o.position.z=.9-ph*1.9}
-  if(o.userData.elevCab){o.position.y=1.15+sin(t*.0012)*.78}
+  if(o.userData.escStep!==undefined){const ph=(t*.00055+o.userData.escStep/9)%1;o.position.y=.08+ph*1.85;o.position.z=.58-ph*2.15}
+  if(o.userData.elevCab){o.position.y=ride?.type==='elevator'?floorGlide:0}
+  if(o.userData.elvDoorL){o.position.x=T.MathUtils.lerp(o.position.x,-.28-doorOpen*.38,1-Math.exp(-9*dt))}
+  if(o.userData.elvDoorR){o.position.x=T.MathUtils.lerp(o.position.x,.28+doorOpen*.38,1-Math.exp(-9*dt))}
+ })
+ // Animate lively Spring Street pedestrians & pastel cars!
+ for(const sw of streetWalkers){
+  sw.x+=sw.dir*sw.spd*dt
+  if(sw.x>15.5){sw.x=15.5;sw.dir=-1}
+  if(sw.x<-15.5){sw.x=-15.5;sw.dir=1}
+  sw.av.root.position.set(sw.x,0,sw.lane)
+  avatar(sw.av,sw.spd*dt,dt,sw.dir>0?pi/2:-pi/2)
+ }
+ for(const sc of streetCars){
+  sc.x+=sc.dir*sc.spd*dt
+  if(sc.x>17)sc.x=-17
+  if(sc.x<-17)sc.x=17
+  sc.mesh.position.x=sc.x
+ }
+ // Animate ambient upper-floor shoppers on 2F & 3F!
+ upperShoppers.forEach((us,idx)=>{
+  const vis=curFl>1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
+  us.av.root.visible=!!vis
+  if(vis){
+   const ang=t*.00035+us.ang,tx=(idx%2?2.1:-2.1)+sin(ang)*.95,tz=1.2+idx*1.1+cos(ang)*.95
+   const prev=us.av.root.position.clone()
+   us.av.root.position.lerp(point(tx,tz),1-Math.exp(-dt*1.9))
+   avatar(us.av,us.av.root.position.distanceTo(prev),dt,Math.atan2(tx-prev.x,tz-prev.z))
+  }
  })
  decor.traverse(o=>{if(o.userData.steam!==undefined){const ph=(t*.0012+o.userData.steam/3)%1;o.position.y=1.16+ph*.48;o.scale.setScalar(.7+ph*.9);o.material.opacity=Math.max(0,.62-ph*.62)}})
  // Animate 3D Hired Staff
@@ -2257,7 +2463,10 @@ const actions={
  }
  if(!data&&(d.shop.expanded||d.shop.scale))player.z+=(d.shop.scale>=2?6:3)
  const nextFl=d.shop.currentFloor||1
- if(data&&nextFl!==prevFloor){floorGlide=nextFl>prevFloor?-.85:.85;prevFloor=nextFl;player.set(0,1.61,3.4);yaw=0;goal=[]}
+ if(data&&nextFl!==prevFloor){
+  if(!ride){floorGlide=nextFl>prevFloor?-.85:.85;player.set(0,1.61,3.4);yaw=0;goal=[]}
+  prevFloor=nextFl
+ }
  prevFloor=nextFl
  data=d;receive(d.shop);syncStaff(d.shop);stamp=performance.now();work.update(d);updateBoard(d.shop);updatePoster(d.shop);applyLightMode(d.shop.lightMode??0)
  storyStars.forEach((m,idx)=>{const lit=d.shop.stories.includes(idx);m.material.color.set(lit?'#ffd76a':'#6a5c4a');m.material.emissive?.set(lit?'#8a5a10':'#000000')})
@@ -2280,7 +2489,7 @@ const actions={
  }
  return best?best.slice(0,2):shoppingSpot(i,0).slice(0,2)
  },
- outside(){goal=route(player.x,player.z,0,8.75+depth)},
+ outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
  fov:()=>camera.fov,zoom,

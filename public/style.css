@@ -636,3 +636,26 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .runwayBanner b{display:block;font:700 18px Georgia,serif;letter-spacing:2px}
 .runwayBanner small{color:#f9e4c0;margin-top:4px}
 @media(max-width:640px){.decorGrid,.hireGrid{grid-template-columns:1fr}.catalogScroll{grid-template-columns:repeat(2,minmax(0,1fr))}.headLeft .iconChip{width:34px;height:34px}}
+
+/* V1.4: Brass elevator call panel, visual guide cards, receipt stamp & waiting guest card */
+.transitWalkRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.elvPanel{display:grid;gap:8px;margin:10px 0;padding:10px;border-radius:16px;background:linear-gradient(160deg,#243832,#172924);border:2px solid #c9a65d}
+.elvRow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;background:#ffffff14;border:1px solid #f0d39444;color:#fff6de}
+.elvRow.lit{background:#f5cf8722;border-color:#ffd77a}
+.elvRow.locked{opacity:.72}
+.elvDial{width:44px;height:44px;padding:0;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff4d2,#cfa354);color:#2a1f10;border:2px solid #fff2c4;font:700 15px ui-monospace,monospace;box-shadow:0 3px 10px #0004}
+.elvDial.on{background:radial-gradient(circle at 35% 30%,#c2ffe1,#3eb87f);color:#0f3624;box-shadow:0 0 14px #64e8a988}
+.elvMeta{flex:1;min-width:0}
+.elvMeta b{display:block;font-size:14px;color:#ffeab5}
+.elvMeta small{margin:1px 0 0;color:#d6e3da;font-size:11px}
+.guideGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.guideTile{padding:11px;border-radius:14px;background:#fffdf6;border:1.5px solid #dec89c;display:grid;gap:4px}
+.guideTile b{font-size:13px;color:#1b4b3d}
+.guideTile small{margin:0;font-size:12px;line-height:1.4;color:#5a4b38}
+.guestBanner{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fffdf5;border:1.5px solid #d5ba88;margin:10px 0}
+.guestBanner div{flex:1}
+.receipt{position:relative}
+.receipt .row span{display:inline-flex;align-items:center;gap:6px}
+.receipt .row svg{width:16px;height:16px;color:#235a4b}
+.receiptStamp{position:absolute;right:16px;top:14px;padding:3px 9px;border:2px solid #c74b3d;color:#c74b3d;border-radius:8px;font-weight:700;font-size:12px;transform:rotate(8deg);opacity:.85}
+@media(max-width:580px){.guideGrid,.transitWalkRow{grid-template-columns:1fr}}

@@ -474,6 +474,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(len(d['shop']['suppliers']),6)
         self.assertEqual(len(d['shop']['extUnlocked']),194)
         self.assertEqual(len(d['shop']['staff']),6)
+        self.assertGreaterEqual(len(d['shop']['arrivals']),d['shop']['sold']+d['shop']['lost']+4)
         self.assertGreaterEqual(len(d['hall']),2)
         game.floor.validate(d['shop']['layout'],True,2)
         p=command('A','photo',pos=[3.5,6.0])
