@@ -1,6 +1,6 @@
 // A destination moves the player, never commits a transaction.
 const carrying=()=>s.cargo&&s.cargo.job===(d.work?.id||null)?s.cargo:null
-const door=()=>s.expanded?7.25:4.25
+const door=()=>((s.scale||0)>=2?10.25:s.expanded?7.25:4.25)
 function dest(a){
  if(a==='rack')return floor3d.rackPlace(carrying().i)
  if(a==='整理')return [2.12,-2.12]
@@ -113,8 +113,15 @@ function taskResult(p){
  if(a==='poster'){window.sfx?.play('promo');toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')}
  if(a==='推销'){window.sfx?.play('promo');toast('店内员工正在向顾客举衣推销！')}
  if(a==='宣传'){window.sfx?.play('promo')}
- if(a==='open'||a==='setup'||a==='showcase'){window.sfx?.play('open');if(a==='showcase'){modal.close();toast('👑 已载入高配旗舰体验店 · 全设备全工坊已就绪！')}}
+ if(a==='open'||a==='setup'||a==='showcase'||a==='starter'){window.sfx?.play('open');if(a==='showcase'){modal.close();toast('👑 已载入 3 层高配旗舰殿堂 · 200款全品类与60种设施已就绪！')}if(a==='starter'){modal.close();toast('🌱 初心小店开张 · 开启从零经营之旅！')}}
  if(a==='ambiance'||a==='clock'){window.sfx?.play('click')}
+ if(a==='buy_fixture_ext'){window.sfx?.play('cash');openPage('商城');const badge=document.createElement('b');badge.className='acquired';badge.textContent='✦ 已入库 +1';$('#turntable')?.append(badge);setTimeout(()=>badge.remove(),1800)}
+ if(['unlock_catalog','buy_ext','stock_ext','price_ext'].includes(a)){window.sfx?.play(a==='price_ext'?'scan':'cash');openPage('电脑')}
+ if(['build_floor','build_transit','expand_scale'].includes(a)){window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972');openPage('floors')}
+ if(a==='switch_floor'){window.sfx?.play('open');modal.close();toast('🛗 已抵达 '+s.currentFloor+'F · '+['女装高定主厅','男装绅士与配饰馆','童装乐园与VIP沙龙'][s.currentFloor-1])}
+ if(['hire_staff','train_staff','assign_staff'].includes(a)){window.sfx?.play(a==='train_staff'?'story':'cash');openPage('staff')}
+ if(a==='claim_commission'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')}
+ if(a==='fashion_show'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,1.5,'#ff9db6');modal.close();toast('✨ 3D 霓裳 T 台走秀开幕！走到中央红毯欣赏模特走秀')}
 }
 function taskHud(){
  if(editingControls)return

@@ -22,7 +22,7 @@ def release(s,job):
     if t and t['job']==job:s['ticket']=None
 
 def point(s,action,i=0):
-    end=7.5 if s['expanded'] else 4.5
+    end=10.5 if s.get('scale',0)>=2 else (7.5 if s['expanded'] else 4.5)
     if action=='pickup':return [(-1.07,end-.94)]
     if action=='整理':return [(2.12,-2.12)]
     if action in ('宣传','expand','return','poster'):return [(0,end-.25)]

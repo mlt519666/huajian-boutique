@@ -586,3 +586,53 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .perkRow span{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:12px;background:#f4ead6;border:1px solid #d7be92;color:#23473a;font-size:12px;font-weight:700}
 .perkRow svg{width:15px;height:15px;color:#a06f2b}
 @media(max-width:580px){.dockCrateGrid,.audioBtns{grid-template-columns:1fr}.speedRow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* V1.3: 200-SKU department tabs, 60-fixture showroom, 10 decor styles, 3-floor transit, staff proficiency & runway show */
+.floorChip{padding:0 12px!important;font:700 13px ui-monospace,monospace;color:#ffe6a2}
+.deptTabs{display:flex;gap:5px;flex-wrap:wrap;padding:6px 8px;background:#19443b;border-bottom:1px solid #d5b47344}
+.deptTabs button{flex:1;min-width:74px;padding:6px 6px;font-size:12px;border-radius:10px;background:#ffffff18;color:#fff4d8;border:1px solid #f0d39444}
+.deptTabs button.picked{background:#f5cf87;color:#271e12;border-color:#fff0bc}
+.mktTabs{border-radius:12px;margin:8px 0}
+.catalogScroll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:205px;overflow-y:auto;padding:4px;background:#f4ecdc;border-radius:12px;border:1px solid #dac59e}
+.catTile{flex-direction:column;gap:2px;padding:6px 3px;font-size:11px;border-radius:10px;background:#fffdf6;border:1.5px solid #decba6;color:#253d34;text-align:center}
+.catTile svg.mini{width:30px;height:30px}
+.catTile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-weight:700}
+.catTile small{margin:0;font-size:10px;color:#7a654a}
+.catTile.picked{background:#1b4d41;color:#fff4d8;border-color:#ecc679}
+.catTile.picked small{color:#f0d69b}
+.catTile.lockedTile{opacity:.78;border-style:dashed;background:#efe6d6}
+.extOps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.extFixGrid{max-height:245px;overflow-y:auto;padding-right:2px}
+.decorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.decorCard{justify-content:flex-start;gap:10px;padding:10px;border-radius:14px;background:#fffdf6;border:1.5px solid #dec99f;color:#243d34;text-align:left}
+.decorCard.picked{background:#1b4d41;color:#fff4d8;border-color:#ecc679;box-shadow:0 4px 12px #143b313a}
+.decorCard.picked small{color:#e6d8b8}
+.decorCard b{display:block;font-size:13px}
+.decorCard small{margin:1px 0 0;font-size:11px;line-height:1.3}
+.decorOrb{width:34px;height:34px;border-radius:50%;flex:none;border:2px solid #fff7e2;box-shadow:0 2px 8px #0003}
+.scaleBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:15px;background:linear-gradient(135deg,#18453b,#265c4e);color:#fff5dc;border:2px solid #d5b270;margin:8px 0}
+.scaleBar small{color:#d5e4db}
+.floorStack{display:grid;gap:8px;margin:10px 0}
+.floorCard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:14px;background:#fffdf6;border:1.5px solid #ddca9f}
+.floorCard.active{border-color:#1e5d4b;background:#effaf4;box-shadow:0 3px 10px #1e5d4b22}
+.floorCard.locked{background:#f3ecde;border-style:dashed}
+.floorCard b{display:block;font-size:14px;color:#1d4236}
+.floorCard small{margin:1px 0 0;font-size:11px}
+.staffList{display:grid;gap:8px;margin:8px 0;max-height:230px;overflow-y:auto}
+.staffCard{background:#fffdf6;border:1.5px solid #ddca9f;border-radius:14px;padding:10px 12px;display:grid;gap:6px}
+.staffTop{display:flex;align-items:center;gap:8px}
+.staffBadge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:11px;color:#fff7e2;font-size:11px;font-weight:700}
+.staffBadge svg{width:13px;height:13px;color:#ffe6a6}
+.lvPill{margin-left:auto;padding:2px 8px;border-radius:10px;background:#f5cf87;color:#2c2112;font:700 12px ui-monospace,monospace}
+.staffBtns{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.staffBtns button{padding:5px 8px;font-size:12px;border-radius:9px}
+.staffBtns button.picked{background:#1b4d41;color:#ffeaad}
+.hireGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.hireCard{flex-direction:column;align-items:flex-start;gap:5px;padding:10px;border-radius:14px;background:#faf2e2;border:1.5px solid #d9c39b;color:#273e35;text-align:left}
+.hireCard small{margin:0;font-size:11px;color:#6c5c46;line-height:1.3}
+.hireCard b{color:#1b5545;font-size:13px}
+.runwayCard{display:grid;gap:12px;justify-items:center;text-align:center;padding:4px 0}
+.runwayBanner{width:100%;padding:20px 14px;border-radius:18px;background:linear-gradient(135deg,#5a1c2d,#8f2c44 55%,#c48d42);color:#fff6df;border:2px solid #f0cb7a;box-shadow:0 6px 18px #4212203b}
+.runwayBanner b{display:block;font:700 18px Georgia,serif;letter-spacing:2px}
+.runwayBanner small{color:#f9e4c0;margin-top:4px}
+@media(max-width:640px){.decorGrid,.hireGrid{grid-template-columns:1fr}.catalogScroll{grid-template-columns:repeat(2,minmax(0,1fr))}.headLeft .iconChip{width:34px;height:34px}}

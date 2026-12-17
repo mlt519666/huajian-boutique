@@ -1,11 +1,11 @@
-"""花间衣铺 • trusted local server V1.2 (persistent save + player clock + full equipment)."""
+"""花间衣铺 • trusted local server V1.3 (3-floor flagship, 200 SKUs, 60 fixtures, 10 decor styles, staff proficiency)."""
 from contextlib import closing
 import json, os, secrets, shutil, sqlite3, time, uuid, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
-import floor, atelier, hashlib, threading
+import floor, atelier, catalog, hashlib, threading
 positions={}
 position_lock=threading.Lock()
 
@@ -38,10 +38,18 @@ def flagship_store(now):
     s=store()
     floor.init_store(s,now)
     atelier.init(s)
+    ext_unlocked=list(range(6,200))
+    ext_shelf={str(k):6 for k in [6,7,8,9,51,52,53,54,100,101,102,103,150,151,152,153]}
+    ext_stock={str(k):10 for k in [6,7,8,9,51,52,53,54,100,101,102,103,150,151,152,153]}
+    ext_price={str(x['id']):x['price'] for x in catalog.CATALOG_200[6:]}
+    ext_owned={str(k):2 for k in range(11,60)}
     s.update(
-        setup=True, expanded=True, level=5, reviews=9, satisfaction=96, theme=0, lightMode=1,
+        setup=True, expanded=True, scale=2, floors=3, currentFloor=1,
+        transit=dict(escalator=True,elevator=True),
+        level=8, reviews=15, satisfaction=98, theme=6, lightMode=1, decorChanged=True,
         suppliers=[0,1,2,3,4,5],
-        owned=[3,4,2,2,3,3,2,2,2,2,2],
+        owned=[4,4,3,3,3,3,2,2,3,2,2],
+        extUnlocked=ext_unlocked, extShelf=ext_shelf, extStock=ext_stock, extPrice=ext_price, extOwned=ext_owned,
         designs=[
             None,None,None,None,None,None,
             dict(kind=0,color='#b5463a',pattern=1,length=1,sleeve=1,trim=2,motif='0180409555807065558040',name='醉桃春'),
@@ -49,19 +57,34 @@ def flagship_store(now):
         ],
         price=[68,88,118,142,168,208,96,228],
         shelf=[6,6,8,6,8,2,6,2],
-        stock=[12,12,10,10,10,8,10,10],
+        stock=[14,14,12,12,12,10,12,12],
         layout=[
             [0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[6,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[6,-3.5,6.5,0,4],
             [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[3,3.5,0.5,0,3],
-            [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0]
+            [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0],
+            [49,-3.5,8.5,0],[51,3.5,8.5,0],[24,2.0,8.5,0]
         ],
-        poster=dict(i=7,at=now), posterBoost=True, boost=12,
-        promoUntil=now+45, pitchUntil=now+30, pitchSku=6, pitchCount=2,
+        floorLayouts={
+            '2':[[16,-3.5,-1.0,0],[24,-3.5,1.5,0],[25,-3.5,3.5,0],[34,3.0,-1.0,0],[26,3.5,1.5,0],[31,3.5,3.5,0],[49,-3.5,5.5,0],[43,3.0,5.5,0],[52,4.5,5.5,0]],
+            '3':[[17,-3.5,-1.0,0],[30,-3.5,1.5,0],[35,3.0,-1.0,0],[40,3.0,1.5,0],[56,-3.5,4.0,0],[53,3.5,4.0,0],[54,-3.5,6.0,0],[11,3.5,6.0,0]]
+        },
+        staff=[
+            dict(id='st1',name='沈念安',role='cashier',level=6,xp=40,floor=1),
+            dict(id='st2',name='顾清辞',role='stylist',level=7,xp=60,floor=1),
+            dict(id='st3',name='林婉柔',role='tailor',level=5,xp=20,floor=1),
+            dict(id='st4',name='陆景明',role='merchandiser',level=6,xp=30,floor=2),
+            dict(id='st5',name='苏星禾',role='promoter',level=5,xp=50,floor=2),
+            dict(id='st6',name='温知夏',role='barista',level=6,xp=70,floor=3),
+        ],
+        commissions=[],
+        poster=dict(i=7,at=now), posterBoost=True, boost=16,
+        promoUntil=now+45, pitchUntil=now+30, pitchSku=6, pitchCount=3,
+        showUntil=now+26, showCount=1, vipCount=12,
         trials={'2':dict(i=0,at=now-20,leave=True,state='left')},
-        stories=[0,1,2], totalSales=1350, sold=6, sales=680, profit=410, cut=2,
+        stories=[0,1,2], totalSales=3680, sold=12, sales=1420, profit=960, cut=4,
         arrivals=[now-36,now-34,now-32,now-30,now-28,now-26,now-25,now-24,now-18,now-10],
         started=now, lastTick=now, clockElapsed=120.0, clockSpeed=1, hours=[540,1260],
-        last='欢迎来到花间旗舰体验店 · 全工坊、全设施、分店与联机已就绪！'
+        last='欢迎来到花间 3 层高配旗舰殿堂 · 200款全品类、60种设施、6名金牌员工已就绪！'
     )
     return s
 
@@ -71,7 +94,8 @@ def visitor(s,now=None):
     first=(n+s['day']-1)%len(catalog)
     i=next((j for j in catalog[first:]+catalog[:first] if s['shelf'][j]),catalog[first])
     mannequin_bonus=4 if any(a[0]==7 and floor.sku(a)==i for a in s['layout']) else 0
-    budget=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus
+    extra_b=floor.staff_budget_bonus(s,now or 0)
+    budget=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(catalog)*limit+1):
@@ -112,6 +136,22 @@ def try_on(s,now,closing=False):
         state='trying' if age<17 else 'left' if leave else 'returning' if age<24 else 'back'
         if state!='back':s['shelf'][i]-=1
         s['trials'][str(k)]=dict(i=i,at=at,leave=leave,state=state)
+
+def commission_ready(s,cid):
+    if cid==0:return s['sold']>=1 and any(k<51 for k in s.get('extUnlocked',[]))
+    if cid==1:return s.get('floors',1)>=2 or any(51<=k<100 for k in s.get('extUnlocked',[]))
+    if cid==2:return (sum(s['owned'])+sum(s.get('extOwned',{}).values()))>=6 or any(k>=100 for k in s.get('extUnlocked',[]))
+    if cid==3:return bool(s.get('decorChanged')) or s.get('theme',0)!=0
+    if cid==4:return any(st.get('level',1)>=2 or st.get('xp',0)>0 for st in s.get('staff',[]))
+    if cid==5:return s.get('showCount',0)>=1
+    return False
+
+def add_staff_xp(s,amount):
+    for st in s.get('staff',[]):
+        st['xp']=st.get('xp',0)+amount
+        while st['xp']>=100 and st['level']<10:
+            st['xp']-=100
+            st['level']+=1
 
 def story_ready(me,s,chapter):
     if chapter==0:return s['setup'] and s['sold']>=1 and (s['cut']>=1 or s['reviews']>=1)
@@ -207,21 +247,30 @@ def run(world,u,p,now):
     w=mine()
     if a=='showcase':
         check(not w,'打工期间不能切换旗舰体验店')
-        branch=store()
-        floor.init_store(branch,now)
-        branch.update(setup=True,level=5,reviews=9,suppliers=[0,1,2,3,4,5],owned=[2,2,1,1,1,1,1,1,1,1,1],
-                      shelf=[5,5,5,5,5,5],stock=[8,8,8,8,8,8],theme=2,lightMode=0,
-                      layout=[[0,-3,1,0,0],[3,3,1,0,2],[7,3,-1.5,0,5],[8,-3,-1.5,0]],last='花间分店 · 营业中')
-        me.update(name='花间旗舰体验店',cash=6880,shops=[flagship_store(now),branch],at=0)
+        b1=store();floor.init_store(b1,now)
+        b1.update(setup=True,level=6,reviews=11,suppliers=[0,1,2,3,4,5],owned=[2,2,2,2,2,2,1,1,2,1,1],
+                  shelf=[6,6,6,6,6,6],stock=[10,10,10,10,10,10],theme=2,lightMode=0,floors=2,transit=dict(escalator=True,elevator=False),
+                  layout=[[0,-3,1,0,0],[3,3,1,0,4],[7,3,-1.5,0,4],[8,-3,-1.5,0]],last='绅士轻奢分店 · 营业中')
+        b2=store();floor.init_store(b2,now)
+        b2.update(setup=True,level=5,reviews=9,suppliers=[0,1,2,3,4,5],owned=[2,2,2,2,2,2,1,1,2,1,1],
+                  shelf=[6,6,6,6,6,6],stock=[10,10,10,10,10,10],theme=5,lightMode=3,
+                  layout=[[0,-3,1,0,1],[3,3,1,0,3],[11,3,-1.5,0],[12,-3,-1.5,0]],last='童趣高定分店 · 营业中')
+        me.update(name='花间旗舰殿堂',cash=28800,shops=[flagship_store(now),b1,b2],at=0)
         partner='vip_partner'
         if partner not in users:
             ps=store();floor.init_store(ps,now)
-            ps.update(setup=True,level=3,suppliers=[0,1,2],shelf=[5,4,3,0,0,0],stock=[6,6,6,0,0,0],
+            ps.update(setup=True,level=4,suppliers=[0,1,2,3],shelf=[5,4,3,4,0,0],stock=[6,6,6,6,0,0],
                       layout=[[0,-3,1,0,0],[3,3,1,0,1]],last='春日邻店欢迎协助')
             users[partner]=dict(name='云锦旗舰邻店',cash=2400,shops=[ps],at=0,earned=120)
         if not any(j['owner']==partner for j in jobs):
             jobs.append(dict(owner=partner,at=0,role='收银',pay=35,shift=True,left=420,id=uuid.uuid4().hex,worker=None,until=now+3600))
             jobs.append(dict(owner=partner,at=0,role='推销',pay=28,shift=False,left=28,id=uuid.uuid4().hex,worker=None,until=now+3600))
+        return view()
+    if a=='starter':
+        check(not w,'打工期间不能重置体验店')
+        st=store();floor.init_store(st,now)
+        st.update(setup=True,theme=0,lightMode=0,suppliers=[0],shelf=[3,0,0,0,0,0],layout=[[0,-3,1,0]],last='初心小店开张 · 欢迎体验从零经营！')
+        me.update(name='花间初心店',cash=880,shops=[st],at=0)
         return view()
     check(room['setup'] or a=='setup','请先布置新店')
     if a in ('accept','match'):
@@ -244,7 +293,7 @@ def run(world,u,p,now):
     check(p.get('job')==(w['id'] if w else None) and p['at']==me['at'])
     s=place(w) if w else me['shops'][me['at']]
     check(p['day']==s['day'])
-    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','layout','story'),'已打烊，请先开门')
+    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','layout','story','switch_floor','expand_scale','build_floor','build_transit','hire_staff','train_staff','assign_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -280,10 +329,46 @@ def run(world,u,p,now):
         check(not s['expanded'] and not s['cargo'],'已扩建或有货物在途')
         check(p.get('gesture')=='build','请完成放线')
         debit(360)
-        s.update(expanded=True,revision=s['revision']+1,last='扩建完成 · 新增 36 平方米，家具上限增至 24')
+        s.update(expanded=True,scale=max(1,s.get('scale',0)),revision=s['revision']+1,last='扩建完成 · 156㎡ 华堂落成')
+    elif a=='expand_scale':
+        check(not s['cargo'],'搬货中暂不能扩建')
+        sc=s.get('scale',1 if s['expanded'] else 0)
+        if sc==0:
+            debit(360)
+            s.update(expanded=True,scale=1,revision=s['revision']+1,last='店铺扩建至 156㎡ 华堂！')
+        elif sc==1:
+            debit(680)
+            s.update(expanded=True,scale=2,revision=s['revision']+1,last='旗舰扩建完成 · 220㎡ 豪华广场落成！')
+        else:
+            raise ValueError('已达最大 220㎡ 旗舰规模')
+    elif a=='build_floor':
+        fl=p.get('floor')
+        check(fl in (2,3) and fl==s.get('floors',1)+1,'请按顺序逐层扩建（2F → 3F）')
+        cost_fl=960 if fl==2 else 1480
+        debit(cost_fl)
+        s['floors']=fl
+        if fl==2:
+            s['transit']['escalator']=True
+            s['floorLayouts'].setdefault('2',[[16,-3.5,-1.0,0],[24,3.5,-1.0,0]])
+            s['last']='🎉 2F 男装与配饰馆建成 · 已同步开通 3D 自动扶梯！'
+        else:
+            s['transit']['elevator']=True
+            s['floorLayouts'].setdefault('3',[[17,-3.5,-1.0,0],[35,3.5,-1.0,0]])
+            s['last']='🎉 3F 童装与高定沙龙建成 · 已同步开通 3D 观光电梯！'
+    elif a=='build_transit':
+        kind=p.get('kind')
+        check(kind in ('escalator','elevator') and not s['transit'].get(kind),'该垂直交通设施已建成')
+        debit(420 if kind=='escalator' else 680)
+        s['transit'][kind]=True
+        s['last']=('3D 自动扶梯' if kind=='escalator' else '3D 玻璃观光电梯')+'已安装启用！'
+    elif a=='switch_floor':
+        fl=p.get('floor')
+        check(type(fl)==int and 1<=fl<=s.get('floors',1),'该楼层尚未开放')
+        s['currentFloor']=fl
+        s['last']=f'已乘梯抵达 {fl}F · '+['女装高定主厅','男装绅士与配饰馆','童装乐园与VIP沙龙'][fl-1]
     elif a=='setup':
         j=p['i']
-        check(not s['setup'] and type(j)==int and j in (0,1) and p['x'] in (-3,3) and p['z'] in (1,-1.5) and type(p['r'])==int and p['r'] in range(4) and type(p['theme'])==int and p['theme'] in range(6))
+        check(not s['setup'] and type(j)==int and j in (0,1) and p['x'] in (-3,3) and p['z'] in (1,-1.5) and type(p['r'])==int and p['r'] in range(4) and type(p['theme'])==int and p['theme'] in range(10))
         shelf=[0]*floor.BASE_COUNT
         shelf[j]=3
         s.update(setup=True,shelf=shelf,started=now,lastTick=now,clockElapsed=0.0,theme=p['theme'],suppliers=[j],layout=[[j,p['x'],p['z'],p['r']]],last='新店开张',clientAt=now+6,arrivals=[now+7*i-24 for i in range(4)])
@@ -299,10 +384,126 @@ def run(world,u,p,now):
         debit(FIXTURE_COST[j])
         s['owned'][j]+=1
         s['last']='设施已入库 · 在装修中摆放'
+    elif a=='buy_fixture_ext':
+        k=p.get('k')
+        check(type(k)==int and 0<=k<len(catalog.FIXTURES_60),'无效设施编号')
+        fx=catalog.FIXTURES_60[k]
+        check(s['level']>=fx['lvl'],f'需店铺 Lv.{fx["lvl"]} 解锁')
+        debit(fx['price'])
+        if k<len(s['owned']):
+            s['owned'][k]+=1
+        else:
+            s['extOwned'][str(k)]=s['extOwned'].get(str(k),0)+1
+        s['last']=f'已购入「{fx["name"]}」· 在装修或楼层陈列中摆放'
+    elif a=='unlock_catalog':
+        if 'dept' in p:
+            dept=p['dept']
+            check(type(dept)==int and dept in range(4),'无效分区')
+            locked=[x['id'] for x in catalog.CATALOG_200 if x['dept']==dept and x['id']>=6 and x['id'] not in s['extUnlocked']]
+            check(locked,'该分区 50 款已全部解锁')
+            batch=locked[:10]
+            debit(220)
+            s['extUnlocked'].extend(batch)
+            for cid in batch:
+                s['extPrice'].setdefault(str(cid),catalog.CATALOG_200[cid]['price'])
+                s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+2
+            s['last']=f'已解锁 {catalog.DEPTS[dept]["name"]} {len(batch)} 款新品并试陈列上架！'
+        else:
+            cid=p.get('id')
+            check(type(cid)==int and 6<=cid<200 and cid not in s['extUnlocked'],'款式无效或已解锁')
+            item=catalog.CATALOG_200[cid]
+            debit(max(35,item['cost']))
+            s['extUnlocked'].append(cid)
+            s['extPrice'][str(cid)]=item['price']
+            s['extShelf'][str(cid)]=2
+            s['last']=f'已签约「{item["name"]}」· 首批样衣已陈列'
+    elif a=='buy_ext':
+        cid=p.get('id');qty=p.get('qty')
+        check(type(cid)==int and cid in s['extUnlocked'] and type(qty)==int and 1<=qty<=30,'请先解锁该款（订货 1-30 件）')
+        item=catalog.CATALOG_200[cid]
+        debit(item['cost']*qty)
+        auto_shelf=any(st['role']=='merchandiser' for st in s['staff'])
+        if auto_shelf:
+            s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+qty
+            add_staff_xp(s,8)
+            s['last']=f'理货员已将 {item["name"]} ×{qty} 直接上架！'
+        else:
+            s['extStock'][str(cid)]=s['extStock'].get(str(cid),0)+qty
+            s['last']=f'已订购 {item["name"]} ×{qty} · 点击一键理货上架'
+    elif a=='stock_ext':
+        cid=p.get('id')
+        check(type(cid)==int and s['extStock'].get(str(cid),0)>0,'暂无待上架库存')
+        qty=s['extStock'].pop(str(cid))
+        s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+qty
+        add_staff_xp(s,6)
+        s['last']=f'「{catalog.CATALOG_200[cid]["name"]}」×{qty} 已陈列上架'
+    elif a=='price_ext':
+        cid=p.get('id');val=p.get('value')
+        check(type(cid)==int and cid in s['extUnlocked'] and type(val) in (int,float) and 1<=val<=999,'无效标价')
+        s['extPrice'][str(cid)]=round(float(val),1)
+        s['last']=f'「{catalog.CATALOG_200[cid]["name"]}」新标价 ¥{s["extPrice"][str(cid)]}'
+    elif a=='hire_staff':
+        role_id=p.get('role');fl=p.get('floor',s.get('currentFloor',1))
+        spec=next((r for r in catalog.STAFF_ROLES if r['id']==role_id),None)
+        check(spec and len(s['staff'])<12 and 1<=fl<=s.get('floors',1),'岗位无效、人手已满或楼层未开放')
+        debit(spec['hireCost'])
+        used={st['name'] for st in s['staff']}
+        nm=next((n for n in catalog.STAFF_NAMES if n not in used),f'顾问{len(s["staff"])+1}')
+        s['staff'].append(dict(id='st_'+uuid.uuid4().hex[:6],name=nm,role=role_id,level=1,xp=0,floor=fl))
+        s['last']=f'🎉 {nm}（{spec["name"]}）已入职 {fl}F！'
+    elif a=='train_staff':
+        sid=p.get('id')
+        st=next((x for x in s['staff'] if x['id']==sid),None)
+        check(st and st['level']<10,'员工不存在或已达满级 Lv.10')
+        debit(90)
+        st['xp']+=45
+        while st['xp']>=100 and st['level']<10:
+            st['xp']-=100
+            st['level']+=1
+        s['last']=f'🎓 {st["name"]} 完成特训 · 当前 Lv.{st["level"]}（经验 {st["xp"]}/100）'
+    elif a=='assign_staff':
+        sid=p.get('id');fl=p.get('floor')
+        st=next((x for x in s['staff'] if x['id']==sid),None)
+        check(st and type(fl)==int and 1<=fl<=s.get('floors',1),'无效调岗目标')
+        st['floor']=fl
+        s['last']=f'{st["name"]} 已调任至 {fl}F 值守'
+    elif a=='claim_commission':
+        cid=p.get('id')
+        spec=next((c for c in catalog.COMMISSIONS if c['id']==cid),None)
+        check(spec and cid not in s['commissions'] and commission_ready(s,cid),'该剧情委托尚未达成或已领取')
+        s['commissions'].append(cid)
+        me['cash']=round(me['cash']+spec['rewardCash'],1)
+        s['satisfaction']=min(100,s['satisfaction']+spec['rewardSat'])
+        s['reviews']+=1
+        s['level']=1+s['reviews']//2
+        add_staff_xp(s,spec['rewardXp'])
+        s['last']=f'📜 完成「{spec["title"]}」· +¥{spec["rewardCash"]} · 全员熟练度 +{spec["rewardXp"]}'
+    elif a=='fashion_show':
+        check(now>=s.get('showUntil',0)-4,'T 台大秀正在进行中，请稍候')
+        s['showUntil']=now+22
+        s['showCount']=s.get('showCount',0)+1
+        s['vipCount']=s.get('vipCount',0)+1
+        s['boost']=min(30,s['boost']+12)
+        s['satisfaction']=min(100,s['satisfaction']+8)
+        bonus=120+10*sum(st['level'] for st in s['staff'] if st['role']=='stylist')
+        me['cash']=round(me['cash']+bonus,1)
+        s['sales']=round(s['sales']+bonus,1)
+        s['totalSales']=round(s['totalSales']+bonus,1)
+        s['profit']=round(s['profit']+bonus,1)
+        add_staff_xp(s,15)
+        s['last']=f'✨ 3D 霓裳 T 台走秀开幕！票房 +¥{bonus} · VIP +1 · 满意度 +8'
+    elif a=='place_floor':
+        fl=str(p.get('floor'))
+        check(fl in ('2','3') and int(fl)<=s.get('floors',1),'楼层未解锁')
+        floor.validate(p['items'],s['expanded'],s.get('scale',0),require_display=False)
+        s['floorLayouts'][fl]=p['items']
+        s['revision']+=1
+        s['last']=f'{fl}F 3D 布局已保存'
     elif a=='ambiance':
         if 'theme' in p:
-            check(type(p['theme'])==int and p['theme'] in range(6),'无效装潢主题')
+            check(type(p['theme'])==int and p['theme'] in range(10),'无效装潢主题')
             s['theme']=p['theme']
+            s['decorChanged']=True
         if 'lightMode' in p:
             check(type(p['lightMode'])==int and p['lightMode'] in range(4),'无效灯光氛围')
             s['lightMode']=p['lightMode']
@@ -346,15 +547,19 @@ def run(world,u,p,now):
     elif a=='layout':
         check(not s['cargo'],'搬货时不能移动货架')
         check(p['revision']==s['revision'],'布局已更改，请重新装修')
-        floor.validate(p['items'],s['expanded'])
-        check(type(p['theme'])==int and p['theme'] in range(6))
+        floor.validate(p['items'],s['expanded'],s.get('scale',0))
+        check(type(p['theme'])==int and p['theme'] in range(10))
         for item in p['items']:
             if item[0]<3 or len(item)>4:
-                check(item[0] in floor.DISPLAY_KINDS and floor.allowed(s,floor.sku(item)),'请先签约供应商')
+                check(floor.is_display_kind(item[0]) and floor.allowed(s,floor.sku(item)),'请先签约供应商')
         for j,qty in enumerate(s['owned']):
             check(sum(floor.owned_index(x[0])==j for x in p['items'])<=qty,'请先购买对应家具')
+        for item in p['items']:
+            oi=floor.owned_index(item[0])
+            if oi>=len(s['owned']):
+                check(sum(floor.owned_index(x[0])==oi for x in p['items'])<=s['extOwned'].get(str(oi),0),'请先购买对应家具')
         s['ticket']=None
-        s.update(layout=p['items'],theme=p['theme'],revision=s['revision']+1,last='装修已保存')
+        s.update(layout=p['items'],theme=p['theme'],decorChanged=s.get('decorChanged',False) or p['theme']!=s['theme'],revision=s['revision']+1,last='装修已保存')
         for j,qty in enumerate(s['shelf']):
             v=max(0,qty-floor.capacity(s,j))
             s['shelf'][j]-=v
@@ -532,18 +737,22 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','layout','theme','lightMode','revision','designs','hours','clockSpeed']}
+        keep={k:s[k] for k in ['stock','price','shelf','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','scale','floors','currentFloor','transit','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','staff','commissions','showCount','vipCount','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed']}
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair'):s.pop(field,None)
         s.update(day=p['day']+1,started=now,lastTick=now,clockElapsed=0.0,closed=False,wage=0)
     elif a=='branch':
-        check(len(me['shops'])==1)
-        debit(1400)
+        check(len(me['shops'])<3,'已达 3 间连锁分店上限')
+        debit(1400 if len(me['shops'])==1 else 2200)
         me['shops'].append(store())
-        me['at']=1
+        me['at']=len(me['shops'])-1
     elif a=='switch':
-        check(len(me['shops'])==2)
-        me['at']=1-me['at']
+        check(len(me['shops'])>=2)
+        to=p.get('to')
+        if type(to)==int and 0<=to<len(me['shops']):
+            me['at']=to
+        else:
+            me['at']=(me['at']+1)%len(me['shops'])
     else:
         raise ValueError('未知操作')
     if w and w['shift']:
@@ -595,7 +804,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if urlsplit(self.path).path not in ['/','/app.js','/audio.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if urlsplit(self.path).path not in ['/','/catalog.js','/app.js','/audio.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

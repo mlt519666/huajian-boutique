@@ -462,21 +462,53 @@ class ShopTest(unittest.TestCase):
         self.assertGreaterEqual(d['shop']['clockElapsed'],e0+67)
 
     def test_v12_photo_tea_ambiance_showcase(self):
-        d=command('A','ambiance',lightMode=2,theme=5)
-        self.assertEqual((d['shop']['lightMode'],d['shop']['theme']),(2,5))
+        d=command('A','ambiance',lightMode=2,theme=9)
+        self.assertEqual((d['shop']['lightMode'],d['shop']['theme']),(2,9))
         d=command('A','showcase')
-        self.assertEqual(d['cash'],6880)
-        self.assertEqual(d['count'],2)
-        self.assertEqual(d['shop']['level'],5)
+        self.assertEqual(d['cash'],28800)
+        self.assertEqual(d['count'],3)
+        self.assertEqual(d['shop']['level'],8)
+        self.assertEqual(d['shop']['floors'],3)
+        self.assertEqual(d['shop']['scale'],2)
         self.assertTrue(d['shop']['expanded'])
         self.assertEqual(len(d['shop']['suppliers']),6)
-        self.assertEqual(len(d['shop']['designs']),8)
+        self.assertEqual(len(d['shop']['extUnlocked']),194)
+        self.assertEqual(len(d['shop']['staff']),6)
         self.assertGreaterEqual(len(d['hall']),2)
-        game.floor.validate(d['shop']['layout'],True)
+        game.floor.validate(d['shop']['layout'],True,2)
         p=command('A','photo',pos=[3.5,6.0])
         self.assertEqual(p['shop']['photoCount'],1)
-        self.assertEqual(p['cash'],6900)
+        self.assertEqual(p['cash'],28820)
         t=command('A','serve_tea',pos=[4.5,6.0])
         self.assertEqual(t['shop']['teaCount'],1)
+
+    def test_v13_multifloor_catalog200_fixtures60_staff_decor_show(self):
+        self.assertEqual(len(game.catalog.CATALOG_200),200)
+        self.assertEqual(len(game.catalog.FIXTURES_60),60)
+        self.assertEqual(len(game.catalog.DECOR_THEMES),10)
+        d=command('A','showcase')
+        # Switch floors 1 -> 2 -> 3 and test staff training & reassignment
+        self.assertEqual(command('A','switch_floor',floor=2)['shop']['currentFloor'],2)
+        self.assertEqual(command('A','switch_floor',floor=3)['shop']['currentFloor'],3)
+        sid=d['shop']['staff'][0]['id']
+        tr=command('A','train_staff',id=sid)['shop']['staff'][0]
+        self.assertGreaterEqual(tr['xp'],0)
+        self.assertEqual(command('A','assign_staff',id=sid,floor=3)['shop']['staff'][0]['floor'],3)
+        # Hire extra staff & buy extended fixture #55 & order/price extended catalog #150
+        self.assertEqual(len(command('A','hire_staff',role='stylist',floor=2)['shop']['staff']),7)
+        self.assertEqual(command('A','buy_fixture_ext',k=55)['shop']['extOwned']['55'],3)
+        self.assertGreater(command('A','buy_ext',id=150,qty=4)['shop']['extShelf']['150'],6)
+        self.assertEqual(command('A','price_ext',id=150,value=88.5)['shop']['extPrice']['150'],88.5)
+        # Claim commissions & trigger 3D runway fashion show & switch 3 branches
+        self.assertIn(3,command('A','claim_commission',id=3)['shop']['commissions'])
+        self.clock.return_value+=30
+        sh=command('A','fashion_show')['shop']
+        self.assertEqual(sh['showCount'],2)
+        self.assertEqual(command('A','switch',to=2)['at'],2)
+        # Test fresh starter preset & progressive 2F/3F/220m2 construction
+        st=command('A','starter')
+        self.assertEqual((st['cash'],st['shop']['level'],st['shop']['floors']),(880,1,1))
+        self.assertEqual(len(command('A','unlock_catalog',dept=1)['shop']['extUnlocked']),10)
+        self.assertEqual(command('A','expand_scale')['shop']['scale'],1)
 
 if __name__=='__main__':unittest.main()

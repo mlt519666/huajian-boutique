@@ -1,18 +1,32 @@
 """Shared layout, satisfaction mood, player-controlled clock and schema migration."""
 from math import isfinite
+import catalog
 
 BASE_COUNT = 6
 FIXTURE_COUNT = 11
+TOTAL_FIXTURES = len(catalog.FIXTURES_60)
 DISPLAY_KINDS = (0, 1, 2, 3, 6, 7)
-SMALL_KINDS = (4, 7, 8, 9, 10, 11, 12)
+SMALL_SHAPES = ('plant', 'mannequin', 'kiosk', 'gacha', 'mirror', 'photo', 'tea', 'glass_case', 'tower', 'lamp', 'table', 'fountain')
+SMALL_KINDS = tuple([4, 7, 8, 9, 10, 11, 12] + [f['id'] + 2 for f in catalog.FIXTURES_60[11:] if f['shape'] in SMALL_SHAPES])
 REACH_KINDS = (0, 1, 2, 3, 6, 7, 8, 9, 11, 12)
 BASE_PRICES = [68, 88, 118, 142, 168, 208]
+
+def is_display_kind(k):
+    if k in DISPLAY_KINDS:
+        return True
+    if k >= 13 and k - 2 < TOTAL_FIXTURES:
+        return catalog.FIXTURES_60[k - 2]['cap'] > 0
+    return False
 
 def sku(a):
     return a[4] if len(a)==5 else a[0] if a[0]<3 else -1
 
 def slot_cap(k):
-    return 8 if k==6 else 2 if k==7 else 6
+    if k == 6: return 8
+    if k == 7: return 2
+    if k >= 13 and k - 2 < TOTAL_FIXTURES:
+        return catalog.FIXTURES_60[k - 2]['cap']
+    return 6
 
 def capacity(s,i):
     return sum(slot_cap(a[0]) for a in s['layout'] if sku(a)==i)
@@ -26,9 +40,9 @@ def default_layout():
 def owned_index(k):
     return max(0,k-2)
 
-def validate(items,expanded=False):
-    extra=3 if expanded else 0
-    if not isinstance(items,list) or not 1<=len(items)<=18+2*extra:
+def validate(items,expanded=False,scale=0,require_display=True):
+    extra=6 if scale>=2 else (3 if expanded else 0)
+    if not isinstance(items,list) or not 1<=len(items)<=18+3*extra:
         raise ValueError('家具数量超出该店面积限制')
     bounds=[]
     for item in items:
@@ -37,26 +51,26 @@ def validate(items,expanded=False):
         k,x,z,r=item[:4]
         if any(type(n) not in (float,int) or not isfinite(n) or n*2!=int(n*2) for n in item):
             raise ValueError('请对齐半米网格')
-        if type(k)!=int or k not in range(13) or type(r)!=int or r not in range(4):
+        if type(k)!=int or k not in range(TOTAL_FIXTURES+2) or type(r)!=int or r not in range(4):
             raise ValueError('无效款式')
         w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
         if r%2:w,h=h,w
-        if x+w>2.38 and z+h>2.1 and z-h<4.7:raise ValueError('请保留原创设计台前的操作位置')
-        if abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise ValueError("请留出收货区")
+        if require_display and x+w>2.38 and z+h>2.1 and z-h<4.7:raise ValueError('请保留原创设计台前的操作位置')
+        if require_display and abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise ValueError("请留出收货区")
         if abs(x)+w>5.1 or abs(x)-w<1 or z-h< -2.55 or z+h>4.6+extra:
             raise ValueError('请避开主通道、墙面和工作区')
         for X,Z,W,H in bounds:
             if abs(x-X)<w+W+.18 and abs(z-Z)<h+H+.18:
                 raise ValueError('家具之间需留出间隔')
         bounds.append((x,z,w,h))
-    if not any(sku(a)>=0 for a in items):raise ValueError('请至少陈列一款服装')
+    if require_display and not any(sku(a)>=0 for a in items):raise ValueError('请至少陈列一款服装')
     todo=[(0,0)]
     seen=set(todo)
     while todo:
         a,b=todo.pop()
         for c,d in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
             if (c,d) in seen or abs(c)>20 or not -10<=d<=17+extra*4:continue
-            if c/4>4.08 and 1.94<d/4<4.69:continue
+            if require_display and c/4>4.08 and 1.94<d/4<4.69:continue
             if any(abs(c/4-x)<w+.25 and abs(d/4-z)<h+.25 for x,z,w,h in bounds):continue
             seen.add((c,d))
             todo.append((c,d))
@@ -67,7 +81,19 @@ def validate(items,expanded=False):
                 raise ValueError('请给每个货架和设备至少留一侧操作空间')
 
 def comfort_bonus(s):
-    return min(26, 5*sum(1 for a in s['layout'] if a[0] in (4,5,10)) + 8*sum(1 for a in s['layout'] if a[0] in (11,12)))
+    all_items=list(s.get('layout',[]))
+    for fl in s.get('floorLayouts',{}).values():
+        all_items.extend(fl)
+    base_b=5*sum(1 for a in all_items if a[0] in (4,5,10)) + 8*sum(1 for a in all_items if a[0] in (11,12))
+    ext_b=sum(catalog.FIXTURES_60[a[0]-2]['comfort'] for a in all_items if a[0]>=13 and a[0]-2<TOTAL_FIXTURES)
+    staff_b=sum(3*st.get('level',1) for st in s.get('staff',[]) if st.get('role') in ('promoter','barista'))
+    return min(48, base_b + ext_b + staff_b)
+
+def staff_budget_bonus(s,now=0):
+    sty=sum(2*st.get('level',1) for st in s.get('staff',[]) if st.get('role')=='stylist')
+    show=12 if s.get('showUntil',0)>now else 0
+    vip=min(10,s.get('vipCount',0))
+    return sty+show+vip
 
 def guest_mood(s,k,now):
     if k>=len(s['arrivals']):return 'happy'
@@ -119,6 +145,23 @@ def migrate_store(s,now):
     s.setdefault('clockElapsed',0.0)
     s.setdefault('clockSpeed',1)
     s.setdefault('lastTick',now)
+    # V1.3 multi-floor, 200-SKU catalog, 60 fixtures, staff proficiency, commissions & runway show
+    s.setdefault('scale',1 if s.get('expanded') else 0)
+    s.setdefault('floors',1)
+    s.setdefault('currentFloor',1)
+    s.setdefault('transit',dict(escalator=False,elevator=False))
+    s.setdefault('floorLayouts',{'2':[],'3':[]})
+    s.setdefault('extUnlocked',[])
+    s.setdefault('extStock',{})
+    s.setdefault('extShelf',{})
+    s.setdefault('extPrice',{})
+    s.setdefault('extOwned',{})
+    s.setdefault('staff',[])
+    s.setdefault('commissions',[])
+    s.setdefault('showUntil',0)
+    s.setdefault('showCount',0)
+    s.setdefault('vipCount',0)
+    s.setdefault('decorChanged',False)
     # Pad base garment arrays from older 3-item saves while preserving custom designs!
     designs=s.setdefault('designs',[None]*BASE_COUNT)
     if len(designs)<BASE_COUNT or (len(designs)>=3 and designs[3] is not None and not s.get('_v11migrated')):

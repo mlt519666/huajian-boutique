@@ -1,15 +1,21 @@
+import '../public/catalog.js'
 // Room state is committed atomically by the caller only when this function succeeds.
 // Schema-safe migration preserves all existing player progress across version upgrades.
-const base=[68,88,118,142,168,208],cost=[34,46,60,72,86,105],baseCount=6,fixtureCount=11
+const BD=globalThis.BOUTIQUE_DATA
+const base=[68,88,118,142,168,208],cost=[34,46,60,72,86,105],baseCount=6,fixtureCount=11,totalFixtures=BD.FIXTURES_60.length
 const supplierLvl=[2,2,3,2,3,4],supplierCost=[90,90,180,120,160,220]
 const fixtureLvl=[1,2,1,2,2,2,3,3,1,2,3],fixtureCost=[65,140,25,55,165,150,240,190,85,210,230]
 const roles=['收银','补货','裁剪','宣传','设计','整理','推销']
-const displayKinds=[0,1,2,3,6,7],smallKinds=[4,7,8,9,10,11,12],reachKinds=[0,1,2,3,6,7,8,9,11,12]
+const displayKinds=[0,1,2,3,6,7]
+const smallShapes=new Set(['plant','mannequin','kiosk','gacha','mirror','photo','tea','glass_case','tower','lamp','table','fountain'])
+const smallKinds=[4,7,8,9,10,11,12,...BD.FIXTURES_60.slice(11).filter(f=>smallShapes.has(f.shape)).map(f=>f.id+2)]
+const reachKinds=[0,1,2,3,6,7,8,9,11,12]
+const isDisplayKind=k=>displayKinds.includes(k)||(k>=13&&k-2<totalFixtures&&BD.FIXTURES_60[k-2].cap>0)
 const id=()=>crypto.randomUUID()
 function check(ok,msg='操作已失效，请重新操作'){if(!ok)throw Error(msg)}
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 function shop(now,day=1,old={}){
- return {price:[...base],setup:false,stock:[0,0,0,0,0,0],shelf:[3,0,0,0,0,0],expanded:false,theme:0,lightMode:0,revision:0,designs:[null,null,null,null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0,0,0,0,0,0,0,0],orders:[],reviews:0,level:1,satisfaction:80,poster:null,stories:[],totalSales:0,streak:0,clockSpeed:1,_v11migrated:true,last:'欢迎来到花间衣铺',...old,
+ return {price:[...base],setup:false,stock:[0,0,0,0,0,0],shelf:[3,0,0,0,0,0],expanded:false,scale:0,floors:1,currentFloor:1,transit:{escalator:false,elevator:false},floorLayouts:{'2':[],'3':[]},extUnlocked:[],extStock:{},extShelf:{},extPrice:{},extOwned:{},staff:[],commissions:[],showUntil:0,showCount:0,vipCount:0,decorChanged:false,theme:0,lightMode:0,revision:0,designs:[null,null,null,null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0,0,0,0,0,0,0,0],orders:[],reviews:0,level:1,satisfaction:80,poster:null,stories:[],totalSales:0,streak:0,clockSpeed:1,_v11migrated:true,last:'欢迎来到花间衣铺',...old,
  started:now,lastTick:now,clockElapsed:0,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,trials:{},penalized:[],posterBoost:false,promoUntil:0,pitchUntil:0,pitchSku:0,pitchCount:0,gachaCount:0,lastGacha:null,selfAt:0,selfUsed:0,photoAt:0,photoCount:0,teaAt:0,teaCount:0,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
 }
 function migrateShop(s,now){
@@ -18,6 +24,10 @@ function migrateShop(s,now){
  s.gachaCount??=0;s.lastGacha??=null;s.selfAt??=0;s.selfUsed??=0
  s.photoAt??=0;s.photoCount??=0;s.teaAt??=0;s.teaCount??=0
  s.stories??=[];s.totalSales??=s.sales||0;s.clockElapsed??=0;s.clockSpeed??=1;s.lastTick??=now
+ s.scale??=(s.expanded?1:0);s.floors??=1;s.currentFloor??=1
+ s.transit??={escalator:false,elevator:false};s.floorLayouts??={'2':[],'3':[]}
+ s.extUnlocked??=[];s.extStock??={};s.extShelf??={};s.extPrice??={};s.extOwned??={}
+ s.staff??=[];s.commissions??=[];s.showUntil??=0;s.showCount??=0;s.vipCount??=0;s.decorChanged??=false
  s.designs??=[null,null,null,null,null,null]
  if(s.designs.length<baseCount||(!s._v11migrated&&s.designs.length>=3&&s.designs[3]!==null)){
  const extraD=s.designs.slice(3),extraP=s.price.slice(3),extraS=s.shelf.slice(3),extraK=s.stock.slice(3)
@@ -31,33 +41,78 @@ function migrateShop(s,now){
  while(s.owned.length<fixtureCount)s.owned.push(0)
 }
 function flagshipShop(now){
+ const extUnlocked=Array.from({length:194},(_,k)=>k+6)
+ const extShelf={},extStock={},extPrice={},extOwned={}
+ for(const k of [6,7,8,9,51,52,53,54,100,101,102,103,150,151,152,153]){extShelf[k]=6;extStock[k]=10}
+ for(const x of BD.CATALOG_200.slice(6))extPrice[x.id]=x.price
+ for(let k=11;k<60;k++)extOwned[k]=2
  const s=shop(now,1,{
- setup:true,expanded:true,level:5,reviews:9,satisfaction:96,theme:0,lightMode:1,
- suppliers:[0,1,2,3,4,5],owned:[3,4,2,2,3,3,2,2,2,2,2],
+ setup:true,expanded:true,scale:2,floors:3,currentFloor:1,transit:{escalator:true,elevator:true},
+ level:8,reviews:15,satisfaction:98,theme:6,lightMode:1,decorChanged:true,
+ suppliers:[0,1,2,3,4,5],owned:[4,4,3,3,3,3,2,2,3,2,2],
+ extUnlocked,extShelf,extStock,extPrice,extOwned,
  designs:[null,null,null,null,null,null,
   {kind:0,color:'#b5463a',pattern:1,length:1,sleeve:1,trim:2,motif:'0180409555807065558040',name:'醉桃春'},
   {kind:5,color:'#2a6a61',pattern:3,length:2,sleeve:2,trim:2,motif:'1170359050706550507035',name:'青鸾锦'}],
  price:[68,88,118,142,168,208,96,228],
- shelf:[6,6,8,6,8,2,6,2],stock:[12,12,10,10,10,8,10,10],
+ shelf:[6,6,8,6,8,2,6,2],stock:[14,14,12,12,12,10,12,12],
  layout:[[0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[6,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[6,-3.5,6.5,0,4],
   [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[3,3.5,0.5,0,3],
-  [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0]],
- poster:{i:7,at:now},stories:[0,1,2],totalSales:1350,hours:[540,1260],
- last:'欢迎来到花间旗舰体验店 · 全工坊、全设施、分店与联机已就绪！'
+  [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0],
+  [49,-3.5,8.5,0],[51,3.5,8.5,0],[24,2.0,8.5,0]],
+ floorLayouts:{
+  '2':[[16,-3.5,-1.0,0],[24,-3.5,1.5,0],[25,-3.5,3.5,0],[34,3.0,-1.0,0],[26,3.5,1.5,0],[31,3.5,3.5,0],[49,-3.5,5.5,0],[43,3.0,5.5,0],[52,4.5,5.5,0]],
+  '3':[[17,-3.5,-1.0,0],[30,-3.5,1.5,0],[35,3.0,-1.0,0],[40,3.0,1.5,0],[56,-3.5,4.0,0],[53,3.5,4.0,0],[54,-3.5,6.0,0],[11,3.5,6.0,0]]
+ },
+ staff:[
+  {id:'st1',name:'沈念安',role:'cashier',level:6,xp:40,floor:1},
+  {id:'st2',name:'顾清辞',role:'stylist',level:7,xp:60,floor:1},
+  {id:'st3',name:'林婉柔',role:'tailor',level:5,xp:20,floor:1},
+  {id:'st4',name:'陆景明',role:'merchandiser',level:6,xp:30,floor:2},
+  {id:'st5',name:'苏星禾',role:'promoter',level:5,xp:50,floor:2},
+  {id:'st6',name:'温知夏',role:'barista',level:6,xp:70,floor:3}
+ ],
+ commissions:[],poster:{i:7,at:now},stories:[0,1,2],totalSales:3680,hours:[540,1260],
+ last:'欢迎来到花间 3 层高配旗舰殿堂 · 200款全品类、60种设施、6名金牌员工已就绪！'
  })
- Object.assign(s,{posterBoost:true,boost:12,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:2,
- trials:{2:{i:0,at:now-20,leave:true,state:'left'}},sold:6,sales:680,profit:410,cut:2,clockElapsed:120,
+ Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:now+26,showCount:1,vipCount:12,
+ trials:{2:{i:0,at:now-20,leave:true,state:'left'}},sold:12,sales:1420,profit:960,cut:4,clockElapsed:120,
  arrivals:[now-36,now-34,now-32,now-30,now-28,now-26,now-25,now-24,now-18,now-10]})
  return s
 }
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)
-const slotCap=k=>k===6?8:k===7?2:6
+const slotCap=k=>k===6?8:k===7?2:(k>=13&&k-2<totalFixtures?BD.FIXTURES_60[k-2].cap:6)
 const capacity=(s,i)=>s.layout.reduce((sum,a)=>sum+(sku(a)===i?slotCap(a[0]):0),0)
 const allowed=(s,i)=>int(i,0,s.price.length-1)&&(i>=baseCount||s.suppliers.includes(i))
 const validName=v=>typeof v==='string'&&/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(v)&&v.trim().length>0
 const validInk=m=>typeof m==='string'&&m.length<=2600&&(!m||m.split('.').every(row=>/^[0-4][0-2](?:[0-9a-f]{4})+$/.test(row)))
 const money=v=>Math.round(v*10)/10
-const comfortBonus=s=>Math.min(26,5*s.layout.filter(a=>[4,5,10].includes(a[0])).length+8*s.layout.filter(a=>[11,12].includes(a[0])).length)
+function comfortBonus(s){
+ const all=[...s.layout,...Object.values(s.floorLayouts||{}).flat()]
+ const baseB=5*all.filter(a=>[4,5,10].includes(a[0])).length+8*all.filter(a=>[11,12].includes(a[0])).length
+ const extB=all.reduce((sum,a)=>sum+(a[0]>=13&&a[0]-2<totalFixtures?BD.FIXTURES_60[a[0]-2].comfort:0),0)
+ const staffB=(s.staff||[]).filter(st=>['promoter','barista'].includes(st.role)).reduce((sum,st)=>sum+3*(st.level||1),0)
+ return Math.min(48,baseB+extB+staffB)
+}
+function staffBudgetBonus(s,now=0){
+ const sty=(s.staff||[]).filter(st=>st.role==='stylist').reduce((sum,st)=>sum+2*(st.level||1),0)
+ return sty+((s.showUntil||0)>now?12:0)+Math.min(10,s.vipCount||0)
+}
+function addStaffXp(s,amount){
+ for(const st of (s.staff||[])){
+  st.xp=(st.xp||0)+amount
+  while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
+ }
+}
+function commissionReady(s,cid){
+ if(cid===0)return s.sold>=1&&(s.extUnlocked||[]).some(k=>k<51)
+ if(cid===1)return (s.floors||1)>=2||(s.extUnlocked||[]).some(k=>k>=51&&k<100)
+ if(cid===2)return s.owned.reduce((a,b)=>a+b,0)+Object.values(s.extOwned||{}).reduce((a,b)=>a+b,0)>=6||(s.extUnlocked||[]).some(k=>k>=100)
+ if(cid===3)return !!s.decorChanged||s.theme!==0
+ if(cid===4)return (s.staff||[]).some(st=>st.level>=2||st.xp>0)
+ if(cid===5)return (s.showCount||0)>=1
+ return false
+}
 const duration=t=>(t.hours[1]-t.hours[0]+1440)%1440||1440
 function advanceClock(s,now){
  migrateShop(s,now)
@@ -115,7 +170,7 @@ function visitor(s,now=null){
  const n=s.sold+s.lost,first=(n+s.day-1)%all.length
  let i=all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first]
  const mb=j=>s.layout.some(a=>a[0]===7&&sku(a)===j)?4:0
- const budget=base[s.designs[i]?.kind??i]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s.boost+mb(i)
+ const budget=base[s.designs[i]?.kind??i]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s.boost+mb(i)+staffBudgetBonus(s,now||0)
  const basket=[i],limit=n%6===4?3:n%3===1?2:1
  for(let offset=1;offset<=all.length*limit&&basket.length<limit;offset++){
  const j=all[(all.indexOf(i)+offset)%all.length]
@@ -131,29 +186,35 @@ function storyReady(me,s,ch){
  if(ch===4)return s.level>=4&&(s.expanded||me.shops.length>=2)&&s.totalSales>=1200
  return false
 }
-function layout(items,extra,s){
- check(Array.isArray(items)&&int(items.length,1,18+extra*2))
+function layout(items,extra,s,requireDisplay=true){
+ check(Array.isArray(items)&&int(items.length,1,18+extra*3))
  const bounds=[]
  for(let a of items){
  check(Array.isArray(a)&&[4,5].includes(a.length)&&a.every(n=>Number.isFinite(n)&&Number.isInteger(n*2)))
  let [k,x,z,r]=a
- check(int(k,0,12)&&int(r,0,3))
- check(a.length===4||displayKinds.includes(k)&&allowed(s,a[4]))
+ check(int(k,0,totalFixtures+1)&&int(r,0,3))
+ check(a.length===4||isDisplayKind(k)&&allowed(s,a[4]))
  if(k<3)check(allowed(s,sku(a)),'请先签约该供货商')
  const small=smallKinds.includes(k)
  let w=small||r%2?.4:1,h=small||!(r%2)?.4:1
- check(!(Math.abs(x+1.07)<w+.55&&Math.abs(z-3.56-extra)<h+.5),'请留出收货区')
- check(!(x+w>2.38&&z+h>2.1&&z-h<4.7),'请保留原创设计台前的操作位置')
+ check(!requireDisplay||!(Math.abs(x+1.07)<w+.55&&Math.abs(z-3.56-extra)<h+.5),'请留出收货区')
+ check(!requireDisplay||!(x+w>2.38&&z+h>2.1&&z-h<4.7),'请保留原创设计台前的操作位置')
  check(Math.abs(x)+w<=5.1&&Math.abs(x)-w>=1&&z-h>=-2.55&&z+h<=4.6+extra,'请保留主通道和工位')
  check(!bounds.some(([X,Z,W,H])=>Math.abs(x-X)<w+W+.18&&Math.abs(z-Z)<h+H+.18),'家具间距不足')
  bounds.push([x,z,w,h])
  }
- check(items.some(a=>sku(a)>=0),'请至少陈列一款服装')
- for(let i=0;i<s.owned.length;i++)check(items.filter(a=>Math.max(0,a[0]-2)===i).length<=s.owned[i],'请先购买对应家具')
+ if(requireDisplay)check(items.some(a=>sku(a)>=0),'请至少陈列一款服装')
+ if(requireDisplay){
+  for(let i=0;i<s.owned.length;i++)check(items.filter(a=>Math.max(0,a[0]-2)===i).length<=s.owned[i],'请先购买对应家具')
+  for(const a of items){
+   const oi=Math.max(0,a[0]-2)
+   if(oi>=s.owned.length)check(items.filter(x=>Math.max(0,x[0]-2)===oi).length<=(s.extOwned?.[oi]||0),'请先购买对应家具')
+  }
+ }
  const open=[[0,0]],seen=new Set([0])
  for(let [x,z] of open)for(let [a,b] of [[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
  let key=a*100+b
- if(a/4>4.08&&b/4>1.94&&b/4<4.69||seen.has(key)||Math.abs(a)>20||b< -10||b>17+extra*4||bounds.some(([X,Z,W,H])=>Math.abs(a/4-X)<W+.25&&Math.abs(b/4-Z)<H+.25))continue
+ if((requireDisplay&&a/4>4.08&&b/4>1.94&&b/4<4.69)||seen.has(key)||Math.abs(a)>20||b< -10||b>17+extra*4||bounds.some(([X,Z,W,H])=>Math.abs(a/4-X)<W+.25&&Math.abs(b/4-Z)<H+.25))continue
  open.push([a,b]);seen.add(key)
  }
  for(let [k,x,z,r] of items)if(reachKinds.includes(k)){
@@ -230,18 +291,27 @@ export function play(world,u,p,now,live,pose){
  const a=p.action,w=mine()
  if(a==='showcase'){
  check(!w,'打工期间不能切换旗舰体验店')
- const branch=shop(now,1,{setup:true,level:5,reviews:9,suppliers:[0,1,2,3,4,5],owned:[2,2,1,1,1,1,1,1,1,1,1],
-  shelf:[5,5,5,5,5,5],stock:[8,8,8,8,8,8],theme:2,lightMode:0,
-  layout:[[0,-3,1,0,0],[3,3,1,0,2],[7,3,-1.5,0,5],[8,-3,-1.5,0]],last:'花间分店 · 营业中'})
- Object.assign(me,{name:'花间旗舰体验店',cash:6880,shops:[flagshipShop(now),branch],at:0})
+ const b1=shop(now,1,{setup:true,level:6,reviews:11,suppliers:[0,1,2,3,4,5],owned:[2,2,2,2,2,2,1,1,2,1,1],
+  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],theme:2,lightMode:0,floors:2,transit:{escalator:true,elevator:false},
+  layout:[[0,-3,1,0,0],[3,3,1,0,4],[7,3,-1.5,0,4],[8,-3,-1.5,0]],last:'绅士轻奢分店 · 营业中'})
+ const b2=shop(now,1,{setup:true,level:5,reviews:9,suppliers:[0,1,2,3,4,5],owned:[2,2,2,2,2,2,1,1,2,1,1],
+  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],theme:5,lightMode:3,
+  layout:[[0,-3,1,0,1],[3,3,1,0,3],[11,3,-1.5,0],[12,-3,-1.5,0]],last:'童趣高定分店 · 营业中'})
+ Object.assign(me,{name:'花间旗舰殿堂',cash:28800,shops:[flagshipShop(now),b1,b2],at:0})
  const partner='vip_partner'
  if(!users[partner]){
- users[partner]={name:'云锦旗舰邻店',cash:2400,earned:120,at:0,shops:[shop(now,1,{setup:true,level:3,suppliers:[0,1,2],shelf:[5,4,3,0,0,0],stock:[6,6,6,0,0,0],layout:[[0,-3,1,0,0],[3,3,1,0,1]],last:'春日邻店欢迎协助'})]}
+ users[partner]={name:'云锦旗舰邻店',cash:2400,earned:120,at:0,shops:[shop(now,1,{setup:true,level:4,suppliers:[0,1,2,3],shelf:[5,4,3,4,0,0],stock:[6,6,6,6,0,0],layout:[[0,-3,1,0,0],[3,3,1,0,1]],last:'春日邻店欢迎协助'})]}
  }
  if(!jobs.some(j=>j.owner===partner)){
  jobs.push({owner:partner,worker:null,role:'收银',id:id(),at:0,until:now+3600,shift:true,pay:35,left:420})
  jobs.push({owner:partner,worker:null,role:'推销',id:id(),at:0,until:now+3600,shift:false,pay:28,left:28})
  }
+ return view()
+ }
+ if(a==='starter'){
+ check(!w,'打工期间不能重置体验店')
+ const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],shelf:[3,0,0,0,0,0],layout:[[0,-3,1,0]],last:'初心小店开张 · 欢迎体验从零经营！'})
+ Object.assign(me,{name:'花间初心店',cash:880,shops:[st],at:0})
  return view()
  }
  if(a==='accept'||a==='match'){
@@ -256,9 +326,9 @@ export function play(world,u,p,now,live,pose){
  }
  s=local()
  let job=w?.id||null
- check(!s.closed||['hours','clock','ambiance','open','switch','branch','layout','story'].includes(a),'已打烊，请先开门')
+ check(!s.closed||['hours','clock','ambiance','open','switch','branch','layout','story','switch_floor','expand_scale','build_floor','build_transit','hire_staff','train_staff','assign_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
- const g=visitor(s,now),i=g.i,n=g.n,j=p.i,extra=s.expanded?3:0,active=jobs.filter(q=>place(q)===s)
+ const g=visitor(s,now),i=g.i,n=g.n,j=p.i,extra=(s.scale||0)>=2?6:(s.expanded?3:0),active=jobs.filter(q=>place(q)===s)
  let role=({reproduce:'设计',design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',pack:'收银',self_checkout:'收银',poster:'宣传',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
  check(w?w.role===role:!active.some(q=>q.role===role),'岗位已委托或权限不足')
  const c=s.cargo
@@ -284,7 +354,7 @@ export function play(world,u,p,now,live,pose){
  check(int(p.id,0,s.arrivals.length-1)&&item?.state==='left'&&p.i===item.i&&p.gesture==='sort'&&near(2.12,-2.12),'请在试衣间旁整理待收衣物')
  restore(s,item.i);item.state='tidied';s.satisfaction=Math.min(100,s.satisfaction+2);s.last='试衣间整理完成 · 衣物已归位（满意度 +2）'
  }else if(a==='setup'){
- check(!s.setup&&int(j,0,1)&&[-3,3].includes(p.x)&&[1,-1.5].includes(p.z)&&int(p.r,0,3)&&int(p.theme,0,5))
+ check(!s.setup&&int(j,0,1)&&[-3,3].includes(p.x)&&[1,-1.5].includes(p.z)&&int(p.r,0,3)&&int(p.theme,0,9))
  const shelf=[0,0,0,0,0,0];shelf[j]=3
  Object.assign(s,shop(now,s.day,{...s,setup:true,theme:p.theme,shelf,suppliers:[j],layout:[[j,p.x,p.z,p.r]],last:'新店开张'}))
  }else if(a==='supplier'){
@@ -293,8 +363,89 @@ export function play(world,u,p,now,live,pose){
  }else if(a==='fixture'){
  check(int(j,0,fixtureCost.length-1)&&s.level>=fixtureLvl[j],'店铺等级不足')
  debit(fixtureCost[j]);s.owned[j]++;s.last='设施已入库 · 在装修中摆放'
+ }else if(a==='buy_fixture_ext'){
+ const k=p.k;check(int(k,0,totalFixtures-1),'无效设施编号')
+ const fx=BD.FIXTURES_60[k];check(s.level>=fx.lvl,'需店铺 Lv.'+fx.lvl+' 解锁')
+ debit(fx.price)
+ if(k<s.owned.length)s.owned[k]++
+ else s.extOwned[k]=(s.extOwned[k]||0)+1
+ s.last='已购入「'+fx.name+'」· 在装修或楼层陈列中摆放'
+ }else if(a==='expand_scale'){
+ check(!c,'搬货中暂不能扩建')
+ const sc=s.scale||(s.expanded?1:0)
+ if(sc===0){debit(360);s.expanded=true;s.scale=1;s.revision++;s.last='店铺扩建至 156㎡ 华堂！'}
+ else if(sc===1){debit(680);s.expanded=true;s.scale=2;s.revision++;s.last='旗舰扩建完成 · 220㎡ 豪华广场落成！'}
+ else throw Error('已达最大 220㎡ 旗舰规模')
+ }else if(a==='build_floor'){
+ const fl=p.floor;check((fl===2||fl===3)&&fl===s.floors+1,'请按顺序逐层扩建（2F → 3F）')
+ debit(fl===2?960:1480);s.floors=fl
+ if(fl===2){s.transit.escalator=true;s.floorLayouts['2']=[[16,-3.5,-1,0],[24,3.5,-1,0]];s.last='🎉 2F 男装与配饰馆建成 · 已开通 3D 自动扶梯！'}
+ else{s.transit.elevator=true;s.floorLayouts['3']=[[17,-3.5,-1,0],[35,3.5,-1,0]];s.last='🎉 3F 童装与高定沙龙建成 · 已开通 3D 观光电梯！'}
+ }else if(a==='build_transit'){
+ check((p.kind==='escalator'||p.kind==='elevator')&&!s.transit[p.kind],'该设施已建成')
+ debit(p.kind==='escalator'?420:680);s.transit[p.kind]=true
+ s.last=(p.kind==='escalator'?'3D 自动扶梯':'3D 玻璃观光电梯')+'已安装启用！'
+ }else if(a==='switch_floor'){
+ check(int(p.floor,1,s.floors),'该楼层尚未开放');s.currentFloor=p.floor
+ s.last='已乘梯抵达 '+p.floor+'F · '+['女装高定主厅','男装绅士与配饰馆','童装乐园与VIP沙龙'][p.floor-1]
+ }else if(a==='unlock_catalog'){
+ if(p.dept!==undefined){
+  check(int(p.dept,0,3),'无效分区')
+  const locked=BD.CATALOG_200.filter(x=>x.dept===p.dept&&x.id>=6&&!s.extUnlocked.includes(x.id)).map(x=>x.id)
+  check(locked.length,'该分区 50 款已全部解锁')
+  const batch=locked.slice(0,10);debit(220)
+  for(const cid of batch){s.extUnlocked.push(cid);s.extPrice[cid]??=BD.CATALOG_200[cid].price;s.extShelf[cid]=(s.extShelf[cid]||0)+2}
+  s.last='已解锁 '+BD.DEPTS[p.dept].name+' '+batch.length+' 款新品并试陈列上架！'
+ }else{
+  const cid=p.id;check(int(cid,6,199)&&!s.extUnlocked.includes(cid),'款式无效或已解锁')
+  const item=BD.CATALOG_200[cid];debit(Math.max(35,item.cost))
+  s.extUnlocked.push(cid);s.extPrice[cid]=item.price;s.extShelf[cid]=2
+  s.last='已签约「'+item.name+'」· 首批样衣已陈列'
+ }
+ }else if(a==='buy_ext'){
+ const cid=p.id,qty=p.qty;check(int(cid,6,199)&&s.extUnlocked.includes(cid)&&int(qty,1,30),'请先解锁该款（订货 1-30 件）')
+ const item=BD.CATALOG_200[cid];debit(item.cost*qty)
+ if(s.staff.some(st=>st.role==='merchandiser')){s.extShelf[cid]=(s.extShelf[cid]||0)+qty;addStaffXp(s,8);s.last='理货员已将 '+item.name+' ×'+qty+' 直接上架！'}
+ else{s.extStock[cid]=(s.extStock[cid]||0)+qty;s.last='已订购 '+item.name+' ×'+qty+' · 点击一键理货上架'}
+ }else if(a==='stock_ext'){
+ const cid=p.id;check(int(cid,6,199)&&(s.extStock[cid]||0)>0,'暂无待上架库存')
+ const qty=s.extStock[cid];delete s.extStock[cid];s.extShelf[cid]=(s.extShelf[cid]||0)+qty;addStaffXp(s,6)
+ s.last='「'+BD.CATALOG_200[cid].name+'」×'+qty+' 已陈列上架'
+ }else if(a==='price_ext'){
+ const cid=p.id,val=p.value;check(int(cid,6,199)&&s.extUnlocked.includes(cid)&&Number.isFinite(val)&&val>=1&&val<=999,'无效标价')
+ s.extPrice[cid]=money(val);s.last='「'+BD.CATALOG_200[cid].name+'」新标价 ¥'+s.extPrice[cid]
+ }else if(a==='hire_staff'){
+ const fl=p.floor||s.currentFloor||1,spec=BD.STAFF_ROLES.find(r=>r.id===p.role)
+ check(spec&&s.staff.length<12&&int(fl,1,s.floors),'岗位无效、人手已满或楼层未开放')
+ debit(spec.hireCost)
+ const used=new Set(s.staff.map(st=>st.name)),nm=BD.STAFF_NAMES.find(n=>!used.has(n))||('顾问'+(s.staff.length+1))
+ s.staff.push({id:'st_'+id().slice(0,6),name:nm,role:p.role,level:1,xp:0,floor:fl})
+ s.last='🎉 '+nm+'（'+spec.name+'）已入职 '+fl+'F！'
+ }else if(a==='train_staff'){
+ const st=s.staff.find(x=>x.id===p.id);check(st&&st.level<10,'员工不存在或已满级')
+ debit(90);st.xp+=45;while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
+ s.last='🎓 '+st.name+' 完成特训 · 当前 Lv.'+st.level+'（经验 '+st.xp+'/100）'
+ }else if(a==='assign_staff'){
+ const st=s.staff.find(x=>x.id===p.id);check(st&&int(p.floor,1,s.floors),'无效调岗目标')
+ st.floor=p.floor;s.last=st.name+' 已调任至 '+p.floor+'F 值守'
+ }else if(a==='claim_commission'){
+ const spec=BD.COMMISSIONS.find(x=>x.id===p.id)
+ check(spec&&!s.commissions.includes(p.id)&&commissionReady(s,p.id),'该剧情委托尚未达成或已领取')
+ s.commissions.push(p.id);me.cash=money(me.cash+spec.rewardCash);s.satisfaction=Math.min(100,s.satisfaction+spec.rewardSat)
+ s.reviews++;s.level=1+Math.floor(s.reviews/2);addStaffXp(s,spec.rewardXp)
+ s.last='📜 完成「'+spec.title+'」· +¥'+spec.rewardCash+' · 全员熟练度 +'+spec.rewardXp
+ }else if(a==='fashion_show'){
+ check(now>=(s.showUntil||0)-4,'T 台大秀正在进行中，请稍候')
+ s.showUntil=now+22;s.showCount=(s.showCount||0)+1;s.vipCount=(s.vipCount||0)+1
+ s.boost=Math.min(30,s.boost+12);s.satisfaction=Math.min(100,s.satisfaction+8)
+ const bonus=120+10*s.staff.filter(st=>st.role==='stylist').reduce((v,st)=>v+st.level,0)
+ me.cash=money(me.cash+bonus);s.sales=money(s.sales+bonus);s.totalSales=money(s.totalSales+bonus);s.profit=money(s.profit+bonus)
+ addStaffXp(s,15);s.last='✨ 3D 霓裳 T 台走秀开幕！票房 +¥'+bonus+' · VIP +1 · 满意度 +8'
+ }else if(a==='place_floor'){
+ const fl=String(p.floor);check((fl==='2'||fl==='3')&&Number(fl)<=s.floors,'楼层未解锁')
+ layout(p.items,extra,s,false);s.floorLayouts[fl]=p.items;s.revision++;s.last=fl+'F 3D 布局已保存'
  }else if(a==='ambiance'){
- if(p.theme!==undefined){check(int(p.theme,0,5),'无效主题');s.theme=p.theme}
+ if(p.theme!==undefined){check(int(p.theme,0,9),'无效主题');s.theme=p.theme;s.decorChanged=true}
  if(p.lightMode!==undefined){check(int(p.lightMode,0,3),'无效灯光');s.lightMode=p.lightMode}
  s.last='店内光影与装潢氛围已切换'
  }else if(a==='clock'){
@@ -311,9 +462,10 @@ export function play(world,u,p,now,live,pose){
  const shift=!!p.shift&&p.role==='收银',left=p.pay*(shift?12:1)
  debit(left);jobs.push({owner:u,worker:null,role:p.role,id:id(),at:me.at,until:now+300,shift,pay:p.pay,left});s.last='已托管 '+left+' 金币'
  }else if(a==='layout'){
- check(!c&&int(p.theme,0,5)&&s.revision===p.revision)
+ check(!c&&int(p.theme,0,9)&&s.revision===p.revision)
  layout(p.items,extra,s);s.layout=p.items
  s.shelf.forEach((qty,i)=>{const v=Math.max(0,qty-capacity(s,i));s.stock[i]+=v;s.shelf[i]-=v})
+ if(p.theme!==s.theme)s.decorChanged=true
  s.ticket=null;s.theme=p.theme;s.revision++;s.last='布局已保存'
  }else if(a==='rush'){
  check(!s.peak);s.peak=now
@@ -321,7 +473,7 @@ export function play(world,u,p,now,live,pose){
  for(let k=n;k<s.arrivals.length;k++)s.arrivals[k]=Math.min(s.arrivals[k],now+(k-n)*2)
  s.last='高峰开始 · 排队过久会降低满意度，顾客不会离开'
  }else if(a==='expand'){
- check(!s.expanded&&!c&&p.gesture==='build');debit(360);s.expanded=true;s.revision++;s.last='新店面已开放'
+ check(!s.expanded&&!c&&p.gesture==='build');debit(360);s.expanded=true;s.scale=Math.max(1,s.scale||0);s.revision++;s.last='新店面已开放'
  }else if(a==='label'){
  check(!w&&allowed(s,j)&&s.layout.some(x=>sku(x)===j&&near(x[1],x[2])),'请靠近对应价签')
  check(!cashier&&Number.isFinite(p.value)&&money(p.value)===p.value&&p.value>=1&&p.value<=999,'请检查金额或收银委托')
@@ -463,8 +615,8 @@ export function play(world,u,p,now,live,pose){
  }else if(a==='open'){
  check(s.closed);me.shops[me.at]=shop(now,s.day+1,{...s,last:'新一天开始'})
  }else if(a==='branch'){
- check(me.shops.length===1);debit(1400);me.shops.push(shop(now));me.at=1
- }else if(a==='switch'){check(me.shops.length===2);me.at=1-me.at}
+ check(me.shops.length<3,'已达 3 间连锁分店上限');debit(me.shops.length===1?1400:2200);me.shops.push(shop(now));me.at=me.shops.length-1
+ }else if(a==='switch'){check(me.shops.length>=2);me.at=int(p.to,0,me.shops.length-1)?p.to:(me.at+1)%me.shops.length}
  else throw Error('未知操作')
  if(w?.shift){w.left-=w.pay;me.cash=money(me.cash+w.pay);me.earned=money(me.earned+w.pay);s.profit=money(s.profit-w.pay);s.wage=money(s.wage+w.pay);if(!w.left)finish(w)}
  else if(w)finish(w,true)
