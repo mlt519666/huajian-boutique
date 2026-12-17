@@ -386,6 +386,7 @@ export function createWorkshop(lib){
  const piece=folded(table,-.19,.755,0,spec?.kind??q.i,spec)
  carry(piece,pos(-.19,.85,0),pos(.23,1.38,-.09),'收起试穿衣物 · 拖到右侧金色挂杆',async()=>{
  if(await submit('整理',{id:Number(id),i:q.i,gesture:'sort'})){
+ window.sfx?.play('hang')
  rail.remove(hanging)
  hanging=garment(rail,spec?.kind??q.i,spec?.color||shadeColors[q.i],1.33,spec)
  hanging.position.x=.23;hanging.position.z=-.09;hanging.scale.setScalar(.51)
@@ -508,7 +509,7 @@ export function createWorkshop(lib){
  await fly(piece,pos(-.23,.026,.2))
  if(serial!==key)return
  carry(piece,pos(-.23,.113,.2),pos(-.605,.254,-.31),'把改好的衣物递还给客人',async()=>{
- if(await submit('裁剪'))close()
+ if(await submit('裁剪')){window.sfx?.play('cash');close()}
  })
 
  })()
@@ -546,6 +547,7 @@ export function createWorkshop(lib){
  const tag=pos(-.233,.148,.24)
  carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码'+total,async()=>{
  if(!await submit('scan',{gesture:'barcode',slot,sku:id,token:ticket?.token}))return
+ window.sfx?.play('scan')
  ticket=data.shop.ticket
  scanner.rotation.set(0,-.32,0)
  if(!ticket||ticket.n!==g.n||ticket.scanned!==slot+1){close();return}
@@ -566,6 +568,7 @@ export function createWorkshop(lib){
  obj.rotation.set(0,0,0);obj.scale.z=.53
  await fly(obj,pos(.68,.51,.015),145,.05)
  if(key!==serial||!await submit('pack',{token:ticket.token,...proof,slot:n,sku,gesture:'insert'}))return
+ window.sfx?.play('bag')
  await fly(obj,pos(.68,.045+n*.091,.015),200,0)
  if(key!==serial)return
  paper.attach(obj)
@@ -573,6 +576,7 @@ export function createWorkshop(lib){
  carry(paper,pos(.68,.243,.015),pos(-.635,.351,-.252),'已装 '+pieces.length+' 件 · 递给客人',async()=>{
  const key=serial
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
+ window.sfx?.play('cash')
  if(key!==serial||action!=='收银')return
  notify('本单完成 · 继续接待下一位（点右上 × 退出收银）')
  await sleep(260)

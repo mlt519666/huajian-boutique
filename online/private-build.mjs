@@ -4,16 +4,17 @@ const dest=new URL('../.local/fleur-private11/dist/',import.meta.url)
 mkdirSync(dest,{recursive:true})
 const client=f=>new URL('../public/'+f,import.meta.url)
 const file=(name,body)=>writeFileSync(new URL(name,dest),body)
-for(const f of ['index.html','scene.js','style.css','workshop.js','tasks.js','three.module.min.js','three.core.min.js'])copyFileSync(client(f),new URL(f,dest))
+for(const f of ['index.html','audio.js','scene.js','style.css','workshop.js','tasks.js','three.module.min.js','three.core.min.js'])copyFileSync(client(f),new URL(f,dest))
 copyFileSync(new URL('../THREE-LICENSE.txt',import.meta.url),new URL('THREE-LICENSE.txt',dest))
 const rules=readFileSync(new URL('game.mjs',import.meta.url),'utf8').replace('export function play','function play')
 const local=`const privateGame=(()=>{
 ${rules}
-const key='fleur-save-11',live=new Map()
+const key='fleur-save-live',live=new Map()
 const actor=crypto.randomUUID()
 return async (url,options)=>{
 const update=()=>{
- const world=JSON.parse(localStorage.getItem(key)||'{"users":{},"jobs":[]}')
+ const saved=localStorage.getItem(key)||localStorage.getItem('fleur-save-11')||localStorage.getItem('fleur-save-10')||'{"users":{},"jobs":[]}'
+ const world=JSON.parse(saved)
  const u='owner'
  try{
  const p=options.body?JSON.parse(options.body):null

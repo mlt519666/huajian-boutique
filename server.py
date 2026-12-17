@@ -1,6 +1,6 @@
-"""花间衣铺 • trusted local prototype V1.1. Python 3.10+"""
+"""花间衣铺 • trusted local server V1.2 (persistent save + player clock + full equipment)."""
 from contextlib import closing
-import json, os, secrets, sqlite3, time, uuid, argparse
+import json, os, secrets, shutil, sqlite3, time, uuid, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
@@ -10,14 +10,14 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v11.sqlite'
+DEFAULT_DB=ROOT/'boutique-save.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60,72,86,105]
 BASE = [68,88,118,142,168,208]
 SUPPLIER_LVL = [2,2,3,2,3,4]
 SUPPLIER_COST = [90,90,180,120,160,220]
-FIXTURE_LVL = [1,2,1,2,2,2,3,3,1]
-FIXTURE_COST = [65,140,25,55,165,150,240,190,85]
+FIXTURE_LVL = [1,2,1,2,2,2,3,3,1,2,3]
+FIXTURE_COST = [65,140,25,55,165,150,240,190,85,210,230]
 ROLES = ['收银','补货','裁剪','宣传','设计','整理','推销']
 
 def check(ok,msg='操作已失效，请刷新后重试'):
@@ -26,12 +26,44 @@ def check(ok,msg='操作已失效，请刷新后重试'):
 
 def store():
     return dict(day=1, price=BASE.copy(), trials={}, shelf=[3,0,0,0,0,0], stock=[0,0,0,0,0,0], setup=False,
-                suppliers=[0], owned=[1,0,0,0,0,0,0,0,0], orders=[], reviews=0, level=1,
+                suppliers=[0], owned=[1,0,0,0,0,0,0,0,0,0,0], orders=[], reviews=0, level=1,
                 satisfaction=80, penalized=[], poster=None, posterBoost=False, promoUntil=0,
                 pitchUntil=0, pitchSku=0, pitchCount=0, gachaCount=0, lastGacha=None,
-                selfAt=0, selfUsed=0, stories=[], totalSales=0,
+                selfAt=0, selfUsed=0, photoAt=0, photoCount=0, teaAt=0, teaCount=0,
+                stories=[], totalSales=0, lightMode=0, clockElapsed=0.0, clockSpeed=1, _v11migrated=True,
                 sold=0, sales=0, profit=0, lost=0, boost=0, cut=0,
                 posted=False, last='新一天开始，欢迎光临。', streak=0)
+
+def flagship_store(now):
+    s=store()
+    floor.init_store(s,now)
+    atelier.init(s)
+    s.update(
+        setup=True, expanded=True, level=5, reviews=9, satisfaction=96, theme=0, lightMode=1,
+        suppliers=[0,1,2,3,4,5],
+        owned=[3,4,2,2,3,3,2,2,2,2,2],
+        designs=[
+            None,None,None,None,None,None,
+            dict(kind=0,color='#b5463a',pattern=1,length=1,sleeve=1,trim=2,motif='0180409555807065558040',name='醉桃春'),
+            dict(kind=5,color='#2a6a61',pattern=3,length=2,sleeve=2,trim=2,motif='1170359050706550507035',name='青鸾锦'),
+        ],
+        price=[68,88,118,142,168,208,96,228],
+        shelf=[6,6,8,6,8,2,6,2],
+        stock=[12,12,10,10,10,8,10,10],
+        layout=[
+            [0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[6,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[6,-3.5,6.5,0,4],
+            [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[3,3.5,0.5,0,3],
+            [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0]
+        ],
+        poster=dict(i=7,at=now), posterBoost=True, boost=12,
+        promoUntil=now+45, pitchUntil=now+30, pitchSku=6, pitchCount=2,
+        trials={'2':dict(i=0,at=now-20,leave=True,state='left')},
+        stories=[0,1,2], totalSales=1350, sold=6, sales=680, profit=410, cut=2,
+        arrivals=[now-36,now-34,now-32,now-30,now-28,now-26,now-25,now-24,now-18,now-10],
+        started=now, lastTick=now, clockElapsed=120.0, clockSpeed=1, hours=[540,1260],
+        last='欢迎来到花间旗舰体验店 · 全工坊、全设施、分店与联机已就绪！'
+    )
+    return s
 
 def visitor(s,now=None):
     n=s['sold']+s['lost']
@@ -84,8 +116,8 @@ def try_on(s,now,closing=False):
 def story_ready(me,s,chapter):
     if chapter==0:return s['setup'] and s['sold']>=1 and (s['cut']>=1 or s['reviews']>=1)
     if chapter==1:return s['level']>=2 and len(s['suppliers'])>=2 and (bool(s['poster']) or s['posted'])
-    if chapter==2:return len(s['designs'])>floor.BASE_COUNT and (s['pitchCount']>=1 or any(a[0] in (6,7,8,9) for a in s['layout']))
-    if chapter==3:return s['level']>=3 and s['satisfaction']>=85 and any(a[0] in (8,9) for a in s['layout'])
+    if chapter==2:return len(s['designs'])>floor.BASE_COUNT and (s['pitchCount']>=1 or any(a[0] in (6,7,8,9,11,12) for a in s['layout']))
+    if chapter==3:return s['level']>=3 and s['satisfaction']>=85 and any(a[0] in (8,9,11,12) for a in s['layout'])
     if chapter==4:return s['level']>=4 and (s['expanded'] or len(me['shops'])>=2) and s['totalSales']>=1200
     return False
 
@@ -104,13 +136,13 @@ def run(world,u,p,now):
         atelier.release(place(x),x['id'])
         if paid and not x.get('shift'):
             worker=users[x['worker']]
-            worker['cash']+=x['pay']
-            worker['earned']+=x['pay']
-            place(x)['profit']-=x['pay']
-            place(x)['wage']+=x['pay']
+            worker['cash']=round(worker['cash']+x['pay'],1)
+            worker['earned']=round(worker['earned']+x['pay'],1)
+            place(x)['profit']=round(place(x)['profit']-x['pay'],1)
+            place(x)['wage']=round(place(x)['wage']+x['pay'],1)
             place(x)['last']+=' · 已付工钱 '+str(x['pay'])
         else:
-            owner['cash']+=x.get('left',x['pay'])
+            owner['cash']=round(owner['cash']+x.get('left',x['pay']),1)
             place(x)['last']='委托结束 · 退回 '+str(x.get('left',x['pay']))+' 金币'
         jobs.remove(x)
     def settle(account,t):
@@ -119,7 +151,7 @@ def run(world,u,p,now):
         for j in jobs[:]:
             if place(j) is t:finish(j,False)
         atelier.release(t,None)
-        account['cash']-=80
+        account['cash']=round(account['cash']-80,1)
         net=round(t['profit']-80,1)
         t['streak']=t['streak']+1 if net<0 else 0
         reset=t['streak']>=3
@@ -131,16 +163,15 @@ def run(world,u,p,now):
         for t in account['shops']:
             floor.init_store(t,now)
             if not t['setup']:
-                t['started']=now
+                t['started']=now;t['lastTick']=now
                 continue
             for q in t['orders'][:]:
                 if now>=q['at']:
                     t['stock'][q['i']]+=q['qty']
                     t['orders'].remove(q)
                     t['last']='新货已送到收货区'
-            start,stop=t['hours']
-            if not t['closed'] and now-t['started']>=(stop-start)%1440:
-                floor.tick(t,t['started']+(stop-start)%1440)
+            if not t['closed'] and floor.advance_clock(t,now):
+                floor.tick(t,now)
                 settle(account,t)
     for x in jobs[:]:
         if x['until']<=now:
@@ -174,6 +205,24 @@ def run(world,u,p,now):
         return view()
     a=p['action']
     w=mine()
+    if a=='showcase':
+        check(not w,'打工期间不能切换旗舰体验店')
+        branch=store()
+        floor.init_store(branch,now)
+        branch.update(setup=True,level=5,reviews=9,suppliers=[0,1,2,3,4,5],owned=[2,2,1,1,1,1,1,1,1,1,1],
+                      shelf=[5,5,5,5,5,5],stock=[8,8,8,8,8,8],theme=2,lightMode=0,
+                      layout=[[0,-3,1,0,0],[3,3,1,0,2],[7,3,-1.5,0,5],[8,-3,-1.5,0]],last='花间分店 · 营业中')
+        me.update(name='花间旗舰体验店',cash=6880,shops=[flagship_store(now),branch],at=0)
+        partner='vip_partner'
+        if partner not in users:
+            ps=store();floor.init_store(ps,now)
+            ps.update(setup=True,level=3,suppliers=[0,1,2],shelf=[5,4,3,0,0,0],stock=[6,6,6,0,0,0],
+                      layout=[[0,-3,1,0,0],[3,3,1,0,1]],last='春日邻店欢迎协助')
+            users[partner]=dict(name='云锦旗舰邻店',cash=2400,shops=[ps],at=0,earned=120)
+        if not any(j['owner']==partner for j in jobs):
+            jobs.append(dict(owner=partner,at=0,role='收银',pay=35,shift=True,left=420,id=uuid.uuid4().hex,worker=None,until=now+3600))
+            jobs.append(dict(owner=partner,at=0,role='推销',pay=28,shift=False,left=28,id=uuid.uuid4().hex,worker=None,until=now+3600))
+        return view()
     check(room['setup'] or a=='setup','请先布置新店')
     if a in ('accept','match'):
         check(not room['cargo'],'请先上架或归还货箱')
@@ -195,7 +244,7 @@ def run(world,u,p,now):
     check(p.get('job')==(w['id'] if w else None) and p['at']==me['at'])
     s=place(w) if w else me['shops'][me['at']]
     check(p['day']==s['day'])
-    check(not s['closed'] or a in ('hours','open','switch','branch','layout','story'),'已打烊，请先开门')
+    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','layout','story'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -209,7 +258,7 @@ def run(world,u,p,now):
     job=w['id'] if w else None
     if s['cargo'] and s['cargo']['job']==job:
         check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
-    if a in ('pickup','unseal','return','补货','scan','pack','整理','收银','skip','宣传','poster','推销','裁剪','design','reproduce','label','expand','buy','price','self_checkout','gacha'):
+    if a in ('pickup','unseal','return','补货','scan','pack','整理','收银','skip','宣传','poster','推销','裁剪','design','reproduce','label','expand','buy','price','self_checkout','gacha','photo','serve_tea'):
         atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足')
@@ -231,13 +280,13 @@ def run(world,u,p,now):
         check(not s['expanded'] and not s['cargo'],'已扩建或有货物在途')
         check(p.get('gesture')=='build','请完成放线')
         debit(360)
-        s.update(expanded=True,revision=s['revision']+1,last='扩建完成 · 新增 36 平方米，家具上限增至 22')
+        s.update(expanded=True,revision=s['revision']+1,last='扩建完成 · 新增 36 平方米，家具上限增至 24')
     elif a=='setup':
         j=p['i']
-        check(not s['setup'] and type(j)==int and j in (0,1) and p['x'] in (-3,3) and p['z'] in (1,-1.5) and type(p['r'])==int and p['r'] in range(4) and type(p['theme'])==int and p['theme'] in range(3))
+        check(not s['setup'] and type(j)==int and j in (0,1) and p['x'] in (-3,3) and p['z'] in (1,-1.5) and type(p['r'])==int and p['r'] in range(4) and type(p['theme'])==int and p['theme'] in range(6))
         shelf=[0]*floor.BASE_COUNT
         shelf[j]=3
-        s.update(setup=True,shelf=shelf,started=now,theme=p['theme'],suppliers=[j],layout=[[j,p['x'],p['z'],p['r']]],last='新店开张',clientAt=now+6,arrivals=[now+7*i-24 for i in range(4)])
+        s.update(setup=True,shelf=shelf,started=now,lastTick=now,clockElapsed=0.0,theme=p['theme'],suppliers=[j],layout=[[j,p['x'],p['z'],p['r']]],last='新店开张',clientAt=now+6,arrivals=[now+7*i-24 for i in range(4)])
     elif a=='supplier':
         j=p['i']
         check(type(j)==int and j in range(floor.BASE_COUNT) and j not in s['suppliers'] and s['level']>=SUPPLIER_LVL[j],'等级不足或已签约')
@@ -250,6 +299,24 @@ def run(world,u,p,now):
         debit(FIXTURE_COST[j])
         s['owned'][j]+=1
         s['last']='设施已入库 · 在装修中摆放'
+    elif a=='ambiance':
+        if 'theme' in p:
+            check(type(p['theme'])==int and p['theme'] in range(6),'无效装潢主题')
+            s['theme']=p['theme']
+        if 'lightMode' in p:
+            check(type(p['lightMode'])==int and p['lightMode'] in range(4),'无效灯光氛围')
+            s['lightMode']=p['lightMode']
+        s['last']='店内光影与装潢氛围已切换'
+    elif a=='clock':
+        if 'speed' in p:
+            check(type(p['speed'])==int and p['speed'] in (0,1,2,4),'无效流速')
+            s['clockSpeed']=p['speed']
+            s['last']='营业时钟已'+('暂停' if p['speed']==0 else f'调至 {p["speed"]}× 流速')
+        if 'skip' in p:
+            check(type(p['skip'])==int and 1<=p['skip']<=180,'无效快进时长')
+            s['clockElapsed']=round(s['clockElapsed']+p['skip'],2)
+            s['last']=f'营业时间快进 {p["skip"]} 分钟'
+            if not s['closed'] and s['clockElapsed']>=floor.duration(s):settle(me,s)
     elif a=='label':
         j=p['i']
         check(not w and not own and floor.allowed(s,j))
@@ -280,7 +347,7 @@ def run(world,u,p,now):
         check(not s['cargo'],'搬货时不能移动货架')
         check(p['revision']==s['revision'],'布局已更改，请重新装修')
         floor.validate(p['items'],s['expanded'])
-        check(type(p['theme'])==int and p['theme'] in range(3))
+        check(type(p['theme'])==int and p['theme'] in range(6))
         for item in p['items']:
             if item[0]<3 or len(item)>4:
                 check(item[0] in floor.DISPLAY_KINDS and floor.allowed(s,floor.sku(item)),'请先签约供应商')
@@ -319,6 +386,26 @@ def run(world,u,p,now):
             check(type(p['value']) in (int,float) and 1<=p['value']<=999 and round(p['value'],1)==p['value'],'售价范围 1–999')
             s['price'][j]=p['value']
             s['last']='新标价已生效'
+    elif a=='photo':
+        check(any(x[0]==11 for x in s['layout']),'请先购买并摆放花间打卡花墙')
+        check(now>=s['photoAt'],'花墙闪光灯正在充电，请稍候')
+        s['photoAt']=now+8
+        s['photoCount']+=1
+        s['boost']=min(24,s['boost']+4)
+        s['satisfaction']=min(100,s['satisfaction']+3)
+        s['sales']=round(s['sales']+20,1)
+        s['totalSales']=round(s['totalSales']+20,1)
+        s['profit']=round(s['profit']+20,1)
+        me['cash']=round(me['cash']+20,1)
+        s['last']='花墙打卡留影完成 · 收益 +¥20，满意度 +3，预算 +4'
+    elif a=='serve_tea':
+        check(any(x[0]==12 for x in s['layout']),'请先购买并摆放香氛茶歇吧台')
+        check(now>=s['teaAt'],'现泡香氛茶正在冲煮，请稍候')
+        s['teaAt']=now+12
+        s['teaCount']+=1
+        s['penalized']=[]
+        s['satisfaction']=min(100,s['satisfaction']+6)
+        s['last']='奉上香氛茶歇 · 全场顾客舒缓满意（满意度 +6）'
     elif a=='self_checkout':
         check(any(x[0]==8 for x in s['layout']),'请先购买并摆放自助收银机')
         check(now>=s['selfAt'],'自助收银机正在复位，请稍候')
@@ -429,26 +516,26 @@ def run(world,u,p,now):
         s['stories'].append(ch)
         rewards=[120,200,320,480,888][ch]
         me['cash']=round(me['cash']+rewards,1)
-        if ch==2:
-            s['reviews']+=1;s['level']=1+s['reviews']//2
-        elif ch==4:
+        s['reviews']+=2
+        s['level']=1+s['reviews']//2
+        if ch==4:
             s['satisfaction']=100
         else:
-            s['satisfaction']=min(100,s['satisfaction']+[5,8,0,5,0][ch])
-        s['last']='剧情第 '+str(ch+1)+' 章达成 · 奖励 ¥'+str(rewards)
+            s['satisfaction']=min(100,s['satisfaction']+[5,8,5,5,0][ch])
+        s['last']='剧情第 '+str(ch+1)+' 章达成 · 奖励 ¥'+str(rewards)+' · 店铺升至 Lv.'+str(s['level'])
     elif a=='hours':
         times=p['hours']
         check(isinstance(times,list) and len(times)==2 and all(type(v)==int and 0<=v<1440 for v in times) and times[0]!=times[1],'开门与打烊时间不能相同')
-        s.update(hours=times,last='营业时间已更新')
-        if now-s['started']>=(times[1]-times[0])%1440:settle(me,s)
+        s.update(hours=times,last='营业时间已更新（与现实时间无关）')
+        if not s['closed'] and s['clockElapsed']>=floor.duration(s):settle(me,s)
     elif a=='close':
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','layout','theme','revision','designs','hours']}
+        keep={k:s[k] for k in ['stock','price','shelf','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','layout','theme','lightMode','revision','designs','hours','clockSpeed']}
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair'):s.pop(field,None)
-        s.update(day=p['day']+1,started=now,closed=False,wage=0)
+        s.update(day=p['day']+1,started=now,lastTick=now,clockElapsed=0.0,closed=False,wage=0)
     elif a=='branch':
         check(len(me['shops'])==1)
         debit(1400)
@@ -508,7 +595,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if self.path not in ['/','/app.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if urlsplit(self.path).path not in ['/','/app.js','/audio.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):
@@ -544,6 +631,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
 def init():
+    if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists():
+        for old in ('boutique-v11.sqlite','boutique-v10.sqlite','boutique-v09.sqlite'):
+            src=ROOT/old
+            if src.exists():
+                shutil.copy2(src,DEFAULT_DB)
+                break
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('create table if not exists state(data text)')
         db.execute('create table if not exists receipts(actor text,id text,body text,primary key(actor,id))')

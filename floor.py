@@ -1,10 +1,12 @@
-"""Shared layout, satisfaction mood and service clock for local stores."""
+"""Shared layout, satisfaction mood, player-controlled clock and schema migration."""
 from math import isfinite
 
 BASE_COUNT = 6
+FIXTURE_COUNT = 11
 DISPLAY_KINDS = (0, 1, 2, 3, 6, 7)
-SMALL_KINDS = (4, 7, 8, 9, 10)
-REACH_KINDS = (0, 1, 2, 3, 6, 7, 8, 9)
+SMALL_KINDS = (4, 7, 8, 9, 10, 11, 12)
+REACH_KINDS = (0, 1, 2, 3, 6, 7, 8, 9, 11, 12)
+BASE_PRICES = [68, 88, 118, 142, 168, 208]
 
 def sku(a):
     return a[4] if len(a)==5 else a[0] if a[0]<3 else -1
@@ -26,7 +28,7 @@ def owned_index(k):
 
 def validate(items,expanded=False):
     extra=3 if expanded else 0
-    if not isinstance(items,list) or not 1<=len(items)<=16+2*extra:
+    if not isinstance(items,list) or not 1<=len(items)<=18+2*extra:
         raise ValueError('家具数量超出该店面积限制')
     bounds=[]
     for item in items:
@@ -35,7 +37,7 @@ def validate(items,expanded=False):
         k,x,z,r=item[:4]
         if any(type(n) not in (float,int) or not isfinite(n) or n*2!=int(n*2) for n in item):
             raise ValueError('请对齐半米网格')
-        if type(k)!=int or k not in range(11) or type(r)!=int or r not in range(4):
+        if type(k)!=int or k not in range(13) or type(r)!=int or r not in range(4):
             raise ValueError('无效款式')
         w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
         if r%2:w,h=h,w
@@ -48,7 +50,6 @@ def validate(items,expanded=False):
                 raise ValueError('家具之间需留出间隔')
         bounds.append((x,z,w,h))
     if not any(sku(a)>=0 for a in items):raise ValueError('请至少陈列一款服装')
-    # Reachable shopping positions at 0.25 m resolution, with body radius.
     todo=[(0,0)]
     seen=set(todo)
     while todo:
@@ -66,7 +67,7 @@ def validate(items,expanded=False):
                 raise ValueError('请给每个货架和设备至少留一侧操作空间')
 
 def comfort_bonus(s):
-    return min(18, 5*sum(1 for a in s['layout'] if a[0] in (4,5,10)))
+    return min(26, 5*sum(1 for a in s['layout'] if a[0] in (4,5,10)) + 8*sum(1 for a in s['layout'] if a[0] in (11,12)))
 
 def guest_mood(s,k,now):
     if k>=len(s['arrivals']):return 'happy'
@@ -82,7 +83,11 @@ def guest_mood(s,k,now):
     if wait<55+bonus:return 'neutral'
     return 'angry'
 
-def init_store(s,now):
+def duration(s):
+    return (s['hours'][1]-s['hours'][0])%1440 or 1440
+
+def migrate_store(s,now):
+    """Non-destructively upgrade older saved shops so progress is always preserved."""
     s.setdefault('hours',[600,1140])
     s.setdefault('started',now)
     s.setdefault('closed',False)
@@ -91,6 +96,7 @@ def init_store(s,now):
     s.setdefault('repair',None)
     s.setdefault('layout',default_layout())
     s.setdefault('theme',0)
+    s.setdefault('lightMode',0)
     s.setdefault('revision',0)
     s.setdefault('satisfaction',80)
     s.setdefault('penalized',[])
@@ -104,12 +110,55 @@ def init_store(s,now):
     s.setdefault('lastGacha',None)
     s.setdefault('selfAt',0)
     s.setdefault('selfUsed',0)
+    s.setdefault('photoAt',0)
+    s.setdefault('photoCount',0)
+    s.setdefault('teaAt',0)
+    s.setdefault('teaCount',0)
     s.setdefault('stories',[])
-    s.setdefault('totalSales',0)
+    s.setdefault('totalSales',s.get('sales',0))
+    s.setdefault('clockElapsed',0.0)
+    s.setdefault('clockSpeed',1)
+    s.setdefault('lastTick',now)
+    # Pad base garment arrays from older 3-item saves while preserving custom designs!
+    designs=s.setdefault('designs',[None]*BASE_COUNT)
+    if len(designs)<BASE_COUNT or (len(designs)>=3 and designs[3] is not None and not s.get('_v11migrated')):
+        old_base_len=3 if len(designs)<BASE_COUNT or (len(designs)>3 and designs[3] is not None and not s.get('_v11migrated')) else BASE_COUNT
+        if old_base_len==3:
+            extra_designs=designs[3:]
+            extra_prices=s['price'][3:]
+            extra_shelf=s['shelf'][3:]
+            extra_stock=s['stock'][3:]
+            s['designs']=designs[:3]+[None,None,None]+extra_designs
+            s['price']=s['price'][:3]+BASE_PRICES[3:]+extra_prices
+            s['shelf']=s['shelf'][:3]+[0,0,0]+extra_shelf
+            s['stock']=s['stock'][:3]+[0,0,0]+extra_stock
+            for item in s['layout']:
+                if len(item)==5 and item[4]>=3:item[4]+=3
+            s['_v11migrated']=True
+    else:
+        s['_v11migrated']=True
+    while len(s['owned'])<FIXTURE_COUNT:
+        s['owned'].append(0)
+    s.setdefault('sold',0)
+    s.setdefault('lost',0)
     n=s['sold']+s['lost']
     s.setdefault('arrivals',[now+7*(k-n)-24 for k in range(n+4)])
     s.setdefault('peak',0)
     s.setdefault('depart',[])
+
+def init_store(s,now):
+    migrate_store(s,now)
+
+def advance_clock(s,now):
+    """Advance player-controlled business clock ONLY during active ticks (offline time never drains the day)."""
+    migrate_store(s,now)
+    prev=s['lastTick']
+    s['lastTick']=now
+    if not s['setup'] or s['closed']:return False
+    dt=max(0.0,min(now-prev,4.0))
+    if s['clockSpeed']>0:
+        s['clockElapsed']=round(s['clockElapsed']+dt*s['clockSpeed'],2)
+    return s['clockElapsed']>=duration(s)
 
 def rush(s,now):
     if s['peak']:raise ValueError('每天一次，请下个营业日再开启')
@@ -120,6 +169,8 @@ def rush(s,now):
     s['last']='高峰开始 · 排队过久会降低满意度，顾客不会离开'
 
 def depart(s,now,sold):
+    s.setdefault('sold',0)
+    s.setdefault('lost',0)
     n=s['sold']+s['lost']
     s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else 7)))
     s['depart']=[e for e in s['depart'] if e[1]>now-9]+[[n,now,sold]]

@@ -11,6 +11,8 @@ function dest(a){
  if(['扩建','宣传','退箱','poster'].includes(a))return [0,door()]
  if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
  if(a==='gacha'){const f=s.layout.find(x=>x[0]===9);return f?[f[1],f[2]]:[0,0]}
+ if(a==='photo'){const f=s.layout.find(x=>x[0]===11);return f?[f[1],f[2]]:[0,0]}
+ if(a==='serve_tea'){const f=s.layout.find(x=>x[0]===12);return f?[f[1],f[2]]:[0,0]}
  if(a==='推销')return [0,0]
  return [.05,-1.98]
 }
@@ -22,6 +24,7 @@ function hand(a,values={}){
 }
 function workPanel(title,body){
  page='task';modal.dataset.screen='task'
+ modal.classList.remove('showMarket','pcMode','mapMode')
  $('#panel').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+body+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
 }
@@ -35,21 +38,21 @@ function atTask(a){
  if(a==='补货'){
  const rows=catalog().filter(i=>s.stock[i]>0).map(i=>{
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
- return '<div class="line"><div>'+lineName(i)+'<small>待上架 '+s.stock[i]+'</small></div>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green','box'):capacity(i)?'已满':btn('去配架','edit'))+'</div>'
+ return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'
  }).join('')
- return workPanel('收货区', (rows||'<p>这里暂时没有货箱。</p>')+transit()+(!d.work?btn('向供应商订货','进货','green'):''))
+ return workPanel('📦 门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>门口暂时没有待上架纸箱，去店务电脑挑选心仪款式下单吧！</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
- if(['poster','推销','gacha','self_checkout'].includes(a))return openPage(a)
+ if(['poster','推销','gacha','self_checkout','photo','serve_tea'].includes(a))return openPage(a)
  if(['整理','收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
  if(a==='退箱')hand('return')
  else if(a==='定价'){
-   workPanel('更换商品吊牌',catalog().map(i=>'<div class="line">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div>'+lineName(i)+'<small>在架 '+s.shelf[i]+' · 库存 '+s.stock[i]+'</small></div><input aria-label="售价" step=".1" id="v'+i+'" type=number value="'+s.price[i]+'">'+btn('改价','price'+i,'green','coin')+'</div>').join(''))
+   workPanel('🏷 更换商品吊牌','<div class="hangTagGrid">'+catalog().map(i=>{const ref=i<BASE_COUNT?base[i]:140,ratio=s.price[i]/ref,mood=ratio<=1.06?'😄 抢手':ratio<=1.28?'😐 适中':'😠 偏贵',margin=i<BASE_COUNT?Math.round(s.price[i]-cost[i]):Math.round(s.price[i]);return '<div class="hangTagItem"><div class="tagEyelet"></div><span class="tagMood">'+mood+'</span>'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>架上 '+s.shelf[i]+' · 单件毛利 ¥'+margin+'</small><div class="tagPriceRow"><button type="button" data-a="priceStep:'+i+':-5">−5</button><label class="priceInput">¥<input aria-label="售价" step=".1" id="v'+i+'" type="number" value="'+s.price[i]+'"></label><button type="button" data-a="priceStep:'+i+':5">+5</button></div>'+btn('贴价签','price'+i,'green wide','coin')+'</div>'}).join('')+'</div>')
  }else if(['close','skip'].includes(a))hand(a)
  else openPage(a)
 }
 let target=''
-const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',self_checkout:'自助收银机',gacha:'花间扭蛋机',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
+const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',self_checkout:'自助收银机',gacha:'花间扭蛋机',photo:'花间打卡花墙',serve_tea:'香氛茶歇吧台',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
@@ -64,7 +67,7 @@ function visit(a){
  const outOfReach=a==='补货'?Math.hypot(+x+1.07,+z-door()+.69)>1.41:
    a==='rack'?!floor3d.byRack(cargo.i):
    a==='推销'?nearTask(a)>3.2:
-   a==='poster'||a==='self_checkout'||a==='gacha'?nearTask(a)>1.85:
+   a==='poster'||a==='self_checkout'||a==='gacha'||a==='photo'||a==='serve_tea'?nearTask(a)>1.85:
    a==='收银'||a==='定价'||a==='skip'?Math.hypot(x-.68,+z+2.5)>1.41||nearTask(a)>1.06:
    a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.41||nearTask(a)>1.06:nearTask(a)>1.06
  if(outOfReach){
@@ -87,20 +90,31 @@ function interact(){
 }
 function taskResult(p){
  let a=p.action
- if(a==='补货')floor3d.showStock(p.i,p.gesture==='bulk'?p.left:1)
- if(a==='pickup'){target='';modal.close();toast('已扛起货箱 · 走到'+lineName(p.i)+'架旁上货')}
- if(a==='design'&&!d.work)toast('原创款已完成 10 件 · 在装修中点选衣架并换款')
+ if(a==='补货'){floor3d.showStock(p.i,p.gesture==='bulk'?p.left:1);window.sfx?.play('hang')}
+ if(a==='pickup'){target='';modal.close();window.sfx?.play('hang');toast('已扛起货箱 · 走到'+lineName(p.i)+'架旁上货')}
+ if(a==='design'&&!d.work){window.sfx?.play('story');window.floor3d?.burst(3.15,1.5,3.32,'#ffd87a');toast('原创款已完成 10 件 · 在装修中点选衣架并换款')}
  if(a==='fixture'||a==='supplier'){
+ window.sfx?.play('cash')
  openPage('商城')
  const badge=document.createElement('b');badge.className='acquired';badge.textContent=a==='fixture'?'✦ 已入库 +1':'✦ 签约成功'
  $('#turntable').append(badge);setTimeout(()=>badge.remove(),1800)
  }
- if(a==='price')atTask('定价')
- if(a==='buy'){openPage('电脑');showPurchase()}
- if(a==='gacha')openPage('gacha')
- if(a==='story')openPage('剧情')
- if(a==='poster')toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')
- if(a==='推销')toast('店内员工正在向顾客举衣推销！')
+ if(a==='price'||a==='label'){window.sfx?.play('scan');if(a==='price')atTask('定价')}
+ if(a==='buy'){window.sfx?.play('cash');openPage('电脑');showPurchase()}
+ if(a==='gacha'){window.sfx?.play('gacha');const [gx,gz]=dest('gacha');window.floor3d?.burst(gx,1.5,gz,'#f4c85b');openPage('gacha')}
+ if(a==='self_checkout'){window.sfx?.play('cash');const [sx,sz]=dest('self_checkout');window.floor3d?.burst(sx,1.5,sz,'#88e6b4')}
+ if(a==='photo'){window.sfx?.play('camera');const [px,pz]=dest('photo');window.floor3d?.burst(px,1.5,pz,'#f59ab0');openPage('photo');toast('📸 咔嚓！打卡人气 +¥20 · 满意度 +3 · 预算 +4')}
+ if(a==='serve_tea'){window.sfx?.play('tea');const [tx,tz]=dest('serve_tea');window.floor3d?.burst(tx,1.4,tz,'#ffe7b3');openPage('serve_tea');toast('☕ 香氛花茶已奉上！排队焦躁已清空 · 满意度 +6')}
+ if(a==='story'){
+  window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972')
+  celebrateDismissed=-1;guideCollapsed=false;renderStoryHud()
+  toast('🎉 第 '+(p.chapter+1)+' 章达成！店铺升至 Lv.'+s.level+'，下一步引导已更新')
+ }
+ if(a==='poster'){window.sfx?.play('promo');toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')}
+ if(a==='推销'){window.sfx?.play('promo');toast('店内员工正在向顾客举衣推销！')}
+ if(a==='宣传'){window.sfx?.play('promo')}
+ if(a==='open'||a==='setup'||a==='showcase'){window.sfx?.play('open');if(a==='showcase'){modal.close();toast('👑 已载入高配旗舰体验店 · 全设备全工坊已就绪！')}}
+ if(a==='ambiance'||a==='clock'){window.sfx?.play('click')}
 }
 function taskHud(){
  if(editingControls)return

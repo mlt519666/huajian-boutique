@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>花间衣铺 · V1.1</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>花间衣铺 · V1.2</title><link rel="stylesheet" href="style.css">
 <canvas id="world"></canvas><div id="load">正在布置店铺…</div>
-<div class="play"><header id="head"></header><div id="guide"></div><div id="queue"></div><div id="tools"></div>
+<div class="play"><header id="head"></header><div id="guide"></div><aside id="storyGuide" hidden></aside><aside id="storyCelebrate" hidden></aside><div id="propHover" hidden></div><div id="queue"></div><div id="tools"></div>
 <div id="pad"><i></i></div><div id="focus"></div><div id="service"></div><nav id="nav"></nav></div>
 <section hidden id="controlEdit"><strong>拖动轮盘、地图和互动键</strong><div><label>轮盘大小 <input type="range" id="diameter" min="84" max="178" step="2"><output id="wheelSize">116px</output></label><button data-a="resetControls">重置</button><button class="gold" data-a="saveControls">完成</button></div></section>
 <div id="builder"><select hidden id="furniture"></select><select hidden id="merch"></select>
@@ -8,4 +8,4 @@
 <button id="thought" hidden></button>
 <div id="work"><div id="cue"></div><button id="leaveDesk">离开工位</button><div id="pins"></div><div id="choices"></div></div>
 <dialog><div id="panel"></div></dialog><div id="toast" role="status"></div>
-<script src="app.js"></script><script src="tasks.js"></script><script type="module" src="scene.js"></script></html>
+<script src="audio.js"></script><script src="app.js"></script><script src="tasks.js"></script><script type="module" src="scene.js"></script></html>

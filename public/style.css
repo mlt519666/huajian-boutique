@@ -366,3 +366,223 @@ dialog[data-screen="经营"]{background:linear-gradient(170deg,#fcf6e8,#f3e8d2);
 .qrBox{display:grid;justify-items:center;gap:6px;padding:8px;background:white;border-radius:12px;border:1px dashed #c8b288}
 .qrBox canvas{border-radius:8px;border:1px solid #e5d8bc}
 @media(max-width:640px),(max-height:500px){.cardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.shelves>div.shelfGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.headLeft{gap:4px}.satPill{font-size:12px;padding:0 10px}}
+
+/* V1.2: Visual PC workbench, in-store spatial map pins, hang-tag pricing, guided story & auto reward/upgrade HUD */
+.pcTitle{display:flex;align-items:center;gap:8px}
+.pcTitle svg{width:19px;height:19px;color:#f5d08a}
+.pursePill{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:20px;background:#ffffff1a;border:1px solid #f5d08a55;color:#ffeaad;font:700 14px ui-monospace,monospace}
+.pursePill svg{width:16px;height:16px;color:#f5cf87}
+.pursePill.dark{background:#1b4d41;color:#ffeaad;border-color:#d8b36d}
+.sampleTag{text-align:center;margin-top:2px}
+.sampleTag b{display:block;font-size:18px;color:#1e3f35;letter-spacing:2px}
+.sampleTag small{color:#765e41;font-size:12px;margin:0}
+.statBadges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin-top:8px}
+.statBadges span{display:grid;justify-items:center;gap:1px;padding:6px 4px;border-radius:11px;background:#fffaf0e6;border:1px solid #d9c095;color:#244439}
+.statBadges svg{width:15px;height:15px;color:#996a30}
+.statBadges b{font-size:14px;letter-spacing:0;line-height:1.2}
+.statBadges small{font-size:10px;color:#78644c;margin:0}
+.swatches10 button{position:relative;gap:3px;border-radius:12px;transition:transform .12s ease,box-shadow .12s ease}
+.swatches10 button:hover{transform:translateY(-2px)}
+.swatches10 .picked{background:linear-gradient(160deg,#e4f4e8,#f9f3df);border:2px solid #205e4c;box-shadow:0 3px 10px #1e524229}
+.swatches10 .lockedTile{background:#ebe4d6;border:1px dashed #b9a688;opacity:.82}
+.swatches10 .lockedTile svg.mini{filter:grayscale(.55) opacity(.7)}
+.costTag{font:700 12px ui-monospace,monospace;color:#205445;background:#ffffffb8;padding:1px 7px;border-radius:8px}
+.lockTag{display:inline-flex;align-items:center;gap:3px;font:700 11px ui-monospace,monospace;color:#6e4c1d;background:#f5dfae;padding:1px 6px;border-radius:8px;border:1px solid #cfa04e}
+.lockSvg{width:13px;height:13px;flex:none}
+.crateGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.crateBtn{flex-direction:column;gap:2px;padding:7px 4px;border-radius:13px;background:#faf2e2;border:1.5px solid #dac39d;color:#36291c;transition:transform .12s ease,border-color .12s ease}
+.crateBtn:hover{transform:translateY(-2px);border-color:#b68846}
+.crateBtn.picked{background:#1b4f42;color:#fff4d4;border-color:#ecc372;box-shadow:0 4px 12px #1641373a}
+.crateBtn b{font-size:13px;line-height:1.1}
+.crateBtn small{font-size:11px;color:#7d6445;margin:0}
+.crateBtn.picked small{color:#f2d79c}
+.crateArt{width:34px;height:34px;flex:none}
+.stepBtn{width:36px;height:36px;padding:0;border-radius:10px;background:#eadec7;color:#27443a;font-size:18px;border:1px solid #ccb58d}
+.cratePreview{display:flex;align-items:center;gap:3px;padding:0 4px;flex-wrap:wrap;max-width:110px}
+.miniCrate{display:block;width:13px;height:13px;border-radius:3px;background:linear-gradient(135deg,#e4b474,#b57d3e);border:1px solid #6e461d;box-shadow:inset 0 2px 0 #fae2b3}
+.orderBtn{padding:11px 16px;font-size:15px;border-radius:13px;box-shadow:0 4px 14px #18493c3a}
+.orderBtn:disabled{opacity:.5;cursor:not-allowed}
+.transitList{display:grid;gap:6px;margin-top:4px}
+.transitPill{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:#f5eddb;border:1px solid #d5bc8f;font-size:13px;color:#294137}
+.transitPill svg:first-child{width:17px;height:17px;color:#9b6b2f}
+.transitPill svg.mini{width:28px;height:28px}
+.transitPill b{margin-left:auto;color:#1b5a46;font:700 13px ui-monospace,monospace}
+
+/* Spatial in-store floor map pins */
+.mapMode .mapPin{padding:5px 9px;min-width:46px;font-size:11px;border-radius:14px;z-index:2}
+.mapMode .mapPin svg{width:16px;height:16px}
+.mapMode .mapPin.propPin{background:#23443ce8;border:1px solid #e6c684aa;color:#f5dda7;padding:4px 7px;min-width:40px;font-size:10px;border-radius:12px;z-index:1}
+.mapMode .mapPin.propPin svg{width:14px;height:14px}
+.mapMode .mapPin.propPin:after{width:6px;height:6px;translate:-50% 3px;background:#f2c979}
+.mapFooter{justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dayOps,.sysIcons{display:flex;align-items:center;gap:6px}
+.mapMode .iconOnly{width:36px;height:36px;padding:0;border-radius:50%;background:#ffffff18;border:1px solid #f0d39452;color:#f8dd9d}
+.mapMode .iconOnly svg{width:18px;height:18px}
+.mapFooter b{display:inline-flex;align-items:center;gap:5px;margin-left:auto;color:#ffdf95;font-size:14px}
+.mapFooter b svg{width:16px;height:16px;color:#f5cf87}
+
+/* Boutique hang-tag pricing & visual ledger */
+.hangTagCard{position:relative;background:linear-gradient(180deg,#fffdf5,#f6ebd4);border:2px solid #cfa968;border-radius:18px;padding:24px 16px 16px;margin:12px 0;box-shadow:0 6px 18px #3f2b141a}
+.tagEyelet{position:absolute;top:8px;left:50%;translate:-50%;width:12px;height:12px;border-radius:50%;background:#fdf8ea;border:3px solid #b88b43;box-shadow:inset 0 1px 2px #0004}
+.hangTagCard .tagEditor{margin:0}
+.tagFields{flex:1;display:grid;gap:8px;min-width:0}
+.tagFields b{font-size:17px;color:#1e4438}
+.tagPriceRow{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.tagPriceRow button{padding:6px 9px;font-size:12px;background:#eadcc4;color:#27443a;border:1px solid #cbb184;border-radius:9px}
+.priceInput{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;background:white;border:1.5px solid #c6a569;border-radius:10px;font-weight:700;color:#1b5241}
+.priceInput input{width:64px;border:0;background:transparent;padding:5px 2px;font-weight:700;text-align:center}
+.hangTagGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
+.hangTagItem{position:relative;display:grid;justify-items:center;gap:6px;padding:22px 10px 10px;border-radius:16px;background:linear-gradient(180deg,#fffdf6,#f5e9d1);border:1.5px solid #d1b179;text-align:center}
+.hangTagItem b{font-size:14px;color:#1e4438}
+.hangTagItem small{margin:0;font-size:11px}
+.kpiGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.kpiCard{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:13px;background:#fffdf6;border:1px solid #dfd0b1}
+.kpiCard svg{width:20px;height:20px;color:#235a4b;flex:none}
+.kpiCard b{display:block;font-size:15px;color:#1d4236;line-height:1.15}
+.kpiCard small{margin:0;font-size:11px;color:#7c6a53}
+.ledgerHead{margin:12px 0 4px}
+.ledgerHead b{font-size:14px;color:#4f3e2b;letter-spacing:1px}
+
+/* Guided Story NPC Prompt HUD & Auto Reward/Upgrade Celebration */
+#storyGuide{position:fixed;top:68px;left:22px;z-index:4;width:min(300px,calc(100vw - 24px));pointer-events:auto}
+.guideCard{background:#112f29eb;backdrop-filter:blur(12px);border:1.5px solid #f0ce84aa;border-radius:18px;padding:11px 12px;color:#fff7e2;box-shadow:0 8px 26px #0b1c184f;display:grid;gap:8px}
+.guideHead{display:flex;align-items:flex-start;gap:9px}
+.npcArt{width:46px;height:46px;flex:none;filter:drop-shadow(0 3px 6px #0004)}
+.guideMeta{flex:1;min-width:0}
+.guideTitleRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.guideTitleRow b{font-size:13px;color:#ffdf95;letter-spacing:.5px}
+.miniClose{width:24px;height:24px;padding:0;border-radius:50%;font-size:15px;background:#ffffff1a;border:1px solid #ffffff33;color:#ffebba;flex:none}
+.guideMeta p{margin:3px 0 0;font-size:12px;line-height:1.38;color:#e7efe8}
+.guideSteps{display:flex;flex-wrap:wrap;gap:5px}
+.stepChip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:11px;font-size:11px;font-weight:600;background:#ffffff14;border:1px solid #f3d79644;color:#fff4d8}
+.stepChip svg{width:13px;height:13px;color:#f4cf82}
+.stepChip em{font-style:normal;color:#f8d481;font-size:11px}
+.stepChip.ok{background:#236b55;border-color:#7ce0b2;color:#dffff0}
+.stepChip.ok svg,.stepChip.ok em{color:#8bf3c4}
+dialog .stepChip{background:#f3ead7;border-color:#d4bc92;color:#3d3020}
+dialog .stepChip svg{color:#265747}
+dialog .stepChip.ok{background:#d7efe3;border-color:#4b9376;color:#15523b}
+dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
+.guideFoot{display:grid;gap:6px;border-top:1px solid #ffffff20;padding-top:7px}
+.guideFoot small{margin:0;font-size:11px;color:#f4da9c}
+.guideGo{width:100%;padding:7px 10px;font-size:12px;border-radius:11px;box-shadow:0 3px 10px #0003}
+.guideGo svg{width:15px;height:15px}
+.storyPill{display:flex;align-items:center;gap:9px;padding:7px 13px 7px 8px;border-radius:28px;background:#112f29eb;border:1.5px solid #f0ce84;color:#fff7e2;box-shadow:0 6px 20px #0b1c184a;text-align:left;max-width:100%}
+.storyPill .npcArt{width:38px;height:38px}
+.storyPill span{display:grid;line-height:1.25}
+.storyPill b{font-size:13px;color:#ffdf95}
+.storyPill small{margin:0;font-size:11px;color:#d6e5dc}
+.storyPill.claimNow{background:linear-gradient(135deg,#8d5e19,#c89232);border-color:#fff0bb;animation:guideGlow 1.7s ease-in-out infinite}
+.storyPill.claimNow b,.storyPill.claimNow small{color:#fff9e4}
+.storyPill.cleared{border-color:#f5cf87;background:linear-gradient(135deg,#18463a,#2a6655)}
+.storyTop{display:flex;align-items:center;gap:10px}
+@keyframes guideGlow{50%{box-shadow:0 0 0 8px #f5cf8744,0 6px 20px #0004}}
+
+#storyCelebrate{position:fixed;left:50%;top:18%;translate:-50% 0;z-index:8;width:min(390px,92vw);background:linear-gradient(165deg,#fffbf0,#f6e9cc);color:#233a31;border:3px solid #d5a347;border-radius:22px;padding:0 16px 16px;box-shadow:0 18px 50px #0a1b1670;animation:popCard .36s ease-out}
+@keyframes popCard{from{opacity:0;transform:translateY(-14px) scale(.94)}to{opacity:1;transform:none}}
+.celRibbon{position:relative;margin:0 -16px 12px;padding:10px 36px;border-radius:19px 19px 0 0;background:linear-gradient(120deg,#154237,#246152);color:#ffe49f;text-align:center;font:700 14px "Microsoft YaHei",sans-serif;letter-spacing:1.5px;border-bottom:3px double #e5bd6c}
+.celClose{position:absolute;right:8px;top:50%;translate:0 -50%;width:28px;height:28px;padding:0;border-radius:50%;background:#ffffff1f;border:1px solid #ffffff3b;color:#fff2cc;font-size:17px}
+.celBody{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.celBody .npcArt{width:54px;height:54px}
+.celBody b{display:block;font-size:17px;color:#194236}
+.celBody small{margin:2px 0 0;color:#66553e;font-size:13px}
+.rwGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:13px}
+.rwCard{display:grid;justify-items:center;gap:4px;padding:10px 6px;border-radius:14px;background:#fffdf7;border:1.5px solid #e1c794;text-align:center}
+.rwSvg{width:34px;height:34px}
+.rwCard b{font-size:14px;color:#1b4b3d}
+.rwCard small{margin:0;font-size:11px;color:#78644c}
+.celClaim{width:100%;padding:11px 16px;font-size:15px;border-radius:14px;box-shadow:0 4px 14px #a6741e44}
+
+/* 3D World Hover Tag */
+#propHover{position:fixed;z-index:5;pointer-events:none;translate:-50% -130%;padding:5px 12px;border-radius:16px;background:#10352ef0;color:#ffeaad;border:1px solid #f0cd82;font:600 12px "Microsoft YaHei",sans-serif;white-space:nowrap;box-shadow:0 4px 14px #0b1c184f}
+
+@media(max-width:720px){
+ #storyGuide{top:56px;left:10px;width:min(268px,calc(100vw - 20px))}
+ .guideCard{padding:9px 10px;gap:6px}
+ .npcArt{width:38px;height:38px}
+ .kpiGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hangTagGrid{grid-template-columns:1fr}
+}
+@media(max-width:580px){
+ #storyGuide{top:96px}
+ .crateGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .crateArt{width:26px;height:26px}
+ .statBadges{gap:4px;margin-top:4px}
+ .mapMode .mapPin.propPin{padding:3px 5px;min-width:34px;font-size:9px}
+ .mapMode .mapPin.propPin svg{width:12px;height:12px}
+}
+@media(max-height:500px){
+ #storyGuide{top:50px;left:10px;width:min(255px,44vw)}
+ .guideMeta p{display:none}
+ .crateArt{width:24px;height:24px}
+ .crateBtn{padding:4px 2px}
+ .statBadges{margin-top:4px}
+ .statBadges span{padding:3px 2px}
+ #storyCelebrate{top:6%;padding:0 12px 12px}
+ .rwCard{padding:6px 4px}
+ .rwSvg{width:26px;height:26px}
+}
+
+/* V1.2: Audio vinyl console, ambiance dimmer/swatches, offline-safe clock studio, photo wall, tea bar & VIP flagship */
+.iconChip{width:39px;height:39px;padding:0!important;justify-content:center;border-radius:50%!important}
+.iconChip svg{width:18px;height:18px;color:#f5d592}
+.iconChip.lit{border-color:#ffd87c!important;box-shadow:0 0 12px #ffd26e4d}
+.led.paused{background:#f0a856;box-shadow:0 0 8px #f0a856}
+.spdPill{display:inline-block;padding:1px 6px;border-radius:8px;background:#f5cf87;color:#271e12;font-size:11px;font-weight:700;margin-left:3px}
+.vipBtn{margin-top:8px;padding:11px 14px;font-size:13px;border-radius:13px}
+.vipBox{display:grid;gap:12px;padding:4px 0}
+.vipBox p{background:#fffdf6;border:1.5px solid #dfd0b1;border-radius:14px;padding:12px;margin:0;line-height:1.6}
+.vipActions{display:grid;gap:8px}
+.dockCrateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.dockCrateCard{display:grid;justify-items:center;gap:5px;padding:12px 10px;border-radius:15px;background:linear-gradient(180deg,#fffdf5,#f4e8cf);border:1.5px solid #d5ba88;text-align:center}
+.dockCrateCard b{font-size:14px;color:#1e4438}
+.dockCrateCard small{margin:0;font-size:11px}
+.emptyDock{display:grid;justify-items:center;gap:8px;padding:18px;background:#f7efe0;border-radius:14px;border:1px dashed #cdb487;text-align:center;margin:10px 0}
+.emptyDock svg{width:34px;height:34px;color:#8a6a3e}
+.tagMood{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:#ffffffd6;border:1px solid #d8c096;color:#234439}
+.payChips{display:inline-flex;gap:4px;align-items:center}
+.payChips button{padding:4px 8px;font-size:12px;border-radius:8px;background:#efe4ce;color:#2c4338}
+.clockBanner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:14px;background:#ffffff14;border:1px solid #f2d59455;margin:8px 0}
+.clockBanner small{color:#e7dfc7;margin-top:2px}
+.speedRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+.speedRow button{padding:8px 4px;font-size:12px;border-radius:11px;background:#ffffff1c;color:#fff4d8;border:1px solid #f3d69644}
+.speedRow button.gold{background:#f5cf87;color:#271e12;border-color:#fff2c0}
+.shiftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.shiftCard{flex-direction:column;gap:2px;padding:10px 8px;border-radius:13px;background:#ffffff14;color:#fff5dc;border:1.5px solid #f0d39440}
+.shiftCard small{color:#dbe4d8;margin:0;font-size:11px}
+.shiftCard.picked{background:#f5cf87;color:#281e12;border-color:#fff1be}
+.shiftCard.picked small{color:#4b3a22}
+.ambLabel{font-size:13px;font-weight:700;color:#5a4630;margin:12px 0 6px;letter-spacing:1px}
+.lightGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lightCard{flex-direction:column;gap:4px;padding:12px 8px;border-radius:15px;background:#fffdf6;border:1.5px solid #dcc79e;color:#273e35;text-align:center}
+.lightCard.picked{background:#1b4d41;color:#fff4d8;border-color:#ecc679;box-shadow:0 4px 12px #143b313a}
+.lightCard.picked small{color:#e5d8b8}
+.lightCard .orb{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff7e2;box-shadow:0 3px 10px #0003}
+.wallGrid6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.wallSwatch{flex-direction:column;gap:5px;padding:9px 6px;border-radius:13px;background:#f8f0e0;border:1.5px solid #d9c298;color:#2c3b33;font-size:12px}
+.wallSwatch.picked{background:#1b4d41;color:#fff4d8;border-color:#ecc679}
+.audioConsole{display:grid;justify-items:center;gap:14px;padding:6px 0}
+.vinyl{position:relative;width:112px;height:112px;border-radius:50%;background:repeating-radial-gradient(circle,#1e2524 0 4px,#2c3735 4px 7px);border:4px solid #d5ae62;box-shadow:0 8px 22px #10241e3b;display:grid;place-items:center}
+.vinyl.spin{animation:spinDisc 6s linear infinite}
+.vinylHole{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#fff5da 0 6px,#c86a5c 7px 100%);border:2px solid #f4d28b}
+@keyframes spinDisc{to{transform:rotate(360deg)}}
+.audioBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.audioCard{flex-direction:column;gap:4px;padding:12px 8px;border-radius:15px;background:#f5ecd9;border:1.5px solid #d5be94;color:#2b3d35}
+.audioCard.on{background:#1b4e42;color:#fff5dc;border-color:#ecc679}
+.audioCard.on small{color:#e4d9bc}
+.volRow{width:100%;padding:8px 12px;border-radius:12px;background:#f6eedc;border:1px solid #dcc79f}
+.volRow input{flex:1;accent-color:#1e5648}
+.photoFrame,.teaStage{display:grid;gap:12px;justify-items:center;text-align:center;padding:6px 0}
+.viewfinder{position:relative;width:100%;padding:22px 16px;border-radius:18px;background:radial-gradient(circle at 50% 35%,#fce5ec,#e8bcc9);border:2px solid #c98699;display:grid;justify-items:center;gap:8px}
+.viewfinder svg.mini{width:68px;height:68px}
+.vfTag{font:700 13px Georgia,serif;letter-spacing:2px;color:#7c2f40}
+.viewfinder i{position:absolute;width:18px;height:18px;border:3px solid #8c3846}
+.vfTL{left:12px;top:12px;border-right:0;border-bottom:0}.vfTR{right:12px;top:12px;border-left:0;border-bottom:0}
+.vfBL{left:12px;bottom:12px;border-right:0;border-top:0}.vfBR{right:12px;bottom:12px;border-left:0;border-top:0}
+.teaCupBox{width:100%;padding:18px 14px;border-radius:18px;background:linear-gradient(140deg,#174339,#265c4e);color:#fff6dd;border:2px solid #d8b56f;display:grid;justify-items:center;gap:6px}
+.teaCupBox svg.mini{width:62px;height:62px}
+.teaCupBox small{color:#d4e4db}
+.perkRow{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.perkRow span{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:12px;background:#f4ead6;border:1px solid #d7be92;color:#23473a;font-size:12px;font-weight:700}
+.perkRow svg{width:15px;height:15px;color:#a06f2b}
+@media(max-width:580px){.dockCrateGrid,.audioBtns{grid-template-columns:1fr}.speedRow{grid-template-columns:repeat(3,minmax(0,1fr))}}

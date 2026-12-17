@@ -83,6 +83,7 @@ for(let i=1;i<=4;i++){
 }
 assert.equal(run().level,3)
 run('story',{chapter:0})
+assert.equal(run().level,4)
 assert.throws(()=>run('story',{chapter:0}))
 run('supplier',{i:2})
 run('fixture',{i:1})
@@ -104,4 +105,29 @@ run('label',{i:6,pos:[-3,1],name:'云杉',value:90})
 assert.equal(run().designs[6].name,'云杉')
 run('gacha',{pos:[3,-1.5]})
 assert.equal(run().gachaCount,1)
-console.log('V1.1 Stock, mood, promo, equipment, story and replay OK')
+// V1.2: offline-safe clock, ambiance, showcase flagship, photo wall & tea bar
+const el0=run().clockElapsed
+now+=3600
+assert.equal(run().closed,false)
+assert.ok(run().clockElapsed-el0<=5)
+run('clock',{speed:0})
+const el1=run().clockElapsed
+now+=3
+assert.equal(run().clockElapsed,el1)
+run('clock',{speed:2,skip:60})
+assert.ok(run().clockElapsed>=el1+60)
+run('ambiance',{lightMode:3,theme:4})
+assert.equal(run().lightMode,3)
+assert.equal(run().theme,4)
+const vip=full('showcase',{pos:[0,0]})
+assert.equal(vip.cash,6880)
+assert.equal(vip.count,2)
+assert.equal(vip.shop.level,5)
+assert.equal(vip.shop.suppliers.length,6)
+assert.ok(vip.hall.length>=2)
+const afterPhoto=full('photo',{day:vip.shop.day,n:vip.guest.n,value:vip.shop.price[vip.guest.i],pos:[3.5,6.0]})
+assert.equal(afterPhoto.shop.photoCount,1)
+assert.equal(afterPhoto.cash,6900)
+const afterTea=full('serve_tea',{day:vip.shop.day,n:vip.guest.n,value:vip.shop.price[vip.guest.i],pos:[4.5,6.0]})
+assert.equal(afterTea.shop.teaCount,1)
+console.log('V1.2 Stock, mood, promo, equipment, story, offline-clock, ambiance, showcase and replay OK')

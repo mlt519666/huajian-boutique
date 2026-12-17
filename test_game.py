@@ -422,6 +422,7 @@ class ShopTest(unittest.TestCase):
         self.assertIsNotNone(g1['shop']['lastGacha'])
         st=command('A','story',chapter=0)
         self.assertIn(0,st['shop']['stories'])
+        self.assertEqual(st['shop']['level'],4)
         with self.assertRaises(ValueError):command('A','story',chapter=0)
 
     def test_layout(self):
@@ -432,5 +433,50 @@ class ShopTest(unittest.TestCase):
         act('A','layout',items=items,theme=1,revision=0)
         with self.assertRaises(ValueError):act('A','layout',items=items,theme=0,revision=0)
         self.assertEqual(view()['shop']['theme'],1)
+
+    def test_v12_migration_and_offline_clock(self):
+        legacy=dict(day=4,setup=True,hours=[600,1140],started=10000,closed=False,
+            price=[70,90,120,160],shelf=[3,2,1,4],stock=[5,4,3,6],
+            designs=[None,None,None,dict(kind=0,color='#ff99aa',length=1,sleeve=1,trim=1,pattern=0,name='旧版原创',motif='')],
+            suppliers=[0,1,2],owned=[3,1,2,1],layout=[[0,-3,1,0,3]],theme=2,expanded=False,revision=2)
+        game.floor.migrate_store(legacy,10000)
+        self.assertEqual(len(legacy['owned']),11)
+        self.assertEqual(len(legacy['price']),7)
+        self.assertEqual(legacy['designs'][6]['name'],'旧版原创')
+        self.assertEqual(legacy['layout'][0][4],6)
+        self.assertEqual(legacy['clockSpeed'],1)
+        # Offline jump of 1 hour (3600s) must NOT close the store!
+        self.clock.return_value+=3600
+        d=view()
+        self.assertFalse(d['shop']['closed'])
+        self.assertLessEqual(d['shop']['clockElapsed'],5)
+        # Pause clock -> zero elapsed progression; speed 4x & skip +60m work
+        command('A','clock',speed=0)
+        e0=view()['shop']['clockElapsed']
+        self.clock.return_value+=3
+        self.assertEqual(view()['shop']['clockElapsed'],e0)
+        command('A','clock',speed=4)
+        self.clock.return_value+=2
+        self.assertGreaterEqual(view()['shop']['clockElapsed'],e0+7)
+        d=command('A','clock',skip=60)
+        self.assertGreaterEqual(d['shop']['clockElapsed'],e0+67)
+
+    def test_v12_photo_tea_ambiance_showcase(self):
+        d=command('A','ambiance',lightMode=2,theme=5)
+        self.assertEqual((d['shop']['lightMode'],d['shop']['theme']),(2,5))
+        d=command('A','showcase')
+        self.assertEqual(d['cash'],6880)
+        self.assertEqual(d['count'],2)
+        self.assertEqual(d['shop']['level'],5)
+        self.assertTrue(d['shop']['expanded'])
+        self.assertEqual(len(d['shop']['suppliers']),6)
+        self.assertEqual(len(d['shop']['designs']),8)
+        self.assertGreaterEqual(len(d['hall']),2)
+        game.floor.validate(d['shop']['layout'],True)
+        p=command('A','photo',pos=[3.5,6.0])
+        self.assertEqual(p['shop']['photoCount'],1)
+        self.assertEqual(p['cash'],6900)
+        t=command('A','serve_tea',pos=[4.5,6.0])
+        self.assertEqual(t['shop']['teaCount'],1)
 
 if __name__=='__main__':unittest.main()

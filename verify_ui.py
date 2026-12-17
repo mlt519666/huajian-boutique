@@ -70,7 +70,9 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.mouse.wheel(0,100)
     assert a.evaluate('floor3d.fov()===75')
     a.mouse.wheel(0,-100)
+    a.wait_for_selector('#storyGuide .guideCard')
     click(a,'菜单')
+    assert a.locator('dialog.mapMode .dock').count()==0
     shot(a,'guide')
     a.keyboard.press('Escape')
     x,y=a.evaluate('floor3d.debug().computer.slice(0,2)')
@@ -78,6 +80,8 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.wait_for_function("target==='电脑' && nearTask(target)<.26")
     a.keyboard.press('e')
     a.wait_for_selector('[data-a=buy0]')
+    assert a.locator('dialog.pcMode .dock').count()==0
+    assert a.locator('dialog.pcMode .crateBtn').count()==4
     shot(a,'computer')
     click(a,'buy0')
     a.wait_for_function('s.orders.length===1 && s.stock[0]===0')
@@ -249,12 +253,11 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.bring_to_front()
     a.wait_for_function('d.cash===706 && d.team.length===0')
     print('checkout & continuous register OK',flush=True)
-    click(a,'剧情')
-    a.wait_for_selector('[data-a=claimStory0]')
+    a.wait_for_selector('#storyCelebrate:not([hidden]) [data-a=claimStory0]')
     shot(a,'story')
-    click(a,'claimStory0')
-    a.wait_for_function('s.stories.includes(0) && d.cash===826')
-    a.keyboard.press('Escape')
+    a.locator('#storyCelebrate [data-a=claimStory0]').click()
+    a.wait_for_function('s.stories.includes(0) && d.cash===826 && s.level===3')
+    a.wait_for_selector('#storyGuide .guideCard')
     click(a,'推销')
     a.wait_for_function("target==='推销' || modal.open")
     if not a.evaluate('modal.open'):
@@ -275,7 +278,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.wait_for_function('s.closed&&s.bill.sales===178&&s.bill.net===44')
     shot(a,'receipt')
     click(a,'open')
-    a.wait_for_function('!s.closed&&s.day===2 && s.level===2 && s.stock[6]===17')
+    a.wait_for_function('!s.closed&&s.day===2 && s.level===3 && s.stock[6]===17')
     assert not errors,errors
  except Exception:
     p=locals().get('b',locals().get('a'))

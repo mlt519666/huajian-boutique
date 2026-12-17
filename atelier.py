@@ -31,6 +31,8 @@ def point(s,action,i=0):
     if action in ('unseal','补货','label'):return [a[1:3] for a in s['layout'] if floor.sku(a)==i]
     if action=='self_checkout':return [a[1:3] for a in s['layout'] if a[0]==8] or [(.68,-2.5)]
     if action=='gacha':return [a[1:3] for a in s['layout'] if a[0]==9] or [(0,0)]
+    if action=='photo':return [a[1:3] for a in s['layout'] if a[0]==11] or [(0,0)]
+    if action=='serve_tea':return [a[1:3] for a in s['layout'] if a[0]==12] or [(0,0)]
     if action=='推销':return [(0,0)]+[a[1:3] for a in s['layout'] if floor.sku(a)>=0]
     return [(.68,-2.5)]
 
@@ -57,7 +59,7 @@ def near(s,p):
     a=p['action']
     x,z=p['pos']
     loc=point(s,a,p.get('i'))
-    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha') else 1.42
+    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha','photo','serve_tea') else 1.42
     require(any(math.hypot(x-X,z-Z)<=radius for X,Z in loc),'请走到对应工位再操作')
 
 def cargo(s,p,job):
