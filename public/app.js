@@ -520,7 +520,16 @@ function draw(){
  const status=d.work?d.work.role:s.closed?'已打烊':s.peak?'高峰':spd===0?'已暂停':'营业中'
  const readyN=pendingStories()
  const bgmOn=window.sfx?.state().bgm
- if(!editingControls)set('#head','<div class="headLeft"><button class="clock" data-a="时间"><i class="led'+(spd===0?' paused':'')+'"></i>第 '+s.day+' 天　<b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+'　'+status+'</button><button class="clock satPill" data-a="经营">'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　Lv.'+s.level+'　¥'+fmt(d.cash)+(readyN?' <em class="dot"></em>':'')+'</button><button class="clock iconChip'+(bgmOn?' lit':'')+'" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock iconChip" data-a="ambiance" title="灯光与墙色" aria-label="灯光与墙色">'+icon('bulb')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>')
+ if(!editingControls){
+  if(!$('#head').dataset.built){
+   $('#head').dataset.built='1'
+   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock iconChip" data-a="ambiance" title="灯光与墙色" aria-label="灯光与墙色">'+icon('bulb')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+  }
+  $('#clkLed').classList.toggle('paused',spd===0)
+  set('#clkTxt','第 '+s.day+' 天　<b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+'　'+status)
+  set('#satTxt',moodFace(s.satisfaction)+' '+s.satisfaction+'%　Lv.'+s.level+'　¥'+fmt(d.cash)+(readyN?' <em class="dot"></em>':''))
+  $('#audioBtn').classList.toggle('lit',!!bgmOn)
+ }
  set('#queue',!s.closed&&s.peak&&q?'高峰排队 '+q+' 位 · 队首 '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'（排队过久仅降满意度）':'')
  if(!editingControls){taskHud();renderStoryHud()}
  applyControls()
