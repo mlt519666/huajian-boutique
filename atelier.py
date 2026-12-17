@@ -22,9 +22,10 @@ def release(s,job):
 def point(s,action,i=0):
     end=7.5 if s['expanded'] else 4.5
     if action=='pickup':return [(-1.07,end-.94)]
-    if action in ('宣传','expand','buy','return'):return [(0,end-.25)]
+    if action=='整理':return [(2.12,-2.12)]
+    if action in ('宣传','expand','return'):return [(0,end-.25)]
     if action in ('design','reproduce'):return [(3.15,3.32)]
-    if action in ('裁剪','talk','receive','place','stitch'):return [(-3.65,-2.5)]
+    if action in ('裁剪','receive','place','stitch'):return [(-3.65,-2.5)]
     if action in ('unseal','补货','label'):return [a[1:3] for a in s['layout'] if floor.sku(a)==i]
     return [(.68,-2.5)]
 
@@ -32,13 +33,12 @@ def repair(s,p,job,now):
     action=p['action']
     require(now>=s['clientAt'],'客人正在走向服务台')
     r=s.get('repair')
-    if action=='talk':
+    if action=='receive':
         require(not r,'这位顾客已经交代过需求')
-        s['repair']=dict(stage='receive',job=job)
+        s['repair']=dict(stage='place',job=job)
         return False
     require(r and r['stage']==action and r['job']==job,'请按顾客交接顺序操作')
-    if action=='receive':r['stage']='place'
-    elif action=='place':r['stage']='stitch'
+    if action=='place':r['stage']='stitch'
     elif action=='stitch':
         require(p['kind']==(s['day']+s['cut'])%4,'请再听听客人的需求')
         r.update(stage='裁剪',ready=now+2.6)
@@ -104,15 +104,21 @@ def checkout(s,g,p,job,now):
         require(type(slot)==int and 0<=slot<len(lines) and p.get('gesture')=='barcode' and p.get('sku')==lines[slot][0],'条码与清单不符')
         if slot==0:
             require(not p.get('token'),'请从首件开始')
-            t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,value=0,day=s['day'],method=['qr','cash','pos'][n%3])
+            t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,packed=0,value=0,day=s['day'],method=['qr','cash','pos'][n%3])
         else:require(current() and t['scanned']==slot,'扫码顺序错误')
         t.update(scanned=slot+1,expires=now+150,value=round(t['value']+lines[slot][1],1))
         t['tender']=(int(t['value']//100)+1)*100 if t['method']=='cash' else 0
         return
-    require(current() and t['scanned']==len(lines) and p.get('gesture')=='bag','请逐件扫码后装袋')
+    require(current() and t['scanned']==len(lines),'请逐件扫码后装袋')
     change=round(t['tender']-t['value'],1) if t['method']=='cash' else 0
     require(p.get('method')==t['method'] and type(p.get('amount')) in (int,float) and p['amount']==t['value']
         and type(p.get('change')) in (int,float) and p['change']==change,'收款方式、金额或找零错误')
+    if p['action']=='pack':
+        slot=t['packed']
+        require(slot<len(lines) and p.get('slot')==slot and p.get('sku')==lines[slot][0] and p.get('gesture')=='insert','请逐件放入纸袋')
+        t.update(packed=slot+1,expires=now+150)
+        return
+    require(t['packed']==len(lines) and p.get('gesture')=='bag','全部装袋后才能交给顾客')
     s['ticket']=None
     return t['value']
 

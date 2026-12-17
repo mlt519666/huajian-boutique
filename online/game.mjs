@@ -1,11 +1,11 @@
 // Room state is committed atomically by the caller only when this function succeeds.
-const base=[68,88,118],cost=[34,46,60],roles=['收银','补货','裁剪','宣传','设计']
+const base=[68,88,118],cost=[34,46,60],roles=['收银','补货','裁剪','宣传','设计','整理']
 const id=()=>crypto.randomUUID()
 function check(ok,msg='操作已失效，请重新操作'){if(!ok)throw Error(msg)}
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 function shop(now,day=1,old={}){
  return {price:[...base],setup:false,stock:[0,0,0],shelf:[3,0,0],expanded:false,theme:0,revision:0,designs:[null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0],orders:[],reviews:0,level:1,streak:0,last:'欢迎来到花间衣铺',...old,
- started:now,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
+ started:now,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,trials:{},posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
 }
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)
 const capacity=(s,i)=>6*s.layout.filter(a=>sku(a)===i).length
@@ -13,6 +13,32 @@ const allowed=(s,i)=>int(i,0,s.price.length-1)&&(i>=3||s.suppliers.includes(i))
 const validName=v=>typeof v==='string'&&/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(v)&&v.trim().length>0
 const validInk=m=>typeof m==='string'&&m.length<=2600&&(!m||m.split('.').every(row=>/^[0-4][0-2](?:[0-9a-f]{4})+$/.test(row)))
 const money=v=>Math.round(v*10)/10
+function restore(s,i){
+ const reserved=s.cargo?.i===i?s.cargo.left:0
+ if(s.shelf[i]+reserved<capacity(s,i))s.shelf[i]++
+ else s.stock[i]++
+}
+function tryOn(s,now,closing=false){
+ if(!s.setup||s.closed)return
+ for(const [key,t] of Object.entries(s.trials)){
+ if(t.state==='back'||t.state==='tidied'||t.state==='none')continue
+ if(closing||(!t.leave&&now>=t.at+24)){
+ restore(s,t.i);t.state='back'
+ }else if(now>=t.at+17)t.state=t.leave?'left':'returning'
+ }
+ if(closing)return
+ for(let k=s.sold+s.lost;k<s.arrivals.length;k++){
+ const at=s.arrivals[k],age=now-at
+ if(k%4<2||s.trials[k]||age<7)continue
+ const g=visitor(s),pool=[...new Set(s.layout.map(sku).filter(i=>i>=0))]
+ const i=pool.slice().sort((a,b)=>s.shelf[b]-s.shelf[a]).find(j=>s.shelf[j]>Math.max(1,g.basket.filter(v=>v===j).length))
+ if(i===undefined){s.trials[k]={state:'none'};continue}
+ const leave=k%4===2
+ if(!leave&&age>=24){s.trials[k]={state:'back',i,at,leave};continue}
+ s.shelf[i]--
+ s.trials[k]={i,at,leave,state:age<17?'trying':leave?'left':'returning'}
+ }
+}
 function visitor(s){
  const all=[...new Set(s.layout.map(sku).filter(i=>i>=0))]
  const n=s.sold+s.lost,first=(n+s.day-1)%all.length
@@ -79,6 +105,7 @@ export function play(world,u,p,now,live,pose){
  }
  function settle(account,t){
  if(t.closed)return
+ tryOn(t,now,true)
  for(let j of [...jobs])if(place(j)===t)finish(j)
  if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
  account.cash-=80
@@ -99,6 +126,7 @@ export function play(world,u,p,now,live,pose){
  }}
  for(let j of [...jobs])if(j.until<=now)finish(j)
  let s=local()
+ tryOn(s,now)
  while(s.peak&&Math.max(s.peak,s.arrivals[visitor(s).n]+24)+35<=now){depart(s,false);s.last='顾客等待过久离店'}
  const visible=({id,role,at,until,pay,shift,left,owner,worker})=>({id,role,at,until,pay,shift,left,name:users[owner].name,taken:!!worker})
  function view(){
@@ -129,21 +157,25 @@ export function play(world,u,p,now,live,pose){
  check(!s.closed||['hours','open','switch','branch','layout'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  const g=visitor(s),i=g.i,n=g.n,j=p.i,extra=s.expanded?3:0,active=jobs.filter(q=>place(q)===s)
- let role=({reproduce:'设计',design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',talk:'裁剪',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
+ let role=({reproduce:'设计',design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',pack:'收银',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
  check(w?w.role===role:!active.some(q=>q.role===role),'岗位已委托或权限不足')
  const c=s.cargo
  if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
  const near=(x,z)=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<=1.42
  if(a==='pickup')check(near(-1.07,3.56+extra))
- if(['return','buy','expand','宣传'].includes(a))check(near(0,4.25+extra))
- if(['收银','scan','skip','price'].includes(a))check(near(.68,-2.5))
+ if(['return','expand','宣传'].includes(a))check(near(0,4.25+extra))
+ if(['收银','scan','pack','buy','skip','price'].includes(a))check(near(.68,-2.5))
  if(role==='裁剪')check(near(-3.65,-2.5))
  if(a==='design'||a==='reproduce')check(near(3.15,3.32),'请到进门右侧的原创设计台')
  const debit=v=>{check(me.cash>=v,'余额不足');me.cash-=v}
  const owner=users[w?.owner||u]
  check(s.setup||a==='setup','请先布置新店')
  const cashier=active.find(v=>v.role==='收银')
- if(a==='setup'){
+ if(a==='整理'){
+ const item=s.trials[p.id]
+ check(int(p.id,0,s.arrivals.length-1)&&item?.state==='left'&&p.i===item.i&&p.gesture==='sort'&&near(2.12,-2.12),'请在试衣间旁整理待收衣物')
+ restore(s,item.i);item.state='tidied';s.last='试衣间整理完成 · 衣物已归位'
+ }else if(a==='setup'){
  check(!s.setup&&int(j,0,1)&&[-3,3].includes(p.x)&&[1,-1.5].includes(p.z)&&int(p.r,0,3)&&int(p.theme,0,2))
  const shelf=[0,0,0];shelf[j]=3
  Object.assign(s,shop(now,s.day,{...s,setup:true,theme:p.theme,shelf,suppliers:[j],layout:[[j,p.x,p.z,p.r]],last:'新店开张'}))
@@ -157,6 +189,7 @@ export function play(world,u,p,now,live,pose){
  check(roles.includes(p.role)&&active.length<3&&!active.some(j=>j.role===p.role)&&int(p.pay,5,60),'岗位或工钱不可用')
  if(p.role==='收银')check(g.ok,'请先满足顾客预算和库存')
  if(p.role==='补货')check(!c&&s.stock.some((v,k)=>v&&s.shelf[k]<capacity(s,k)))
+ if(p.role==='整理')check(Object.values(s.trials).some(t=>t.state==='left'),'暂无待整理衣物')
  if(p.role==='裁剪')check(!s.repair)
  if(p.role==='宣传')check(!s.posted)
  const shift=!!p.shift&&p.role==='收银',left=p.pay*(shift?12:1)
@@ -208,7 +241,7 @@ export function play(world,u,p,now,live,pose){
  const count=p.gesture==='bulk'?c.left:1
  check((['swipe','bulk'].includes(p.gesture)||c.opened&&p.gesture==='hang')&&c.left===p.left&&s.shelf[j]+count<=capacity(s,j))
  s.shelf[j]+=count;c.left-=count;if(c.left)return view();s.cargo=null;s.last='本箱上架完成'
- }else if(['scan','收银','skip'].includes(a)){
+ }else if(['scan','pack','收银','skip'].includes(a)){
  check(p.n===n&&s.arrivals[n]+24<=now,'顾客还未到达或已离开')
  if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false)}
  else{
@@ -220,14 +253,19 @@ export function play(world,u,p,now,live,pose){
  check(p.gesture==='barcode'&&int(p.slot,0,lines.length-1)&&p.sku===lines[p.slot][0],'条码与清单不符')
  if(p.slot===0){
  check(!p.token)
- t=s.ticket={token:id(),n,job,lines,scanned:0,value:0,day:s.day,method:['qr','cash','pos'][n%3]}
+ t=s.ticket={token:id(),n,job,lines,scanned:0,packed:0,value:0,day:s.day,method:['qr','cash','pos'][n%3]}
  }else check(current()&&t.scanned===p.slot,'请重新核对扫码顺序')
  t.scanned++;t.value=money(t.value+lines[p.slot][1]);t.expires=now+150
  t.tender=t.method==='cash'?(Math.floor(t.value/100)+1)*100:0
  return view()
  }
- check(current()&&t.scanned===lines.length&&p.gesture==='bag','请逐件扫码后装袋')
+ check(current()&&t.scanned===lines.length,'请逐件扫码后装袋')
  check(p.method===t.method&&p.amount===t.value&&p.change===(t.method==='cash'?money(t.tender-t.value):0),'收款方式、金额或找零错误')
+ if(a==='pack'){
+ check(t.packed<lines.length&&p.slot===t.packed&&p.sku===lines[t.packed][0]&&p.gesture==='insert','请逐件放入纸袋')
+ t.packed++;t.expires=now+150;return view()
+ }
+ check(p.gesture==='bag'&&t.packed===lines.length,'全部装袋后才能交给顾客')
  const expense=g.basket.reduce((v,j)=>v+(cost[j]||0),0)
  for(const j of g.basket)s.shelf[j]--
  depart(s,true);s.sales=money(s.sales+t.value);s.profit=money(s.profit+t.value-expense);owner.cash=money(owner.cash+t.value);s.last='成交 '+lines.length+' 件 +'+t.value
@@ -235,9 +273,9 @@ export function play(world,u,p,now,live,pose){
  }else if(role==='裁剪'){
  check(now>=s.clientAt,'顾客还没到或已完成')
  let r=s.repair
- if(a==='talk'){check(!r);s.repair={stage:'receive',job};return view()}
+ if(a==='receive'){check(!r);s.repair={stage:'place',job};return view()}
  check(r&&r.job===job&&r.stage===a)
- if(a==='receive'||a==='place'){r.stage=a==='receive'?'place':'stitch';return view()}
+ if(a==='place'){r.stage='stitch';return view()}
  if(a==='stitch'){check(p.kind===(s.day+s.cut)%4,'请再听听客人的需求');r.stage='裁剪';r.ready=now+2.6;return view()}
  check(now>=r.ready);s.repair=null;s.cut++;s.reviews++;s.level=1+Math.floor(s.reviews/2);s.clientAt=now+6;owner.cash+=55;s.profit+=55;s.sales+=55;s.last='改衣 +55 · 好评 +1 · 店铺 Lv.'+s.level
  }else if(a==='宣传'){

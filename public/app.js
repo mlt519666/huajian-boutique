@@ -13,7 +13,7 @@ chart:'M4 21V10h4v11ZM10 21V4h4v17ZM16 21v-8h4v8Z',
 cash:'M4 9h16l2 12H2ZM7 9V3h10v6M6 17h12M7 13h1m4 0h1'}
 const icon=k=>k?'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>':''
 const btn=(t,a,c='',k='',style='')=>'<button style="'+style+'" class="'+c+'" data-a="'+a+'">'+icon(k)+t+'</button>'
-const names=['桃花短衫','青黛半裙','杏色旗袍'],cost=[34,46,60],base=[68,88,118],roles=['收银','补货','裁剪','宣传','设计']
+const names=['桃花短衫','青黛半裙','杏色旗袍'],cost=[34,46,60],base=[68,88,118],roles=['收银','补货','裁剪','宣传','设计','整理']
 let d,s,g,busy=false,page='',timer,seen='',frame
 const fmt=x=>x.toLocaleString('zh-CN')
 const skuOf=a=>a[4]??(a[0]<3?a[0]:-1)
@@ -47,23 +47,157 @@ const catalog=()=>s.price.map((_,i)=>i).filter(i=>i>=3||s.suppliers.includes(i))
 const stockOptions=()=>catalog().map(i=>'<option value="'+i+'">'+lineName(i)+' · 库存 '+s.stock[i]+'</option>').join('')
 const makers=['棉禾制衣','青黛织造','锦绣坊']
 const fixtures=['黄铜衣架','胡桃木货柜','盆栽','软垫长凳']
+Object.assign(paths,{
+ pc:'M2 3h20v14H2zM12 17v4M7 21h10M5 13l4-4 3 2 6-5',
+ map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
+ wheel:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v3M12 19v3M2 12h3M19 12h3',
+ hammer:'M3 4h14v7H3zM17 7h4v7H10v7',
+ phone:'M7 2h10v20H7zM10 19h4M9 5h6',
+ receipt:'M5 22V2h14v20l-4-3-3 3-3-3zM8 7h8M8 11h8M8 15h4',
+ sign:'M4 3h16v18H4zM7 7h10M7 11h10M7 15h6',
+ door:'M4 21V3h12v18M2 21h20M9 11h13m-4-4 4 4-4 4'
+})
+const leftItems=()=>Object.values(s.trials).filter(t=>t.state==='left')
+function floorMap(){
+ const pin=(a,name,img,x,y)=>'<button class="mapPin" data-a="'+a+'" style="left:'+x+'%;top:'+y+'%">'+icon(img)+'<span>'+name+'</span></button>'
+ let nodes=s.closed?'':pin('裁剪','改衣','cut',16,23)+pin('收银','收银','cash',40,22)+pin('电脑','电脑','pc',60,22)+pin('整理','试衣'+(leftItems().length?' · '+leftItems().length:''),'shirt',84,23)+pin('补货','收货','box',19,76)+pin('设计','设计','shirt',83,76)
+ if(carrying())nodes=pin('rack','去挂衣','shirt',51,41)+pin('退箱','退箱','box',18,76)
+ if(d.work&&!carrying())nodes=pin(d.work.role,d.work.role,'bag',50,45)
+ const tools=d.work?[['联机','phone','委托'],['leave','door','离岗']]:[
+ ['联机','phone','招工'],['经营','chart','账本'],['商城','bag','采购'],['edit','hammer','装修'],['时间','sun','营业牌']]
+ return '<div class="floorMap"><div id="miniStore"></div>'+nodes+pin('街道','出门','door',51,87)+'</div>'+
+ '<div class="dock">'+[...tools,['轮盘','wheel','操控'],['缩放','sun','视野'],['帮助','sign','手册']].map(([k,i,t])=>btn(t,k,'',i)).join('')+'</div>'+
+ '<div class="row dayBar">'+(s.closed?btn('开门营业','open','green','shop'):!d.work?(!s.peak?btn('客流高峰','rush','','call'):'')+btn('打烊','关店','green','receipt'):'')+'<b>¥ '+fmt(d.cash)+'</b></div>'
+}
+let pcSku=0
+function desk(){
+ if(!s.suppliers.includes(pcSku))pcSku=s.suppliers[0]
+ const i=pcSku
+ return '<div class="desktop"><div class="pcTop"><b>FLEUR　／　采购工作台</b><span>¥ '+fmt(d.cash)+'</span></div><div class="orderSheet"><div class="pcModel"><div id="turntable"></div><b>'+names[i]+'</b><small>拖动旋转样衣</small></div><div class="pcCart"><div class="swatches10">'+names.map((v,j)=>'<button data-a="chooseSku'+j+'" class="'+(j===i?'picked':'')+'">'+productIcon(j)+'<small>'+(s.suppliers.includes(j)?'¥'+cost[j]:'🔒')+'</small></button>').join('')+'</div>'+
+ '<b>'+makers[i]+' · '+names[i]+'</b><small>在架 '+s.shelf[i]+'　库存 '+s.stock[i]+'　售价 ¥'+s.price[i]+'</small>'+
+ '<div class="quantity">'+btn('−','less')+'<input type="number" id="qty'+i+'" aria-label="订货件数" min="1" max="30" value="3">'+btn('＋','more')+'<b id="lineTotal"></b></div>'+btn('确认订货','buy'+i,'green wide','box')+transit()+'</div></div>'+
+ '<div class="dock">'+[['商城','bag','签约 / 家具'],['定价','coin','价签'],['联机','phone','招工'],['经营','chart','账本'],['分店','shop','分店'],['日报','receipt','日报']].map(([k,i,t])=>btn(t,k,'',i)).join('')+'</div></div>'
+}
+function priceOrder(){
+ const qty=+$('#qty'+pcSku).value
+ $('#lineTotal').textContent='¥ '+fmt(qty*cost[pcSku])
+ const b=$('.pcCart .green')
+ b.disabled=!Number.isInteger(qty)||qty<1||qty>30||qty*cost[pcSku]>d.cash
+ b.textContent=qty*cost[pcSku]>d.cash?'余额不足':'确认订货'
+}
+function showPurchase(){
+ const mark=document.createElement('b');mark.className='acquired';mark.textContent='✓ 已发货 · 8 秒送达'
+ $('#turntable').append(mark);setTimeout(()=>mark.remove(),1900)
+}
+window.prop=a=>{
+ if(a==='高峰'){
+ if(d.work||s.closed)return
+ if(s.peak)return toast('高峰已开启')
+ return workPanel('高峰铃','<div class="bell10">'+icon('call')+'<p>摇铃招揽更多客人，排队耐心缩短至 35 秒。</p></div>'+btn('摇铃迎客','rush','gold wide','call'))
+ }
+ if(a==='时间'||a==='日报'||a==='联机'||a==='经营'||a==='商城')return openPage(a)
+ if(a==='edit'){if(!d.work&&!carrying())floor3d.edit();return}
+ if(a==='电脑')return visit('电脑')
+ window.station(a)
+}
+const controlDefaults={pad:[.12,.81],service:[.86,.86],menu:[.946,.08],size:116}
+let controls=structuredClone(controlDefaults),editingControls=false
+try{Object.assign(controls,JSON.parse(localStorage.getItem('fleur-controls-v1')||'{}'))}catch{}
+const controlParts=()=>[['pad',$('#pad')],['menu',$('#head .round')],['service',$('#service')]]
+function applyControls(){
+ const size=Math.min(controls.size,innerHeight*.4)
+ document.documentElement.style.setProperty('--wheel',size+'px')
+ for(const [key,node] of controlParts()){
+ if(!node)continue
+ const [x,y]=controls[key],w=node.offsetWidth/2||24,h=node.offsetHeight/2||24
+ node.style.left=Math.max(w+6,Math.min(innerWidth-w-6,innerWidth*x))+'px'
+ node.style.top=Math.max(h+6,Math.min(innerHeight-h-6,innerHeight*y))+'px'
+ }
+}
+function configure(){
+ modal.close();floor3d.stop();editingControls=true;document.body.classList.add('mapping')
+ $('#controlEdit').hidden=false;$('#diameter').value=controls.size;$('#wheelSize').textContent=controls.size+'px'
+ $('#service').innerHTML='<button class="context">'+icon('shirt')+'互动</button>'
+ $('#service')._html=null;applyControls()
+}
+document.addEventListener('pointerdown',e=>{
+ if(!editingControls||e.target.closest('#controlEdit'))return
+ e.stopImmediatePropagation();e.preventDefault()
+ const part=controlParts().find(([,el])=>el?.contains(e.target))
+ if(!part)return
+ const [key,node]=part
+ node.setPointerCapture(e.pointerId)
+ const drag=v=>{controls[key]=[Math.max(0,Math.min(1,v.clientX/innerWidth)),Math.max(0,Math.min(1,v.clientY/innerHeight))];applyControls()}
+ node.addEventListener('pointermove',drag)
+ node.addEventListener('lostpointercapture',()=>node.removeEventListener('pointermove',drag),{once:true})
+},true)
+$('#diameter').oninput=e=>{controls.size=+e.target.value;$('#wheelSize').textContent=controls.size+'px';applyControls()}
+addEventListener('resize',applyControls)
+function deviceAction(a){
+ if(editingControls){
+ if(a==='resetControls'){controls=structuredClone(controlDefaults);$('#diameter').value=controls.size;$('#wheelSize').textContent=controls.size+'px';applyControls()}
+ if(a==='saveControls'){
+ localStorage.setItem('fleur-controls-v1',JSON.stringify(controls))
+ editingControls=false;document.body.classList.remove('mapping')
+ $('#controlEdit').hidden=true;taskHud();applyControls()
+ }
+ return true
+ }
+ if(a==='轮盘'){configure();return true}
+ if(/^pick(Source|Wall|Spot|Axis)\d$/.test(a)){
+ const m=/^pick(Source|Wall|Spot|Axis)(\d)$/.exec(a)
+ const map={Source:'#source',Wall:'#wall',Spot:'#spot',Axis:'#axis'}
+ const sel=$(map[m[1]])
+ if(sel){sel.selectedIndex=+m[2]}
+ const group=document.querySelector('[data-group="'+m[1]+'"]')
+ if(group)for(const b of group.children)b.classList.toggle('picked',b.dataset.a===a)
+ return true
+ }
+ if(a.startsWith('chooseSku')){
+ const j=+a.at(-1)
+ if(!s.suppliers.includes(j)){featured=j;openPage('商城');return true}
+ pcSku=j;openPage('电脑');return true
+ }
+ if(a==='less'||a==='more'){
+ const q=$('#qty'+pcSku)
+ q.value=Math.max(1,Math.min(30,+q.value+(a==='less'?-1:1)));priceOrder();return true
+ }
+ return false
+}
+
 function opening(){
  page='开店'
- $('#panel').innerHTML='<div class="first"><div class="crest">✧　 F L E U R　 ✧</div><h2>布置你的第一间店</h2><p>起步资金 ¥880　·　一组衣架和三件基础款</p></div>'+
- '<div class="setupFields"><label>首批货源<select id="source"><option value="0">棉禾制衣 · 桃花短衫</option><option value="1">青黛织造 · 青黛半裙</option></select></label>'+
- '<label>店铺配色<select id="wall"><option>翡翠绿</option><option>暖陶色</option><option>黛蓝色</option></select></label>'+
- '<label>衣架位置<select id="spot"><option>进门左侧</option><option>进门右侧</option><option>店内左后方</option><option>店内右后方</option></select></label>'+
- '<label>陈列方向<select id="axis"><option>横向</option><option>纵向</option></select></label></div>'+
- '<p class="muted">开店后可以在装修中拖动家具、换款。完成两单改衣升到 2 级，解锁货柜和第二家供应商。</p>'+btn('开门迎客','setup','green wide')+'<div id="warn"></div>'
+ modal.dataset.screen='开店'
+ $('#panel').innerHTML='<div class="first"><div class="crest">✧　 F L E U R　 ✧</div><h2>布置你的第一间店</h2><p>起步资金 ¥880　·　一组黄铜衣架与三件基础款</p></div>'+
+ '<div class="setupHidden"><select id="source"><option value="0">棉禾制衣 · 桃花短衫</option><option value="1">青黛织造 · 青黛半裙</option></select>'+
+ '<select id="wall"><option>翡翠绿</option><option>暖陶色</option><option>黛蓝色</option></select>'+
+ '<select id="spot"><option>进门左侧</option><option>进门右侧</option><option>店内左后方</option><option>店内右后方</option></select>'+
+ '<select id="axis"><option>横向</option><option>纵向</option></select></div>'+
+ '<div class="setupCards">'+
+ '<div class="setupBlock"><b>首批货源</b><div class="choiceRow" data-group="Source">'+
+ '<button type="button" data-a="pickSource0" class="picked">'+productIcon(0)+'<span>桃花短衫<small>棉禾制衣 · ¥34</small></span></button>'+
+ '<button type="button" data-a="pickSource1">'+productIcon(1)+'<span>青黛半裙<small>青黛织造 · ¥46</small></span></button></div></div>'+
+ '<div class="setupBlock"><b>店铺墙色</b><div class="choiceRow wallRow" data-group="Wall">'+
+ '<button type="button" data-a="pickWall0" class="picked"><i class="swatchDot" style="background:#23584b"></i>翡翠绿</button>'+
+ '<button type="button" data-a="pickWall1"><i class="swatchDot" style="background:#a6634b"></i>暖陶色</button>'+
+ '<button type="button" data-a="pickWall2"><i class="swatchDot" style="background:#2b445e"></i>黛蓝色</button></div></div>'+
+ '<div class="setupBlock"><b>衣架落位</b><div class="spotGrid" data-group="Spot">'+
+ '<button type="button" data-a="pickSpot2">左后方</button><button type="button" data-a="pickSpot3">右后方</button>'+
+ '<button type="button" data-a="pickSpot0" class="picked">进门左</button><button type="button" data-a="pickSpot1">进门右</button></div></div>'+
+ '<div class="setupBlock"><b>陈列方向</b><div class="choiceRow" data-group="Axis">'+
+ '<button type="button" data-a="pickAxis0" class="picked"><i class="axisBar"></i>横向陈列</button>'+
+ '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div>'+
+ '<p class="muted">开店后随时可在装修中拖拽摆件、换款。完成两单改衣升到 2 级，解锁胡桃木货柜与新工坊。</p>'+btn('开门迎客','setup','green wide','shop')+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
 }
-modal.onclose=()=>{if(!modal.open)modal.classList.remove('showMarket')}
+modal.onclose=()=>{if(!modal.open)modal.classList.remove('showMarket','pcMode','mapMode')}
 modal.oncancel=e=>{if(!s?.setup)e.preventDefault()}
 function manage(){
- const meter='<div class="meter"><strong>Lv.'+s.level+'　'+d.name+'</strong><span>★ '+s.reviews+' 好评 · 再获 '+(2-s.reviews%2)+' 条升级</span></div>'
- return meter+'<div class="grid">'+[['订货','进货'],['定价','定价'],['货源与家具','商城'],['宣传','宣传'],['扩建','扩建'],['商圈','商圈'],['分店','分店'],['日报','日报'],['营业时间','时间']].map(([t,k],i)=>btn(t,k,'',['box','coin','bag','call','shop','people','shop','chart','sun'][i])).join('')+'</div>'+
+ const prog=s.reviews%2
+ const meter='<div class="meter"><div><strong>Lv.'+s.level+'　'+d.name+'</strong><div class="xpBar"><i style="width:'+(prog*50)+'%"></i></div></div><span>★ '+s.reviews+' 好评 · 再获 '+(2-prog)+' 条升级</span></div>'
+ return meter+'<div class="grid">'+[['订货','进货'],['定价','定价'],['货源与家具','商城'],['宣传','宣传'],['扩建','扩建'],['商圈','商圈'],['分店','分店'],['日报','日报'],['营业时间','时间']].map(([t,k],i)=>btn(t,k,'',['pc','coin','bag','call','shop','people','shop','receipt','sun'][i])).join('')+'</div>'+
  '<div class="row"><b>商品目录</b><span>余额 ¥'+fmt(d.cash)+'</span></div>'+
- catalog().map(i=>'<div class="line"><div>'+lineName(i)+'　¥'+s.price[i]+'<small>'+(i<3?makers[i]:'店内制作 · 每批 10 件')+' · 在架 '+s.shelf[i]+'/'+capacity(i)+' · 待上架 '+s.stock[i]+'</small></div>'+btn(capacity(i)?'调整':'配架','edit')+'</div>').join('')+transit()
+ catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="line ledgerItem">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div><b>'+lineName(i)+'</b>　<span class="priceTag">¥'+s.price[i]+'</span><small>'+(i<3?makers[i]:'原创款 · 每批 10 件')+' · 待上架 '+s.stock[i]+'</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div></div>'+btn(cap?'调整':'配架','edit','',cap?'hammer':'box')+'</div>'}).join('')+transit()
 }
 function transit(){
  return s.orders.map(q=>'<small>配送中 · '+lineName(q.i)+' × '+q.qty+'　<span data-eta="'+q.at+'"></span></small>').join('')
@@ -115,7 +249,7 @@ function handleStore(a){
  return true
  }
  if(a==='商城'){openPage(a);return true}
- if(a==='订货'){modal.close();visit('进货');return true}
+ if(a==='订货'){modal.close();visit('电脑');return true}
  const m=/^(supplier|fixture|buy|price)(\d+)$/.exec(a)
  if(m){
  const [,act,key]=m,i=+key
@@ -145,9 +279,10 @@ function draw(){
  const minute=s.closed?s.hours[1]:Math.floor(s.hours[0]+Math.max(0,d.now-s.started))
  const q=Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  const status=d.work?d.work.role:s.closed?'已打烊':s.peak?'高峰':'营业中'
- set('#head','<button class="clock" data-a="时间"><i class="led"></i>第 '+s.day+' 天　<b>'+clockText(minute)+'</b>　'+status+'</button><button class="round" data-a="菜单" aria-label="店铺菜单"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>')
+ if(!editingControls)set('#head','<button class="clock" data-a="时间"><i class="led"></i>第 '+s.day+' 天　<b>'+clockText(minute)+'</b>　'+status+'</button><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>')
  set('#queue',!s.closed&&s.peak&&q?'排队 '+q+' · '+Math.max(0,Math.ceil(Math.max(s.peak,s.arrivals[g.n]+24)+35-d.now))+' 秒':'')
- taskHud()
+ if(!editingControls)taskHud()
+ applyControls()
 }
 window.station=(a,i)=>{
  if(a==='E')return interact()
@@ -160,16 +295,9 @@ function openPage(a){
  let html='',title=a
  if(a==='菜单'){
  title=d.work?'代班 · '+d.work.role:d.name+'　Lv.'+s.level+(d.at?' · 分店':'')
- const grids=entries=>'<div class="grid">'+entries.map(([t,k,i])=>btn(t,k,'',i)).join('')+'</div>'
- const basic=[['缩放','缩放','sun'],['操作','帮助','shirt']]
- html='<div class="row muted"><span>'+hoursText()+'</span><b>余额 '+fmt(d.cash)+'</b></div>'
- if(d.work)html+=grids([[d.work.role,d.work.role,'bag'],['委托详情','联机','people'],['离岗','leave','box'],...basic])
- else if(carrying())html+=grids([['去衣架','rack','shirt'],['退箱','退箱','box'],...basic])
- else{
- if(!s.closed)html+=grids([['收银','收银','cash'],['搬货','补货','box'],['改衣','裁剪','cut'],['原创设计','设计','shirt'],['招工 / 打工','联机','people'],['经营','经营','chart']])
- html+=grids([...(s.closed?[]:[['订货','订货','box'],['定价','定价','coin'],['货源与家具','商城','bag']]),['店外','街道','shop'],['营业时间','时间','sun'],['装修','edit','box'],['账单','日报','chart'],['分店','分店','bag'],...basic])
- html+='<div class="row">'+(s.closed?btn('开门营业','open','green'):(!s.peak?btn('开启高峰','rush'):'')+btn('打烊','关店','green'))+'</div>'
- }
+ html=floorMap()
+ }else if(a==='电脑'){
+ title='店务电脑';html=desk()
  }else if(a==='商城'){
  title='货源与家具';html=market()
  }else if(a==='缩放'){
@@ -184,40 +312,59 @@ function openPage(a){
  html='<p>将结束委托、退回余款和在途商品，未完成的服务不计收入。每天只收一次 80 金币租金。</p>'+btn('打烊并查看账单','close','green')
  }else if(a==='帮助'){
  title='店长手册'
- html='<p>款式在设计台上新后自动进入版型册。靠近带星的价签，点牌子改名或定价。每件都要取出扫码，扫齐后一次付款。</p><p>拖动空白处转头，用 WASD、摇杆或点地面走动。右上菜单可导航，靠近后按 E。工位保留朝向，拖动空白处可继续转头。出门可点挂牌设置营业时间。</p><p>经营 → 订货，8 秒后收货。左后方是顾客改衣台。进门右手边是原创设计台，每批制作 10 件，需在装修时选中衣架或货柜并换款。靠近入口左侧的货箱，点一下扛箱。走到同款衣架旁，向上划一次挂一件，或点整箱上货。拖动架上衣服可自由查看和放置，陈列预览不改变库存。</p><p>按住实物拖动，绿色圈内松手。滚轮、Q / R 或第二根手指绕转可旋转。扫码时让红光对准条码，保持到变绿。按顾客支付方式输入应收金额或点选现金面额找零，装袋后递给顾客才入账。</p><p>顾客自行取衣、试穿和排队。收银台若缺货或超预算，请先补货、调价或宣传。收工后看账单。</p>'
+ html='<p>地图上点工位或空地可导航。柜台电话招工，金铃开启高峰，左墙有家具图册和工具箱，门边有推广牌与扩建图纸。点柜台电脑订货，点试衣间小车将未选中的衣服拖到挂杆。改衣时直接拖动顾客手上的衣服。点地图的操控键可调整轮盘和按键位置。</p><p>款式在设计台上新后自动进入版型册。靠近带星的价签，点牌子改名或定价。每件都要取出扫码，扫齐后一次付款。</p><p>拖动空白处转头，用 WASD、摇杆或点地面走动。右上菜单可导航，靠近后按 E。工位保留朝向，拖动空白处可继续转头。出门可点挂牌设置营业时间。</p><p>柜台电脑 → 订货，8 秒后收货。左后方是顾客改衣台。进门右手边是原创设计台，每批制作 10 件，需在装修时选中衣架或货柜并换款。靠近入口左侧的货箱，点一下扛箱。走到同款衣架旁，向上划一次挂一件，或点整箱上货。拖动架上衣服可自由查看和放置，陈列预览不改变库存。</p><p>按住实物拖动，绿色圈内松手。滚轮、Q / R 或第二根手指绕转可旋转。扫码时让红光对准条码，保持到变绿。按顾客支付方式输入应收金额或点选现金面额找零，装袋后递给顾客才入账。</p><p>顾客自行取衣、试穿和排队。收银台若缺货或超预算，请先补货、调价或宣传。收工后看账单。</p>'
  }else if(a==='经营'){
  html=manage()
  if(s.arrivals[g.n]+24<=d.now)html+='<div class="line">'+lineName(g.i)+' · 预算 '+g.budget+' · 现价 '+s.price[g.i]+btn('送客','skip')+'</div>'
  }else if(a=='联机'){
  title='春日街 · 互助大厅'
  const x=d.work
- html=x?'<div class="line">'+x.name+' · '+x.role+(x.shift?'整班 · 每单 ':'一次 · ')+x.pay+' 金币 · '+(x.taken?'已接单':'待接单')+'<small>剩余 '+Math.ceil(x.until-d.now)+' 秒</small>'+(d.work?btn('离岗退还余款','leave'):x.taken?'':btn('撤回退款','cancel:'+x.id))+'</div>':'<p>5 分钟无人接单自动退款。整班收银每班预扣 12 笔工钱，余款退回。</p><div class="line"><select aria-label="岗位" id="role">'+[...roles,'整班收银'].map(t=>'<option>'+t+'</option>').join('')+'</select>工钱<input type=number aria-label="工钱" id="pay" value="20">'+btn('发布求助','post','coral')+'</div>'
+ html=x?'<div class="line">'+x.name+' · '+x.role+(x.shift?'整班 · 每单 ':'一次 · ')+x.pay+' 金币 · '+(x.taken?'已接单':'待接单')+'<small>剩余 '+Math.ceil(x.until-d.now)+' 秒</small>'+(d.work?btn('离岗退还余款','leave'):x.taken?'':btn('撤回退款','cancel:'+x.id))+'</div>':'<p>5 分钟无人接单自动退款。整班收银每班预扣 12 笔工钱，余款退回。</p><div class="line"><select aria-label="岗位" id="role">'+[...roles,'整班收银'].map(t=>'<option>'+t+'</option>').join('')+'</select>工钱<input type=number aria-label="工钱" id="pay" value="20">'+btn('发布求助','post','coral','call')+'</div>'
  if(!d.work)html=d.team.map(j=>'<div class="line">'+j.role+(j.shift?'整班':'')+' · 托管 '+j.left+' · '+(j.taken?'在岗 '+Math.ceil(j.until-d.now)+' 秒':btn('撤回','cancel:'+j.id))+'</div>').join('')+html
  if(!d.work)html+='<b>附近的工作</b> · 累计赚取 '+d.earned+(d.hall.map(x=>'<div class="line"><div>'+x.name+(x.at?' 分店':'')+'<small>'+x.role+(x.shift?'整班 · 每单 ':'一次 · 工钱 ')+x.pay+'</small></div>'+btn('接单','accept:'+x.id,'green')+'</div>').join('')||'<p>暂无其他店长求助。</p>')+'<small>用无痕窗口打开相同网址，就能以另一位店长身份接单。单次限 3 分钟，整班收银限 10 分钟，按成交逐笔到账。</small>'
- if(!d.work)html+='<div class="line"><select id="wanted" aria-label="想做的岗位">'+['不限',...roles].map(t=>'<option>'+t+'</option>').join('')+'</select>最低工钱<input type=number id="floor" value="5"><label><input style="width:auto" type=checkbox id="long">接受整班</label>'+btn('一键匹配并接单','match','green')+'</div>'
- if(online)html=btn('复制联机邀请链接','copy','green')+html
+ if(!d.work)html+='<div class="line"><select id="wanted" aria-label="想做的岗位">'+['不限',...roles].map(t=>'<option>'+t+'</option>').join('')+'</select>最低工钱<input type=number id="floor" value="5"><label><input style="width:auto" type=checkbox id="long">接受整班</label>'+btn('匹配接单','match','green','people')+'</div>'
+ if(online)html=btn('复制联机邀请链接','copy','green','phone')+html
  }else if(a=='商圈'){
  title='春日街 · 客流争夺'
  let list=[['本店',s.sold],['小满布坊',Math.ceil(s.lost*.6)],['山茶成衣',Math.floor(s.lost*.4)]].sort((a,b)=>b[1]-a[1])
- html='今日持续接待顾客。缺货或价格过高时，送走的客人由两家模拟邻店分走。'+list.map(([t,n],i)=>'<div class="line">'+(i+1)+'　'+t+'<div style="background:#ebd6bb"><div style="min-width:0;background:#50927a;height:10px;width:'+n/Math.max(1,s.sold+s.lost)*100+'%"></div></div>'+n+' 人</div>').join('')+'街价参考 · 短衫 68 / 半裙 88 / 旗袍 118'
+ const medals=['🥇','🥈','🥉']
+ html='<p class="muted">今日持续接待顾客。缺货或定价过高时，离开的客流会转向周边邻店。</p>'+list.map(([t,n],i)=>'<div class="line streetRow'+(t==='本店'?' mine':'')+'"><span class="medal">'+medals[i]+'</span><div><b>'+t+'</b><div class="stockBar"><i style="width:'+Math.round(n/Math.max(1,s.sold+s.lost)*100)+'%"></i><span>'+n+' 位成交</span></div></div></div>').join('')+'<div class="row muted"><span>街价参考</span><b>短衫 ¥68 · 半裙 ¥88 · 旗袍 ¥118</b></div>'
  }else if(a=='日报'){
  const r=s.bill
  title=r?'第 '+r.day+' 天 · 营业结算':'营业结算'
- html=r?'<div class="receipt"><small>成交 '+r.sold+' 单　流失 '+r.lost+' 人</small>'+[['营业收入',r.sales],['售出成本',-r.cost],['员工薪酬',-r.wage],['房租',-r.rent],['净利润',r.net]].map(([k,v])=>'<div class="row">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<p>首张账单将在今天打烊后生成。</p>'
+ html=r?'<div class="receipt"><h3>F L E U R　·　营业小票</h3><small>成交 '+r.sold+' 单　流失 '+r.lost+' 人</small>'+[['营业收入',r.sales],['售出成本',-r.cost],['员工薪酬',-r.wage],['房租',-r.rent],['净利润',r.net]].map(([k,v])=>'<div class="row">'+k+'<b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<p>首张账单将在今天打烊后生成。</p>'
  if(s.closed&&!d.work)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','green')
  }else if(a=='分店'){
- html='<p>两店共享金币，库存、定价和营业日独立。新店附首批货品。</p>'+(d.count==1?btn('开设分店 −1,400','branch','green'):btn(d.at?'返回总店':'前往分店','switch','green'))
+ title='花间分店'
+ html='<div class="branchCard">'+icon('shop')+'<div><b>'+(d.at?'当前位于：分店':'当前位于：总店')+'</b><small>两店共享资金，货架、定价与营业日各自独立，新分店附带首批基础款。</small></div></div>'+(d.count==1?btn('开设分店 · ¥1,400','branch','green wide','coin'):btn(d.at?'返回总店':'前往分店','switch','green wide','door'))
  }
  $('#panel').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+html+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
  modal.classList.toggle('showMarket',a==='商城')
+ modal.classList.toggle('mapMode',a==='菜单')
+ modal.classList.toggle('pcMode',a==='电脑')
+ if(a==='菜单')floor3d.preview(-1,$('#miniStore'))
+ if(a==='电脑'){floor3d.preview(pcSku,$('#turntable'));$('#qty'+pcSku).oninput=priceOrder;priceOrder()}
  if(a==='商城')floor3d.preview(featured,$('#turntable'))
  if($('#zoom'))$('#zoom').oninput=e=>{$('#angle').textContent=e.target.value+'°';floor3d.zoom(+e.target.value)}
+ modal.dataset.screen=a
  if($('#role')){
+ const selector=$('#role')
+ selector.hidden=true
+ const badges=document.createElement('div');badges.className='roles10'
+ selector.parentNode.before(badges)
+ const updateRole=()=>{for(const b of badges.children)b.classList.toggle('current',b.dataset.value===selector.value)}
+ for(const [idx,opt] of Array.from(selector.options).entries()){
+ const b=document.createElement('button');b.type='button';b.dataset.value=opt.value
+ b.innerHTML=icon(['cash','box','cut','call','shirt','bag','receipt'][idx])+opt.value
+ b.onclick=()=>{selector.value=opt.value;selector.onchange();updateRole()}
+ badges.append(b)
+ }
+ updateRole()
  const hint=document.createElement('small')
  $('#role').parentNode.after(hint)
  const calc=()=>hint.textContent='预计托管 '+(+$('#pay').value*($('#role').value=='整班收银'?12:1))+' 金币'
- $('#role').onchange=$('#pay').oninput=calc
+ $('#role').onchange=$('#pay').oninput=()=>{calc();updateRole()}
  calc()
  }
 }
@@ -262,7 +409,7 @@ async function sync(p){
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.a
  if(!a||!d)return
- if(handleStore(a))return
+ if(deviceAction(a)||handleStore(a))return
  if(a==='normalZoom'){$('#zoom').value=innerHeight>innerWidth?86:72;$('#zoom').dispatchEvent(new Event('input'));return}
  if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}
  if(a=='exit')return modal.close()

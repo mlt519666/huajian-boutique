@@ -3,10 +3,12 @@ const carrying=()=>s.cargo&&s.cargo.job===(d.work?.id||null)?s.cargo:null
 const door=()=>s.expanded?7.25:4.25
 function dest(a){
  if(a==='rack')return floor3d.rackPlace(carrying().i)
+ if(a==='整理')return [2.12,-2.12]
+ if(a==='进货'||a==='电脑')return [.68,-1.96]
  if(a==='设计')return [3.15,3.32]
  if(a==='裁剪')return [-3.65,-2.03]
  if(a==='补货')return [0,door()-.15]
- if(['扩建','宣传','退箱','进货'].includes(a))return [0,door()]
+ if(['扩建','宣传','退箱'].includes(a))return [0,door()]
  return [.05,-1.98]
 }
 function jobContext(){
@@ -16,7 +18,7 @@ function hand(a,values={}){
  return sync({...frame,action:a,...values})
 }
 function workPanel(title,body){
- page='task'
+ page='task';modal.dataset.screen='task'
  $('#panel').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+body+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
 }
@@ -34,16 +36,16 @@ function atTask(a){
  }).join('')
  return workPanel('收货区', (rows||'<p>这里暂时没有货箱。</p>')+transit()+(!d.work?btn('向供应商订货','进货','green'):''))
  }
- if(['收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
+ if(a==='进货'||a==='电脑')return openPage('电脑')
+ if(['整理','收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
  if(a==='退箱')hand('return')
-else if(a==='进货'||a==='定价'){
-   let buy=a==='进货'
-   workPanel(buy?'供应商订货':'商品定价','<div class="row"><b>余额 ¥'+fmt(d.cash)+'</b><span>'+(buy?'8 秒送达 · 每批 1–30 件':'1–999 元 · 精确到角')+'</span></div>'+catalog().filter(i=>!buy||i<3).map(i=>'<div class="line"><div>'+lineName(i)+'<small>'+(buy?makers[i]+' · ¥'+cost[i]+'/件':i<3?'批发 · 成本 ¥'+cost[i]:'原创 · 仅店内制作')+' · 库存 '+s.stock[i]+'</small></div>'+(buy?'<input aria-label="数量" id="qty'+i+'" type="number" min="1" max="30" value="3">'+btn('订货','buy'+i,'green'):'<input aria-label="售价" step=".1" id="v'+i+'" type=number value="'+s.price[i]+'">'+btn('改价','price'+i,'green'))+'</div>').join('')+transit()+(buy?btn('签约更多货源','商城'):''))
+ else if(a==='定价'){
+   workPanel('更换商品吊牌',catalog().map(i=>'<div class="line">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div>'+lineName(i)+'<small>在架 '+s.shelf[i]+' · 库存 '+s.stock[i]+'</small></div><input aria-label="售价" step=".1" id="v'+i+'" type=number value="'+s.price[i]+'">'+btn('改价','price'+i,'green','coin')+'</div>').join(''))
  }else if(['close','skip'].includes(a))hand(a)
  else openPage(a)
 }
 let target=''
-const captions={rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',定价:'收银台定价',进货:'门口进货',skip:'柜台送客'}
+const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
@@ -71,8 +73,9 @@ function visit(a){
 function interact(){
  if(s.closed)return openPage('时间')
  if(target)return visit(target)
+ if(!carrying()&&!d.work&&nearTask('电脑')<.62&&nearTask('电脑')<nearTask('收银'))return visit('电脑')
  if(floor3d.pose()[1]*1>door()+.9)return openPage('时间')
- let a=carrying()?'rack':d.work?.role||['收银','裁剪','设计','补货'].sort((a,b)=>nearTask(a)-nearTask(b))[0]
+ let a=carrying()?'rack':d.work?.role||['收银','裁剪','设计','整理','补货'].sort((a,b)=>nearTask(a)-nearTask(b))[0]
 
  visit(a)
 }
@@ -86,9 +89,11 @@ function taskResult(p){
  const badge=document.createElement('b');badge.className='acquired';badge.textContent=a==='fixture'?'✦ 已入库 +1':'✦ 签约成功'
  $('#turntable').append(badge);setTimeout(()=>badge.remove(),1800)
  }
- if(a==='buy'||a==='price')atTask(a==='buy'?'进货':'定价')
+ if(a==='price')atTask('定价')
+ if(a==='buy'){openPage('电脑');showPurchase()}
 }
 function taskHud(){
+ if(editingControls)return
  const c=carrying(),w=d.work
  if(target==='rack'&&!c)target=''
  const outdoors=Number(floor3d.pose()[1])>door()+.9
@@ -97,7 +102,9 @@ function taskHud(){
  set('#service','<span class="stockHint">从下往上划 · 挂一件</span>'+btn('整箱上货 ×'+c.left,'bulk','gold','shirt'))
  return
  }
- let a=target||(c?'rack':w?.role||['收银','裁剪','设计','补货'].find(k=>nearTask(k)<1.06))
+ let a=target||(c?'rack':w?.role||['收银','裁剪','设计','整理','补货'].find(k=>nearTask(k)<1.06))
+ if(!target&&!w&&!c&&nearTask('电脑')<.62&&nearTask('电脑')<nearTask('收银'))a='电脑'
+ if(!target&&a==='整理'&&!Object.values(s.trials).some(q=>q.state==='left'))a=null
  if(!target&&a==='补货'&&!s.stock.some(Boolean)&&!w)a=null
  let label=a?captions[a]:''
  if(c&&a==='rack')label=lineName(c.i)+'架'

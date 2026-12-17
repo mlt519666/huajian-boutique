@@ -5,7 +5,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
  url=os.getenv('DEMO_URL','http://127.0.0.1:18769')
  proc=None
  if not os.getenv('DEMO_URL'):
-    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private09/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
+    proc=subprocess.Popen([sys.executable,'-m','http.server','18769','--bind','127.0.0.1','--directory','.local/fleur-private10/dist'],stderr=subprocess.DEVNULL,env=dict(os.environ,SHOP_DB=t+'/test.db'))
  errors=[]
  try:
     browser=pw.chromium.launch(channel='msedge',headless=True,args=['--enable-unsafe-swiftshader'])
@@ -64,11 +64,37 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a=page(844,390,url)
     a.wait_for_timeout(1400)
     assert a.locator('#pad').is_visible()
-    click(a,'订货')
+    click(a,'轮盘')
+    a.locator('#diameter').fill('132')
+    x,y=center(a,'#pad')
+    a.mouse.move(x,y)
+    a.mouse.down()
+    a.mouse.move(151,287,steps=6)
+    a.mouse.up()
+    a.locator('[data-a=saveControls]').tap()
+    assert abs(center(a,'#pad')[0]-151)<3
+    a.mouse.move(151,287)
+    a.mouse.down()
+    a.mouse.move(151,240)
+    a.wait_for_timeout(420)
+    a.mouse.up()
+    assert a.evaluate('floor3d.debug().player[2]<4.25')
+    shot(a,'controls')
+    assert a.evaluate("getComputedStyle(document.querySelector('#pad')).width==='132px'")
+    click(a,'电脑')
+    a.wait_for_function("target==='电脑' && nearTask(target)<.26")
+    a.keyboard.press('e')
+    a.wait_for_selector('[data-a=buy0]')
+    shot(a,'.local/phoneStore')
     click(a,'buy0')
     a.wait_for_function("s.stock[0]===3")
     a.keyboard.press('Escape')
+    go(a,'整理')
+    drag(a)
+    a.wait_for_function("s.trials[2].state==='tidied' && !floor3d.work.active()")
     click(a,'补货')
+    a.wait_for_function("target==='补货' && nearTask(target)<.2")
+    a.keyboard.press('e')
     click(a,'crate0')
     a.wait_for_function("!!s.cargo")
     click(a,'task')
@@ -108,12 +134,16 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
         else:
             a.fill('#terminal input',expr)
         a.locator('#terminal .gold').tap()
-        drag(a)
+        for j in range(2 if n==1 else 1):
+            if n==1 and j==1:shot(a,'bagging')
+            drag(a)
+            a.wait_for_function(f's.ticket?.packed==={j+1} && s.sold==={n}')
         drag(a)
         a.wait_for_function('s.sold==='+str(n+1))
         print(method,'OK',flush=True)
     a.reload()
     a.wait_for_function('window.floor3d && d && s.sold===3 && s.sales===262.8')
+    assert abs(center(a,'#pad')[0]-151)<3
     print('reload OK')
     assert not errors,errors
  except Exception:

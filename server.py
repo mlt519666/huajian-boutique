@@ -10,18 +10,18 @@ positions={}
 position_lock=threading.Lock()
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DB=ROOT/'boutique-v09.sqlite'
+DEFAULT_DB=ROOT/'boutique-v10.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
 COST = [34,46,60]
 BASE = [68,88,118]
-ROLES = ['收银','补货','裁剪','宣传','设计']
+ROLES = ['收银','补货','裁剪','宣传','设计','整理']
 
 def check(ok,msg='操作已失效，请刷新后重试'):
     if not ok:
         raise ValueError(msg)
 
 def store():
-    return dict(day=1, price=BASE.copy(), shelf=[3,0,0], stock=[0,0,0], setup=False, suppliers=[0], owned=[1,0,0,0], orders=[], reviews=0, level=1,
+    return dict(day=1, price=BASE.copy(), trials={},shelf=[3,0,0], stock=[0,0,0], setup=False, suppliers=[0], owned=[1,0,0,0], orders=[], reviews=0, level=1,
                 sold=0, sales=0, profit=0, lost=0, boost=0, cut=0,
                 posted=False, last='新一天开始，欢迎光临。', streak=0)
 
@@ -39,6 +39,36 @@ def visitor(s):
         if s['shelf'][j]>basket.count(j) and s['price'][j]<=BASE[j if j<3 else s['designs'][j]['kind']]+s['boost']:basket.append(j)
     return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and s['shelf'][i]>0,
                 measure=[68,72,76][s['day']%3],n=n)
+
+def restore(s,i):
+    c=s.get('cargo')
+    reserved=c['left'] if c and c['i']==i else 0
+    key='shelf' if s['shelf'][i]+reserved<floor.capacity(s,i) else 'stock'
+    s[key][i]+=1
+
+def try_on(s,now,closing=False):
+    if not s['setup'] or s['closed']:return
+    for t in s['trials'].values():
+        if t['state'] in ('back','tidied','none'):continue
+        if closing or (not t['leave'] and now>=t['at']+24):
+            restore(s,t['i'])
+            t['state']='back'
+        elif now>=t['at']+17:t['state']='left' if t['leave'] else 'returning'
+    if closing:return
+    for k in range(s['sold']+s['lost'],len(s['arrivals'])):
+        at=s['arrivals'][k]
+        age=now-at
+        if k%4<2 or str(k) in s['trials'] or age<7:continue
+        g=visitor(s)
+        pool=list(dict.fromkeys(floor.sku(a) for a in s['layout'] if floor.sku(a)>=0))
+        i=next((j for j in sorted(pool,key=lambda v:-s['shelf'][v]) if s['shelf'][j]>max(1,g['basket'].count(j))),None)
+        if i is None:
+            s['trials'][str(k)]=dict(state='none')
+            continue
+        leave=k%4==2
+        state='trying' if age<17 else 'left' if leave else 'returning' if age<24 else 'back'
+        if state!='back':s['shelf'][i]-=1
+        s['trials'][str(k)]=dict(i=i,at=at,leave=leave,state=state)
 
 def run(world,u,p,now):
     users,jobs=world['users'],world['jobs']
@@ -66,6 +96,7 @@ def run(world,u,p,now):
         jobs.remove(x)
     def settle(account,t):
         if t['closed']:return
+        try_on(t,now,True)
         for j in jobs[:]:
             if place(j) is t:finish(j,False)
         atelier.release(t,None)
@@ -96,6 +127,7 @@ def run(world,u,p,now):
             finish(x,False)
     owner,at=current()
     room=users[owner]['shops'][at]
+    try_on(room,now)
     floor.tick(room,now)
     atelier.init(room)
     def mine():
@@ -148,8 +180,8 @@ def run(world,u,p,now):
     i=g['i']
     active=[x for x in jobs if place(x) is s]
     own=next((x for x in active if x['role']=='收银'),None)
-    role={'reproduce':'设计','design':'设计','pickup':'补货','unseal':'补货','return':'补货','scan':'收银'}.get(a,a)
-    if a in ('talk','receive','place','stitch'):role='裁剪'
+    role={'reproduce':'设计','design':'设计','pickup':'补货','unseal':'补货','return':'补货','scan':'收银','pack':'收银'}.get(a,a)
+    if a in ('receive','place','stitch'):role='裁剪'
     if w:
         check(role==w['role'],'仅可执行约定岗位')
     elif active:
@@ -157,7 +189,7 @@ def run(world,u,p,now):
     job=w['id'] if w else None
     if s['cargo'] and s['cargo']['job']==job:
         check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
-    if a in ('pickup','unseal','return','补货','scan','收银','skip','宣传','裁剪','design','reproduce','label','expand','buy','price'):
+    if a in ('pickup','unseal','return','补货','scan','pack','整理','收银','skip','宣传','裁剪','design','reproduce','label','expand','buy','price'):
         atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足')
@@ -168,6 +200,7 @@ def run(world,u,p,now):
         if role=='补货':
             check(not s['cargo'],'已经有人在搬箱')
             check(any(q and s['shelf'][j]<floor.capacity(s,j) for j,q in enumerate(s['stock'])),'需要仓库有货且货架有空位')
+        if role=='整理':check(any(t['state']=='left' for t in s['trials'].values()),'暂无待整理衣物')
         if role=='裁剪':
             check(not s['repair'],'本店已接待该客人')
         if role=='宣传':
@@ -209,7 +242,13 @@ def run(world,u,p,now):
         s['last']='复产完成 · 10 件'
     elif a=='design':
         atelier.save_design(s,p)
-    elif a=='scan':
+    elif a=='整理':
+        item=s['trials'].get(str(p['id']))
+        check(item and item['state']=='left' and item['i']==p['i'] and p['gesture']=='sort','待收衣物已变化')
+        restore(s,item['i'])
+        item['state']='tidied'
+        s['last']='试衣间整理完成 · 衣物已归位'
+    elif a in ('scan','pack'):
         atelier.checkout(s,g,p,job,now)
         return view()
     elif role=='补货':
@@ -404,7 +443,7 @@ def init():
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--host',default='127.0.0.1')
-    parser.add_argument('--port',type=int,default=8772)
+    parser.add_argument('--port',type=int,default=8773)
     opt=parser.parse_args()
     init()
     os.chdir(ROOT/'public')

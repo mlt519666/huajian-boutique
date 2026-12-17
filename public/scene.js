@@ -156,7 +156,7 @@ function drape(p,c,profile,depth,pleat=.035){
  const [a,y]=profile[j],v=j/(profile.length-1)
  for(let i=0;i<=64;i++){
  let u=i/64,theta=u*2*pi,fold=sin(theta*13+v*.8)+.35*sin(theta*17-v)
- let b=a*(1+pleat*(1-v*.82)*fold+.009*sin(theta*7+.6+v*12)*(1-v))
+ let b=a*(1+pleat*(1-v*.82)*fold+.009*sin(theta*7+.6+v*12)*(1-v)+.006*cos(theta*4-7*v)*sin(3.14159*v))
  pts.push(b*sin(theta),y+.005*(1-v)*sin(theta*8),b*cos(theta)*depth)
  uv.push(u,(y-profile[0][1])/(profile.at(-1)[1]-profile[0][1]))
  let n=j*65+i
@@ -181,6 +181,11 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  link(g,gold,[.029*(1-cos(t)),.177+.035*sin(t),0],[.029*(1-cos(t+.51)),.177+.035*sin(t+.51),0],.005)
  }
  }
+ for(let n=-8;n<=8;n++){
+ const a=n*.152,rad=hem*(1+.012*sin(a*13))
+ const seam=oval(g,trim,rad*sin(a),-len+.026,rad*cos(a)*.46,.009,.0019,.0023)
+ seam.rotation.y=a
+ }
  if(k===1||k===2){
  for(let side of [-1,1])for(let j=0;j<8;j++){
  const y=-len*(.935+.018*sin(j*.8))
@@ -203,6 +208,10 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  cyl(arm,trim,0,-l,0,.068,.014,.064)
  }
  cyl(g,trim,0,.06,0,.085,.028,.049)
+ for(let n=0;n<16;n++){
+ const t=n*pi/8
+ oval(g,gold,.084*sin(t),.067,.049*cos(t),.003,.002,.003)
+ }
  for(let a of [-1,1]){
  let lapel=box(g,trim,a*.052,.013,.069,.066,.099,.009);lapel.rotation.z=-a*.64
  }
@@ -304,7 +313,11 @@ function rack(p,k,count,price){
  if(k>=3){plate.userData.sku=k;priceTags.push(plate)}
  }
 }
-const fitting=[]
+const fitting=[],curtains=[],furnishings=[]
+function prop(place,x,y,z,turn=0){
+ const p=group(scene,x,y,z);p.rotation.y=turn;p.userData.place=place
+ furnishings.push(p);return p
+}
 const main=group(scene), ceiling=group(scene), decor=group(scene), structure=group(scene)
 function room(){
  mesh(main,plane,stone,0,0,.4,12,10.8).rotation.x=-pi/2
@@ -346,11 +359,51 @@ function room(){
  for(let i=-25;i<=25;i++)box(main,wood,i*.06,.51,-3.022,.043,.88,.07)
  box(main,gold,0,.09,-3.47,3.18,.07,.99)
  box(main,cream,0,1.02,-3.48,3.31,.11,1.04)
- box(main,ink,.63,1.13,-3.42,.35,.12,.24)
- box(main,ink,.63,1.31,-3.42,.53,.33,.065).rotation.x=-.2
- label(main,'FLEUR',.63,1.31,-3.368,.46,.14,'#203831')
+ const pc=prop('电脑',.84,1.08,-3.42)
+ box(pc,ink,0,.022,0,.42,.04,.25)
+ cyl(pc,gold,0,.151,0,.039,.26)
+ box(pc,ink,0,.383,0,.82,.534,.067)
+ box(pc,'#295752',0,.385,.036,.762,.481,.014)
+ label(pc,'F L E U R   /   店务电脑',0,.517,.046,.654,.11,'#153833')
+ label(pc,'选 款 订 货',0,.266,.047,.53,.096,'#eecb85','#42301f')
+ for(let i=0;i<3;i++){
+ const item=garment(pc,i,palettes[i][1],.442)
+ item.scale.setScalar(.108);item.position.set((i-1)*.168,.441,.066)
+ }
+ box(pc,ink,-.018,.023,.261,.58,.032,.149)
+ for(let i=0;i<11;i++)for(let j=0;j<3;j++)box(pc,'#857965',-.266+i*.049,.044,.217+j*.041,.039,.012,.03)
+ oval(pc,ink,.37,.035,.257,.045,.033,.068)
+ batch(pc)
+ const bell=prop('高峰',-.06,1.08,-3.25)
+ cyl(bell,ink,0,.024,0,.136,.046)
+ oval(bell,gold,0,.061,0,.116,.079,.116)
+ cyl(bell,walnut,0,.14,0,.019,.049)
+ cyl(bell,gold,0,.172,0,.048,.014)
+ label(bell,'高峰铃',0,.235,0,.253,.08,sage)
+ const phone=prop('联机',-1.11,1.08,-3.21)
+ box(phone,sage,0,.04,0,.27,.08,.22)
+ box(phone,ink,0,.136,0,.335,.055,.069)
+ for(const side of [-1,1])oval(phone,ink,.13*side,.106,0,.056,.048,.05)
+ label(phone,'招 工',0,.04,.112,.19,.067,'#18352f')
+ const book=prop('经营',-.76,1.08,-3.24)
+ box(book,'#7c3d2b',0,.031,0,.297,.056,.37)
+ label(book,'账 本',0,.061,0,.23,.1,'#753721').rotation.x=-pi/2
+ const toolkit=prop('edit',-5.18,1.04,1.05,pi/2)
+ box(toolkit,sage,0,.112,0,.63,.29,.42)
+ box(toolkit,gold,0,.228,0,.645,.027,.431)
+ for(let sign of [-1,1])cyl(toolkit,gold,sign*.128,.307,0,.015,.122)
+ link(toolkit,ink,[-.13,.366,0],[.13,.366,0],.025)
+ label(toolkit,'装 修',0,.105,.217,.32,.11,'#1b3932')
+ const tillRoll=prop('日报',1.38,1.08,-3.24)
+ box(tillRoll,ink,0,.082,0,.25,.165,.24)
+ box(tillRoll,white,0,.214,.017,.158,.18,.008)
+ label(tillRoll,'小票',0,.238,.022,.124,.057,'#f9edcd','#4e3c2c')
+ for(let i=0;i<3;i++)box(tillRoll,sage,0,.211-i*.018,.023,.102,.006,.004)
+ const flyer=prop('商城',-5.2,1.06,-1.04,pi/2)
+ box(flyer,wood,0,.25,0,.71,.52,.09)
+ label(flyer,'家具图册',0,.26,.054,.658,.42,sage)
  label(main,'收 银 台',0,.61,-2.975,1.2,.32,'#26493e')
- const vase=group(main,-1.19,1.07,-3.38);plant(vase,0,0,.36)
+ const vase=group(main,-1.39,1.07,-3.53);plant(vase,0,0,.27)
  for(let i=0;i<2;i++){
  let g=group(main,3.05+i*1.45,0,-4.14)
  box(g,wood,0,1.37,-.72,1.43,2.74,.12)
@@ -358,13 +411,23 @@ function room(){
  box(g,wood,0,2.68,0,1.46,.14,1.54)
  label(g,'试 衣 间  0'+(i+1),0,2.48,.791,1.33,.29,'#534233')
  fitting.push(label(g,'试 穿 中',0,1.7,.814,.88,.24,'#254d40'))
- for(let n=0;n<18;n++)cyl(g,n%2?'#b08063':'#ce9b78',-.64+n*.075,1.21,.695,.067,2.26,.09)
+ const halves=[]
+ for(const sign of [-1,1]){
+ const curtain=group(scene,3.05+i*1.45+sign*.687,0,-3.445)
+ for(let n=0;n<9;n++){
+ const x=-sign*(.036+n*.076)
+ cyl(curtain,n%2?'#b57e5e':'#cd9a77',x,1.21,0,.067,2.26,.09)
+ cyl(curtain,gold,x,.164,0,.068,.018,.091)
+ }
+ batch(curtain);halves.push(curtain)
+ }
+ curtains.push(halves)
  }
  // Work table
  box(main,wood,-3.76,.91,-3.89,2.43,.11,1)
  for(let x of [-4.8,-2.72])box(main,walnut,x,.46,-3.88,.09,.92,.87)
  label(main,'顾 客 改 衣 台',-3.8,2.26,-4.88,2,.43,'#534233')
- plant(main,-2,-3.67,.94);plant(main,1.9,-3.66,.83)
+ plant(main,-2,-3.67,.94);plant(main,1.77,-4.4,.6)
  // Glazed storefront with sunlit pavement and trees
  box(storefront,'#d1c9b4',0,-.06,8,28,.1,8)
  for(let i=-2;i<=2;i++){
@@ -429,6 +492,21 @@ function street(){
  box(outer,ink,x,2.21,5.21,.21,.46,.25)
  box(outer,lamp,x,2.21,5.36,.162,.318,.078)
  }
+ for(const [x,action,title] of [[-2.22,'宣传','新款推广'],[2.22,'扩建','扩建图纸']]){
+ const sign=prop(action,x,1.58,4.88,pi)
+ storefront.add(sign)
+ box(sign,wood,0,0,0,1.04,.78,.066)
+ box(sign,gold,0,0,.036,.99,.73,.012)
+ label(sign,title,0,.18,.046,.94,.29,sage)
+ if(action==='宣传'){
+ const shirt=garment(sign,0,'#bc6545',-.068)
+ shirt.position.z=.1;shirt.scale.setScalar(.36)
+ }else{
+ box(sign,'#26465b',0,-.154,.052,.94,.347,.022)
+ for(let i=-3;i<=3;i++)box(sign,'#c5d8dc',i*.118,-.154,.068,.006,.33,.006)
+ for(let i=-1;i<=1;i++)box(sign,white,0,-.154+.092*i,.069,.92,.008,.008)
+ }
+ }
  for(let x of [-.39,.39])box(noticeBoard,walnut,x,.61,0,.045,1.22,.055)
  box(noticeBoard,wood,0,.759,0,.89,.99,.094)
  box(noticeBoard,'#163d35',0,.759,.058,.796,.911,.04)
@@ -486,6 +564,20 @@ function person(id,staff){
  const body=drape(torso,textile(top,id%5===2?1:0),[[.177,.891],[.188,.956],[female?.142:.17,1.063],[.169,1.179],[.193,1.275],[.20,1.342],[.173,1.38],[.082,1.415]],.689)
  cyl(torso,skin,0,1.427,0,.061,.17,.068)
  const head=group(torso,0,1.59,.006)
+ for(const a of [-1,1]){
+ oval(head,skin,.054*a,-.043,.087,.04,.033,.028)
+ oval(head,'#713c32',a*.009,-.052,.138,.004,.002,.002)
+ for(let n=0;n<5;n++){
+ const strand=oval(head,hair,(.093+.003*n)*a,.023+n*.009,.034-n*.008,.012,.084,.019)
+ strand.rotation.x=.23+n*.064;strand.rotation.z=a*.19
+ }
+ }
+ if(female&&id%2===0){
+ for(let n=-3;n<=3;n++){
+ const lock=oval(head,hair,n*.023,-.061,-.093,.038,.175+.006*(4-Math.abs(n)),.052)
+ lock.rotation.x=.28
+ }
+ }
  form(head,skin,[[.019,-.141],[.061,-.126],[.087,-.092],[.106,-.038],[.11,.011],[.107,.088],[.088,.118],[.02,.145]],0,0,.008,1.08)
  for(let strand=-8;strand<=8;strand++){
  const t=strand*.146
@@ -557,6 +649,7 @@ function person(id,staff){
  form(leg,bottom,[[.061,-.46],[.068,-.35],[.079,-.18],[.09,-.035],[.077,.027]],0,0,0,1.13)
  form(knee,female?skin:bottom,[[.041,-.414],[female?.036:.061,-.36],[.058,-.169],[.056,-.075],[.059,.012]],0,0,0,1.17)
  if(!female)cyl(knee,bottom,0,-.345,0,.068,.037,.077)
+ for(let n=0;n<3;n++)link(knee,'#bfa383',[-.034,-.39+n*.004,.077+n*.016],[.034,-.39+n*.004,.077+n*.016],.003)
  oval(knee,'#382a25',0,-.427,.038,.067,.056,.126)
  oval(knee,'#211e1a',0,-.462,.038,.068,.024,.133)
  box(knee,'#a2825a',0,-.394,.077,.062,.012,.018)
@@ -588,9 +681,12 @@ function person(id,staff){
  label(bag,'FLEUR',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
  bag.visible=false
  if(typeof staff=='string')label(root,staff,0,1.99,0,.85,.26,'#19493f')
- root.scale.setScalar(.96+id%4*.026)
+ root.scale.set(width,height,width)
+ batch(head)
+ const lids=[-1,1].map(sign=>oval(head,skin,sign*.043,.001,.126,.024,.009,.004))
+ root.userData.blink=id*.623
  shadows(root)
- return {root,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,step:0}
+ return {root,lids,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,step:0}
 }
 
 
@@ -684,6 +780,8 @@ function walk(pos,path,speed){
 }
 function avatar(w,dist,dt,angle){
  w.step+=dist*5.3
+ const blink=performance.now()*.001+w.root.userData.blink
+ for(const lid of w.lids)lid.visible=blink%4.2<.119
  let a=dist>.0001?sin(w.step)*.39:0,f=1-Math.exp(-15*dt)
  w.legs.forEach((m,i)=>{
  m.rotation.x=T.MathUtils.lerp(m.rotation.x,i?a:-a,f)
@@ -691,7 +789,10 @@ function avatar(w,dist,dt,angle){
  w.arms[i].rotation.x=T.MathUtils.lerp(w.arms[i].rotation.x,-m.rotation.x*.8,f)
  w.elbows[i].rotation.x=T.MathUtils.lerp(w.elbows[i].rotation.x,-.14-Math.abs(a)*.29,f)
  })
- w.torso.position.y=Math.abs(a)*.04+sin(performance.now()*.0025)*.002
+ const breath=performance.now()*.0025+w.step
+ w.torso.position.y=Math.abs(a)*.028+sin(breath)*.0035
+ w.torso.rotation.z=T.MathUtils.lerp(w.torso.rotation.z,-a*.052+.004*sin(breath),f)
+ w.head.rotation.y=T.MathUtils.lerp(w.head.rotation.y,.074*sin(breath*.7)-a*.12,f)
  w.torso.rotation.y=-a*.19
  w.head.rotation.z=sin(w.step*.48)*Math.abs(a)*.033
  w.head.rotation.x=T.MathUtils.lerp(w.head.rotation.x,0,f)
@@ -794,8 +895,8 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  const inCubicle=phase==='试穿'&&!w.path.length
  const shelf=displayItems.filter(a=>a.k===k&&!a.claim&&a!==grip?.a)
  if((atShelf&&reached>.44)||age>=9)w.selected=shelf.length>0
- if(inCubicle&&age>=14)w.entered=true
- if(age>=18&&w.selected)w.changed=true
+ if(inCubicle&&age>=12)w.entered=true
+ if((age>=17||w.modeling)&&w.selected)w.changed=true
  if(!w.selected)w.changed=false
  o.held.visible=w.selected&&!w.changed&&phase!=='离店'
  if(o.held.visible){
@@ -824,7 +925,9 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
 function animatePeople(dt){
  if(!data)return
  let s=data.shop,g=data.guest,now=data.now+(performance.now()-stamp)/1000
+ const openings=[0,0]
  fitting.forEach(m=>m.visible=false)
+ for(const w of walkers.values())if(w.cabinZ){w.root.position.z+=w.cabinZ;w.cabinZ=0}
  for(const a of displayItems){a.node.visible=true;a.claim=false}
  const all=[...new Set(s.layout.map(product).filter(i=>i>=0))]
  const requested=id=>{const first=(id+s.day-1)%all.length;return all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first]}
@@ -836,15 +939,21 @@ function animatePeople(dt){
  const j=all[(all.indexOf(i)+n)%all.length]
  if(s.shelf[j]>basket.filter(k=>k===j).length&&s.price[j]<=base[s.designs[j]?.kind??j]+s.boost)basket.push(j)
  }
+ const trial=s.trials[id]
+ const carryingTrial=trial&&['trying','returning'].includes(trial.state)
+ if(carryingTrial)basket.push(trial.i)
  const pick=basket[Math.min(basket.length-1,age<4?0:age<6.8?1:2)]
  if(!s.setup||s.closed||age<0||id<g.n&&(!depart||out>9)){
- if(w){scene.remove(w.root);walkers.delete(id)}
+ if(w){scene.remove(w.root);clear(w.root);walkers.delete(id)}
  continue
  }
  let q=id-g.n,X,Z,angle
  let phase='挑选'
  if(depart){X=-.67;Z=6.79+depth;angle=0;phase='离店'}
- else if(age>=20){
+ else if(trial?.state==='returning'){
+ ;[X,Z,angle]=shoppingSpot(trial.i,id)
+ phase='放回'
+ }else if(age>=20){
  X=q<7?-.32:.54;Z=-2.45+(q<7?q:12-q)*.82;angle=pi;phase='排队'
  }else if(age>=18){
  X=3.05+id%2*1.45;Z=-2.49;angle=sin(age*3)*.45;phase='展示'
@@ -872,16 +981,42 @@ function animatePeople(dt){
  const x=p.x,z=p.z
  let distance=steer(w,dt,phase=='离店'?1.86:1.54)
  if(distance)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=!(phase=='试穿'&&!w.path.length&&age>14||depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
- if(phase=='试穿'&&age>14&&!w.path.length)fitting[id%2].visible=true
+ w.root.visible=!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
+ const booth=id%2
+ const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
+ w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
+ if(inside){
+ w.entered=true
+ const entrance=clamp((age-10.7)/1.1,0,1),exit=clamp((18-age)/1.05,0,1)
+ const peek=basket.length>1?clamp(Math.min((age-13.15)/.68,(16.18-age)/.63),0,1):0
+ const back=Math.min(entrance,exit,1-peek)
+ w.cabinZ=back*1.44;p.z-=w.cabinZ
+ openings[booth]=Math.max(openings[booth],clamp(2.45-back*2.65,0,1))
+ fitting[booth].visible=back>.85
+ if(!distance)angle=.43*sin(age*2.4)
+ }
  w.bag.visible=!!depart?.[2]
  avatar(w,distance,dt,angle)
- if(phase=='挑选'&&!distance){w.arms[0].rotation.x=-.88+sin(now*2)*.15;w.elbows[0].rotation.x=-.73;w.head.rotation.x=.17}
- dressGuest(w,i,s,id,age,phase,dt,basket.slice(1))
- if(phase==='展示'){w.head.rotation.x=.31;w.elbows[1].rotation.x=-.87;w.arms[1].rotation.z=.3}
+ if(phase=='挑选'&&!distance){w.arms[0].rotation.x=-.88+sin(now*2)*.15;w.elbows[0].rotation.x=-.73+cos(now*2)*.08;w.head.rotation.x=.17;w.head.rotation.y=.18*sin(now*1.4+id)}
+ const trying=inside&&basket.length>1&&age>12&&age<16.32
+ const shown=trying?basket.at(-1):i
+ dressGuest(w,shown,s,id,age,phase,dt,trying?basket.slice(0,-1):basket.slice(1))
+ if(inside&&age>=12)w.outfit.held.visible=false
+ if(phase==='放回'&&w.path.length===0){
+ w.arms[0].rotation.x=-1.21+.08*sin(now*3.2);w.elbows[0].rotation.x=-.35
+ const last=w.outfit.bundle.children.at(-1)
+ if(last){
+ const rack=hit.find(h=>h.k===trial.i)
+ if(rack)last.position.lerp(w.outfit.bundle.worldToLocal(new V(rack.x,1.43,rack.z)),clamp((age-22.8)/1.2,0,1))
+ }
+ }
+ if(phase==='展示'){w.head.rotation.x=.22+.08*sin(now*2.1);w.head.rotation.y=.22*sin(now*1.8);w.elbows[1].rotation.x=-.87;w.arms[1].rotation.z=.3}
  else w.arms[1].rotation.z=.071
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
  }
+ curtains.forEach((halves,i)=>halves.forEach(half=>{
+ half.scale.x=T.MathUtils.lerp(half.scale.x,1-openings[i]*.79,1-Math.exp(-11*dt))
+ }))
  for(let [role,w] of peers)if(!data.peers.some(p=>p.role===role)){scene.remove(w.root);peers.delete(role)}
  for(let {role,pos:[x,z,a]} of data.peers){
  if(!peers.has(role)){
@@ -920,6 +1055,67 @@ function hitItem(){
  }
  return choice
 }
+let overviewModel=null,overviewEye=null,viewMap=false
+function displayStore(){
+ if(overviewModel)clear(overviewModel)
+ overviewModel=new T.Scene()
+ overviewEye=new T.OrthographicCamera(-7.4,7.4,4.95,-4.6,.1,60)
+ overviewEye.position.set(0,15,12);overviewEye.lookAt(0,0,0)
+ overviewModel.add(new T.HemisphereLight(0xfff2dd,0xd9b28d,2.2))
+ const sun=new T.DirectionalLight(0xffedd1,2.15);sun.position.set(-5,8,6);overviewModel.add(sun)
+ const p=group(overviewModel)
+ box(p,walnut,0,-.18,0,12.4,.32,10.5)
+ box(p,'#eddbbb',0,0,0,12.18,.1,10.32)
+ for(let a=-5;a<=5;a++)box(p,'#d9bf98',a,.053,0,.016,.008,10)
+ for(let a=-4;a<=4;a++)box(p,'#d9bf98',0,.053,a,12,.008,.016)
+ box(p,sage,0,.76,-5,12.25,1.46,.2)
+ for(const a of [-1,1]){
+ box(p,wood,6*a,.62,0,.19,1.16,10)
+ box(p,gold,6*a,1.23,0,.22,.06,10)
+ box(p,wood,3.45*a,.31,5,5,.56,.15)
+ for(let n=0;n<5;n++)box(p,sage,a*5.84,.61,-4+n*2,.16,1,1.82)
+ }
+ box(p,wood,-3.7,.55,-3.85,2.46,1,1)
+ box(p,cream,-3.7,1.24,-3.85,1,.4,.52)
+ box(p,walnut,0,.58,-3.43,3.19,1.15,.96)
+ box(p,cream,0,1.16,-3.43,3.29,.085,1)
+ box(p,ink,.68,1.51,-3.43,.88,.59,.08)
+ for(let x of [3.04,4.53]){
+ box(p,wood,x,1,-4.2,1.46,1.9,1.5)
+ for(let l=-4;l<=4;l++)cyl(p,l%2?'#d19574':'#ae7459',x+l*.15,.93,-3.45,.086,1.75)
+ }
+ box(p,wood,5,.5,3.42,1,.9,2.23)
+ box(p,sage,4.49,.52,3.42,.06,.75,2.16)
+ box(p,cream,4.97,1.19,3.64,.44,.47,.85)
+ for(let i=0;i<Math.min(3,data.shop.stock.filter(Boolean).length);i++)box(p,'#cd995d',-1.47,.28+i*.48,3.64,.74,.46,.59)
+ for(const a of data.shop.layout){
+ const [kind,x,z,r]=a,g=group(p,x,.06,z*(data.shop.expanded?.66:1));g.rotation.y=r*pi/2
+ const item=product(a)
+ if(kind===4){plant(g,0,0,.88);continue}
+ box(g,wood,0,.12,0,2,.18,.78)
+ if(kind===5){box(g,'#b87d58',0,.45,0,2,.25,.76);continue}
+ for(const sign of [-1,1])box(g,kind===3?walnut:gold,sign*.94,.96,0,.075,1.78,kind===3?.77:.075)
+ box(g,gold,0,1.74,0,1.93,.06,.06)
+ if(item>=0)for(let n=0;n<Math.min(6,data.shop.shelf[item]);n++){
+ box(g,data.shop.designs[item]?.color||palettes[item][n],-.7+.28*n,1.09,0,.21,.94,.52).rotation.y=-.32
+ }
+ }
+ const you=group(p,player.x,.14,clamp(player.z*(data.shop.expanded?.66:1),-4,4));you.name='you'
+ cyl(you,sage,0,.02,0,.34,.075);cyl(you,'#fff6cc',0,.07,0,.22,.04)
+ you.traverse(m=>m.userData.racked=true)
+ batch(p)
+}
+function objectAt(e){
+ const objects=furnishings.filter(o=>o.visible)
+ const nearest=ray.intersectObjects(objects,true)[0]
+ if(nearest){
+ let obj=nearest.object
+ while(obj&&!obj.userData.place)obj=obj.parent
+ if(obj)return obj.userData.place
+ }
+ return ''
+}
+
 let previewRenderer,previewStage,spinView,previewEye,spinStart,turnOffset=0
 function preview(id,host){
  if(!previewRenderer){
@@ -936,6 +1132,21 @@ function preview(id,host){
  }
  clear(spinView);turnOffset=0;spinStart=performance.now()
  host.append(previewRenderer.domElement)
+ viewMap=id===-1
+ previewRenderer.setSize(viewMap?740:480,viewMap?478:420,false)
+ if(viewMap){
+ displayStore()
+ previewRenderer.domElement.onpointerup=e=>{
+ const bounds=e.currentTarget.getBoundingClientRect()
+ const x=((e.clientX-bounds.left)/bounds.width-.5)*14.8
+ const z=((e.clientY-bounds.top)/bounds.height-.5)*12.2-.21
+ if(Math.abs(x)>5.12||z< -2.8||z>4.65)return
+ document.querySelector('dialog').close()
+ actions.goto(x,z*(depth?1.44:1))
+ }
+ return
+ }
+ previewRenderer.domElement.onpointerup=null
  const podium=group(spinView)
  if(id<3){
  cyl(podium,gold,0,.96,-.24,.018,1.84)
@@ -970,6 +1181,11 @@ function preview(id,host){
 }
 function previewFrame(t){
  if(!previewRenderer?.domElement.isConnected||!document.querySelector('dialog[open]'))return
+ if(viewMap){
+ const dot=overviewModel.getObjectByName('you')
+ if(dot)dot.position.y=.24+sin(t*.004)*.08
+ previewRenderer.render(overviewModel,overviewEye);return
+ }
  const a=(t-spinStart)*.001
  spinView.rotation.y=turnOffset+sin(a*.9)*.73+.17
  spinView.position.y=.044+sin(a*2.8)*.024
@@ -1009,7 +1225,7 @@ let stopAt=null,braked=false
 function brake(dx,dz){
  if(edit||grip)return false
  const places=heldCargo()?hit.filter(b=>b.k===heldCargo().i).map(b=>[b.x,b.z,1.08]):
- [[.05,-1.98,.22],[-3.65,-2.03,.29],[3.15,3.32,.35],[-1.07,3.56+depth,deliveries[0].visible?1.08:0]]
+ [[.05,-1.98,.28],[2.12,-2.12,.31],[.68,-1.96,.27],[-3.65,-2.03,.29],[3.15,3.32,.35],[-1.07,3.56+depth,deliveries[0].visible?1.08:0]]
  return places.some(([x,z,r])=>Math.hypot(player.x-x,player.z-z)>r&&Math.hypot(player.x+dx-x,player.z+dz-z)<=r)
 }
 
@@ -1185,7 +1401,7 @@ canvas.onpointerdown=e=>{
  twist={id:e.pointerId,start:grip.angle,a:Math.atan2(e.clientY-grip.y,e.clientX-grip.x)};return
  }
  if(work.active()){work.down(e);if(work.engaged())return}
- if(!data||pointer||pinch)return
+ if(editingControls||!data||pointer||pinch)return
  canvas.setPointerCapture(e.pointerId)
  let v=cast(e),i=hitItem()
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,i}
@@ -1236,10 +1452,22 @@ canvas.onpointerup=e=>{
  window.feedback('走近原创价签后轻点修改')
  goal=route(player.x,player.z,...actions.rackPlace(tag.object.userData.sku));return
  }
+ if(!heldCargo()&&i<0){
+ const device=objectAt(e)
+ if(device)return window.prop(device)
+ if(work.cartHit())return window.station('整理')
+ }
  if(!heldCargo()&&work.studioHit()&&hitItem()<0)return window.station('设计')
  if(!heldCargo()&&baySign.visible&&ray.intersectObject(baySign,true).length)return window.station('补货')
  if(player.z>5.17+depth&&ray.intersectObject(noticeBoard,true).length){window.storeHours();return}
- if(i>=0&&hit[i].k>=0){window.station('补货',hit[i].k);return}
+ if(i>=0&&hit[i].k>=0){
+ if(heldCargo())window.station('补货',hit[i].k)
+ else{
+ const a=hit[i],front=a.w<.5?[Math.sign(player.x-a.x)||1,0]:[0,Math.sign(player.z-a.z)||1]
+ actions.goto(a.x+front[0]*1.09,a.z+front[1]*1.09)
+ }
+ return
+ }
  let back=ray.ray.intersectPlane(new T.Plane(new V(0,0,1),3),new V())
  if(back&&back.y>=0&&back.y<1.8&&player.z<4.8+depth){
  if(Math.abs(back.x)<1.7)return window.station('收银')
@@ -1249,11 +1477,14 @@ canvas.onpointerup=e=>{
  stopAt=null
  const station=[[.05,-1.98],[-3.65,-2.03],[3.15,3.32]].find(([x,z])=>Math.hypot(x-v.x,z-v.z)<.88)
  if(station)actions.goto(...station)
- else goal=route(player.x,player.z,v.x,v.z)
+ else if(Math.hypot(v.x-player.x,v.z-player.z)>.4){
+ goal=route(player.x,player.z,v.x,v.z)
+ stopAt={x:v.x,z:v.z,radius:.43}
+ }else goal=[]
  }
 }
 addEventListener('keydown',e=>{
- if(document.querySelector('dialog[open]')||work.active()&&!e.code.startsWith('Arrow'))return
+ if(editingControls||document.querySelector('dialog[open]')||work.active()&&!e.code.startsWith('Arrow'))return
  if(grip&&['KeyQ','KeyR'].includes(e.code)){roll(e.code==='KeyQ'?-.22:.22);return}
  if(e.code=='KeyR'&&edit&&!e.repeat)actions.rotate()
  if(e.code=='KeyE'&&!edit&&!e.repeat)window.station('E')
@@ -1265,11 +1496,14 @@ let pad=document.querySelector('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
  if(!pad.hasPointerCapture(e.pointerId))return
- let r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,l=Math.max(29,Math.hypot(x,z))
- stick.x=x/l;stick.z=z/l
- pad.firstChild.style.transform='translate('+stick.x*27+'px,'+stick.z*27+'px)'
+ const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
+ const dist=Math.hypot(x,z),reach=r.width*.318,amount=clamp((dist-4)/reach,0,1)
+ stick.x=x/Math.max(1,dist)*amount;stick.z=z/Math.max(1,dist)*amount
+ pad.firstChild.style.transform='translate('+stick.x*reach+'px,'+stick.z*reach+'px)'
+ pad.style.setProperty('--heading',Math.atan2(z,x)+'rad')
+ pad.classList.toggle('moving',amount>0)
 }
-pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform=''}
+pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform='';pad.classList.remove('moving')}
 let last=performance.now(),rackNear=false
 scene.add(camera)
 const load=group(camera,0,-.47,-.94),crate=parcel(load)
@@ -1291,7 +1525,7 @@ function render(t){
  load.position.y=-.47+Math.sin(t*.004)*.005
  let pace=held?2.19:3.13
  extraCeiling.visible=depth>0
- if(!document.querySelector('dialog[open]')){
+ if(!editingControls&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
  yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.8;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.34,1.18)
@@ -1306,12 +1540,14 @@ function render(t){
  }
  }else{
  braked=false
- if(stopAt&&Math.hypot(player.x-stopAt.x,player.z-stopAt.z)<.18){goal=[];stopAt=null}
- walk(player,goal,dt*pace)
+ const gap=stopAt?Math.hypot(player.x-stopAt.x,player.z-stopAt.z)-(stopAt.radius??.12):Infinity
+ if(gap<.015){goal=[];stopAt=null}
+ walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
  }
  }
+ for(const item of furnishings)item.visible=!work.active()||work.active()!=='收银'||!['电脑','联机','经营','高峰','日报'].includes(item.userData.place)
  const inRange=!!held&&byRack(held.i)
- if(inRange!==rackNear){rackNear=inRange;taskHud()}
+ if(inRange!==rackNear){rackNear=inRange;taskHud();applyControls()}
  beacon.visible=!!goal.length&&!edit
  if(goal.length)beacon.position.copy(goal.at(-1))
  camera.position.copy(player);camera.rotation.set(pitch,-yaw,0,'YXZ')
@@ -1384,7 +1620,7 @@ const actions={
  theme(){theme=(theme+1)%3;updateEdit()},
  revert:exitEdit,
  payload(){return {action:'layout',items:draft,theme,revision:actions.rev}},
- debug(){return {exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ debug(){return {computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible})),
