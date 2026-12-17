@@ -1,13 +1,51 @@
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.035,60), ray=new T.Raycaster()
+R.toneMapping=T.ACESFilmicToneMapping
+R.toneMappingExposure=1.0
+R.outputColorSpace=T.SRGBColorSpace
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.035,65), ray=new T.Raycaster()
 scene.background=new T.Color(0xded9cb)
+scene.fog=new T.FogExp2(0xefe6d8,.0085)
 const pi=Math.PI, sin=Math.sin,cos=Math.cos, clamp=T.MathUtils.clamp, V=T.Vector3
-const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,20,14),rod=new T.CylinderGeometry(1,1,1,16)
+const maxAniso=Math.min(16,R.capabilities.getMaxAnisotropy?.()||8)
+const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,32,24),rod=new T.CylinderGeometry(1,1,1,28)
+// Procedural Studio IBL Environment Map for realistic brass, glass, marble & silk reflections
+function makeStudioEnv(renderer){
+ const pmrem=new T.PMREMGenerator(renderer)
+ const envScene=new T.Scene()
+ envScene.background=new T.Color(0xe9dfd0)
+ const addPanel=(col,x,y,z,w,h,d,em=1)=>{
+  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:new T.Color(col).multiplyScalar(em)}))
+  m.position.set(x,y,z);envScene.add(m)
+ }
+ addPanel(0xfff5dc,0,7,0,12,.4,12,1.6)
+ addPanel(0xffdf9e,-6,3.5,-4,4,4,.4,1.5)
+ addPanel(0xffe9c2,6,3.5,-4,4,4,.4,1.4)
+ addPanel(0xdbeaf2,0,3,8,10,5,.4,1.2)
+ addPanel(0x7c6348,0,-6,0,16,.4,16,.7)
+ const rt=pmrem.fromScene(envScene,.04)
+ pmrem.dispose()
+ return rt.texture
+}
+const studioEnv=makeStudioEnv(R)
+scene.environment=studioEnv
+const eyeMat=new T.MeshStandardMaterial({color:'#2c1c14',roughness:.12,metalness:.15,envMapIntensity:1.6})
+const skinSet=new Set(['#ca906f','#e7b994','#ad7151','#e9b490','#dc9e78','#dfa881','#e5ad86','#f2c6a0'])
+const hairSet=new Set(['#382720','#1f1818','#674032','#291d18','#48342b','#302423'])
 function mat(c){
  if(typeof c!='string')return c
- if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:c==gold?.36:.78,metalness:c==gold?.34:0}))
+ if(!mats.has(c)){
+  const isGold=c===gold||c==='#d4af66'||c==='#c9a35a'||c==='#e5b84b'||c==='#dfb25c'||c==='#e6bf6e'
+  const isInk=c===ink||c==='#2c3238'||c==='#252a30'
+  const isSkin=skinSet.has(c),isHair=hairSet.has(c)
+  mats.set(c,new T.MeshStandardMaterial({
+   color:c,
+   roughness:isGold?.22:isInk?.34:isHair?.56:isSkin?.62:c===walnut?.44:.68,
+   metalness:isGold?.84:isInk?.28:isHair?.02:0,
+   envMapIntensity:isGold?1.45:isInk?1.1:isHair?.42:isSkin?.38:.65
+  }))
+ }
  return mats.get(c)
 }
 const gold='#c69450',ink='#2a302e',cream='#fff2da',walnut='#955b37',oak='#cc9661',sage='#24584f',white='#fffaf2'
@@ -69,67 +107,111 @@ function link(p,c,a,b,r){
 const profiles=new Map()
 function form(p,c,points,x=0,y=0,z=0,depth=.65){
  let id=points.join()
- if(!profiles.has(id))profiles.set(id,new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(a,b)),20))
+ if(!profiles.has(id))profiles.set(id,new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(a,b)),36))
  return mesh(p,profiles.get(id),c,x,y,z,1,1,depth)
 }
 function texture(w,h,paint){
  let el=document.createElement('canvas');el.width=w;el.height=h;paint(el.getContext('2d'),w,h)
- let t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+ let t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace;t.anisotropy=maxAniso;return t
 }
 const plane=new T.PlaneGeometry(1,1),labels=new Map()
 function label(p,text,x,y,z,w,h,bg='',fg='#ffedc0',family='Georgia'){
  let id=[text,w,h,bg,fg].join()
  if(!labels.has(id)){
- let map=texture(768,Math.round(768*h/w),(ctx,W,H)=>{
- if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)}
- ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+H*.68+'px '+family+',Microsoft YaHei,sans-serif'
- ctx.fillText(text,W/2,H*.53,W*.92)
+ let map=texture(1024,Math.max(64,Math.round(1024*h/w)),(ctx,W,H)=>{
+ if(bg){
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)
+  ctx.strokeStyle='#f2d59366';ctx.lineWidth=Math.max(4,H*.045)
+  ctx.strokeRect(ctx.lineWidth,ctx.lineWidth,W-ctx.lineWidth*2,H-ctx.lineWidth*2)
+ }
+ ctx.shadowColor='rgba(15,12,8,.35)';ctx.shadowBlur=H*.08;ctx.shadowOffsetY=H*.03
+ ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+H*.64+'px '+family+',Microsoft YaHei,sans-serif'
+ ctx.fillText(text,W/2,H*.53,W*.9)
  })
  labels.set(id,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
  }
  return mesh(p,plane,labels.get(id),x,y,z,w,h)
 }
-const blur=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(128,128,c=>{
- let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#261809aa');g.addColorStop(.58,'#36271355');g.addColorStop(1,'#503c2800');c.fillStyle=g;c.fillRect(0,0,128,128)
+const blur=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(256,256,c=>{
+ let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#221508b5');g.addColorStop(.55,'#32231255');g.addColorStop(1,'#503c2800');c.fillStyle=g;c.fillRect(0,0,256,256)
 })})
 function shade(p,x,z,w,d,y=.012){mesh(p,plane,blur,x,y,z,w,d).rotation.x=-pi/2}
-function grain(wood){
- let map=texture(512,512,(c,W,H)=>{
- c.fillStyle=wood?'#c28e63':'#e5dacc';c.fillRect(0,0,W,H)
- for(let j=0;j<3600;j++){
- c.fillStyle=Math.random()>.5?'#6d482910':'#ffffff22';c.fillRect(Math.random()*W,Math.random()*H,wood?Math.random()*190:Math.random()*6,Math.random()*3)
- }
- if(!wood){c.strokeStyle='#b9ab98';c.lineWidth=3;c.strokeRect(0,0,W,H)}
+function grain(isWood){
+ const map=texture(1024,1024,(c,W,H)=>{
+  if(isWood){
+   c.fillStyle='#bd885c';c.fillRect(0,0,W,H)
+   // Layered organic French oak wood fibers & subtle plank joints
+   for(let y=0;y<H;y+=2){
+    const wave=sin(y*.025)*12+sin(y*.07)*4
+    c.fillStyle=y%4?'rgba(95,56,28,.08)':'rgba(255,232,196,.06)'
+    c.fillRect(0,y,W,2)
+    if(y%256<3){c.fillStyle='rgba(66,38,18,.26)';c.fillRect(0,y,W,2)}
+   }
+   for(let j=0;j<2400;j++){
+    const x=Math.random()*W,y=Math.random()*H,len=80+Math.random()*260
+    c.fillStyle=Math.random()>.5?'rgba(84,48,22,.08)':'rgba(255,238,210,.07)'
+    c.fillRect(x,y,len,1.5+Math.random()*2)
+   }
+  }else{
+   // High-res veined warm Italian travertine marble tile
+   const g=c.createLinearGradient(0,0,W,H)
+   g.addColorStop(0,'#ece2d3');g.addColorStop(.5,'#e4d8c6');g.addColorStop(1,'#ebe0cf')
+   c.fillStyle=g;c.fillRect(0,0,W,H)
+   c.lineCap='round'
+   for(let v=0;v<18;v++){
+    c.beginPath()
+    let x=Math.random()*W,y=Math.random()*H
+    c.moveTo(x,y)
+    for(let s=0;s<9;s++){x+=60+Math.random()*90;y+=(Math.random()-.42)*70;c.lineTo(x,y)}
+    c.strokeStyle=v%3?'rgba(176,156,128,.16)':'rgba(255,250,240,.28)'
+    c.lineWidth=2+Math.random()*5;c.stroke()
+   }
+   for(let j=0;j<3200;j++){
+    c.fillStyle=Math.random()>.5?'rgba(148,132,108,.07)':'rgba(255,252,245,.09)'
+    c.fillRect(Math.random()*W,Math.random()*H,2+Math.random()*5,2+Math.random()*4)
+   }
+   // Crisp architectural bevel grout lines (2x2 tiles per 1024px)
+   c.strokeStyle='rgba(164,146,120,.55)';c.lineWidth=4
+   c.strokeRect(2,2,W-4,H-4)
+   c.beginPath();c.moveTo(W/2,0);c.lineTo(W/2,H);c.moveTo(0,H/2);c.lineTo(W,H/2);c.stroke()
+   c.strokeStyle='rgba(255,250,242,.45)';c.lineWidth=2
+   c.strokeRect(6,6,W-12,H-12)
+  }
  })
  map.wrapS=map.wrapT=T.RepeatWrapping
  return map
 }
-const wood=new T.MeshStandardMaterial({map:grain(true)}),tiles=grain(false);tiles.repeat.set(10,9)
-const stone=new T.MeshStandardMaterial({map:tiles,roughness:.44}),lamp=new T.MeshBasicMaterial({color:0xfff4d2})
-const sky=new T.HemisphereLight(0xfffaf0,0xc3b8ad,1.44);scene.add(sky)
-const sun=new T.DirectionalLight(0xfff1d8,1.8);sun.position.set(-4,9,6);scene.add(sun)
+const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(5,5)
+const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.014,roughness:.42,metalness:.03,envMapIntensity:.85})
+const stone=new T.MeshStandardMaterial({map:tiles,bumpMap:tiles,bumpScale:.011,roughness:.24,metalness:.06,envMapIntensity:1.15})
+const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.1,roughness:.2})
+const sky=new T.HemisphereLight(0xfffaf0,0xc6b5a0,1.18);scene.add(sky)
+const sun=new T.DirectionalLight(0xfff2da,1.6);sun.position.set(-4.5,9.5,6.5);scene.add(sun)
+const fillLight=new T.DirectionalLight(0xdfe9ff,.38);fillLight.position.set(6,5,-6);scene.add(fillLight)
 const roomLights=[]
-for(let x of [-3,3]){let l=new T.PointLight(0xffdfb5,5.7,6,1.6);l.position.set(x,3,-2);scene.add(l);roomLights.push(l)}
+for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffdfb5,x?3.6:3.0,9,1.5);l.position.set(x,3.15,x?-2:1.5);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
 function applyLightMode(m=0){
  if(appliedLight===m)return
  appliedLight=m
  const presets=[
-  {bg:'#d1e7ec',sky:0xfffaf0,gnd:0xc3b8ad,si:1.44,sun:0xfff1d8,suni:1.8,pt:0xffdfb5,pti:5.7},
-  {bg:'#e6c39e',sky:0xffe2ba,gnd:0xb88b68,si:1.35,sun:0xffc178,suni:2.05,pt:0xffc97d,pti:7.4},
-  {bg:'#1b2638',sky:0x7b98c4,gnd:0x2b3644,si:.82,sun:0x9eb8ff,suni:.85,pt:0xffc88a,pti:9.8},
-  {bg:'#f0dce4',sky:0xfff0f5,gnd:0xd4b6c1,si:1.42,sun:0xffe0ec,suni:1.72,pt:0xffd4e4,pti:6.8}
+  {bg:'#d4e8ee',fog:0xefe6d8,sky:0xfffaf0,gnd:0xc6b5a0,si:1.18,sun:0xfff2da,suni:1.6,pt:0xffdfb5,pti:3.6,exp:1.0},
+  {bg:'#e6c39e',fog:0xe8c7a3,sky:0xffe2ba,gnd:0xb88b68,si:1.12,sun:0xffc178,suni:1.8,pt:0xffc97d,pti:5.2,exp:.98},
+  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x2b3644,si:.72,sun:0x9eb8ff,suni:.82,pt:0xffc88a,pti:7.8,exp:1.08},
+  {bg:'#f2dfe7',fog:0xf4e3ea,sky:0xfff0f5,gnd:0xd4b6c1,si:1.18,sun:0xffe0ec,suni:1.55,pt:0xffd4e4,pti:4.6,exp:1.0}
  ]
  const cfg=presets[m]||presets[0]
  scene.background=new T.Color(cfg.bg)
+ scene.fog.color.setHex(cfg.fog)
  sky.color.setHex(cfg.sky);sky.groundColor.setHex(cfg.gnd);sky.intensity=cfg.si
  sun.color.setHex(cfg.sun);sun.intensity=cfg.suni
+ R.toneMappingExposure=cfg.exp
  for(const l of roomLights){l.color.setHex(cfg.pt);l.intensity=cfg.pti}
 }
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap
-sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
-Object.assign(sun.shadow.camera,{left:-9,right:9,bottom:-9,top:9,near:.4,far:26})
-sun.shadow.normalBias=.009;sun.shadow.bias=-.00032;sun.shadow.radius=3
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-12,top:12,near:.4,far:32})
+sun.shadow.normalBias=.014;sun.shadow.bias=-.00028;sun.shadow.radius=2.5
 function shadows(obj){
  obj.traverse(m=>{
  if(!m.isMesh||m.material.transparent)return
@@ -157,32 +239,41 @@ function batch(root){
 function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose()});p.clear()}
 function plant(p,x,z,size=1){
  const g=group(p,x,0,z);g.scale.setScalar(size)
- shade(g,0,0,1.35,1.1)
- form(g,'#d8c6aa',[[.2,0],[.26,.51],[.24,.54],[.22,.51]],0,0,0,1);cyl(g,'#463628',0,.5,0,.22,.025)
- for(let k=0;k<23;k++){
- let a=k*2.4,h=.72+(k%7)*.15,r=.42-(k%7)*.031
- link(g,'#576438',[0,.48,0],[sin(a)*r,h,cos(a)*r],.012)
- let leaf=oval(g,['#486336','#3b633b','#779454'][k%3],sin(a)*r,h,cos(a)*r,.108,.32,.027)
- leaf.rotation.order='YXZ';leaf.rotation.set(1.25-k%7*.14,a,0)
+ shade(g,0,0,1.4,1.15)
+ form(g,'#dfd0b8',[[.19,0],[.24,.18],[.27,.46],[.26,.54],[.22,.54],[.21,.49]],0,0,0,1)
+ mesh(g,new T.TorusGeometry(.245,.014,10,32),gold,0,.535,0).rotation.x=pi/2
+ cyl(g,'#3b2c20',0,.5,0,.22,.025)
+ for(let k=0;k<28;k++){
+ let a=k*2.399,tier=k%8,h=.76+tier*.135,r=.38-tier*.028
+ link(g,'#4a5c32',[0,.48,0],[sin(a)*r,h,cos(a)*r],.009)
+ const leaf=oval(g,['#3a5b33','#2d5332','#587b40','#476c39'][k%4],sin(a)*r,h,cos(a)*r,.088,.34,.016)
+ leaf.rotation.order='YXZ';leaf.rotation.set(.78-tier*.075,a,0)
  }
 }
 const clothMaps=new Map(),drapes=new Map()
 function textile(color,pattern=0,motif=''){
  let id=color+':'+pattern+':'+motif
  if(clothMaps.has(id))return clothMaps.get(id)
- const res=motif?1024:256
+ const res=motif?1024:512
  const map=texture(res,res,(c,w,h)=>{
- c.scale(res/256,res/256);w=h=256
+ c.scale(res/512,res/512);w=h=512
  c.fillStyle=color;c.fillRect(0,0,w,h)
- for(let x=0;x<256;x+=2){
- c.fillStyle='rgba(255,255,255,.044)';c.fillRect(x,0,1,h)
- c.fillStyle='rgba(37,15,8,.052)';c.fillRect(0,x,w,1)
+ // Fine silk/linen twill micro-weave
+ for(let x=0;x<512;x+=3){
+ c.fillStyle='rgba(255,255,255,.042)';c.fillRect(x,0,1,h)
+ c.fillStyle='rgba(30,14,8,.048)';c.fillRect(0,x,w,1)
  }
- c.fillStyle='#fff0d479'
- for(let i=0;i<256;i+=16){
- if(pattern===1||pattern===2)c.fillRect(i,0,pattern===1?2:1,h)
- if(pattern===2){c.fillRect(0,i,w,2);c.fillStyle='#241d252f';c.fillRect(0,i+4,w,4);c.fillRect(i+5,0,3,h);c.fillStyle='#fff0d479'}
- if(pattern===3)for(let z=8;z<256;z+=16){c.beginPath();c.arc(i+(z%32===8?4:12),z,2.8,0,pi*2);c.fill()}
+ c.strokeStyle='rgba(255,255,255,.028)';c.lineWidth=1
+ for(let d=-512;d<512;d+=10){c.beginPath();c.moveTo(d,0);c.lineTo(d+512,512);c.stroke()}
+ c.fillStyle='#fff2d980'
+ for(let i=0;i<512;i+=32){
+ if(pattern===1||pattern===2){c.fillRect(i,0,pattern===1?3:2,h);if(pattern===1)c.fillRect(i+6,0,1,h)}
+ if(pattern===2){c.fillRect(0,i,w,3);c.fillStyle='#201a2433';c.fillRect(0,i+8,w,7);c.fillRect(i+9,0,5,h);c.fillStyle='#fff2d980'}
+ if(pattern===3)for(let z=16;z<512;z+=32){
+  const cx=i+(z%64===16?8:24)
+  for(let pet=0;pet<5;pet++){const pa=pet*pi*.4;c.beginPath();c.arc(cx+cos(pa)*4.2,z+sin(pa)*4.2,2.2,0,pi*2);c.fill()}
+  c.fillStyle='#f7d88b99';c.beginPath();c.arc(cx,z,2,0,pi*2);c.fill();c.fillStyle='#fff2d980'
+ }
  }
  })
  if(motif){
@@ -193,7 +284,7 @@ function textile(color,pattern=0,motif=''){
  window.drawPrint(ctx,motif,226);ctx.restore()
  }
  }
- let m=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.92})
+ let m=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.007,side:T.DoubleSide,roughness:.66,metalness:.03,envMapIntensity:.75})
  clothMaps.set(id,m)
  if(clothMaps.size>48){
  const live=new Set()
@@ -210,15 +301,16 @@ function drape(p,c,profile,depth,pleat=.035){
  let key=JSON.stringify([profile,depth,pleat])
  if(!drapes.has(key)){
  let pts=[],uv=[],index=[]
+ const segs=72
  for(let j=0;j<profile.length;j++){
  const [a,y]=profile[j],v=j/(profile.length-1)
- for(let i=0;i<=64;i++){
- let u=i/64,theta=u*2*pi,fold=sin(theta*13+v*.8)+.35*sin(theta*17-v)
+ for(let i=0;i<=segs;i++){
+ let u=i/segs,theta=u*2*pi,fold=sin(theta*13+v*.8)+.35*sin(theta*17-v)
  let b=a*(1+pleat*(1-v*.82)*fold+.009*sin(theta*7+.6+v*12)*(1-v)+.006*cos(theta*4-7*v)*sin(3.14159*v))
  pts.push(b*sin(theta),y+.005*(1-v)*sin(theta*8),b*cos(theta)*depth)
  uv.push(u,(y-profile[0][1])/(profile.at(-1)[1]-profile[0][1]))
- let n=j*65+i
- if(i<64&&j>0)index.push(n-65,n-64,n,n,n-64,n+1)
+ let n=j*(segs+1)+i
+ if(i<segs&&j>0)index.push(n-(segs+1),n-segs,n,n,n-segs,n+1)
  }
  }
  let geom=new T.BufferGeometry()
@@ -229,36 +321,46 @@ function drape(p,c,profile,depth,pleat=.035){
 }
 function accessoryModel(p,kind,color='#d9a653',y=0){
  const g=group(p,0,y,0)
+ const silk=textile(color,3)
  if(kind===10){
-  cyl(g,gold,0,.12,0,.09,.018)
-  box(g,color,-.06,-.06,.02,.18,.34,.025).rotation.z=.18
-  box(g,color,.07,-.1,.03,.16,.38,.025).rotation.z=-.14
-  box(g,gold,0,.04,.04,.14,.05,.04)
+  mesh(g,new T.TorusGeometry(.085,.012,10,28),gold,0,.11,0).rotation.x=pi/2
+  box(g,silk,-.055,-.07,.02,.17,.36,.022).rotation.z=.19
+  box(g,silk,.065,-.11,.032,.15,.4,.022).rotation.z=-.15
+  cyl(g,gold,0,.04,.035,.046,.055)
  }else if(kind===11){
-  cyl(g,gold,0,-.06,0,.025,.28)
-  cyl(g,color,0,.08,0,.22,.022)
-  oval(g,color,0,.14,0,.14,.095,.14)
-  cyl(g,gold,0,.105,0,.148,.026)
+  cyl(g,walnut,0,-.15,0,.085,.03);cyl(g,gold,0,-.03,0,.02,.24)
+  cyl(g,silk,0,.085,0,.235,.018)
+  oval(g,silk,0,.145,0,.145,.098,.145)
+  cyl(g,gold,0,.105,0,.15,.026)
+  oval(g,cream,.13,.11,.08,.045,.028,.02)
  }else if(kind===12){
-  box(g,color,0,-.02,0,.32,.24,.13)
-  box(g,gold,0,.04,.07,.06,.045,.02)
-  const h=mesh(g,new T.TorusGeometry(.08,.012,6,20,pi),walnut,0,.1,0);h.scale.y=1.1
-  box(g,cream,0,-.12,0,.33,.02,.14)
+  // Quilted luxury leather handbag with brass turn-lock & feet
+  box(g,silk,0,-.02,0,.33,.24,.14)
+  box(g,color,0,.04,.065,.32,.11,.03)
+  box(g,gold,0,.01,.084,.055,.044,.018)
+  oval(g,gold,0,.01,.095,.014,.014,.012)
+  for(const s of [-.11,.11])cyl(g,gold,s,-.145,0,.014,.02)
+  const h=mesh(g,new T.TorusGeometry(.085,.012,10,28,pi),gold,0,.1,0);h.scale.y=1.15
+  box(g,cream,0,-.13,0,.34,.018,.15)
  }else if(kind===13){
-  form(g,'#243b35',[[.16,-.22],[.14,-.08],[.08,.08],[.06,.16]],0,0,0,.62)
-  for(let n=-4;n<=4;n++){
-   const a=n*.22
-   oval(g,cream,.1*sin(a),.02-cos(a)*.06,.095*cos(a),.016,.016,.016)
+  // Velvet jewelry bust with dual-strand luminous pearls & crystal drop
+  form(g,'#1b352f',[[.165,-.23],[.145,-.09],[.085,.07],[.062,.17],[.045,.2]],0,0,0,.62)
+  const pearl=new T.MeshStandardMaterial({color:'#fff9ee',roughness:.16,metalness:.18,envMapIntensity:1.5})
+  for(let n=-5;n<=5;n++){
+   const a=n*.19
+   oval(g,pearl,.102*sin(a),.03-cos(a)*.062,.096*cos(a),.015,.015,.015)
+   oval(g,pearl,.114*sin(a),-.005-cos(a)*.072,.104*cos(a),.012,.012,.012)
   }
-  oval(g,color,0,-.06,.105,.034,.044,.018)
+  oval(g,new T.MeshStandardMaterial({color,roughness:.12,metalness:.35,envMapIntensity:1.8}),0,-.075,.11,.032,.046,.018)
  }else{
-  box(g,'#253733',0,-.1,0,.28,.08,.2)
+  box(g,'#1c322d',0,-.1,0,.3,.085,.22);box(g,gold,0,-.056,0,.305,.012,.225)
+  const lensMat=new T.MeshStandardMaterial({color:'#1d242a',roughness:.08,metalness:.45,envMapIntensity:1.7})
   for(const s of [-1,1]){
-   oval(g,ink,s*.075,.02,.04,.065,.048,.016)
-   mesh(g,new T.TorusGeometry(.052,.008,6,20),gold,s*.075,.02,.042)
+   oval(g,lensMat,s*.075,.02,.04,.065,.048,.014)
+   mesh(g,new T.TorusGeometry(.054,.008,10,28),gold,s*.075,.02,.044)
   }
-  link(g,gold,[-.025,.03,.042],[.025,.03,.042],.008)
-  cyl(g,color,0,-.03,-.04,.06,.04)
+  link(g,gold,[-.024,.03,.044],[.024,.03,.044],.008)
+  cyl(g,gold,0,-.02,-.045,.064,.042);cyl(g,color,0,-.016,-.045,.052,.044)
  }
  return g
 }
@@ -641,6 +743,8 @@ function room(){
  }
  for(let x of [-5.9,-3,-1,1,3,5.9])box(storefront,ink,x,1.9,4.94,.085,3.8,.09)
  box(storefront,ink,0,3,4.94,12,.1,.1)
+ const winGlass=new T.MeshStandardMaterial({color:'#e5f4f6',transparent:true,opacity:.14,roughness:.05,metalness:.16,envMapIntensity:1.8,depthWrite:false})
+ for(let [gx,gw] of [[-4.45,2.82],[-2,1.92],[2,1.92],[4.45,2.82]])box(storefront,winGlass,gx,1.72,4.94,gw,2.46,.024)
  for(let x of [-3.55,3.55])box(storefront,'#895637',x,.23,4.93,5,.46,.12)
  label(storefront,'出 口   /   EXIT',0,3.25,4.865,1.3,.32,'#24493e').rotation.y=pi
  addBay();batch(storefront)
@@ -654,16 +758,19 @@ function room(){
  box(main,sage,side*5.63,3.51,0,.23,.53,9.95)
  for(let n=0;n<26;n++)box(main,gold,side*5.49,3.51,n*.39-4.88,.032,.33,.015)
  }
+ const crystalMat=new T.MeshStandardMaterial({color:'#fffaf0',roughness:.08,metalness:.25,transparent:true,opacity:.82,envMapIntensity:2})
  for(const z of [-1.19,1.58]){
+ cyl(ceiling,gold,0,3.8,z,.22,.06)
  cyl(ceiling,gold,0,3.55,z,.024,.52)
- for(const radius of [.76,.41]){
+ for(const radius of [.78,.42]){
  const y=radius>.6?3.34:3.11
- mesh(ceiling,new T.TorusGeometry(radius,.023,8,56),gold,0,y,z).rotation.x=pi/2
+ mesh(ceiling,new T.TorusGeometry(radius,.024,14,64),gold,0,y,z).rotation.x=pi/2
  for(let j=0;j<12;j++){
  const a=j*pi/6,x=radius*cos(a),v=z+radius*sin(a)
  if(j%3===0)link(ceiling,gold,[0,3.75,z],[x,y,v],.008)
- cyl(ceiling,gold,x,y-.071,v,.013,.15)
- oval(ceiling,lamp,x,y-.166,v,.054,.112,.054)
+ cyl(ceiling,gold,x,y-.068,v,.012,.14)
+ oval(ceiling,lamp,x,y-.156,v,.046,.095,.046)
+ oval(ceiling,crystalMat,x,y-.26,v,.022,.058,.022)
  }
  }
  }
@@ -879,7 +986,7 @@ function backdrop(t){
   label(esc,'⬆ 踏上扶梯 → '+nextFl+'F',0,.034,.15,1.06,.34,'#19493f','#ffe7a4').rotation.x=-pi/2
   // Inclined moving escalator chassis & glass balustrades
   box(esc,ink,-.54,.85,-.75,.09,1.7,2.1);box(esc,ink,.54,.85,-.75,.09,1.7,2.1)
-  const glass=new T.MeshStandardMaterial({color:'#bce8ee',transparent:true,opacity:.32,roughness:.12})
+  const glass=new T.MeshStandardMaterial({color:'#bce8ee',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.75})
   box(esc,glass,-.54,1.35,-.75,.035,1.0,2.05);box(esc,glass,.54,1.35,-.75,.035,1.0,2.05)
   link(esc,gold,[-.54,.95,.28],[-.54,2.45,-1.75],.038)
   link(esc,gold,[.54,.95,.28],[.54,2.45,-1.75],.038)
@@ -897,7 +1004,7 @@ function backdrop(t){
   label(elv,'🛗 步入电梯 → '+nextFl+'F',0,.034,-.78,1.04,.32,'#19493f','#ffe7a4').rotation.x=-pi/2
   for(const sx of [-.62,.62])for(const sz of [-.62,.62])cyl(elv,gold,sx,1.9,sz,.045,3.8)
   const cab=group(elv,0,0,0);cab.userData.elevCab=true
-  const glass=new T.MeshStandardMaterial({color:'#d8f3f7',transparent:true,opacity:.26,roughness:.08})
+  const glass=new T.MeshStandardMaterial({color:'#d8f3f7',transparent:true,opacity:.24,roughness:.05,metalness:.15,envMapIntensity:1.8})
   box(cab,gold,0,.04,0,1.22,.08,1.22)
   box(cab,'#35594f',0,.09,0,1.12,.03,1.12)
   box(cab,gold,0,2.38,0,1.24,.09,1.24)
@@ -935,9 +1042,11 @@ function person(id,staff){
  }
  }
  if(female&&id%2===0){
- for(let n=-3;n<=3;n++){
- const lock=oval(head,hair,n*.023,-.061,-.093,.038,.175+.006*(4-Math.abs(n)),.052)
- lock.rotation.x=.28
+ const backHair=form(head,hair,[[.085,-.225],[.124,-.14],[.128,-.02],[.118,.075],[.06,.115]],0,0,-.038,.74)
+ backHair.rotation.x=.14
+ for(let n=-2;n<=2;n++){
+ const lock=oval(head,hair,n*.032,-.075,-.094,.044,.16+.008*(3-Math.abs(n)),.042)
+ lock.rotation.x=.22
  }
  }
  form(head,skin,[[.019,-.141],[.061,-.126],[.087,-.092],[.106,-.038],[.11,.011],[.107,.088],[.088,.118],[.02,.145]],0,0,.008,1.08)
@@ -970,7 +1079,7 @@ function person(id,staff){
  }
  for(let a of [-1,1]){
  oval(head,'#fff5ea',a*.043,.001,.116,.021,.007,.005)
- oval(head,'#332118',a*.043,.001,.121,.008,.008,.003)
+ oval(head,eyeMat,a*.043,.001,.121,.008,.008,.003)
  oval(head,white,a*.043+.002,.004,.124,.0027,.0027,.001)
  oval(head,hair,a*.044,.009,.117,.021,.0017,.003).rotation.z=a*.1
  if(female)for(let n=0;n<4;n++){
@@ -1016,10 +1125,10 @@ function person(id,staff){
  oval(knee,'#382a25',0,-.427,.038,.067,.056,.126)
  oval(knee,'#211e1a',0,-.462,.038,.068,.024,.133)
  box(knee,'#a2825a',0,-.394,.077,.062,.012,.018)
- sleeves.push(oval(arm,textile(top),0,-.091,0,.068,.155,.078))
- link(arm,skin,[0,-.176,0],[a*.02,-.316,.012],.045)
- oval(elbow,skin,0,0,0,.045,.046,.045)
- form(elbow,skin,[[.026,-.242],[.031,-.185],[.043,-.052],[.041,0]],0,0,0,1.04)
+ sleeves.push(form(arm,textile(top),[[.05,-.175],[.056,-.11],[.064,-.02],[.056,.042],[.025,.06],[0,.064]],0,0,0,1.06))
+ link(arm,skin,[0,-.15,0],[a*.019,-.314,.012],.043)
+ oval(elbow,skin,0,0,0,.043,.044,.043)
+ form(elbow,skin,[[.025,-.242],[.031,-.185],[.042,-.052],[.042,0]],0,0,0,1.04)
  if(a===1)cyl(elbow,gold,0,-.207,0,.035,.016)
  oval(elbow,skin,0,-.257,0,.026,.045,.039)
  for(let finger=0;finger<4;finger++){
@@ -1118,7 +1227,7 @@ function fixtureModel(g,k,id,count,price){
  label(g,'花 间 扭 蛋',0,.68,.3,.54,.15,'#153a33','#ffe49e')
  cyl(g,gold,0,.44,.3,.095,.05).rotation.x=pi/2
  box(g,ink,0,.22,.28,.22,.18,.08)
- const dome=mesh(g,ball,new T.MeshStandardMaterial({color:'#e7f7f4',roughness:.12,metalness:.1,transparent:true,opacity:.36}),0,1.24,0,.35,.35,.35)
+ const dome=mesh(g,ball,new T.MeshStandardMaterial({color:'#e7f7f4',roughness:.06,metalness:.14,transparent:true,opacity:.32,envMapIntensity:1.9}),0,1.24,0,.35,.35,.35)
  dome.userData.racked=true
  const caps=['#e66c5c','#f4c85b','#67b495','#6b8cc7','#d48bb8','#f5e4b8']
  for(let n=0;n<14;n++){
@@ -1131,7 +1240,7 @@ function fixtureModel(g,k,id,count,price){
  if(k===10){
  shade(g,0,0,1.3,1.1)
  box(g,walnut,0,.06,0,.78,.12,.42);box(g,gold,0,1.02,0,.72,1.82,.07)
- box(g,new T.MeshStandardMaterial({color:'#dce9ea',roughness:.14,metalness:.55}),0,1.02,.038,.62,1.72,.018)
+ box(g,new T.MeshStandardMaterial({color:'#eef5f6',roughness:.04,metalness:.92,envMapIntensity:1.85}),0,1.02,.038,.62,1.72,.018)
  cyl(g,gold,0,1.92,0,.36,.07,.07).rotation.x=pi/2
  return
  }
@@ -1148,7 +1257,7 @@ function fixtureModel(g,k,id,count,price){
  label(g,'F L E U R',0,1.25,-.145,.58,.16,'#8c3846','#ffe6b0')
  label(g,'📷 打卡花墙',0,.48,-.145,.56,.14,sage,'#ffe6a6')
  cyl(g,gold,.34,.72,.26,.016,1.4)
- const ring=mesh(g,new T.TorusGeometry(.16,.018,8,24),lamp,.34,1.46,.26)
+ const ring=mesh(g,new T.TorusGeometry(.16,.018,12,36),lamp,.34,1.46,.26)
  ring.userData.racked=true
  return
  }
@@ -1158,15 +1267,15 @@ function fixtureModel(g,k,id,count,price){
  if(sh==='arch_rack'){
   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
-  mesh(g,new T.TorusGeometry(.86,.028,8,24,pi),c,0,1.74,0)
+  mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8])}
  }else if(sh==='round_rack'){
   cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
-  mesh(g,new T.TorusGeometry(.56,.024,8,28),c,0,1.68,0).rotation.x=pi/2
+  mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
   for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.46*cos(a),1.52,.46*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.85)}
  }else if(sh==='glass_case'){
   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
-  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.32,roughness:.08})
+  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8})
   box(g,gl,0,1.38,0,.8,.76,.68)
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
   accessoryModel(g,10+(fx.id%5),c,1.28)
@@ -1195,7 +1304,7 @@ function fixtureModel(g,k,id,count,price){
   oval(g,'#d97890',0,.68,0,.12,.14,.12)
  }else if(sh==='lamp'){
   cyl(g,gold,0,.06,0,.26,.1);cyl(g,gold,0,.95,0,.03,1.72)
-  oval(g,lamp,0,1.82,0,.22,.28,.22);mesh(g,new T.TorusGeometry(.24,.02,6,20),c,0,1.78,0).rotation.x=pi/2
+  oval(g,lamp,0,1.82,0,.22,.28,.22);mesh(g,new T.TorusGeometry(.24,.02,10,32),c,0,1.78,0).rotation.x=pi/2
  }else if(sh==='fountain'){
   cyl(g,cream,0,.35,0,.46,.7);cyl(g,'#9ed8e0',0,.72,0,.4,.06);cyl(g,gold,0,.98,0,.1,.52)
   for(let n=0;n<6;n++)oval(g,c,.22*cos(n),1.15,.22*sin(n),.1,.1,.1)
@@ -1661,7 +1770,7 @@ function zoom(value){
 }
 function resize(){
  const W=innerWidth,H=innerHeight
- R.setPixelRatio(Math.min(devicePixelRatio,1.45,Math.sqrt(2150000/W/H)));R.setSize(W,H,false)
+ R.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3800000/W/H)));R.setSize(W,H,false)
  camera.aspect=W/H;camera.fov=zoomValue||(H>W?86:72);camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
@@ -1683,6 +1792,7 @@ let overviewModel=null,overviewEye=null,viewMap=false
 function displayStore(){
  if(overviewModel)clear(overviewModel)
  overviewModel=new T.Scene()
+ if(previewEnv)overviewModel.environment=previewEnv
  overviewEye=new T.OrthographicCamera(-7.4,7.4,4.95,-4.6,.1,60)
  overviewEye.position.set(0,15,12);overviewEye.lookAt(0,0,0)
  overviewModel.add(new T.HemisphereLight(0xfff2dd,0xd9b28d,2.2))
@@ -1755,24 +1865,31 @@ function objectAt(e){
  return ''
 }
 
-let previewRenderer,previewStage,spinView,previewEye,spinStart,turnOffset=0
+let previewRenderer,previewStage,previewEnv,spinView,previewEye,spinStart,turnOffset=0
 function preview(id,host){
  if(!previewRenderer){
  previewRenderer=new T.WebGLRenderer({antialias:true,alpha:true})
- previewRenderer.setSize(480,420,false)
+ previewRenderer.toneMapping=T.ACESFilmicToneMapping
+ previewRenderer.toneMappingExposure=1.0
+ previewRenderer.outputColorSpace=T.SRGBColorSpace
+ previewRenderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ previewRenderer.setSize(560,490,false)
  previewEye=new T.OrthographicCamera(-1.65,1.65,1.55,-1.34,.1,20)
  previewEye.position.set(0,2.72,6);previewEye.lookAt(0,.98,0)
  previewStage=new T.Scene()
- previewStage.add(new T.HemisphereLight(0xfff7df,0xd2bba0,2))
- const light=new T.DirectionalLight(0xffe6bf,2.2);light.position.set(4,6,4);previewStage.add(light)
+ previewEnv=makeStudioEnv(previewRenderer)
+ previewStage.environment=previewEnv
+ previewStage.add(new T.HemisphereLight(0xfff7df,0xd2bba0,1.6))
+ const light=new T.DirectionalLight(0xffe8c4,2.1);light.position.set(4,6,4);previewStage.add(light)
+ const rim=new T.DirectionalLight(0xd9e8ff,.85);rim.position.set(-5,4,-4);previewStage.add(rim)
  cyl(previewStage,gold,0,-.06,0,1.33,.13)
- cyl(previewStage,cream,0,.014,0,1.31,.044)
+ cyl(previewStage,stone,0,.014,0,1.31,.044)
  spinView=group(previewStage)
  }
  clear(spinView);turnOffset=0;spinStart=performance.now()
  host.append(previewRenderer.domElement)
  viewMap=id===-1
- previewRenderer.setSize(viewMap?740:480,viewMap?478:420,false)
+ previewRenderer.setSize(viewMap?740:560,viewMap?478:490,false)
  if(viewMap){
  displayStore()
  previewRenderer.domElement.onpointerup=e=>{
@@ -1909,23 +2026,23 @@ function moveItem(v){
  updateEdit()
 }
 const hands=[-1,1].map(side=>{
- const h=group(camera),skin='#dc9e78'
- h.scale.x=side
- const sleeve=link(h,sage,[.11,-.145,.24],[.035,-.035,.072],.057)
+ const h=group(camera),skin='#e0a884'
+ h.scale.set(side*.86,.86,.86)
+ const sleeve=link(h,sage,[.11,-.145,.24],[.035,-.035,.072],.052)
  h.userData.sleeve=sleeve
- link(h,cream,[.044,-.05,.09],[.029,-.029,.06],.047)
- link(h,gold,[.033,-.034,.067],[.029,-.029,.06],.048)
- oval(h,skin,0,0,.012,.047,.026,.067)
- oval(h,skin,-.043,.001,-.004,.021,.022,.039).rotation.y=.65
- oval(h,skin,-.061,.005,-.028,.014,.014,.024).rotation.y=.46
+ link(h,cream,[.044,-.05,.09],[.029,-.029,.06],.043)
+ link(h,gold,[.033,-.034,.067],[.029,-.029,.06],.045)
+ oval(h,skin,0,0,.012,.042,.022,.064)
+ oval(h,skin,-.04,.001,-.004,.018,.019,.036).rotation.y=.65
+ oval(h,skin,-.056,.005,-.026,.012,.012,.022).rotation.y=.46
  for(let i=0;i<4;i++){
- const x=(i-1.5)*.021,z=-[.085,.093,.086,.072][i]
- oval(h,skin,x,0,-.043,.012,.014,.024)
- link(h,skin,[x,0,-.05],[x-.006,.005,z],.011)
- oval(h,skin,x-.006,.004,z,.011,.012,.013)
- link(h,skin,[x-.006,.005,z],[x-.011,-.014,z-.02],.01)
- oval(h,skin,x-.011,-.014,z-.02,.01,.011,.011)
- oval(h,'#edbc9f',x-.011,-.007,z-.026,.007,.008,.004)
+ const x=(i-1.5)*.019,z=-[.084,.092,.085,.071][i]
+ oval(h,skin,x,0,-.043,.01,.012,.022)
+ link(h,skin,[x,0,-.05],[x-.005,.005,z],.009)
+ oval(h,skin,x-.005,.004,z,.009,.01,.011)
+ link(h,skin,[x-.005,.005,z],[x-.01,-.013,z-.019],.0085)
+ oval(h,skin,x-.01,-.013,z-.019,.0085,.0095,.0095)
+ oval(h,'#f3c9b2',x-.01,-.007,z-.024,.006,.007,.0035)
  }
  h.rotation.set(-.29,side*.52,-side*.59);batch(h)
  return h
@@ -1968,7 +2085,7 @@ function lift(a,e){
  const obj=a.node,parts=[]
  obj.traverse(m=>{
  if(m.userData.hem)m.visible=false
- if(!m.isMesh||m.isInstancedMesh||!m.geometry.index||m.geometry.attributes.position.count%65)return
+ if(!m.isMesh||m.isInstancedMesh||!m.geometry.index||m.geometry.attributes.position.count%73)return
  const base=m.geometry
  m.geometry=base.clone();parts.push({m,base})
  })
@@ -2012,12 +2129,12 @@ function updateHands(t,dt,held){
  animateStock(t)
  forearm.visible=!!grip
  hands[1].userData.sleeve.visible=!grip
- hands[1].scale.setScalar(grip?.73:1)
+ hands[1].scale.setScalar(grip?.68:.86)
  const bob=.005*sin(t*.004),sx=Math.min(.244,camera.aspect*.21)
  for(const [n,h] of hands.entries()){
  h.visible=!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
- h.position.set((n?1:-1)*sx,-.282+bob-.015*n,-.438)
+ h.position.set((n?1:-1)*sx,-.308+bob-.015*n,-.438)
  h.position.multiplyScalar(Math.tan(camera.fov*pi/360)/.727);h.position.z=-.438
  }
  if(!grip)return
