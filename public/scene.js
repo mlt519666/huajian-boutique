@@ -59,7 +59,10 @@ const palettes=[
 ]
 const BD=window.BOUTIQUE_DATA
 const shortNames=['短衫','半裙','旗袍','长裙','风衣','汉裳']
-const smallShapes=new Set(['plant','mannequin','kiosk','gacha','mirror','photo','tea','glass_case','tower','lamp','table','fountain'])
+const smallShapes=new Set(['plant','mannequin','kiosk','gacha','mirror','photo','tea','glass_case','jewelry_case','fire_ext','tower','lamp','table','fountain'])
+const steelMat=new T.MeshStandardMaterial({color:'#c8cfd4',roughness:.24,metalness:.88,envMapIntensity:1.5})
+const rubberMat=new T.MeshStandardMaterial({color:'#1f2328',roughness:.52,metalness:.1,envMapIntensity:.45})
+const ESC_X=-4.25,ELV_X=2.45
 const displayKinds=[0,1,2,3,6,7,...(BD?BD.FIXTURES_60.slice(11).filter(f=>f.cap>0).map(f=>f.id+2):[])]
 const smallKinds=[4,7,8,9,10,11,12,...(BD?BD.FIXTURES_60.slice(11).filter(f=>smallShapes.has(f.shape)).map(f=>f.id+2):[])]
 function makeMoodMat(kind){
@@ -954,70 +957,125 @@ function updateBoard(s){
 street()
 function backdrop(t){
  clear(structure)
- const th=(BD?.DECOR_THEMES||[])[t%10]||{wall:sage,trim:gold,floor:'#d8c5a5',accent:'#ffe6a8',style:'华丽美观',name:'翡翠鎏金'}
- stone.color.set(th.floor||'#e5dacc')
- const fl=data?.shop?.currentFloor||1
- box(structure,th.accent||'#e6cfae',0,1.9,-5,12,3.8,.14)
- box(structure,th.wall,0,1.9,-4.88,4.6,3.8,.15)
+ const fl=data?.shop?.currentFloor??1
+ const fm=data?.shop?.floorMeta?.[String(fl)]
+ const activeTheme=fm&&fl!==1?(fm.theme??t):t
+ const th=(BD?.DECOR_THEMES||[])[activeTheme%10]||{wall:sage,trim:gold,floor:'#d8c5a5',accent:'#ffe6a8',style:'华丽美观',name:'翡翠鎏金'}
+ stone.color.set(fl===0?'#3b3538':(th.floor||'#e5dacc'))
+ box(structure,fl===0?'#231c24':(th.accent||'#e6cfae'),0,1.9,-5,12,3.8,.14)
+ box(structure,fl===0?'#3a1926':th.wall,0,1.9,-4.88,4.6,3.8,.15)
  for(let x of [-2.28,-2.12,2.12,2.28])box(structure,th.trim,x,1.9,-4.785,.032,3.8,.038)
- if(t===6||t===7||t===8){
+ if(activeTheme===6||activeTheme===7||activeTheme===8||fl===0){
   for(const sx of [-4.9,4.9]){
    cyl(structure,th.trim,sx,1.9,-4.72,.14,3.6)
    box(structure,th.wall,sx,3.55,-4.72,.38,.28,.38)
   }
   for(let n=-2;n<=2;n++)oval(structure,th.trim,n*.85,3.52,-4.76,.14,.14,.03)
- }else if(t===9){
+ }else if(activeTheme===9){
   for(const sx of [-3.8,3.8])box(structure,'#252a30',sx,1.9,-4.78,.05,3.6,.06)
  }
- const floorTitles=['1F · 女装高定主厅','2F · 男装绅士与配饰馆','3F · 童装乐园与VIP沙龙']
- label(structure,'F L E U R',0,2.52,-4.772,3.04,.66,'',th.accent||'#ffedc0')
- label(structure,fl===1?'花 间 衣 铺 · '+th.name:floorTitles[fl-1],0,1.98,-4.77,2.45,.32,th.wall,th.accent||'#ffedc0')
+ const zSpec=BD?.FLOOR_ZONES?.find(z=>z.key===fm?.zone)
+ const flLabel=fm?.label||(fl===0?'B1':fl+'F')
+ const bpName=fm&&BD?.FLOOR_BLUEPRINTS?.[fm.zone]?.[fm.blueprint]?.name||''
+ const subTitle=fl===1?('花 间 衣 铺 · '+th.name):(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
+ label(structure,fl===0?'F L E U R  ·  B1 SHOW':'F L E U R',0,2.52,-4.772,3.04,.66,'',th.accent||'#ffedc0')
+ label(structure,subTitle,0,1.98,-4.77,2.85,.32,fl===0?'#3a1926':th.wall,th.accent||'#ffedc0')
  for(let i=0;i<6;i++){
  let a=i*pi/3
  let e=oval(structure,th.trim,sin(a)*.137,3.12+cos(a)*.137,-4.762,.062,.135,.018);e.rotation.z=-a
  }
+ // B1 Underground Fashion Show & Design Exhibition Hall permanent 3D catwalk & spotlights!
+ if(fl===0){
+  box(structure,'#6f1d2e',0,.03,1.2,1.58,.06,8.2)
+  for(const sx of [-.82,.82]){
+   box(structure,gold,sx,.05,1.2,.06,.04,8.2)
+   for(let k=-2;k<=4;k++){
+    cyl(structure,gold,sx*1.12,.38,k*1.2,.022,.72)
+    oval(structure,lamp,sx*1.12,.76,k*1.2,.038,.038,.038)
+   }
+  }
+  box(structure,ink,0,3.52,1.2,2.4,.08,7.8)
+  for(let k=-2;k<=3;k++)for(const sx of [-.95,.95])oval(structure,lamp,sx,3.44,k*1.3,.075,.075,.075)
+  for(const sx of [-3.4,3.4]){
+   cyl(structure,walnut,sx,.26,-3.1,.52,.52);cyl(structure,gold,sx,.53,-3.1,.54,.04)
+   const exG=group(structure,sx,1.65,-3.1);garment(exG,sx<0?5:3,sx<0?'#2e6a5c':'#c8526a',0,null,true);exG.scale.setScalar(1.05)
+   label(structure,sx<0?'✦ 原创高定展':'✦ 霓裳秀款展',sx,.28,-2.56,.82,.2,'#3a1926','#ffe6a8')
+  }
+ }
  const tr=data?.shop?.transit||{}
- const tz=3.85+(depth||0),nextFl=(fl%(data?.shop?.floors||1))+1
+ const readyFls=Object.values(data?.shop?.floorMeta||{'1':{floor:1,label:'1F',readyAt:0}}).filter(m=>(data?.now||0)>=(m.readyAt||0)).sort((a,b)=>a.floor-b.floor)
+ const curIdx=Math.max(0,readyFls.findIndex(m=>m.floor===fl))
+ const nextMeta=readyFls[(curIdx+1)%Math.max(1,readyFls.length)]||{floor:1,label:'1F'}
+ const escTz=3.62+(depth||0),elvTz=3.92+(depth||0)
+ const safetyGlass=new T.MeshStandardMaterial({color:'#ccecf2',transparent:true,opacity:.24,roughness:.04,metalness:.16,envMapIntensity:1.9,depthWrite:false})
  if(tr.escalator){
-  const esc=group(structure,-2.35,0,tz)
+  const esc=group(structure,ESC_X,0,escTz)
   esc.userData.walkTransit='esc'
-  // Glowing walk-on boarding mat right on the reachable floor!
-  box(esc,'#e6bf6e',0,.016,.15,1.14,.024,.82)
-  label(esc,'⬆ 踏上扶梯 → '+nextFl+'F',0,.034,.15,1.06,.34,'#19493f','#ffe7a4').rotation.x=-pi/2
-  // Inclined moving escalator chassis & glass balustrades
-  box(esc,ink,-.54,.85,-.75,.09,1.7,2.1);box(esc,ink,.54,.85,-.75,.09,1.7,2.1)
-  const glass=new T.MeshStandardMaterial({color:'#bce8ee',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.75})
-  box(esc,glass,-.54,1.35,-.75,.035,1.0,2.05);box(esc,glass,.54,1.35,-.75,.035,1.0,2.05)
-  link(esc,gold,[-.54,.95,.28],[-.54,2.45,-1.75],.038)
-  link(esc,gold,[.54,.95,.28],[.54,2.45,-1.75],.038)
-  for(let st=0;st<9;st++){
-   const step=box(esc,'#5d686a',0,.1+st*.2,.15-st*.22,.94,.075,.24)
-   box(step,gold,0,.042,.1,.92,.015,.025)
+  // Architectural stainless boarding deck & yellow safety comb-plate facing interior (-Z)!
+  box(esc,steelMat,0,.025,-1.28,1.2,.05,.62)
+  box(esc,'#f0b92b',0,.052,-.96,1.02,.014,.09)
+  box(esc,'#e6bf6e',0,.016,-1.68,1.16,.024,.56)
+  label(esc,'⬆ 踏上扶梯 → '+nextMeta.label,0,.034,-1.68,1.1,.3,'#19493f','#ffe7a4').rotation.x=-pi/2
+  // Inclined brushed steel side trusses, glass balustrades, moving black rubber handrails & warm LED strip
+  for(const sx of [-.56,.56]){
+   const truss=box(esc,steelMat,sx,.58,.02,.12,.68,2.15);truss.rotation.x=-.62
+   const skirt=box(esc,ink,sx*.92,.48,.02,.04,.42,2.08);skirt.rotation.x=-.62
+   const led=box(esc,lamp,sx*.89,.68,.02,.018,.028,2.04);led.rotation.x=-.62
+   const bal=box(esc,safetyGlass,sx,1.22,.02,.032,.88,2.12);bal.rotation.x=-.62
+   for(const cz of [-.75,0,.75])cyl(esc,steelMat,sx,1.0+cz*.45,cz,.022,.09).rotation.z=pi/2
+   link(esc,rubberMat,[sx,.96,-1.04],[sx,2.38,1.0],.042)
+   link(esc,gold,[sx,.92,-1.04],[sx,2.34,1.0],.024)
+   cyl(esc,rubberMat,sx,.96,-1.04,.044,.08).rotation.z=pi/2
+   cyl(esc,steelMat,sx,.48,-1.08,.045,.96)
+  }
+  // Upper stainless landing deck (cleanly before storefront wall)
+  box(esc,steelMat,0,2.12,1.04,1.2,.16,.38)
+  for(let st=0;st<11;st++){
+   const step=box(esc,'#3d444a',0,.08+st*.19,-.92+st*.18,.96,.085,.22)
+   box(step,'#f0b92b',0,.046,-.095,.94,.012,.024)
+   box(step,steelMat,0,.044,.01,.92,.01,.16)
    step.userData.escStep=st;step.userData.racked=true
   }
-  label(esc,'⬆ 3D 自动扶梯 · 直走上 '+nextFl+'F',0,2.75,-.55,1.7,.34,'#18473d','#ffe8a8')
+  label(esc,'⬆ 3D 实景自动扶梯 → '+nextMeta.label,0,2.78,-.25,1.62,.3,'#18473d','#ffe8a8')
  }
  if(tr.elevator){
-  const elv=group(structure,2.35,0,tz)
+  const elv=group(structure,ELV_X,0,elvTz)
   elv.userData.walkTransit='elv'
-  box(elv,'#e6bf6e',0,.016,-.78,1.12,.024,.66)
-  label(elv,'🛗 步入电梯 → '+nextFl+'F',0,.034,-.78,1.04,.32,'#19493f','#ffe7a4').rotation.x=-pi/2
-  for(const sx of [-.62,.62])for(const sz of [-.62,.62])cyl(elv,gold,sx,1.9,sz,.045,3.8)
+  // Exterior travertine boarding mat & brass floor guide strip
+  box(elv,'#e6bf6e',0,.016,-.92,1.24,.024,.58)
+  label(elv,'🛗 步入观光梯 → '+nextMeta.label,0,.034,-.92,1.16,.3,'#19493f','#ffe7a4').rotation.x=-pi/2
+  // Full height architectural steel & champagne-gold elevator shaft + rear guide rails & hoist cables
+  for(const sx of [-.68,.68])for(const sz of [-.66,.66])box(elv,gold,sx,1.92,sz,.075,3.84,.075)
+  for(const sy of [.05,2.46,3.78]){
+   box(elv,gold,0,sy,-.66,1.44,.08,.08);box(elv,gold,0,sy,.66,1.44,.08,.08)
+   box(elv,gold,-.68,sy,0,.08,.08,1.38);box(elv,gold,.68,sy,0,.08,.08,1.38)
+  }
+  for(const rx of [-.34,.34])box(elv,steelMat,rx,1.92,.59,.04,3.76,.04)
+  for(const cx of [-.14,0,.14])cyl(elv,steelMat,cx,3.0,.18,.008,1.6)
+  // Right-jamb brushed gold call-button console with glowing up/down rings
+  box(elv,steelMat,.75,1.22,-.66,.12,.34,.04)
+  oval(elv,'#6ff2b2',.75,1.28,-.685,.026,.026,.012)
+  oval(elv,'#ffd86e',.75,1.16,-.685,.026,.026,.012)
+  // Digital LED floor transom display above doors
+  box(elv,ink,0,2.62,-.67,.82,.26,.05)
+  label(elv,'🛗 '+flLabel+'  ▶  '+nextMeta.label,0,2.62,-.70,.76,.21,'#142422','#7bf7c6')
+  // Illuminated panoramic glass cab with travertine floor, brass handrails & ceiling light ring
   const cab=group(elv,0,0,0);cab.userData.elevCab=true
-  const glass=new T.MeshStandardMaterial({color:'#d8f3f7',transparent:true,opacity:.24,roughness:.05,metalness:.15,envMapIntensity:1.8})
-  box(cab,gold,0,.04,0,1.22,.08,1.22)
-  box(cab,'#35594f',0,.09,0,1.12,.03,1.12)
-  box(cab,gold,0,2.38,0,1.24,.09,1.24)
-  box(cab,lamp,0,2.31,0,.85,.04,.85)
-  // Glass back & side walls
-  box(cab,glass,0,1.2,.58,1.16,2.24,.04)
-  box(cab,glass,-.58,1.2,0,.04,2.24,1.16)
-  box(cab,glass,.58,1.2,0,.04,2.24,1.16)
-  // Animated sliding glass front doors (facing -Z toward store interior!)
-  const dL=box(cab,glass,-.28,1.2,-.58,.54,2.22,.04);dL.userData.elvDoorL=true;dL.userData.racked=true
-  const dR=box(cab,glass,.28,1.2,-.58,.54,2.22,.04);dR.userData.elvDoorR=true;dR.userData.racked=true
-  box(dL,gold,.26,0,0,.03,2.22,.05);box(dR,gold,-.26,0,0,.03,2.22,.05)
-  label(elv,'🛗 观光电梯 · '+fl+'F → '+nextFl+'F',0,2.78,-.62,1.55,.32,'#1b453b','#ffe7a8').rotation.y=pi
+  box(cab,steelMat,0,.04,0,1.26,.08,1.22)
+  box(cab,'#254a41',0,.088,0,1.16,.024,1.12)
+  box(cab,gold,0,2.38,0,1.28,.09,1.24)
+  mesh(cab,new T.TorusGeometry(.36,.025,10,32),lamp,0,2.31,0).rotation.x=pi/2
+  box(cab,safetyGlass,0,1.2,.58,1.18,2.24,.035)
+  box(cab,safetyGlass,-.60,1.2,0,.035,2.24,1.18)
+  box(cab,safetyGlass,.60,1.2,0,.035,2.24,1.18)
+  link(cab,gold,[-.55,.98,.53],[.55,.98,.53],.018)
+  link(cab,gold,[-.55,.98,-.46],[-.55,.98,.53],.018)
+  link(cab,gold,[.55,.98,-.46],[.55,.98,.53],.018)
+  // Smooth bi-parting automatic glass doors facing -Z
+  const dL=box(cab,safetyGlass,-.30,1.2,-.59,.57,2.22,.038);dL.userData.elvDoorL=true;dL.userData.racked=true
+  const dR=box(cab,safetyGlass,.30,1.2,-.59,.57,2.22,.038);dR.userData.elvDoorR=true;dR.userData.racked=true
+  box(dL,gold,.275,0,0,.028,2.22,.048);box(dR,gold,-.275,0,0,.028,2.22,.048)
+  box(dL,rubberMat,.29,0,0,.012,2.22,.044);box(dR,rubberMat,-.29,0,0,.012,2.22,.044)
  }
  batch(structure)
 }
@@ -1269,6 +1327,86 @@ function fixtureModel(g,k,id,count,price){
   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8])}
+ }else if(sh==='double_rack'){
+  box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+  for(const sz of [-.22,.22]){
+   for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
+   link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
+   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.52,sz);m.rotation.y=sz>0?-.45:.45;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86)}
+  }
+ }else if(sh==='pants_rack'){
+  box(g,walnut,0,.07,0,1.88,.14,.72)
+  for(const sx of [-.84,.84])cyl(g,c,sx,.62,0,.028,1.08)
+  link(g,gold,[-.84,1.14,0],[.84,1.14,0],.028)
+  for(let n=0;n<8;n++){
+   const px=-.68+n*.195
+   link(g,steelMat,[px,1.14,-.24],[px,1.14,.24],.012)
+   box(g,textile(['#2b3e52','#4a5562','#6e5a46','#24303c','#8a7a68'][n%5],n%2),px,.82,0,.085,.62,.42)
+  }
+ }else if(sh==='kids_rack'){
+  box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
+  for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
+  link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
+  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.15,0);m.rotation.y=-.5;garment(m,n%4,['#f2b866','#e98c9a','#73b7d4','#88c498','#d59be0'][n]);m.scale.setScalar(.72)}
+ }else if(sh==='grid_shelf'){
+  box(g,c,0,.95,0,1.9,.08,.68);box(g,walnut,0,.06,0,1.94,.12,.72);box(g,c,0,1.86,0,1.92,.08,.7)
+  for(const sy of [.65,1.25])box(g,c,0,sy,0,1.88,.04,.66)
+  for(const sx of [-.92,-.31,.31,.92])box(g,c,sx,.96,0,.05,1.8,.66)
+  const cols=['#e6b89c','#6b8f7e','#d9788e','#486d87','#f2d79c','#9e7bb5']
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++)for(let s=0;s<3;s++){
+   box(g,textile(cols[(row*3+col+s)%6]),-.61+col*.61,.2+row*.6+s*.075,0,.42,.062,.44)
+  }
+ }else if(sh==='jewelry_case'){
+  box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.045,.74)
+  box(g,'#122b25',0,1.02,0,.76,.03,.64)
+  const gl=new T.MeshStandardMaterial({color:'#e8f8fb',transparent:true,opacity:.24,roughness:.04,metalness:.16,envMapIntensity:1.95,depthWrite:false})
+  box(g,gl,0,1.36,0,.8,.66,.68)
+  for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.36,sz,.014,.66)
+  box(g,lamp,0,1.66,0,.64,.02,.04)
+  accessoryModel(g,13,'#e6c05a',1.24).scale.setScalar(.86)
+  accessoryModel(g,14,'#d4a644',1.12).position.set(.22,1.12,.14)
+ }else if(sh==='shoe_rack'){
+  box(g,walnut,0,.07,0,1.9,.14,.72);box(g,gold,0,.15,0,1.86,.024,.68)
+  for(const sx of [-.86,.86])box(g,c,sx,.85,0,.06,1.56,.64)
+  const sCols=['#c94b58','#2b3036','#d8a962','#f2ece2','#4a6984','#8c4a32']
+  for(let row=0;row<3;row++){
+   const shf=box(g,c,0,.42+row*.44,0,1.76,.035,.54);shf.rotation.x=.22
+   for(let col=0;col<5;col++){
+    const sx=-.68+col*.34,sy=.49+row*.44
+    box(g,sCols[(row*5+col)%6],sx-.05,sy,.02,.075,.07,.19)
+    box(g,sCols[(row*5+col)%6],sx+.05,sy,.02,.075,.07,.19)
+   }
+  }
+ }else if(sh==='bag_rack'){
+  box(g,walnut,0,.08,0,1.9,.16,.72);box(g,gold,0,.17,0,1.86,.025,.68)
+  for(const sx of [-.88,.88])cyl(g,gold,sx,.96,0,.028,1.68)
+  for(let row=0;row<3;row++){
+   box(g,cream,0,.52+row*.52,0,1.8,.045,.58)
+   for(let col=0;col<3;col++){
+    const b=accessoryModel(g,12,['#b5463a','#2c4c42','#d4a052','#8f3c52','#34526b','#d9986a'][(row*3+col)%6],.72+row*.52)
+    b.position.x=(col-1)*.56;b.scale.setScalar(.84)
+   }
+  }
+ }else if(sh==='warehouse_rack'){
+  for(const sx of [-.88,.88])for(const sz of [-.32,.32])box(g,c,sx,.95,sz,.05,1.9,.05)
+  for(let row=0;row<3;row++){
+   box(g,steelMat,0,.38+row*.58,0,1.84,.04,.68)
+   for(let col=0;col<3;col++)box(g,row%2?'#c69058':'#b07846',-.56+col*.56,.58+row*.58,0,.46,.34,.48)
+  }
+ }else if(sh==='garment_cart'){
+  for(const sx of [-.8,.8])for(const sz of [-.24,.24])cyl(g,ink,sx,.05,sz,.05,.04).rotation.z=pi/2
+  box(g,steelMat,0,.12,0,1.76,.045,.58)
+  for(const sx of [-.82,.82])cyl(g,steelMat,sx,.9,0,.022,1.52)
+  link(g,steelMat,[-.82,1.65,0],[.82,1.65,0],.022)
+  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.48,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86)}
+ }else if(sh==='clearance_bin'){
+  box(g,walnut,0,.18,0,1.86,.36,.74);box(g,c,0,.58,0,1.9,.42,.78);box(g,gold,0,.81,0,1.92,.04,.8)
+  for(let n=0;n<9;n++)box(g,textile(palettes[n%6][n%8],n%2),-.68+(n%3)*.68,.84+Math.floor(n/3)*.065,-.16+Math.floor(n/3)*.16,.44,.07,.32).rotation.y=(n%3-.5)*.22
+  label(g,'🔥 特惠清仓',0,.58,.4,.84,.22,'#a62c24','#ffe8a4')
+ }else if(sh==='fire_ext'){
+  box(g,steelMat,0,.04,0,.44,.08,.44);box(g,steelMat,0,.54,-.18,.38,1.0,.05)
+  cyl(g,'#c92a22',0,.36,.02,.1,.52);cyl(g,gold,0,.66,.02,.04,.1);link(g,ink,[.04,.64,.02],[.11,.36,.08],.014)
+  label(g,'🧯 消防安全',0,.86,-.14,.34,.12,'#b5261e','#fff4d6')
  }else if(sh==='round_rack'){
   cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
   mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
@@ -1350,9 +1488,9 @@ function fixtureModel(g,k,id,count,price){
  }
 }
 function rebuild(items,t){
- const curFloor=data?.shop?.currentFloor||1
+ const curFloor=data?.shop?.currentFloor??1
  const activeItems=edit||curFloor===1?items:(data?.shop?.floorLayouts?.[String(curFloor)]||[])
- let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.shelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
+ let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.floorMeta,data.shop.shelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
  if(key===signature)return
  signature=key
  if(grip)putDown()
@@ -1408,6 +1546,17 @@ function free(x,z){
  }
  if(x>4.08&&z>1.94&&z<4.69)return false
  if(deliveries[0].visible&&Math.abs(x+1.07)<.53&&Math.abs(z-3.56-depth)<.51)return false
+ // Zero-clipping solid walls for 3D Escalator side trusses & Glass Elevator rear/side shaft!
+ const tr=data?.shop?.transit||{}
+ if(tr.escalator){
+  const ez=3.62+depth
+  if(Math.abs(x-ESC_X)<.78&&z>ez-.95&&z<ez+1.22)return false
+ }
+ if(tr.elevator){
+  const lz=3.92+depth
+  if(Math.abs(x-ELV_X)<.86&&z>lz+.44&&z<lz+.88)return false
+  if((Math.abs(x-(ELV_X-.7))<.22||Math.abs(x-(ELV_X+.7))<.22)&&z>lz-.58&&z<lz+.84)return false
+ }
  if(Math.abs(x)>5.04||z>9.22+depth||z< -4.48)return false
  if(z>4.58+depth&&z<5.32+depth&&Math.abs(x)>.74)return false
  if(z< -2.79&&(Math.abs(x)<1.88&&z> -4.21||x>1.6||x< -1.6))return false
@@ -1669,7 +1818,7 @@ function animatePeople(dt){
  const x=p.x,z=p.z
  let distance=steer(w,dt,phase=='离店'?1.86:1.54)
  if(distance)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=(data.shop.currentFloor||1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
+ w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
@@ -2381,7 +2530,7 @@ const upperShoppers=Array.from({length:4},(_,i)=>{
 })
 let velX=0,velZ=0,walkBob=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function syncStaff(s){
- const fl=s.currentFloor||1,list=(s.staff||[]).filter(st=>st.floor===fl)
+ const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
  const keep=new Set(list.map(st=>st.id))
  for(const [sid,av] of staffAvatars){if(!keep.has(sid)){scene.remove(av.root);staffAvatars.delete(sid)}}
  list.forEach((st,idx)=>{
@@ -2410,14 +2559,14 @@ function render(t){
  extraCeiling.visible=depth>=3;extraCeiling2.visible=depth>=6
  let movedStep=0
  if(rideCooldown>0)rideCooldown=Math.max(0,rideCooldown-dt)
- const curFl=data?.shop?.currentFloor||1,tr=data?.shop?.transit||{},tz=3.85+depth
- // Walk-on 3D Escalator & Walk-in 3D Glass Elevator (ZERO button click needed!)
+ const curFl=data?.shop?.currentFloor??1,tr=data?.shop?.transit||{},escTz=3.62+depth,elvTz=3.92+depth
+ // Walk-on 3D Escalator & Walk-in 3D Glass Elevator (ZERO button click, ZERO clipping!)
  if(ride){
   ride.t+=dt/ride.dur
   const u=clamp(ride.t,0,1)
   if(ride.type==='escalator'){
-   player.x=T.MathUtils.lerp(ride.startX,-2.35,Math.min(1,u*3))
-   player.z=T.MathUtils.lerp(ride.startZ,tz-1.5,u)
+   player.x=T.MathUtils.lerp(ride.startX,ESC_X,Math.min(1,u*3))
+   player.z=T.MathUtils.lerp(ride.startZ,escTz-1.85,u)
    if(u<.55){floorGlide=ride.dir*(u/.55)*1.75}
    else{
     if(!ride.switched){ride.switched=true;window.rideFloor?.(ride.targetFloor)}
@@ -2425,9 +2574,9 @@ function render(t){
    }
   }else{
    // Elevator: 0..0.25 doors close, 0.25..0.75 glass cabin rises/descends, 0.75..1.0 doors open & step out
-   player.x=T.MathUtils.lerp(player.x,2.35,Math.min(1,dt*8))
-   if(u<.75)player.z=T.MathUtils.lerp(player.z,tz,Math.min(1,dt*8))
-   else player.z=T.MathUtils.lerp(tz,tz-1.35,(u-.75)/.25)
+   player.x=T.MathUtils.lerp(player.x,ELV_X,Math.min(1,dt*8))
+   if(u<.75)player.z=T.MathUtils.lerp(player.z,elvTz,Math.min(1,dt*8))
+   else player.z=T.MathUtils.lerp(elvTz,elvTz-1.35,(u-.75)/.25)
    if(u>=.25&&u<.55)floorGlide=ride.dir*((u-.25)/.3)*2.1
    else if(u>=.55&&u<.75){
     if(!ride.switched){ride.switched=true;window.rideFloor?.(ride.targetFloor)}
@@ -2467,17 +2616,19 @@ function render(t){
  if(gap<.015){goal=[];stopAt=null}
  movedStep+=walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
  }
- // Auto-board when walking directly onto Escalator pad or into Glass Elevator cabin!
- if(data&&(data.shop.floors||1)>1&&!work.active()&&!edit&&!held&&rideCooldown<=0){
-  const nextFloor=(curFl%data.shop.floors)+1,dir=nextFloor>curFl?1:-1
-  if(tr.escalator&&Math.hypot(player.x+2.35,player.z-tz)<.92){
+ // Auto-board when walking directly onto Escalator comb-plate or into Glass Elevator cabin!
+ const readyFls=Object.values(data?.shop?.floorMeta||{}).filter(m=>(data?.now||0)>=(m.readyAt||0)).sort((a,b)=>a.floor-b.floor)
+ if(data&&readyFls.length>1&&!work.active()&&!edit&&!held&&rideCooldown<=0){
+  const curIdx=Math.max(0,readyFls.findIndex(m=>m.floor===curFl))
+  const nextMeta=readyFls[(curIdx+1)%readyFls.length],nextFloor=nextMeta.floor,dir=nextFloor>curFl?1:-1
+  if(tr.escalator&&Math.hypot(player.x-ESC_X,player.z-(escTz-1.32))<.82){
    goal=[];velX=velZ=0
    ride={type:'escalator',t:0,dur:1.55,startX:player.x,startZ:player.z,dir,targetFloor:nextFloor,switched:false}
-   window.sfx?.play('open');window.feedback?.('⬆ 正在搭乘 3D 自动扶梯前往 '+nextFloor+'F…')
-  }else if(tr.elevator&&Math.hypot(player.x-2.35,player.z-tz)<.88){
+   window.sfx?.play('open');window.feedback?.('⬆ 正在搭乘 3D 实景扶梯前往 '+nextMeta.label+'…')
+  }else if(tr.elevator&&Math.hypot(player.x-ELV_X,player.z-elvTz)<.68){
    goal=[];velX=velZ=0
    ride={type:'elevator',t:0,dur:1.85,dir,targetFloor:nextFloor,switched:false}
-   window.sfx?.play('scan');window.feedback?.('🛗 观光电梯门已关闭 · 正在前往 '+nextFloor+'F…')
+   window.sfx?.play('scan');window.feedback?.('🛗 观光电梯门已关闭 · 正在前往 '+nextMeta.label+'…')
   }
  }
  }
@@ -2492,13 +2643,13 @@ function render(t){
  camera.position.set(player.x,player.y+bobY+floorGlide,player.z);camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.updateMatrixWorld()
  posterSheet.rotation.x=.055*sin(t*.0026)
- const nearElv=tr.elevator&&Math.hypot(player.x-2.35,player.z-(tz-.7))<2.25
+ const nearElv=tr.elevator&&Math.hypot(player.x-ELV_X,player.z-(elvTz-.82))<2.15
  const doorOpen=ride?.type==='elevator'?(ride.t<.18||ride.t>.76?1:0):(nearElv?1:0)
  structure.traverse(o=>{
-  if(o.userData.escStep!==undefined){const ph=(t*.00055+o.userData.escStep/9)%1;o.position.y=.08+ph*1.85;o.position.z=.58-ph*2.15}
+  if(o.userData.escStep!==undefined){const ph=(t*.00052+o.userData.escStep/11)%1;o.position.y=.08+ph*2.02;o.position.z=-.94+ph*1.92}
   if(o.userData.elevCab){o.position.y=ride?.type==='elevator'?floorGlide:0}
-  if(o.userData.elvDoorL){o.position.x=T.MathUtils.lerp(o.position.x,-.28-doorOpen*.38,1-Math.exp(-9*dt))}
-  if(o.userData.elvDoorR){o.position.x=T.MathUtils.lerp(o.position.x,.28+doorOpen*.38,1-Math.exp(-9*dt))}
+  if(o.userData.elvDoorL){o.position.x=T.MathUtils.lerp(o.position.x,-.30-doorOpen*.36,1-Math.exp(-9*dt))}
+  if(o.userData.elvDoorR){o.position.x=T.MathUtils.lerp(o.position.x,.30+doorOpen*.36,1-Math.exp(-9*dt))}
  })
  // Animate lively Spring Street pedestrians & pastel cars!
  for(const sw of streetWalkers){
@@ -2516,7 +2667,7 @@ function render(t){
  }
  // Animate ambient upper-floor shoppers on 2F & 3F!
  upperShoppers.forEach((us,idx)=>{
-  const vis=curFl>1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
+  const vis=curFl!==1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
   us.av.root.visible=!!vis
   if(vis){
    const ang=t*.00035+us.ang,tx=(idx%2?2.1:-2.1)+sin(ang)*.95,tz=1.2+idx*1.1+cos(ang)*.95
@@ -2579,7 +2730,7 @@ const actions={
  player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.19;goal=[]
  }
  if(!data&&(d.shop.expanded||d.shop.scale))player.z+=(d.shop.scale>=2?6:3)
- const nextFl=d.shop.currentFloor||1
+ const nextFl=d.shop.currentFloor??1
  if(data&&nextFl!==prevFloor){
   if(!ride){floorGlide=nextFl>prevFloor?-.85:.85;player.set(0,1.61,3.4);yaw=0;goal=[]}
   prevFloor=nextFl

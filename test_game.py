@@ -468,11 +468,12 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(d['cash'],28800)
         self.assertEqual(d['count'],3)
         self.assertEqual(d['shop']['level'],8)
-        self.assertEqual(d['shop']['floors'],3)
+        self.assertEqual(d['shop']['floors'],4)
+        self.assertTrue(d['shop']['hasBasement'])
         self.assertEqual(d['shop']['scale'],2)
         self.assertTrue(d['shop']['expanded'])
         self.assertEqual(len(d['shop']['suppliers']),6)
-        self.assertEqual(len(d['shop']['extUnlocked']),194)
+        self.assertEqual(len(d['shop']['extUnlocked']),274)
         self.assertEqual(len(d['shop']['staff']),6)
         self.assertGreaterEqual(len(d['shop']['arrivals']),d['shop']['sold']+d['shop']['lost']+4)
         self.assertGreaterEqual(len(d['hall']),2)
@@ -484,22 +485,26 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(t['shop']['teaCount'],1)
 
     def test_v13_multifloor_catalog200_fixtures60_staff_decor_show(self):
-        self.assertEqual(len(game.catalog.CATALOG_200),200)
+        self.assertEqual(len(game.catalog.CATALOG_200),280)
         self.assertEqual(len(game.catalog.FIXTURES_60),60)
         self.assertEqual(len(game.catalog.DECOR_THEMES),10)
+        self.assertEqual(len(game.catalog.WHOLESALERS),15)
+        self.assertEqual(len(game.catalog.FLOOR_ZONES),6)
         d=command('A','showcase')
-        # Switch floors 1 -> 2 -> 3 and test staff training & reassignment
+        # Switch floors B1 -> 2 -> 3 -> 4 and test staff training & reassignment
+        self.assertEqual(command('A','switch_floor',floor=0)['shop']['currentFloor'],0)
         self.assertEqual(command('A','switch_floor',floor=2)['shop']['currentFloor'],2)
         self.assertEqual(command('A','switch_floor',floor=3)['shop']['currentFloor'],3)
+        self.assertEqual(command('A','switch_floor',floor=4)['shop']['currentFloor'],4)
         sid=d['shop']['staff'][0]['id']
         tr=command('A','train_staff',id=sid)['shop']['staff'][0]
         self.assertGreaterEqual(tr['xp'],0)
         self.assertEqual(command('A','assign_staff',id=sid,floor=3)['shop']['staff'][0]['floor'],3)
-        # Hire extra staff & buy extended fixture #55 & order/price extended catalog #150
+        # Hire extra staff & buy extended fixture #55 & order/price extended catalog #262 (Jewelry)
         self.assertEqual(len(command('A','hire_staff',role='stylist',floor=2)['shop']['staff']),7)
         self.assertEqual(command('A','buy_fixture_ext',k=55)['shop']['extOwned']['55'],3)
-        self.assertGreater(command('A','buy_ext',id=150,qty=4)['shop']['extShelf']['150'],6)
-        self.assertEqual(command('A','price_ext',id=150,value=88.5)['shop']['extPrice']['150'],88.5)
+        self.assertGreater(command('A','buy_ext',id=262,qty=4)['shop']['extShelf']['262'],6)
+        self.assertEqual(command('A','price_ext',id=262,value=188.5)['shop']['extPrice']['262'],188.5)
         # Claim commissions & trigger 3D runway fashion show & switch 3 branches
         self.assertIn(3,command('A','claim_commission',id=3)['shop']['commissions'])
         self.clock.return_value+=30
@@ -511,5 +516,46 @@ class ShopTest(unittest.TestCase):
         self.assertEqual((st['cash'],st['shop']['level'],st['shop']['floors']),(880,1,1))
         self.assertEqual(len(command('A','unlock_catalog',dept=1)['shop']['extUnlocked']),10)
         self.assertEqual(command('A','expand_scale')['shop']['scale'],1)
+
+    def test_v15_prd_9floors_blueprints_adskip_wholesalers(self):
+        d=command('A','showcase')
+        # Cannot build a second basement or second accessories floor (maxFloors=1)!
+        with self.assertRaises(ValueError):
+            command('A','build_floor',zone='basement',blueprint=1,confirmLock=True)
+        with self.assertRaises(ValueError):
+            command('A','build_floor',zone='accessories',blueprint=1,confirmLock=True)
+        # Must confirm irreversible lock!
+        with self.assertRaises(ValueError):
+            command('A','build_floor',zone='jewelry',blueprint=0,confirmLock=False)
+        # Build 5F Jewelry with blueprint #2 -> starts construction timer, blocks entry until skip_build!
+        b5=command('A','build_floor',zone='jewelry',blueprint=2,confirmLock=True)['shop']
+        self.assertIn('5',b5['floorMeta'])
+        self.assertTrue(b5['floorMeta']['5']['locked'])
+        self.assertGreater(b5['floorMeta']['5']['readyAt'],10000)
+        with self.assertRaises(ValueError):
+            command('A','switch_floor',floor=5)
+        # Ad-skip completes construction instantly -> can now ride to 5F!
+        command('A','skip_build',floor=5)
+        self.assertEqual(command('A','switch_floor',floor=5)['shop']['currentFloor'],5)
+        # Build up to 9 total floors (B1 + 1F..8F = 9 floors) and verify 10th floor is blocked!
+        for z in ('women','men','kids'):
+            res=command('A','build_floor',zone=z,blueprint=1,confirmLock=True)['shop']
+            fl=res['floors']
+            command('A','skip_build',floor=fl)
+        self.assertEqual(len(view()['shop']['floorMeta']),9)
+        with self.assertRaises(ValueError):
+            command('A','build_floor',zone='women',blueprint=0,confirmLock=True)
+        # Wholesalers: sign W23, buy W12 fabric roll (+4 reproduce yield), buy W13 clearance blind-box, next-day discounted delivery!
+        self.assertIn('W23',command('A','sign_wholesaler',wid='W23')['shop']['wholesalers'])
+        self.assertEqual(command('A','buy_fabric',qty=2)['shop']['fabricRolls'],6)
+        before_clear=view()['shop']['clearanceLots']
+        self.assertEqual(command('A','buy_clearance')['shop']['clearanceLots'],before_clear+1)
+        nd=command('A','buy_ext',id=262,qty=3,delivery='next_day')['shop']
+        self.assertEqual(len(nd['extOrders']),1)
+        prev_shelf=nd['extShelf'].get('262',0)
+        command('A','close')
+        opened=command('A','open')['shop']
+        self.assertEqual(len(opened['extOrders']),0)
+        self.assertEqual(opened['extShelf']['262'],prev_shelf+3)
 
 if __name__=='__main__':unittest.main()

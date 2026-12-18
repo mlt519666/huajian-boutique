@@ -6,7 +6,7 @@ BASE_COUNT = 6
 FIXTURE_COUNT = 11
 TOTAL_FIXTURES = len(catalog.FIXTURES_60)
 DISPLAY_KINDS = (0, 1, 2, 3, 6, 7)
-SMALL_SHAPES = ('plant', 'mannequin', 'kiosk', 'gacha', 'mirror', 'photo', 'tea', 'glass_case', 'tower', 'lamp', 'table', 'fountain')
+SMALL_SHAPES = ('plant', 'mannequin', 'kiosk', 'gacha', 'mirror', 'photo', 'tea', 'glass_case', 'jewelry_case', 'fire_ext', 'tower', 'lamp', 'table', 'fountain')
 SMALL_KINDS = tuple([4, 7, 8, 9, 10, 11, 12] + [f['id'] + 2 for f in catalog.FIXTURES_60[11:] if f['shape'] in SMALL_SHAPES])
 REACH_KINDS = (0, 1, 2, 3, 6, 7, 8, 9, 11, 12)
 BASE_PRICES = [68, 88, 118, 142, 168, 208]
@@ -162,6 +162,18 @@ def migrate_store(s,now):
     s.setdefault('showCount',0)
     s.setdefault('vipCount',0)
     s.setdefault('decorChanged',False)
+    # V1.5 PRD: 9-floor building with B1 basement, 6 zones, 5 irreversible blueprints & 15 wholesalers
+    fm=s.setdefault('floorMeta',{})
+    if '1' not in fm:
+        fm['1']=dict(floor=1,label='1F',zone='women',blueprint=0,theme=s.get('theme',0),locked=False,rackLimit=24,orientation='纵深对称双排',readyAt=0)
+    for kfl,zkey,th in (('2','men',2),('3','kids',3)):
+        if int(kfl)<=s.get('floors',1) and kfl not in fm:
+            fm[kfl]=dict(floor=int(kfl),label=f'{kfl}F',zone=zkey,blueprint=0,theme=th,locked=True,rackLimit=18,orientation='纵深西装长廊' if zkey=='men' else '开阔圆弧动线',readyAt=0)
+    s['hasBasement']='0' in fm
+    s.setdefault('wholesalers',['W01','W02','W03'])
+    s.setdefault('extOrders',[])
+    s.setdefault('fabricRolls',0)
+    s.setdefault('clearanceLots',0)
     # Pad base garment arrays from older 3-item saves while preserving custom designs!
     designs=s.setdefault('designs',[None]*BASE_COUNT)
     if len(designs)<BASE_COUNT or (len(designs)>=3 and designs[3] is not None and not s.get('_v11migrated')):

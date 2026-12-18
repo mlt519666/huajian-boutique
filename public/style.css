@@ -659,3 +659,49 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .receipt .row svg{width:16px;height:16px;color:#235a4b}
 .receiptStamp{position:absolute;right:16px;top:14px;padding:3px 9px;border:2px solid #c74b3d;color:#c74b3d;border-radius:8px;font-weight:700;font-size:12px;transform:rotate(8deg);opacity:.85}
 @media(max-width:580px){.guideGrid,.transitWalkRow{grid-template-columns:1fr}}
+
+/* V1.5 PRD: 9-Floor Blueprint Studio, Ad-Skip Accelerator, 15 Wholesalers & PRD Rack Meta */
+.prdMetaPill{display:inline-block;margin:4px auto 2px;padding:3px 10px;border-radius:10px;background:#19493f14;border:1px solid #c9a76a;color:#1e4a3d;font:600 11px ui-monospace,Microsoft YaHei,sans-serif;max-width:100%}
+.showcase .prdMetaPill{background:#ffffff1c;border-color:#e5c37a88;color:#ffe7a8}
+.extFixGrid .swatch{overflow:hidden}
+.extFixGrid .swatch small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.miniClear{padding:2px 8px;border-radius:10px;background:#e6be6c;color:#2c1d0d;font-size:11px;margin-left:6px;min-height:22px}
+.nextDayRow{flex-wrap:wrap;gap:6px;margin-top:6px}
+.wsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:420px;overflow:auto;padding:4px 2px}
+.wsCard{background:#fffdf6;border:1.5px solid #dccba9;border-radius:14px;padding:10px 12px;display:grid;gap:5px}
+.wsCard.signed{border-color:#2b7a5e;background:#f4fbf7}
+.tierTag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;background:#1a473d;color:#ffe6a4;white-space:nowrap}
+.wsCats{color:#4b3d2d;font-size:12px;line-height:1.35}
+.wsPerk{color:#8a5b1e;font-size:11px;font-weight:600}
+.zoneRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.zoneBtn{flex-direction:column;gap:2px;padding:7px 6px;border-radius:12px;background:#f7efe0;border:1.5px solid #d7c39c;color:#2b3a33;font-size:12px}
+.zoneBtn.picked{background:#194a3f;color:#fff4d8;border-color:#e8c170;box-shadow:0 3px 10px #194a3f30}
+.zoneBtn.picked small{color:#f3d799}
+.zoneBtn.full{opacity:.58}
+.bpGrid{display:grid;gap:7px;max-height:245px;overflow:auto;margin:6px 0;padding-right:2px}
+.bpCard{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:13px;background:#fffdf6;border:1.5px solid #dccba9;color:#263730}
+.bpCard.picked{border-color:#d49d39;background:#fff8e6;box-shadow:0 3px 12px #c58f2e2b}
+.bpInfo{display:grid;gap:2px;min-width:0}
+.bpInfo b{font-size:13px;color:#174238}
+.bpInfo small{font-size:11px;color:#5a4a38;margin:0}
+.bpRatio{color:#8c5d20!important;font-weight:600}
+.bpMiniGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:52px;height:42px;padding:3px;border-radius:7px;background:#e9dec9;border:1px solid #cab58d}
+.bpMiniGrid i{display:block;border-radius:2px}
+.bpMiniGrid .mg_R{background:#21594b}
+.bpMiniGrid .mg_E{background:#d48c3b}
+.bpMiniGrid .mg_C{background:#9f4a5c}
+.bpMiniGrid .mg_\.{background:#f8f3e8}
+.miniSwatch{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #d4af66;vertical-align:-2px;margin-right:4px}
+.lockWarnBox{background:#fff4dc;border:1.5px solid #d89b32;border-radius:13px;padding:10px 12px;display:grid;gap:8px;margin-top:8px}
+.lockChk{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#663c0d;cursor:pointer;line-height:1.45;background:transparent;border:0;padding:2px;text-align:left;width:100%;font-weight:400}
+.lockChk .chkBox{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;min-width:18px;margin-top:2px;border-radius:5px;border:2px solid #b57a1e;background:#fffdf6;color:#fff;font-style:normal;font-weight:700;font-size:12px}
+.lockChk.checked .chkBox{background:#1a4a3f;border-color:#1a4a3f}
+.elvRow.building{border-color:#d89b32;background:#fff9eb}
+.buildAct{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.waitBadge{padding:3px 8px;border-radius:10px;background:#f5dfae;color:#6c420c;font:700 12px ui-monospace,monospace}
+.adOverlay{background:linear-gradient(145deg,#183f36,#2c5e51);border:2px solid #ecc676;border-radius:16px;padding:14px;color:#fff6de;margin-bottom:10px;box-shadow:0 8px 24px #0f2c2544}
+.adCard{display:grid;gap:8px;text-align:center}
+.adCard b{font-size:16px;color:#ffe69e}
+.adCard small{color:#dce9e2}
+.adTimer{font:700 20px ui-monospace,monospace;color:#7df7c4;padding:4px 0}
+@media(max-width:640px),(max-height:500px){.wsGrid{grid-template-columns:1fr}.zoneRow{grid-template-columns:repeat(2,minmax(0,1fr))}}

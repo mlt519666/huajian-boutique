@@ -118,7 +118,11 @@ function taskResult(p){
  if(a==='buy_fixture_ext'){window.sfx?.play('cash');openPage('商城');const badge=document.createElement('b');badge.className='acquired';badge.textContent='✦ 已入库 +1';$('#turntable')?.append(badge);setTimeout(()=>badge.remove(),1800)}
  if(['unlock_catalog','buy_ext','stock_ext','price_ext'].includes(a)){window.sfx?.play(a==='price_ext'?'scan':'cash');openPage('电脑')}
  if(['build_floor','build_transit','expand_scale'].includes(a)){window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972');openPage('floors')}
- if(a==='switch_floor'){window.sfx?.play('open');modal.close();toast('🛗 已抵达 '+s.currentFloor+'F · '+['女装高定主厅','男装绅士与配饰馆','童装乐园与VIP沙龙'][s.currentFloor-1])}
+ if(a==='switch_floor'){
+  window.sfx?.play('open');modal.close()
+  const cf=s.currentFloor??1,fm=s.floorMeta?.[String(cf)],z=window.BOUTIQUE_DATA?.FLOOR_ZONES?.find(x=>x.key===fm?.zone)
+  toast('🛗 已抵达 '+(fm?.label||(cf===0?'B1':cf+'F'))+' · '+(z?.name||'精品展厅'))
+ }
  if(['hire_staff','train_staff','assign_staff'].includes(a)){window.sfx?.play(a==='train_staff'?'story':'cash');openPage('staff')}
  if(a==='claim_commission'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')}
  if(a==='fashion_show'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,1.5,'#ff9db6');modal.close();toast('✨ 3D 霓裳 T 台走秀开幕！走到中央红毯欣赏模特走秀')}
