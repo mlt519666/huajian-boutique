@@ -1914,7 +1914,7 @@ function animatePeople(dt){
 let zoomPct=clamp(Math.round(Number(localStorage.getItem('rkyz-zoom-pct'))||100),70,130),pinch=null
 const baseFov=()=>innerHeight>innerWidth?86:70
 function applyZoom(){
- camera.fov=clamp(baseFov()*(100/zoomPct),42,108)
+ camera.fov=clamp(baseFov()*(100/zoomPct),45,100)
  camera.updateProjectionMatrix()
  window.onZoomChange?.(zoomPct)
 }
@@ -2323,7 +2323,7 @@ function updateHands(t,dt,held){
  }
 }
 function roll(angle){if(grip){grip.angle+=angle;grip.v+=angle*.65}}
-canvas.addEventListener('wheel',e=>{if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}else if(!work.engaged()){e.preventDefault();zoom(zoomPct+(e.deltaY<0?5:-5))}},{passive:false})
+addEventListener('wheel',e=>{if(document.querySelector('dialog[open]'))return;if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}else if(!work.engaged()){e.preventDefault();zoom(zoomPct+(e.deltaY<0?5:-5))}},{passive:false})
 
 
 canvas.onpointerdown=e=>{
@@ -2395,7 +2395,8 @@ canvas.onpointermove=e=>{
  if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
  if(edit&&pointer.i>=0){moveItem(cast(e));return}
- // V2.0 PRD: View movement/rotation is controlled via wheels (no canvas drag/click view steering)
+ // Ch1/Ch3 PRD: Single wheel moves; swiping/dragging screen adjusts camera yaw & pitch (no click-to-move)
+ yaw-=dx*.0048;pitch=clamp(pitch-dy*.0038,-1.15,1.05)
 }
 canvas.onpointercancel=e=>{pinch=null;if(work.active())work.up(e);putDown();pointer=null}
 canvas.onpointerup=e=>{
@@ -2460,8 +2461,7 @@ addEventListener('keydown',e=>{
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();putDown();pointer=pinch=null;stick.x=stick.z=0;lookStick.x=lookStick.y=0})
-const lookStick={x:0,y:0}
+addEventListener('blur',()=>{keys.clear();putDown();pointer=pinch=null;stick.x=stick.z=0})
 let pad=document.querySelector('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
@@ -2474,19 +2474,6 @@ pad.onpointermove=e=>{
  pad.classList.toggle('moving',amount>0)
 }
 pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform='';pad.classList.remove('moving')}
-let lookPad=document.querySelector('#lookPad')
-if(lookPad){
- lookPad.onpointerdown=e=>{lookPad.setPointerCapture(e.pointerId);lookPad.onpointermove(e)}
- lookPad.onpointermove=e=>{
-  if(!lookPad.hasPointerCapture(e.pointerId))return
-  const r=lookPad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
-  const dist=Math.hypot(x,y),reach=r.width*.318,amount=clamp((dist-4)/reach,0,1)
-  lookStick.x=x/Math.max(1,dist)*amount;lookStick.y=y/Math.max(1,dist)*amount
-  lookPad.firstChild.style.transform='translate('+lookStick.x*reach+'px,'+lookStick.y*reach+'px)'
-  lookPad.classList.toggle('moving',amount>0)
- }
- lookPad.onlostpointercapture=lookPad.onpointerup=lookPad.onpointercancel=()=>{lookStick.x=lookStick.y=0;lookPad.firstChild.style.transform='';lookPad.classList.remove('moving')}
-}
 let last=performance.now(),rackNear=false
 scene.add(camera)
 const load=group(camera,0,-.47,-.94),crate=parcel(load)
@@ -2599,8 +2586,8 @@ function render(t){
  }else if(!editingControls&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
- yaw+=(lookStick.x*2.2+(k('ArrowRight')-k('ArrowLeft'))*1.9)*dt
- pitch=clamp(pitch+(-lookStick.y*1.4+(k('ArrowUp')-k('ArrowDown')))*dt,-1.15,1.05)
+ yaw+=(k('ArrowRight')-k('ArrowLeft'))*1.9*dt
+ pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.15,1.05)
  if(work.active()){goal=[];velX=velZ=0}
  else if(x||z){
  goal=[]
@@ -2639,9 +2626,9 @@ function render(t){
    ride={type:'escalator',t:0,dur:1.55,startX:player.x,startZ:player.z,dir,targetFloor:nextFloor,switched:false}
    window.sfx?.play('open');window.feedback?.('⬆ 正在搭乘 3D 实景扶梯前往 '+nextMeta.label+'…')
   }else if(tr.elevator&&Math.hypot(player.x-ELV_X,player.z-elvTz)<.68){
-   goal=[];velX=velZ=0
-   ride={type:'elevator',t:0,dur:1.85,dir,targetFloor:nextFloor,switched:false}
-   window.sfx?.play('scan');window.feedback?.('🛗 观光电梯门已关闭 · 正在前往 '+nextMeta.label+'…')
+   goal=[];velX=velZ=0;rideCooldown=3.5
+   window.sfx?.play('scan');window.prop?.('floors')
+   window.feedback?.('🛗 已步入观光电梯 · 请选择目标楼层（B1 / 1F~7F）')
   }
  }
  }

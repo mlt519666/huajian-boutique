@@ -363,8 +363,62 @@ _DEPT_COLS = [
 ]
 _WHOLESALER_MAP = {w['id']: w['name'] for w in WHOLESALERS}
 
+def _derive_item_meta(dept, sub, rack_id, price, scene, wid, lvl):
+    if dept == 4:
+        tag = '珠宝'
+    elif dept == 3 and sub in ('包袋', '鞋履', '国风鞋'):
+        tag = '鞋包'
+    elif dept == 3:
+        tag = '小件'
+    elif rack_id in ('RACK_LONG_DRESS_01', 'RACK_QIPAO_01', 'RACK_TANG_LONG_01'):
+        tag = '长挂'
+    elif rack_id in ('RACK_PANTS_PULLOUT_01', 'RACK_PANTS_MULTI_01'):
+        tag = '裤装'
+    elif rack_id.startswith('SHELF_') or rack_id.startswith('TABLE_'):
+        tag = '叠装'
+    elif rack_id.startswith('PLATFORM_'):
+        tag = '模特套'
+    else:
+        tag = '挂装'
+    high_val = (dept == 4) or (rack_id in ('CABINET_JEWELRY_01', 'CABINET_GLASS_TALL_01') and price >= 220)
+    try_on = (dept in (0, 1, 2)) and (sub not in ('袜子', '内衣'))
+    proto_map = {
+        '珠宝': ('CABINET_GLASS', ['CABINET_GLASS']),
+        '鞋包': ('RACK_WALL', ['SHELF_WALL', 'TABLE_SHOW', 'CABINET_GLASS']),
+        '小件': ('SHELF_GRID', ['SHELF_WALL', 'CABINET_GLASS']),
+        '长挂': ('RACK_LONG', ['RACK_WALL', 'MANNEQUIN', 'CABINET_GLASS']),
+        '裤装': ('RACK_PANTS', ['RACK_WALL', 'SHELF_WALL']),
+        '叠装': ('SHELF_WALL', ['SHELF_GRID', 'TABLE_SHOW', 'CABINET_GLASS']),
+        '模特套': ('MANNEQUIN', ['RACK_LONG', 'RACK_WALL']),
+        '挂装': ('RACK_WALL', ['RACK_ISLAND', 'MANNEQUIN', 'TABLE_SHOW']),
+    }
+    prim, alts = proto_map.get(tag, ('RACK_WALL', ['RACK_ISLAND']))
+    if high_val:
+        prim, alts = 'CABINET_GLASS', ['CABINET_GLASS']
+    tg = ['女装', '男装', '童装', '通用', '高定'][dept] if 0 <= dept < 5 else '通用'
+    stags = [s.strip() for s in str(scene).replace('、', '/').split('/') if s.strip()]
+    return dict(
+        display_tag=tag,
+        shelf_primary=prim,
+        shelf_alt=alts,
+        try_on=try_on,
+        high_value=high_val,
+        box_qty=4 if high_val else 6,
+        size_set='均码' if dept in (3, 4) else ('90-140' if dept == 2 else 'S/M/L/XL'),
+        target_group=tg,
+        style_tags=stags,
+        supplier_id=wid,
+        unlock_level=lvl,
+    )
+
 def _build_catalog():
-    items = list(BASE_SIX)
+    items = []
+    for base in BASE_SIX:
+        item = dict(base)
+        meta = _derive_item_meta(item['dept'], item['sub'], item['rackId'], item['price'], item['scene'], item['wholesaler'], item['lvl'])
+        meta['high_value'] = False
+        item.update(meta)
+        items.append(item)
     groups = [
         (0, _WOMEN_PRD),
         (1, _MEN_PRD),
@@ -376,13 +430,15 @@ def _build_catalog():
         cols = _DEPT_COLS[dept]
         for n, row in enumerate(rows):
             code, name, sub, kind, cost, price, lvl, season, scene, rackId, capRule, wid = row
+            meta = _derive_item_meta(dept, sub, rackId, price, scene, wid, lvl)
             items.append(dict(
                 id=len(items), code=code, dept=dept, kind=kind, name=name,
                 maker=_WHOLESALER_MAP.get(wid, '花间严选'),
                 cost=cost, price=price, lvl=lvl,
                 color=cols[(n * 3 + dept) % len(cols)],
                 pattern=n % 4, sub=sub,
-                season=season, scene=scene, rackId=rackId, capRule=capRule, wholesaler=wid
+                season=season, scene=scene, rackId=rackId, capRule=capRule, wholesaler=wid,
+                **meta
             ))
     return items
 
@@ -475,8 +531,48 @@ _EXTRA_FIXTURES = [
     ('RACK_FIRE_EXT_01','decor','craft','消防灭火器安全架','fire_ext','#c9382e',0,'安全合规·安心+6',6,2,95,1),
 ]
 
+# Ch4.2: 10 Standardized Fixture Prototypes with strict display_tag compatibility
+FIXTURE_PROTOTYPES = [
+    dict(id='RACK_WALL', name='靠墙正挂架', cap=6, accept_tags=['挂装', '长挂', '鞋包', '裤装'], high_value_ok=False, desc='单面正挂 · 适配挂装/长挂/鞋包'),
+    dict(id='RACK_ISLAND', name='中岛双面挂架', cap=12, accept_tags=['挂装', '长挂'], high_value_ok=False, desc='中岛双面通挂 · 适合畅销挂装'),
+    dict(id='RACK_LONG', name='礼服长挂架', cap=6, accept_tags=['长挂', '挂装', '模特套'], high_value_ok=False, desc='高杆长挂 · 适配长裙/礼服/旗袍/风衣'),
+    dict(id='RACK_PANTS', name='抽拉/多层裤架', cap=10, accept_tags=['裤装'], high_value_ok=False, desc='专架陈列裤装 · 整齐防皱'),
+    dict(id='SHELF_WALL', name='靠墙层板柜', cap=8, accept_tags=['叠装', '小件', '鞋包', '挂装'], high_value_ok=False, desc='多层层板 · 适配针织/叠装/鞋包'),
+    dict(id='SHELF_GRID', name='九宫格格子柜', cap=12, accept_tags=['叠装', '小件'], high_value_ok=False, desc='分格收纳 · 适配内衣/家居/小件'),
+    dict(id='CABINET_GLASS', name='玻璃防盗展示柜', cap=6, accept_tags=['高价值', '珠宝', '鞋包', '长挂', '叠装', '小件', '挂装'], high_value_ok=True, desc='高价值防盗展柜 · 唯一可陈列珠宝/高价值商品'),
+    dict(id='TABLE_SHOW', name='中岛叠装展台', cap=8, accept_tags=['叠装', '重点款', '鞋包', '挂装'], high_value_ok=False, desc='重点主推展台 · 拉升连带浏览'),
+    dict(id='MANNEQUIN', name='精品模特台', cap=2, accept_tags=['模特套', '挂装', '长挂'], high_value_ok=False, desc='橱窗高定展示 · 显著提升客单预算'),
+    dict(id='WAREHOUSE', name='仓库扩扩容货架', cap=20, accept_tags=['仓储'], high_value_ok=False, desc='后仓扩容 +20 箱/格'),
+]
+_PROTO_MAP = {p['id']: p for p in FIXTURE_PROTOTYPES}
+
+def _fixture_proto(f):
+    code = f['code']
+    shape = f['shape']
+    if code.startswith('WAREHOUSE_') or code == 'RACK_FABRIC_ROLL_01':
+        return 'WAREHOUSE'
+    if code.startswith('CABINET_GLASS') or code.startswith('CABINET_JEWELRY') or code == 'SHELF_GLASS_01' or shape in ('glass_case', 'jewelry_case'):
+        return 'CABINET_GLASS'
+    if code.startswith('MANNEQUIN_') or code.startswith('PLATFORM_') or shape in ('mannequin', 'duo_mannequin'):
+        return 'MANNEQUIN'
+    if code.startswith('RACK_PANTS') or shape == 'pants_rack':
+        return 'RACK_PANTS'
+    if code in ('RACK_LONG_DRESS_01', 'RACK_QIPAO_01', 'RACK_TANG_LONG_01'):
+        return 'RACK_LONG'
+    if code in ('RACK_ISLAND_DOUBLE_01', 'RACK_GANTRY_DOUBLE_01', 'RACK_ROTARY_01'):
+        return 'RACK_ISLAND'
+    if code.startswith('SHELF_GRID') or code == 'SHELF_DRAWER_01':
+        return 'SHELF_GRID'
+    if code.startswith('TABLE_') or code == 'BIN_CLEARANCE_01':
+        return 'TABLE_SHOW'
+    if code.startswith('SHELF_') or code in ('RACK_SHOES_01', 'RACK_BAGS_01', 'RACK_SCARF_01', 'RACK_TIE_01', 'RACK_HAT_01', 'RACK_PEGBOARD_01'):
+        return 'SHELF_WALL'
+    if f.get('cap', 0) > 0:
+        return 'RACK_WALL'
+    return 'SERVICE' if f.get('prdCat') == 'service' else 'DECOR'
+
 def _build_fixtures():
-    out = list(CORE_FIXTURES)
+    out = [dict(f) for f in CORE_FIXTURES]
     for code, cat, prdCat, name, shape, color, cap, capRule, comfort, budget, price, lvl in _EXTRA_FIXTURES:
         fid = len(out)
         parts = [capRule]
@@ -487,6 +583,12 @@ def _build_fixtures():
             cap=cap, capRule=capRule, comfort=comfort, budget=budget, shape=shape, color=color,
             desc=' · '.join(parts)
         ))
+    for f in out:
+        proto = _fixture_proto(f)
+        pmeta = _PROTO_MAP.get(proto)
+        f['proto'] = proto
+        f['acceptTags'] = list(pmeta['accept_tags']) if pmeta else []
+        f['highValueOk'] = bool(pmeta['high_value_ok']) if pmeta else False
     return out
 
 FIXTURES_60 = _build_fixtures()
@@ -507,58 +609,93 @@ DECOR_THEMES = [
 ]
 assert len(DECOR_THEMES) == 10
 
-# 6 Floor Zone Types (V2.0 《人靠衣装》: Max 8 total floors = B1×1 + 1F~7F×7)
+# 6 Floor Zone Types (Ch6.1 PRD: Max 8 total floors = B1×1 + 1F~7F×7; basement/accessories/jewelry strictly max 1 floor!)
 FLOOR_ZONES = [
     dict(key='basement', name='B1 地下活动层', short='地下层 B1', maxFloors=1, isBasement=True, cost=1280, waitSec=120, accent='#9e3d58', desc='举办走秀、新品发布会与名人宣传活动（限建 1 层，3 种风格择一不可逆）'),
-    dict(key='women', name='女装专区', short='女装区', maxFloors=7, isBasement=False, cost=960, waitSec=90, accent='#d9788e', desc='法式轻奢、礼服旗袍、通勤与针织分区陈列'),
-    dict(key='men', name='男装专区', short='男装区', maxFloors=7, isBasement=False, cost=1060, waitSec=100, accent='#426780', desc='精裁西装、商务衬衫、户外夹克与新中式唐装'),
-    dict(key='kids', name='童装专区', short='童装区', maxFloors=7, isBasement=False, cost=1120, waitSec=100, accent='#e8a54b', desc='童装矮挂架、公主礼服台、校服与亲子体验区'),
-    dict(key='accessories', name='衣帽鞋专区', short='衣帽鞋区', maxFloors=7, isBasement=False, cost=1260, waitSec=110, accent='#9f78b8', desc='帽架、丝巾、鞋架、包架与试鞋凳全套搭配区'),
-    dict(key='jewelry', name='珠宝专区', short='珠宝区', maxFloors=7, isBasement=False, cost=1580, waitSec=140, accent='#d4a644', desc='防盗丝绒首饰柜、腕表恒温柜与 VIP 鉴赏厅'),
+    dict(key='women', name='女装专区', short='女装区', maxFloors=7, isBasement=False, cost=960, waitSec=90, accent='#d9788e', desc='可叠加扩展 · 法式轻奢、礼服旗袍、通勤与针织分区陈列'),
+    dict(key='men', name='男装专区', short='男装区', maxFloors=7, isBasement=False, cost=1060, waitSec=100, accent='#426780', desc='可叠加扩展 · 精裁西装、商务衬衫、户外夹克与新中式唐装'),
+    dict(key='kids', name='童装专区', short='童装区', maxFloors=7, isBasement=False, cost=1120, waitSec=100, accent='#e8a54b', desc='可叠加扩展 · 童装矮挂架、公主礼服台、校服与亲子体验区'),
+    dict(key='accessories', name='服饰装饰区', short='服饰装饰', maxFloors=1, isBasement=False, cost=1260, waitSec=110, accent='#9f78b8', desc='限建 1 层 · 帽架、丝巾、鞋架、包架与试鞋凳全套搭配区'),
+    dict(key='jewelry', name='珠宝专区', short='珠宝区', maxFloors=1, isBasement=False, cost=1580, waitSec=140, accent='#d4a644', desc='限建 1 层 · 防盗丝绒首饰柜、腕表恒温柜与 VIP 鉴赏厅'),
 ]
 
-# V2.0 B1 Underground Activity Hall: 3 distinct irreversible styles (pick 1 of 3)
+# Ch6.2: 5 Standardized Floor Layout Templates (T01-T05)
+FLOOR_TEMPLATES = [
+    dict(id='T01', name='标准矩形', shelfRatio='60%', orientation='对称双列主轴', desc='动线清晰均衡 · 货架占比 60%', miniGrid='R...R/R.C.R/R...R/.C.C.'),
+    dict(id='T02', name='纵深长廊', shelfRatio='55%', orientation='纵向导流回廊', desc='深邃精品画廊 · 货架占比 55%', miniGrid='R...R/R...R/R.C.R/.C.C.'),
+    dict(id='T03', name='中岛大厅', shelfRatio='70%', orientation='高密中岛矩阵', desc='最大化陈列密度 · 货架占比 70%', miniGrid='R.C.R/R.C.R/R.C.R/R...R'),
+    dict(id='T04', name='双区隔断', shelfRatio='65%', orientation='动静双翼分区', desc='主销与体验分离 · 货架占比 65%', miniGrid='R.E.R/R.C.R/.C.C./R...R'),
+    dict(id='T05', name='活动展厅', shelfRatio='50%', orientation='中央展演留白', desc='适配发布与走秀 · 货架占比 50%', miniGrid='E.E.E/R.E.R/R.C.R/..E..'),
+]
+
+# Ch6.2 B1 Underground Activity Hall: 3 distinct irreversible styles (pick 1 of 3)
 B1_STYLES = [
-    dict(id='b1_runway', zone='basement', name='霓裳红毯纵深秀场', area='180㎡', luxury='★★★★★', theme=7, orientation='纵深 T 台轴线', rackLimit=12, cost=1280, waitSec=120,
-         gridDesc='秀道 60% · 观礼 25% · 通道 15%', bonus='走秀票房 +35%', miniGrid='E.E.E/R.E.R/R.E.R/.C.C.',
+    dict(id='b1_runway', zone='basement', name='霓裳红毯纵深秀场', area='180㎡', luxury='★★★★★', theme=7, template='T05', orientation='纵深 T 台轴线', rackLimit=12, cost=1280, waitSec=120,
+         gridDesc='秀道 60% · 观礼 25% · 通道 15%', bonus='走秀票房 +35%', reputation_bonus=4, budget_bonus=6, miniGrid='E.E.E/R.E.R/R.E.R/.C.C.',
          layout=[[49,-3.5,-1.5,0],[49,3.5,-1.5,0],[46,-3.5,1.2,0],[46,3.5,1.2,0]]),
-    dict(id='b1_launch', zone='basement', name='先锋新品发布艺廊', area='210㎡', luxury='★★★★☆', theme=9, orientation='横向环幕展厅', rackLimit=16, cost=1420, waitSec=130,
-         gridDesc='展陈 55% · 发布会 30% · 通道 15%', bonus='新品发布转化 +25%', miniGrid='R.R.R/E.C.E/R.R.R/..E..',
+    dict(id='b1_launch', zone='basement', name='先锋新品发布艺廊', area='210㎡', luxury='★★★★☆', theme=9, template='T05', orientation='横向环幕展厅', rackLimit=16, cost=1420, waitSec=130,
+         gridDesc='展陈 55% · 发布会 30% · 通道 15%', bonus='新品发布转化 +25%', reputation_bonus=5, budget_bonus=8, miniGrid='R.R.R/E.C.E/R.R.R/..E..',
          layout=[[37,-3.5,-1.5,0],[37,3.5,-1.5,0],[47,-2.2,1.2,0],[47,2.2,1.2,0]]),
-    dict(id='b1_celebrity', zone='basement', name='鎏金名人星光殿堂', area='240㎡', luxury='★★★★★', theme=6, orientation='对称双翼星光厅', rackLimit=18, cost=1680, waitSec=150,
-         gridDesc='酒会 45% · 高定 40% · 通道 15%', bonus='名人宣传预算 +18', miniGrid='R.C.R/E.E.E/R.C.R/..E..',
+    dict(id='b1_celebrity', zone='basement', name='鎏金名人星光殿堂', area='240㎡', luxury='★★★★★', theme=6, template='T04', orientation='对称双翼星光厅', rackLimit=18, cost=1680, waitSec=150,
+         gridDesc='酒会 45% · 高定 40% · 通道 15%', bonus='名人宣传预算 +18', reputation_bonus=6, budget_bonus=18, miniGrid='R.C.R/E.E.E/R.C.R/..E..',
          layout=[[19,-3.5,-1.5,0],[37,3.5,-1.5,0],[50,-2.0,1.2,0],[50,2.0,1.2,0]]),
 ]
 
-B1_EVENTS = [
-    dict(id='runway', name='3D 霓裳 T 台走秀', desc='中央红毯模特走秀，大幅拉升秀场票房与 VIP 会员', baseReward=180, boost=12, sat=8, cd=22),
-    dict(id='launch', name='季度新品发布会', desc='媒体买手看秀订货，提升全店新品溢价与品牌口碑', baseReward=220, boost=16, sat=7, cd=26),
-    dict(id='celebrity', name='名人星光宣传活动', desc='特邀明星主理人空降引流，客流预算暴涨并增全员熟练度', baseReward=260, boost=20, sat=10, cd=30),
+# Ch6.4: 5 Major Store Events (B1 & Floor Promo & Co-op Flash; budget cap, single debit, no stacking)
+STORE_EVENTS = [
+    dict(id='runway', name='霓裳 T 台走秀', scope='B1', reqB1=True, matchB1='b1_runway', cost=120, baseReward=240, boost=12, sat=8, cd=25, desc='中央红毯模特走秀，B1 秀场票房 +35%，大幅拉升 VIP 会员'),
+    dict(id='launch', name='原创新品发布会', scope='B1', reqB1=True, matchB1='b1_launch', cost=150, baseReward=280, boost=16, sat=7, cd=28, desc='媒体买手看秀订货，B1 艺廊转化 +25%，原创款越多奖励越高'),
+    dict(id='celebrity', name='名人/VIP 星光接待', scope='B1', reqB1=True, matchB1='b1_celebrity', cost=180, baseReward=320, boost=20, sat=10, cd=30, desc='特邀明星主理人空降，B1 星光厅客流预算 +18 并增全员熟练度'),
+    dict(id='floor_promo', name='楼层主题促销', scope='任意楼层', reqB1=False, matchB1='', cost=80, baseReward=160, boost=8, sat=5, cd=20, desc='对当前开业楼层开展主题折扣清仓与客流导流活动'),
+    dict(id='coop_flash', name='联机快闪/联合促销', scope='B1/1F', reqB1=False, matchB1='', cost=100, baseReward=210, boost=14, sat=7, cd=24, desc='邀请好友联动造势，好友在场时快闪收益与人气额外 +30%'),
+]
+B1_EVENTS = STORE_EVENTS
+
+# Ch6.2 1F~7F: 7 distinct non-repeatable styles (exact PRD style_ids!)
+UPPER_STYLES = [
+    dict(id='f_women_french', zone='women', zoneName='女装区专属', exclusive=True, name='法式高定女装回廊', area='180㎡', luxury='★★★★★', theme=0, template='T01', orientation='纵深对称双排', rackLimit=22, cost=960, waitSec=90,
+         gridDesc='挂装 65% · 试衣 20% · 通道 15%', bonus='女装预算 +6 · 口碑 +4', reputation_bonus=4, budget_bonus=6, miniGrid='R...R/R.C.R/R...R/.C.C.',
+         layout=[[13,-3.5,-1.5,0],[19,3.5,-1.5,0],[46,-2.5,1.0,0],[32,2.5,1.0,0]]),
+    dict(id='f_men_british', zone='men', zoneName='男装区专属', exclusive=True, name='英伦绅士商务长廊', area='180㎡', luxury='★★★★☆', theme=2, template='T02', orientation='纵深西装长廊', rackLimit=20, cost=1060, waitSec=100,
+         gridDesc='正装 65% · 试衣 20% · 通道 15%', bonus='男装西装预算 +8 · 口碑 +2', reputation_bonus=2, budget_bonus=8, miniGrid='R...R/R.C.R/R...R/.R.R.',
+         layout=[[21,-3.5,-1.5,0],[17,3.5,-1.5,0],[37,-2.5,1.0,0],[46,2.5,1.0,0]]),
+    dict(id='f_kids_cloud', zone='kids', zoneName='童装区专属', exclusive=True, name='云朵童趣亲子乐园', area='170㎡', luxury='★★★★☆', theme=3, template='T04', orientation='开阔圆弧动线', rackLimit=20, cost=1120, waitSec=100,
+         gridDesc='童架 60% · 亲子 25% · 通道 15%', bonus='亲子口碑 +6 · 预算 +4', reputation_bonus=6, budget_bonus=4, miniGrid='R...R/R.C.R/E.C.E/.R.R.',
+         layout=[[23,-3.5,-1.5,0],[48,3.5,-1.5,0],[27,-2.5,1.0,0],[32,2.5,1.0,0]]),
+    dict(id='f_jewel_versailles', zone='jewelry', zoneName='珠宝区专属', exclusive=True, name='凡尔赛鎏金珍宝殿', area='200㎡', luxury='★★★★★', theme=6, template='T04', orientation='殿堂中轴防盗展阵', rackLimit=16, cost=1580, waitSec=140,
+         gridDesc='珍宝柜 60% · VIP 25% · 通道 15%', bonus='珠宝预算 +14 · 口碑 +6', reputation_bonus=6, budget_bonus=14, miniGrid='R.C.R/R.E.R/R.C.R/..E..',
+         layout=[[39,-3.5,-1.5,0],[39,3.5,-1.5,0],[37,-2.5,1.0,0],[37,2.5,1.0,0]]),
+    dict(id='f_acc_buyer', zone='accessories', zoneName='服饰装饰专属', exclusive=True, name='买手衣帽鞋配饰廊', area='186㎡', luxury='★★★★☆', theme=4, template='T03', orientation='鞋帽包双翼展廊', rackLimit=24, cost=1260, waitSec=110,
+         gridDesc='鞋帽包 65% · 试鞋 20% · 通道 15%', bonus='连带加购 +18% · 预算 +6', reputation_bonus=4, budget_bonus=6, miniGrid='R...R/R.C.R/E.C.E/R...R',
+         layout=[[40,-3.5,-1.5,0],[41,3.5,-1.5,0],[50,-2.5,1.0,0],[42,2.5,1.0,0]]),
+    dict(id='f_general_milan', zone='omni', zoneName='全品类通用 A', exclusive=False, name='米兰极简高密买手厅', area='220㎡', luxury='★★★★☆', theme=9, template='T03', orientation='横向高密度矩阵', rackLimit=26, cost=1380, waitSec=120,
+         gridDesc='全品类货架 75% · 中岛 15% · 通道 10%', bonus='货架上限 26 组 · 预算 +6', reputation_bonus=2, budget_bonus=6, miniGrid='R.C.R/R.C.R/R.C.R/R...R',
+         layout=[[13,-3.5,-1.5,0],[14,3.5,-1.5,0],[25,-3.5,1.0,0],[34,3.5,1.0,0]]),
+    dict(id='f_general_liuli', zone='omni', zoneName='全品类通用 B', exclusive=False, name='琉璃新中式综合雅阁', area='200㎡', luxury='★★★★★', theme=8, template='T01', orientation='对称庭院回廊', rackLimit=22, cost=1460, waitSec=125,
+         gridDesc='综合展陈 60% · 沙龙 25% · 通道 15%', bonus='全品类预算 +10 · 口碑 +6', reputation_bonus=6, budget_bonus=10, miniGrid='R.E.R/R.C.R/R.E.R/..E..',
+         layout=[[20,-3.5,-1.5,0],[22,3.5,-1.5,0],[38,-2.5,1.0,0],[50,2.5,1.0,0]]),
 ]
 
-# V2.0 1F~7F: 7 distinct non-repeatable styles (5 zone-exclusive + 2 universal/comprehensive)
-UPPER_STYLES = [
-    dict(id='women_atelier', zone='women', zoneName='女装区专属', exclusive=True, name='法式高定女装回廊', area='156㎡', luxury='★★★★☆', theme=0, orientation='纵深对称双排', rackLimit=20, cost=960, waitSec=90,
-         gridDesc='挂装 65% · 试衣 20% · 通道 15%', bonus='女装预算 +6 · 满意度 +4', miniGrid='R...R/R.C.R/R...R/.C.C.',
-         layout=[[13,-3.5,-1.5,0],[19,3.5,-1.5,0],[46,-2.5,1.0,0],[32,2.5,1.0,0]]),
-    dict(id='men_savile', zone='men', zoneName='男装区专属', exclusive=True, name='英伦绅士商务长廊', area='168㎡', luxury='★★★★☆', theme=2, orientation='纵深西装长廊', rackLimit=18, cost=1060, waitSec=100,
-         gridDesc='正装 65% · 试衣 20% · 通道 15%', bonus='男装西装预算 +8', miniGrid='R...R/R.C.R/R...R/.R.R.',
-         layout=[[21,-3.5,-1.5,0],[17,3.5,-1.5,0],[37,-2.5,1.0,0],[46,2.5,1.0,0]]),
-    dict(id='kids_cloud', zone='kids', zoneName='童装区专属', exclusive=True, name='云朵童趣亲子乐园', area='150㎡', luxury='★★★☆☆', theme=3, orientation='开阔圆弧动线', rackLimit=18, cost=1120, waitSec=100,
-         gridDesc='童架 60% · 亲子 25% · 通道 15%', bonus='亲子满意度 +8 · 耐心 +10s', miniGrid='R...R/R.C.R/E.C.E/.R.R.',
-         layout=[[23,-3.5,-1.5,0],[48,3.5,-1.5,0],[27,-2.5,1.0,0],[32,2.5,1.0,0]]),
-    dict(id='jewelry_vault', zone='jewelry', zoneName='珠宝区专属', exclusive=True, name='凡尔赛鎏金珍宝殿', area='140㎡', luxury='★★★★★', theme=6, orientation='殿堂中轴防盗展阵', rackLimit=14, cost=1580, waitSec=140,
-         gridDesc='珍宝柜 60% · VIP 25% · 通道 15%', bonus='珠宝高客单 +14', miniGrid='R.C.R/R.E.R/R.C.R/..E..',
-         layout=[[39,-3.5,-1.5,0],[39,3.5,-1.5,0],[37,-2.5,1.0,0],[37,2.5,1.0,0]]),
-    dict(id='acc_gallery', zone='accessories', zoneName='衣帽鞋区专属', exclusive=True, name='买手衣帽鞋配饰廊', area='176㎡', luxury='★★★★☆', theme=4, orientation='鞋帽包双翼展廊', rackLimit=22, cost=1260, waitSec=110,
-         gridDesc='鞋帽包 65% · 试鞋 20% · 通道 15%', bonus='配饰连带加购 +18%', miniGrid='R...R/R.C.R/E.C.E/R...R',
-         layout=[[40,-3.5,-1.5,0],[41,3.5,-1.5,0],[50,-2.5,1.0,0],[42,2.5,1.0,0]]),
-    dict(id='omni_minimal', zone='omni', zoneName='全品类通用 A', exclusive=False, name='米兰极简高密买手厅', area='220㎡', luxury='★★★★☆', theme=9, orientation='横向高密度矩阵', rackLimit=26, cost=1380, waitSec=120,
-         gridDesc='全品类货架 75% · 中岛 15% · 通道 10%', bonus='超大货架上限 26 组', miniGrid='R.C.R/R.C.R/R.C.R/R...R',
-         layout=[[13,-3.5,-1.5,0],[14,3.5,-1.5,0],[25,-3.5,1.0,0],[34,3.5,1.0,0]]),
-    dict(id='omni_guofeng', zone='omni', zoneName='全品类通用 B', exclusive=False, name='琉璃新中式综合雅阁', area='196㎡', luxury='★★★★★', theme=8, orientation='对称庭院回廊', rackLimit=22, cost=1460, waitSec=125,
-         gridDesc='综合展陈 60% · 沙龙 25% · 通道 15%', bonus='全品类预算 +10 · 口碑 +6', miniGrid='R.E.R/R.C.R/R.E.R/..E..',
-         layout=[[20,-3.5,-1.5,0],[22,3.5,-1.5,0],[38,-2.5,1.0,0],[50,2.5,1.0,0]]),
+# Legacy style ID migration map
+LEGACY_STYLE_MAP = {
+    'women_atelier': 'f_women_french',
+    'men_savile': 'f_men_british',
+    'kids_cloud': 'f_kids_cloud',
+    'jewelry_vault': 'f_jewel_versailles',
+    'acc_gallery': 'f_acc_buyer',
+    'omni_minimal': 'f_general_milan',
+    'omni_guofeng': 'f_general_liuli',
+}
+
+# Ch5.1: 7 Customer Segments (each visitor binds 1 primary segment + 1 secondary preference tag)
+CUSTOMER_SEGMENTS = [
+    dict(id='commute', name='通勤', secondary='简约耐看', tags=['通勤', '商务', '日常'], budgetMul=1.02, priceWeight=1.0, color='#3a647a'),
+    dict(id='formal', name='礼服', secondary='高级面料', tags=['宴会', '礼服', '轻奢', '约会'], budgetMul=1.22, priceWeight=0.85, color='#8f3548'),
+    dict(id='value', name='性价比', secondary='实用百搭', tags=['日常', '休闲', '百搭'], budgetMul=1.00, priceWeight=1.25, color='#4b7a52'),
+    dict(id='family', name='亲子', secondary='舒适亲肤', tags=['亲子', '校园', '居家', '运动'], budgetMul=1.04, priceWeight=1.0, color='#d98a3c'),
+    dict(id='guofeng', name='新中式/结婚', secondary='国风刺绣', tags=['新中式', '国风', '婚礼', '节日'], budgetMul=1.26, priceWeight=0.88, color='#a83232'),
+    dict(id='trend', name='潮流', secondary='设计廓形', tags=['街头', '潮流', '年轻', '法式'], budgetMul=1.10, priceWeight=0.95, color='#6c4b8a'),
+    dict(id='resort', name='度假', secondary='轻盈透气', tags=['度假', '拍照', '春夏', '约会'], budgetMul=1.08, priceWeight=0.98, color='#3a827d'),
 ]
 
 # V2.0 Invite-Only Friend Co-op Services (strictly 4 services; 1 role per friend at a time)
@@ -642,12 +779,12 @@ def _make_zone_blueprints():
 FLOOR_BLUEPRINTS = _make_zone_blueprints()
 
 STAFF_ROLES = [
-    dict(id='cashier', name='收银专员', icon='cash', hireCost=180, perk='收银收益加成 +3%/级 · 自动提速', color='#21594c'),
-    dict(id='merchandiser', name='陈列理货员', icon='shirt', hireCost=160, perk='自动整理理货 · 货架人气加成', color='#8c5c34'),
-    dict(id='tailor', name='高级裁缝师', icon='cut', hireCost=220, perk='改衣与高定奖励 +¥8/级', color='#7d3b4d'),
-    dict(id='stylist', name='导购造型师', icon='star', hireCost=200, perk='全店顾客消费预算 +2/级', color='#345878'),
-    dict(id='promoter', name='迎宾宣传员', icon='call', hireCost=150, perk='街区客流与排队耐心 +3s/级', color='#b56b38'),
-    dict(id='barista', name='茶歇咖啡师', icon='tea', hireCost=190, perk='全店满意度维持与茶歇加成', color='#4e7356'),
+    dict(id='cashier', name='收银专员', icon='cash', hireCost=180, dailyWage=80, perk='日薪 ¥80 · 收银收益加成 +3%/级 · 自动提速', color='#21594c'),
+    dict(id='merchandiser', name='陈列理货员', icon='shirt', hireCost=160, dailyWage=80, perk='日薪 ¥80 · 自动整理理货 · 货架人气加成', color='#8c5c34'),
+    dict(id='tailor', name='高级裁缝师', icon='cut', hireCost=220, dailyWage=100, perk='日薪 ¥100 · 改衣与高定奖励 +¥8/级', color='#7d3b4d'),
+    dict(id='stylist', name='导购造型师', icon='star', hireCost=200, dailyWage=100, perk='日薪 ¥100 · 全店顾客消费预算 +2/级', color='#345878'),
+    dict(id='promoter', name='迎宾宣传员', icon='call', hireCost=150, dailyWage=80, perk='日薪 ¥80 · 街区客流与排队耐心 +3s/级', color='#b56b38'),
+    dict(id='barista', name='茶歇咖啡师', icon='tea', hireCost=190, dailyWage=90, perk='日薪 ¥90 · 全店满意度维持与茶歇加成', color='#4e7356'),
 ]
 
 STAFF_NAMES = ['沈念安','顾清辞','林婉柔','陆景明','苏星禾','周屿白','温知夏','程慕远','许青栀','叶知秋','江砚辞','唐糖']

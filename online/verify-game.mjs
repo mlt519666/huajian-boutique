@@ -116,9 +116,9 @@ now+=3
 assert.equal(run().clockElapsed,el1)
 run('clock',{speed:2,skip:60})
 assert.ok(run().clockElapsed>=el1+60)
-run('ambiance',{lightMode:3,theme:9})
+run('ambiance',{lightMode:3})
 assert.equal(run().lightMode,3)
-assert.equal(run().theme,9)
+assert.throws(()=>run('ambiance',{theme:9}),e=>e.code==='E_IRREVERSIBLE')
 const vip=full('showcase',{pos:[0,0]})
 assert.equal(vip.cash,28800)
 assert.equal(vip.count,3)
@@ -172,15 +172,68 @@ const bDone=play(world,'friendB',{action:'service_desk',day:play(world,'test',nu
 assert.equal(bDone.activeInvite,null)
 assert.equal(bDone.cash,Math.round((bCash0+30+inc.subsidy)*10)/10)
 assert.equal(bDone.friends.find(x=>x.uid==='test').intimacy,10)
-// Branch transfer & irreversible crisis sale
-full('transfer_stock',{to:1,i:0,qty:4})
-assert.equal(play(world,'test',null,now+15,live).inventoryAudit.balanced,true)
-assert.throws(()=>full('sell_branch',{idx:1,confirmIrreversible:false}))
+// Branch transfer state machine & irreversible crisis sale
+const tfOut=full('transfer_stock',{to:1,i:0,qty:4,transitSec:10})
+const tid=tfOut.transfers.at(-1).id
+assert.throws(()=>full('receive_transfer',{transferId:tid}),e=>e.code==='E_IN_TRANSIT')
+now+=15
+full('receive_transfer',{transferId:tid})
+assert.throws(()=>full('receive_transfer',{transferId:tid}),e=>e.code==='E_DUPLICATE')
+assert.equal(play(world,'test',null,now,live).inventoryAudit.balanced,true)
+// Ch4 Tag mismatch & High-Value glass cabinet lock
+assert.throws(()=>full('place_floor',{floor:2,items:[[13,-3.5,-1.5,0,262]],isExt:true}),e=>e.code==='E_HIGH_VALUE_UNLOCK')
+full('place_floor',{floor:2,items:[[39,-3.5,-1.5,0,262]],isExt:true})
+assert.throws(()=>full('place_floor',{floor:2,items:[[27,-3.5,-1.5,0,52]],isExt:true}),e=>e.code==='E_TAG_MISMATCH')
+// Ch6 Unvisited branch clock stays frozen & global staff transfer
+now+=4
+const b1Before=play(world,'test',null,now,live)
+assert.ok(b1Before.shop.clockElapsed>120)
+const moveSid=b1Before.shop.staff.at(-1).id
+full('transfer_staff',{id:moveSid,to:2})
+assert.equal(full('switch',{to:2,requireCustodian:true}).shop.clockElapsed,0)
+// Switch back to flagship & test irreversible crisis sale
+full('switch',{at:2,to:0,requireCustodian:true})
+assert.throws(()=>full('sell_branch',{idx:1,confirmIrreversible:false}),e=>e.code==='E_IRREVERSIBLE')
 const afterSell=full('sell_branch',{idx:1,confirmIrreversible:true})
 assert.ok(afterSell.soldBranches.includes(1))
 assert.throws(()=>full('switch',{to:1,requireCustodian:true}))
+// Ch1 Daily Subsidy 5-cap + Ch5 Closing Guard + Staff Daily Wages & Fire + Negative Cash Clearance
 const starter=full('starter',{})
 assert.equal(starter.cash,880)
 assert.equal(starter.shop.floors,1)
-assert.equal(full('upgrade_speed',{}).speedLevel,2)
-console.log('V2.0 人靠衣装 Python/JS parity: 8-floor styles, invite-only friends, custody, transfer, crisis sale & five-account conservation OK')
+assert.ok(starter.guest.segment&&starter.guest.segmentName)
+full('invite_friend',{toUid:'friendB',service:'理货',wage:20,duration:300})
+assert.throws(()=>full('close',{}),e=>e.code==='E_IN_TRANSIT')
+const pInvId=play(world,'test',null,now,live).outgoingInvites.at(-1).id
+full('cancel_invite',{inviteId:pInvId})
+full('hire_staff',{role:'cashier',floor:1})
+full('hire_staff',{role:'stylist',floor:1})
+full('buy',{i:0,qty:14,pos:[.68,-2.5]})
+now+=10
+const closedRes=full('close',{})
+assert.equal(closedRes.shop.bill.staffWage,180)
+assert.ok(closedRes.cash<0)
+full('open',{})
+assert.throws(()=>full('buy',{day:2,i:0,qty:1,pos:[.68,-2.5]}),e=>e.code==='E_INSUFFICIENT_FUNDS')
+for(let k=0;k<14;k++)full('clearance_liquidate',{day:2,i:0,qty:1})
+assert.ok(play(world,'test',null,now,live).cash>0)
+const fireSid=play(world,'test',null,now,live).shop.staff[0].id
+full('fire_staff',{day:2,id:fireSid})
+assert.equal(play(world,'test',null,now,live).shop.staff.length,1)
+// Reset to flagship with plenty of cash for speed upgrade + 5-cap platform subsidy verification
+full('showcase',{day:2,pos:[0,0]})
+assert.equal(full('upgrade_speed',{}).speedLevel,4)
+// 5-cap platform subsidy (friendB already got 1 above -> 4 more get subsidy, 6th gets 0)
+for(let r=0;r<5;r++){
+ full('invite_friend',{toUid:'friendB',service:'服务台服务',wage:20,duration:300})
+ const incR=play(world,'friendB',null,now,live).incomingInvites[0]
+ const bc0=play(world,'friendB',null,now,live).cash
+ play(world,'friendB',{action:'accept_invite',inviteId:incR.id},now,live)
+ now+=15
+ const doneR=play(world,'friendB',{action:'service_desk',day:play(world,'test',null,now,live).shop.day,at:0,job:incR.id,pos:[.68,-2.1]},now,live)
+ const diff=Math.round((doneR.cash-bc0)*10)/10
+ if(r<4)assert.ok(diff>20)
+ else assert.equal(diff,20)
+}
+assert.equal(play(world,'friendB',null,now,live).subsidyLeftToday,0)
+console.log('V2.0 Ch1-6 PRD Python/JS 1:1 parity OK (subsidy 5-cap, E_* error codes, closing guard, staff wages/fire, 7 segments, f_* styles, global shared matrix, frozen branch clock, 5 events)')

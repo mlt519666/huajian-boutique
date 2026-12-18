@@ -3,8 +3,8 @@ import math,uuid,floor,re
 
 BASE=[68,88,118,142,168,208]
 
-def require(ok,message):
-    if not ok:raise ValueError(message)
+def require(ok,message,code=None):
+    if not ok:raise floor.GameError(message,code)
 
 def init(s):
     s.setdefault('expanded',False)
@@ -74,9 +74,11 @@ def cargo(s,p,job):
     i=p['i']
     require(floor.allowed(s,i),'请选择货品')
     if a=='pickup':
-        require(not c,'已有货箱在搬运')
-        n=min(3,s['stock'][i],floor.capacity(s,i)-s['shelf'][i])
-        require(n>0,'货架已满或仓库无货')
+        require(not c,'已有货箱在搬运','E_IN_TRANSIT')
+        require(s['stock'][i]>0,'仓库无货，请先订货补仓','E_OUT_OF_STOCK')
+        space=floor.capacity(s,i)-s['shelf'][i]
+        require(space>0,'货架已满，请先售出或增加货架','E_SHELF_CAPACITY')
+        n=min(3,s['stock'][i],space)
         s['stock'][i]-=n
         s['cargo']=dict(i=i,left=n,opened=False,job=job,id=uuid.uuid4().hex)
         s['last']='已领箱，搬到对应衣架上货'
@@ -88,9 +90,9 @@ def cargo(s,p,job):
         s['last']='封条已拆，请逐件挂上衣架'
         return False
     require(c['left']==p.get('left') and (p.get('gesture') in ('swipe','bulk') or (c['opened'] and p.get('gesture')=='hang')),'请按顺序逐件上架')
-    require(s['shelf'][i]<floor.capacity(s,i),'货架已满')
+    require(s['shelf'][i]<floor.capacity(s,i),'货架已满','E_SHELF_CAPACITY')
     count=c['left'] if p['gesture']=='bulk' else 1
-    require(s['shelf'][i]+count<=floor.capacity(s,i),'货架容量不足')
+    require(s['shelf'][i]+count<=floor.capacity(s,i),'货架容量不足','E_SHELF_CAPACITY')
     s['shelf'][i]+=count
     c['left']-=count
     s['last']=f"已上架一件，箱内剩余 {c['left']} 件"
@@ -103,9 +105,14 @@ def checkout(s,g,p,job,now):
     n=g['n']
     i=g['i']
     require(n==p['n'] and s['arrivals'][n]+24<=now,'队首已变化，请重新扫码')
-    require(g['ok'] and p['value']==s['price'][i],'请核对售价、库存与顾客预算')
     lines=[[j,s['price'][j]] for j in g['basket']]
     t=s['ticket']
+    if t and (t['token'],t['n'],t['job'],t['day'])==(p.get('token'),n,job,s['day']) and t['lines']!=lines:
+        s['ticket']=None
+        raise floor.GameError('商品售价已变动，当前结账票据已失效，请重新扫码','E_PRICE_EXPIRED')
+    if s['shelf'][i]<=0:
+        raise floor.GameError('货架缺货，请先补货','E_OUT_OF_STOCK')
+    require(g['ok'] and p['value']==s['price'][i],'请核对售价、库存与顾客预算')
     def current():
         return t and (t['token'],t['n'],t['job'],t['day'],t['lines'])==(p.get('token'),n,job,s['day'],lines) and t['expires']>=now
     if p['action']=='scan':

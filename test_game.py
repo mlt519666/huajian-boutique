@@ -160,7 +160,7 @@ class ShopTest(unittest.TestCase):
     def test_pattern_label_and_reproduction(self):
         spec=dict(color='#226644',length=0,sleeve=1,trim=0,pattern=2,motif='01ffafee3300ab')
         command('A','design',i=2,name='玉兰',design=spec,gesture='sew')
-        command('A','layout',items=[[3,3,1,0,6]],revision=0,theme=0)
+        command('A','layout',items=[[0,3,1,0,6]],revision=0,theme=0)
         with self.assertRaises(ValueError):command('A','label',i=6,pos=[0,0],name='新款',value=60)
         with self.assertRaises(ValueError):command('A','label',i=6,name='<x>',value=60)
         command('A','label',i=6,name='玉兰初绽',value=66.6)
@@ -190,7 +190,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(view()['shop']['stock'][6],10)
         with self.assertRaises(ValueError):command('A','buy',i=6,qty=2)
         command('A','price',i=6,value=56.4)
-        command('A','layout',items=[[0,3,1,0,6]],theme=1,revision=0)
+        command('A','layout',items=[[0,3,1,0,6]],theme=0,revision=0)
         act('A','补货',i=6)
         self.assertEqual(view()['guest']['i'],6)
         self.assertEqual(view()['shop']['stock'][6],7)
@@ -428,11 +428,15 @@ class ShopTest(unittest.TestCase):
     def test_layout(self):
         items=view()['shop']['layout']
         items[0][1]=0
-        with self.assertRaises(ValueError):act('A','layout',items=items,theme=1,revision=0)
+        with self.assertRaises(game.floor.GameError) as ctx:act('A','layout',items=items,theme=0,revision=0)
+        self.assertEqual(ctx.exception.code,'E_LAYOUT_BLOCKED')
         items[0][1]=-3.5
-        act('A','layout',items=items,theme=1,revision=0)
+        # Ch6.2: Locked 1F theme change rejected with E_IRREVERSIBLE
+        with self.assertRaises(game.floor.GameError) as ctx2:act('A','layout',items=items,theme=1,revision=0)
+        self.assertEqual(ctx2.exception.code,'E_IRREVERSIBLE')
+        act('A','layout',items=items,theme=0,revision=0)
         with self.assertRaises(ValueError):act('A','layout',items=items,theme=0,revision=0)
-        self.assertEqual(view()['shop']['theme'],1)
+        self.assertEqual(view()['shop']['revision'],1)
 
     def test_v12_migration_and_offline_clock(self):
         legacy=dict(day=4,setup=True,hours=[600,1140],started=10000,closed=False,
@@ -462,8 +466,12 @@ class ShopTest(unittest.TestCase):
         self.assertGreaterEqual(d['shop']['clockElapsed'],e0+67)
 
     def test_v12_photo_tea_ambiance_showcase(self):
-        d=command('A','ambiance',lightMode=2,theme=9)
-        self.assertEqual((d['shop']['lightMode'],d['shop']['theme']),(2,9))
+        # Ch6.2: Lighting adjustable freely; locked floor theme irreversible!
+        d=command('A','ambiance',lightMode=2)
+        self.assertEqual(d['shop']['lightMode'],2)
+        with self.assertRaises(game.floor.GameError) as ctx:
+            command('A','ambiance',theme=9)
+        self.assertEqual(ctx.exception.code,'E_IRREVERSIBLE')
         d=command('A','showcase')
         self.assertEqual(d['cash'],28800)
         self.assertEqual(d['count'],3)
@@ -592,8 +600,11 @@ class ShopTest(unittest.TestCase):
         d_joined=command('D','join_invite_link',token=tok)
         self.assertEqual(d_joined['activeInvite']['service'],'理货')
         command('D','leave_invite',inviteId=d_joined['activeInvite']['id'])
-        # 3. Chain branch transfer (five-account conserved!) + Crisis irreversible branch sale!
-        command('A','transfer_stock',to=1,i=0,qty=4)
+        # 3. Chain branch transfer state machine + Crisis irreversible branch sale!
+        tf_res=command('A','transfer_stock',to=1,i=0,qty=4)
+        tid=tf_res['transfers'][-1]['id']
+        self.assertEqual(tf_res['transfers'][-1]['status'],'IN_TRANSIT')
+        command('A','receive_transfer',transferId=tid)
         self.assertTrue(view('A')['inventoryAudit']['balanced'])
         with self.assertRaises(ValueError):
             command('A','sell_branch',idx=1,confirmIrreversible=False)
@@ -606,5 +617,136 @@ class ShopTest(unittest.TestCase):
             command('A','switch',to=1,requireCustodian=True)
         with self.assertRaises(ValueError):
             command('A','sell_branch',idx=1,confirmIrreversible=True)
+
+    def test_ch1_to_ch6_prd_overrides(self):
+        # --- Ch1: Daily Platform Subsidy 5-Cap ---
+        bv=view('B')
+        command('A','friend_request',pid=bv['pid'])
+        command('B','friend_accept',fromUid='A')
+        sub_earned=0
+        for round_idx in range(6):
+            command('A','invite_friend',toUid='B',service='服务台服务',wage=20,duration=300)
+            iid=view('B')['incomingInvites'][0]['id']
+            command('B','accept_invite',inviteId=iid)
+            b_before=view('B')['cash']
+            self.clock.return_value+=12
+            b_after=command('B','service_desk',pos=[.68,-2.1],job=iid)
+            delta=round(b_after['cash']-b_before,1)
+            if round_idx<5:
+                self.assertGreater(delta,20)
+                sub_earned+=1
+            else:
+                self.assertEqual(delta,20) # 6th time: platform subsidy capped at 0!
+        self.assertEqual(sub_earned,5)
+        self.assertEqual(view('B')['subsidyLeftToday'],0)
+
+        # --- Ch5: Closing Guard blocked by active/pending invite + 7 Customer Segments ---
+        self.assertIn(view('A')['guest']['segment'],{x['id'] for x in game.catalog.CUSTOMER_SEGMENTS})
+        command('A','invite_friend',toUid='B',service='理货',wage=20,duration=300)
+        with self.assertRaises(game.floor.GameError) as ctx_close:
+            command('A','close')
+        self.assertEqual(ctx_close.exception.code,'E_IN_TRANSIT')
+        pending_id=view('A')['outgoingInvites'][0]['id']
+        command('A','cancel_invite',inviteId=pending_id)
+
+        # --- Ch4: Tag mismatch, High-Value Glass Cabinet, Warehouse Cap, Locked Price E_PRICE_EXPIRED ---
+        # Showcase has full fixtures & floors for Ch4/Ch6 tests
+        sh=command('A','showcase')
+        # High-value jewelry (id=262) on non-glass hanging rack (fixture kind 13 -> RACK_ISLAND) -> E_HIGH_VALUE_UNLOCK
+        with self.assertRaises(game.floor.GameError) as ctx_hv:
+            command('A','place_floor',floor=2,items=[[13,-3.5,-1.5,0,262]],isExt=True)
+        self.assertEqual(ctx_hv.exception.code,'E_HIGH_VALUE_UNLOCK')
+        # High-value jewelry (id=262) on CABINET_JEWELRY_01 (fixture id 37 -> layout kind 39) -> OK!
+        command('A','place_floor',floor=2,items=[[39,-3.5,-1.5,0,262]],isExt=True)
+        # Pants (D19, id=52, tag='裤装') on SHELF_GRID (fixture id 25 -> layout kind 27, accept=['叠装','小件']) -> E_TAG_MISMATCH
+        with self.assertRaises(game.floor.GameError) as ctx_tag:
+            command('A','place_floor',floor=2,items=[[27,-3.5,-1.5,0,52]],isExt=True)
+        self.assertEqual(ctx_tag.exception.code,'E_TAG_MISMATCH')
+
+        # --- Ch4: Transfer State Machine (IN_TRANSIT -> E_IN_TRANSIT -> RECEIVED -> E_DUPLICATE + CANCELLED) ---
+        t1=command('A','transfer_stock',to=1,i=0,qty=3,transitSec=10)['transfers'][-1]
+        with self.assertRaises(game.floor.GameError) as ctx_tr1:
+            command('A','receive_transfer',transferId=t1['id'])
+        self.assertEqual(ctx_tr1.exception.code,'E_IN_TRANSIT')
+        self.clock.return_value+=11
+        command('A','receive_transfer',transferId=t1['id'])
+        with self.assertRaises(game.floor.GameError) as ctx_tr2:
+            command('A','receive_transfer',transferId=t1['id'])
+        self.assertEqual(ctx_tr2.exception.code,'E_DUPLICATE')
+        stock_pre=view('A')['shop']['stock'][0]
+        t2=command('A','transfer_stock',to=1,i=0,qty=2)['transfers'][-1]
+        self.assertEqual(view('A')['shop']['stock'][0],stock_pre-2)
+        command('A','cancel_transfer',transferId=t2['id'])
+        self.assertEqual(view('A')['shop']['stock'][0],stock_pre)
+
+        # --- Ch5: Staff Daily Wages + Negative Cash Block + Clearance Liquidation + Fire Staff ---
+        st_v=command('C','starter')
+        command('C','hire_staff',role='cashier',floor=1) # -180 -> 700, dailyWage=80
+        command('C','hire_staff',role='stylist',floor=1) # -200 -> 500, dailyWage=100
+        # Spend down cash and settle so rent(80)+staffWage(180)=260 pushes cash negative!
+        command('C','buy',i=0,qty=14) # -476 -> 24
+        self.clock.return_value+=10
+        v_closed=command('C','close')
+        self.assertEqual(v_closed['shop']['bill']['staffWage'],180)
+        self.assertLess(v_closed['cash'],0) # Negative cash allowed after daily settlement!
+        command('C','open')
+        with self.assertRaises(game.floor.GameError) as ctx_neg:
+            command('C','buy',i=0,qty=1)
+        self.assertEqual(ctx_neg.exception.code,'E_INSUFFICIENT_FUNDS')
+        # Recover cash via clearance_liquidate!
+        for _ in range(14):
+            command('C','clearance_liquidate',i=0,qty=1)
+        self.assertGreater(view('C')['cash'],0)
+        self.assertTrue(view('C')['inventoryAudit']['balanced'])
+        # Fire staff settles daily wage and removes staff
+        st_id=view('C')['shop']['staff'][0]['id']
+        cash_bf=view('C')['cash']
+        v_fired=command('C','fire_staff',id=st_id)
+        self.assertEqual(len(v_fired['shop']['staff']),1)
+        self.assertEqual(v_fired['cash'],round(cash_bf-80,1))
+
+        # --- Ch6: Exact f_* style IDs, preview_floor, T01-T05, max-1 zones, Global Shared Matrix & Unvisited Clock Frozen ---
+        sh2=command('A','showcase')
+        # Free preview does NOT debit cash or lock style!
+        cash_p=sh2['cash']
+        pv=command('A','preview_floor',styleId='f_jewel_versailles',template='T04',targetZone='jewelry')
+        self.assertEqual(pv['cash'],cash_p)
+        self.assertNotIn('f_jewel_versailles',pv['shop']['usedStyleIds'])
+        # Confirm build with T04 + idempotent skip_build
+        b5=command('A','build_floor',styleId='f_jewel_versailles',template='T04',confirmLock=True)
+        self.assertEqual(b5['shop']['floorMeta']['5']['template'],'T04')
+        # Constructing floor blocks staff hiring & entry
+        with self.assertRaises(game.floor.GameError) as ctx_con:
+            command('A','hire_staff',role='cashier',floor=5)
+        self.assertEqual(ctx_con.exception.code,'E_IN_TRANSIT')
+        sat_before_skip=view('A')['shop']['satisfaction']
+        command('A','skip_build',floor=5)
+        command('A','skip_build',floor=5) # idempotent second call!
+        self.assertEqual(view('A')['shop']['satisfaction'],min(100,sat_before_skip+1))
+        # Repeating used style raises E_STYLE_USED
+        with self.assertRaises(game.floor.GameError) as ctx_dup_st:
+            command('A','build_floor',styleId='f_jewel_versailles',confirmLock=True)
+        self.assertEqual(ctx_dup_st.exception.code,'E_STYLE_USED')
+        # Universal style binds targetZone cleanly
+        b6=command('A','build_floor',styleId='f_general_liuli',template='T01',targetZone='women',confirmLock=True)
+        self.assertEqual(b6['shop']['floorMeta']['6']['zone'],'women')
+        # Global staff transfer between branches (no double occupancy)
+        s0_cnt=len(view('A')['shop']['staff'])
+        move_sid=view('A')['shop']['staff'][-1]['id']
+        command('A','transfer_staff',id=move_sid,to=1)
+        self.assertEqual(len(view('A')['shop']['staff']),s0_cnt-1)
+        # Unvisited branch clock stays FROZEN while operating branch 0!
+        self.clock.return_value+=3
+        v_s0=view('A')
+        self.assertGreater(v_s0['shop']['clockElapsed'],120)
+        b1_sw=command('A','switch',to=1,requireCustodian=True)
+        self.assertEqual(b1_sw['shop']['clockElapsed'],0) # Unvisited branch clock never advanced!
+        # 5 Events: floor_promo works on any floor & non-stacking guard
+        self.clock.return_value+=40
+        ev_res=command('A','store_event',event='floor_promo')
+        self.assertEqual(ev_res['shop']['b1EventType'],'floor_promo')
+        with self.assertRaises(game.floor.GameError) as ctx_ev:
+            command('A','store_event',event='coop_flash')
+        self.assertEqual(ctx_ev.exception.code,'E_IN_TRANSIT')
 
 if __name__=='__main__':unittest.main()

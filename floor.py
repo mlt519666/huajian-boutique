@@ -2,6 +2,11 @@
 from math import isfinite
 import catalog
 
+class GameError(ValueError):
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
+
 BASE_COUNT = 6
 FIXTURE_COUNT = 11
 TOTAL_FIXTURES = len(catalog.FIXTURES_60)
@@ -43,27 +48,27 @@ def owned_index(k):
 def validate(items,expanded=False,scale=0,require_display=True):
     extra=6 if scale>=2 else (3 if expanded else 0)
     if not isinstance(items,list) or not 1<=len(items)<=18+3*extra:
-        raise ValueError('家具数量超出该店面积限制')
+        raise GameError('家具数量超出该店面积限制','E_LAYOUT_BLOCKED')
     bounds=[]
     for item in items:
         if not isinstance(item,list) or len(item) not in (4,5):
-            raise ValueError('无效家具')
+            raise GameError('无效家具','E_LAYOUT_BLOCKED')
         k,x,z,r=item[:4]
         if any(type(n) not in (float,int) or not isfinite(n) or n*2!=int(n*2) for n in item):
-            raise ValueError('请对齐半米网格')
+            raise GameError('请对齐半米网格','E_LAYOUT_BLOCKED')
         if type(k)!=int or k not in range(TOTAL_FIXTURES+2) or type(r)!=int or r not in range(4):
-            raise ValueError('无效款式')
+            raise GameError('无效款式','E_LAYOUT_BLOCKED')
         w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
         if r%2:w,h=h,w
-        if require_display and x+w>2.38 and z+h>2.1 and z-h<4.7:raise ValueError('请保留原创设计台前的操作位置')
-        if require_display and abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise ValueError("请留出收货区")
+        if require_display and x+w>2.38 and z+h>2.1 and z-h<4.7:raise GameError('请保留原创设计台前的操作位置','E_LAYOUT_BLOCKED')
+        if require_display and abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise GameError("请留出收货区",'E_LAYOUT_BLOCKED')
         if abs(x)+w>5.1 or abs(x)-w<1 or z-h< -2.55 or z+h>4.6+extra:
-            raise ValueError('请避开主通道、墙面和工作区')
+            raise GameError('请避开主通道、墙面、电梯井和工作区','E_LAYOUT_BLOCKED')
         for X,Z,W,H in bounds:
             if abs(x-X)<w+W+.18 and abs(z-Z)<h+H+.18:
-                raise ValueError('家具之间需留出间隔')
+                raise GameError('家具之间需留出间隔','E_LAYOUT_BLOCKED')
         bounds.append((x,z,w,h))
-    if require_display and not any(sku(a)>=0 for a in items):raise ValueError('请至少陈列一款服装')
+    if require_display and not any(sku(a)>=0 for a in items):raise GameError('请至少陈列一款服装','E_LAYOUT_BLOCKED')
     todo=[(0,0)]
     seen=set(todo)
     while todo:
@@ -78,7 +83,55 @@ def validate(items,expanded=False,scale=0,require_display=True):
         if k in REACH_KINDS:
             offsets=[(3,0),(-3,0),(0,3),(0,-3)] if k in SMALL_KINDS else ([(3,0),(-3,0)] if r%2 else [(0,3),(0,-3)])
             if not any((int(4*x)+a,int(4*z)+b) in seen for a,b in offsets):
-                raise ValueError('请给每个货架和设备至少留一侧操作空间')
+                raise GameError('请给每个货架和设备至少留一侧操作空间','E_LAYOUT_BLOCKED')
+
+def check_fixture_sku_compat(fixture_kind, sku_id, designs=None, is_ext=False):
+    """Ch4.2: Validate display_tag matching and high_value glass cabinet lock."""
+    fi = owned_index(fixture_kind)
+    if not (0 <= fi < TOTAL_FIXTURES):
+        return
+    fx = catalog.FIXTURES_60[fi]
+    if fx.get('cap', 0) <= 0:
+        return
+    if is_ext:
+        if not (0 <= sku_id < len(catalog.CATALOG_200)):
+            return
+        item = catalog.CATALOG_200[sku_id]
+    else:
+        if sku_id < BASE_COUNT:
+            item = catalog.CATALOG_200[sku_id]
+        elif designs and sku_id < len(designs) and designs[sku_id]:
+            item = catalog.CATALOG_200[designs[sku_id]['kind']]
+        else:
+            return
+    if item.get('high_value') and not fx.get('highValueOk'):
+        raise GameError(f'高价值商品「{item["name"]}」必须陈列于玻璃防盗展示柜', 'E_HIGH_VALUE_UNLOCK')
+    accept = fx.get('acceptTags') or []
+    tag = item.get('display_tag')
+    if accept and tag and tag not in accept:
+        raise GameError(f'陈列标签不匹配：「{item["name"]}」({tag}) 不可陈列于「{fx["name"]}」', 'E_TAG_MISMATCH')
+
+def warehouse_capacity(s):
+    """Ch4.2: Base 240 items (40 crates) + 120 items (20 crates) per owned WAREHOUSE fixture."""
+    extra_racks = 0
+    for f in catalog.FIXTURES_60:
+        if f.get('proto') == 'WAREHOUSE':
+            fid = f['id']
+            extra_racks += (s['owned'][fid] if fid < len(s['owned']) else s.get('extOwned', {}).get(str(fid), 0))
+    return 240 + extra_racks * 120
+
+def floor_style_bonuses(s, now=0):
+    """Ch6.2: Sum reputation_bonus & budget_bonus across completed floors."""
+    rep, bud = 0, 0
+    all_styles = {x['id']: x for x in catalog.UPPER_STYLES + catalog.B1_STYLES}
+    for meta in s.get('floorMeta', {}).values():
+        if now and now < meta.get('readyAt', 0):
+            continue
+        st = all_styles.get(meta.get('styleId'))
+        if st:
+            rep += st.get('reputation_bonus', 0)
+            bud += st.get('budget_bonus', 0)
+    return rep, bud
 
 def comfort_bonus(s):
     all_items=list(s.get('layout',[]))
@@ -162,18 +215,27 @@ def migrate_store(s,now):
     s.setdefault('showCount',0)
     s.setdefault('vipCount',0)
     s.setdefault('decorChanged',False)
-    # V2.0 《人靠衣装》: 8-floor building (B1×1 + 1F~7F×7), 7 non-repeatable upper styles & 3 B1 styles
+    # Ch6.2 《人靠衣装》: 8-floor building (B1×1 + 1F~7F×7), 7 non-repeatable upper styles (f_*) & 3 B1 styles
     fm=s.setdefault('floorMeta',{})
     if '1' not in fm:
-        fm['1']=dict(floor=1,label='1F',zone='women',styleId='women_atelier',blueprint=0,theme=s.get('theme',0),locked=True,rackLimit=20,area='156㎡',luxury='★★★★☆',orientation='纵深对称双排',readyAt=0)
+        fm['1']=dict(floor=1,label='1F',zone='women',styleId='f_women_french',template='T01',blueprint=0,theme=s.get('theme',0),locked=True,rackLimit=22,area='180㎡',luxury='★★★★★',orientation='纵深对称双排',readyAt=0)
     else:
-        fm['1'].setdefault('styleId','women_atelier')
-        fm['1'].setdefault('area','156㎡')
-        fm['1'].setdefault('luxury','★★★★☆')
-    for kfl,zkey,st_id,th in (('2','men','men_savile',2),('3','kids','kids_cloud',3)):
+        old_sid=fm['1'].get('styleId','f_women_french')
+        fm['1']['styleId']=catalog.LEGACY_STYLE_MAP.get(old_sid,old_sid)
+        fm['1'].setdefault('template','T01')
+        fm['1'].setdefault('area','180㎡')
+        fm['1'].setdefault('luxury','★★★★★')
+    for kfl,zkey,st_id,th in (('2','men','f_men_british',2),('3','kids','f_kids_cloud',3)):
         if int(kfl)<=s.get('floors',1) and kfl not in fm:
-            fm[kfl]=dict(floor=int(kfl),label=f'{kfl}F',zone=zkey,styleId=st_id,blueprint=0,theme=th,locked=True,rackLimit=18,area='168㎡' if zkey=='men' else '150㎡',luxury='★★★★☆',orientation='纵深西装长廊' if zkey=='men' else '开阔圆弧动线',readyAt=0)
+            fm[kfl]=dict(floor=int(kfl),label=f'{kfl}F',zone=zkey,styleId=st_id,template='T02' if zkey=='men' else 'T04',blueprint=0,theme=th,locked=True,rackLimit=20,area='180㎡' if zkey=='men' else '170㎡',luxury='★★★★☆',orientation='纵深西装长廊' if zkey=='men' else '开阔圆弧动线',readyAt=0)
+    for meta in fm.values():
+        if meta.get('styleId') in catalog.LEGACY_STYLE_MAP:
+            meta['styleId']=catalog.LEGACY_STYLE_MAP[meta['styleId']]
+        meta.setdefault('template','T01')
     s['hasBasement']='0' in fm
+    s.setdefault('previewFloor',None)
+    s.setdefault('usedStyleIds',[])
+    s['usedStyleIds']=sorted({m['styleId'] for m in fm.values() if m.get('floor',0)>=1 and m.get('styleId')})
     s.setdefault('wholesalers',['W01','W02','W03'])
     s.setdefault('extOrders',[])
     s.setdefault('fabricRolls',0)

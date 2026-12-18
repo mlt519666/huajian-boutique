@@ -20,9 +20,13 @@ FIXTURE_LVL = [1,2,1,2,2,2,3,3,1,2,3]
 FIXTURE_COST = [65,140,25,55,165,150,240,190,85,210,230]
 ROLES = ['收银','补货','裁剪','宣传','设计','整理','推销']
 
-def check(ok,msg='操作已失效，请刷新后重试'):
+def check(ok,msg='操作已失效，请刷新后重试',code=None):
     if not ok:
-        raise ValueError(msg)
+        raise floor.GameError(msg,code)
+
+def staff_daily_wage(st):
+    role=next((r for r in catalog.STAFF_ROLES if r['id']==st.get('role')),None)
+    return role['dailyWage'] if role else 80
 
 def store():
     return dict(day=1, price=BASE.copy(), trials={}, shelf=[3,0,0,0,0,0], stock=[0,0,0,0,0,0], setup=False,
@@ -111,22 +115,29 @@ def flagship_store(now):
 
 def visitor(s,now=None):
     n=s['sold']+s['lost']
-    catalog=list(dict.fromkeys(floor.sku(a) for a in s['layout'] if floor.sku(a)>=0))
-    first=(n+s['day']-1)%len(catalog)
-    i=next((j for j in catalog[first:]+catalog[:first] if s['shelf'][j]),catalog[first])
+    pool=list(dict.fromkeys(floor.sku(a) for a in s['layout'] if floor.sku(a)>=0))
+    first=(n+s['day']-1)%len(pool)
+    i=next((j for j in pool[first:]+pool[:first] if s['shelf'][j]),pool[first])
     mannequin_bonus=4 if any(a[0]==7 and floor.sku(a)==i for a in s['layout']) else 0
     extra_b=floor.staff_budget_bonus(s,now or 0)
-    budget=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b
+    _,floor_bud=floor.floor_style_bonuses(s,now or 0)
+    seg=catalog.CUSTOMER_SEGMENTS[(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS)]
+    item_meta=catalog.CATALOG_200[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
+    tag_match=any(tg in (item_meta.get('style_tags') or []) for tg in seg['tags'])
+    seg_bonus=8 if tag_match else 0
+    base_val=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
+    budget=round((base_val*seg['budgetMul'])+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b+min(24,floor_bud)+seg_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
-    for offset in range(1,len(catalog)*limit+1):
+    for offset in range(1,len(pool)*limit+1):
         if len(basket)>=limit:break
-        j=catalog[(catalog.index(i)+offset)%len(catalog)]
+        j=pool[(pool.index(i)+offset)%len(pool)]
         mb=4 if any(a[0]==7 and floor.sku(a)==j for a in s['layout']) else 0
-        if s['shelf'][j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb:basket.append(j)
+        if s['shelf'][j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb+seg_bonus:basket.append(j)
     mood=floor.guest_mood(s,n,now) if now is not None else 'happy'
     return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and s['shelf'][i]>0,
-                measure=[68,72,76][s['day']%3],n=n,mood=mood)
+                measure=[68,72,76][s['day']%3],n=n,mood=mood,
+                segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
 def restore(s,i):
     c=s.get('cargo')
@@ -162,7 +173,7 @@ def commission_ready(s,cid):
     if cid==0:return s['sold']>=1 and any(k<51 for k in s.get('extUnlocked',[]))
     if cid==1:return s.get('floors',1)>=2 or any(51<=k<100 for k in s.get('extUnlocked',[]))
     if cid==2:return (sum(s['owned'])+sum(s.get('extOwned',{}).values()))>=6 or any(k>=100 for k in s.get('extUnlocked',[]))
-    if cid==3:return bool(s.get('decorChanged')) or s.get('theme',0)!=0
+    if cid==3:return bool(s.get('decorChanged')) or s.get('theme',0)!=0 or s.get('lightMode',0)!=0
     if cid==4:return any(st.get('level',1)>=2 or st.get('xp',0)>0 for st in s.get('staff',[]))
     if cid==5:return s.get('showCount',0)>=1
     return False
@@ -201,7 +212,46 @@ def ensure_user(users, u):
     acc.setdefault('friends', {})
     acc.setdefault('friendRequests', [])
     acc.setdefault('notices', [])
+    acc.setdefault('subsidyDay', '')
+    acc.setdefault('subsidyCountToday', 0)
+    acc.setdefault('transfers', [])
+    acc.setdefault('brandReviews', max((sh.get('reviews', 0) for sh in acc['shops']), default=0))
+    acc['brandLevel'] = max(1, 1 + acc['brandReviews'] // 2)
+    acc.setdefault('sharedSuppliers', sorted({sup for sh in acc['shops'] for sup in sh.get('suppliers', [0])}))
+    acc.setdefault('sharedWholesalers', sorted({w for sh in acc['shops'] for w in sh.get('wholesalers', ['W01','W02','W03'])}))
+    acc.setdefault('sharedExtUnlocked', sorted({cid for sh in acc['shops'] for cid in sh.get('extUnlocked', [])}))
     return acc
+
+def sync_account_shared(acc):
+    """Ch6.3: Global Shared Matrix (brand reviews/level, suppliers, wholesalers, ext catalog)."""
+    sups=set(acc.get('sharedSuppliers', [0]))
+    wss=set(acc.get('sharedWholesalers', ['W01','W02','W03']))
+    exts=set(acc.get('sharedExtUnlocked', []))
+    for sh in acc['shops']:
+        sups.update(sh.get('suppliers', []))
+        wss.update(sh.get('wholesalers', []))
+        exts.update(sh.get('extUnlocked', []))
+    acc['sharedSuppliers']=sorted(sups)
+    acc['sharedWholesalers']=sorted(wss)
+    acc['sharedExtUnlocked']=sorted(exts)
+    acc['brandReviews']=max(0, acc.get('brandReviews', 0))
+    acc['brandLevel']=max(1, 1 + acc['brandReviews'] // 2)
+    for sh in acc['shops']:
+        sh['suppliers']=list(acc['sharedSuppliers'])
+        sh['wholesalers']=list(acc['sharedWholesalers'])
+        sh['extUnlocked']=list(acc['sharedExtUnlocked'])
+        for cid in acc['sharedExtUnlocked']:
+            if str(cid) not in sh.get('extPrice', {}) and cid < len(catalog.CATALOG_200):
+                sh.setdefault('extPrice', {})[str(cid)] = catalog.CATALOG_200[cid]['price']
+        sh['reviews']=acc['brandReviews']
+        sh['level']=acc['brandLevel']
+
+def add_brand_reviews(acc, delta):
+    acc['brandReviews']=max(0, acc.get('brandReviews', 0) + delta)
+    acc['brandLevel']=max(1, 1 + acc['brandReviews'] // 2)
+    for sh in acc['shops']:
+        sh['reviews']=acc['brandReviews']
+        sh['level']=acc['brandLevel']
 
 def push_notice(acc, text, now):
     acc.setdefault('notices', []).append(dict(text=text, at=now))
@@ -230,7 +280,18 @@ def run(world,u,p,now):
         atelier.release(target_shop, inv['id'])
         if completed:
             worker=users[inv['to']]
-            sub=inv['subsidy']
+            # Ch1 PRD: Platform random subsidy daily cap = 5 times/day
+            day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+            if worker.get('subsidyDay')!=day_key:
+                worker['subsidyDay']=day_key
+                worker['subsidyCountToday']=0
+            if worker['subsidyCountToday']<5:
+                sub=inv['subsidy']
+                worker['subsidyCountToday']+=1
+                sub_note=f'平台补贴 ¥{sub}（今日 {worker["subsidyCountToday"]}/5）'
+            else:
+                sub=0.0
+                sub_note='今日平台补贴已达 5 次上限（¥0）'
             total_earn=round(inv['wage']+sub,1)
             worker['cash']=round(worker['cash']+total_earn,1)
             worker['earned']=round(worker['earned']+total_earn,1)
@@ -243,7 +304,7 @@ def run(world,u,p,now):
                 worker['friends'][inv['owner']]['intimacy']=worker['friends'][inv['owner']].get('intimacy',0)+10
             target_shop['last']=f'好友 {worker["name"]} 完成「{inv["service"]}」· 支付工资 ¥{inv["wage"]} · 亲密度 +10'
             push_notice(owner, f'🤝 好友 {worker["name"]} 已完成「{inv["service"]}」（工资 ¥{inv["wage"]} · 亲密度 +10）', now)
-            push_notice(worker, f'💰 完成好友「{inv["service"]}」获得 ¥{total_earn}（工资 ¥{inv["wage"]} + 平台补贴 ¥{sub} · 亲密度 +10）', now)
+            push_notice(worker, f'💰 完成好友「{inv["service"]}」获得 ¥{total_earn}（工资 ¥{inv["wage"]} + {sub_note} · 亲密度 +10）', now)
         else:
             owner['cash']=round(owner['cash']+inv['wage'],1)
             target_shop['last']=f'好友「{inv["service"]}」邀请已结束 · 退回托管工资 ¥{inv["wage"]}'
@@ -271,16 +332,24 @@ def run(world,u,p,now):
         for inv in friend_invites[:]:
             if place(inv) is t:finish_invite(inv,False)
         atelier.release(t,None)
-        account['cash']=round(account['cash']-80,1)
-        net=round(t['profit']-80,1)
+        # Ch5.3 PRD: Deduct rent (¥80) + AI staff daily wages (cash allowed to go negative!)
+        staff_wage=sum(staff_daily_wage(st) for st in t.get('staff',[]))
+        total_wage=round(t['wage']+staff_wage,1)
+        account['cash']=round(account['cash']-80-staff_wage,1)
+        net=round(t['profit']-80-staff_wage,1)
+        if t.get('satisfaction',80)<50:
+            add_brand_reviews(account,-1)
         t['streak']=t['streak']+1 if net<0 else 0
         reset=t['streak']>=3
         if reset:t.update(price=[BASE[i if i<floor.BASE_COUNT else t['designs'][i]['kind']] for i in range(len(t['price']))],streak=0)
-        t.update(closed=True,peak=0,last='今日已打烊',bill=dict(day=t['day'],sold=t['sold'],lost=t['lost'],
-            sales=t['sales'],cost=round(t['sales']-t['profit']-t['wage'],1),wage=t['wage'],rent=80,net=net,reset=reset,
+        t.update(closed=True,peak=0,last=f'今日已打烊（租金 ¥80 + 员工日薪 ¥{staff_wage}）',bill=dict(day=t['day'],sold=t['sold'],lost=t['lost'],
+            sales=t['sales'],cost=round(t['sales']-t['profit']-t['wage'],1),wage=total_wage,staffWage=staff_wage,rent=80,net=net,reset=reset,
             satisfaction=t['satisfaction']))
-    for account in users.values():
-        for t in account['shops']:
+    owner_now,at_now=current()
+    active_room=users[owner_now]['shops'][at_now]
+    for uid,account in users.items():
+        sync_account_shared(account)
+        for idx_s,t in enumerate(account['shops']):
             floor.init_store(t,now)
             if not t['setup']:
                 t['started']=now;t['lastTick']=now
@@ -291,9 +360,13 @@ def run(world,u,p,now):
                     t['ledgerIn'][q['i']]+=q['qty']
                     t['orders'].remove(q)
                     t['last']='新货已送到收货区'
-            if not t['closed'] and floor.advance_clock(t,now):
-                floor.tick(t,now)
-                settle(account,t)
+            # Ch6.3 PRD: ONLY advance business clock of the store currently being operated/visited!
+            if t is active_room:
+                if not t['closed'] and floor.advance_clock(t,now):
+                    floor.tick(t,now)
+                    settle(account,t)
+            else:
+                t['lastTick']=now
     for x in jobs[:]:
         if x['until']<=now:
             finish(x,False)
@@ -341,7 +414,14 @@ def run(world,u,p,now):
                             custodian=sh.get('custodian'),soldOut=sh.get('soldOutBranch',False) or (k in me['soldBranches']),
                             stockTotal=sum(sh['stock']),shelfTotal=sum(sh['shelf']),sales=sh.get('totalSales',0))
                        for k,sh in enumerate(me['shops'])]
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        sub_used=me.get('subsidyCountToday',0) if me.get('subsidyDay')==day_key else 0
+        wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
         return dict(name=me['name'],pid=me['pid'],cash=me['cash'],earned=me['earned'],
+                    brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
+                    subsidyLeftToday=max(0,5-sub_used),
+                    warehouseCap=floor.warehouse_capacity(s),warehouseUsed=wh_used,
+                    transfers=me.get('transfers',[])[-12:],
                     speedLevel=me['speedLevel'],soldBranches=me['soldBranches'],
                     count=len(me['shops']),at=me['at'],branches=branches_info,
                     team=team,room=rid,_members=members,
@@ -371,7 +451,10 @@ def run(world,u,p,now):
                   staff=[dict(id='b2_mgr',name='许青栀',role='stylist',level=4,xp=10,floor=1)],custodian='b2_mgr',
                   layout=[[0,-3,1,0,1],[3,3,1,0,3],[12,-3,-1.5,0]],last='分店 2 · 潮流高定馆营业中')
         b2['ledgerIn']=[16]*6;b2['ledgerSold']=[0]*6
-        me.update(name='人靠衣装旗舰馆',cash=28800,speedLevel=3,soldBranches=[],shops=[flagship_store(now),b1,b2],at=0)
+        me.update(name='人靠衣装旗舰馆',cash=28800,speedLevel=3,soldBranches=[],transfers=[],brandReviews=15,brandLevel=8,
+                  sharedSuppliers=[0,1,2,3,4,5],sharedWholesalers=['W01','W02','W03','W04','W05','W06','W07','W08','W09','W10','W11','W12','W13','W14'],
+                  sharedExtUnlocked=list(range(6,len(catalog.CATALOG_200))),shops=[flagship_store(now),b1,b2],at=0)
+        sync_account_shared(me)
         partner='vip_partner'
         if partner not in users:
             ps=store();floor.init_store(ps,now)
@@ -391,7 +474,9 @@ def run(world,u,p,now):
         st=store();floor.init_store(st,now)
         st.update(setup=True,theme=0,lightMode=0,suppliers=[0],shelf=[3,0,0,0,0,0],layout=[[0,-3,1,0]],last='《人靠衣装》1F 女装标准店开张！')
         st['ledgerIn']=[3,0,0,0,0,0];st['ledgerSold']=[0]*6
-        me.update(name='人靠衣装初心店',cash=880,speedLevel=1,soldBranches=[],shops=[st],at=0)
+        me.update(name='人靠衣装初心店',cash=880,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
+                  sharedSuppliers=[0],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],shops=[st],at=0)
+        sync_account_shared(me)
         return view()
     # --- V2.0 Invite-Only Friend & Invitation Actions ---
     if a=='friend_request':
@@ -428,7 +513,7 @@ def run(world,u,p,now):
         check(svc in COOP_ROLE_NAMES,'仅支持：收银、推销宣传、服务台服务、理货')
         check(type(wage)==int and 10<=wage<=120,'工资范围 ¥10–¥120')
         check(dur in (180,300,600),'请选择有效服务时长')
-        check(me['cash']>=wage,'可用资金不足以托管好友工资')
+        check(me['cash']>=wage,'可用资金不足以托管好友工资','E_INSUFFICIENT_FUNDS')
         me['cash']=round(me['cash']-wage,1)
         token=uuid.uuid4().hex[:12]
         invite_links[token]=dict(owner=u,at=me['at'],service=svc,wage=wage,duration=dur,created=now,usedBy=None)
@@ -455,13 +540,13 @@ def run(world,u,p,now):
     if a=='invite_friend':
         check(not w and not fi,'当前正在好友店协助，无法发出邀请')
         to_uid=p.get('toUid');svc=p.get('service');wage=p.get('wage',30);dur=p.get('duration',300)
-        check(to_uid in me['friends'] and to_uid in users,'仅允许邀请已添加的好友（非好友拒绝）')
+        check(to_uid in me['friends'] and to_uid in users,'仅允许邀请已添加的好友（非好友拒绝）','E_PERMISSION')
         check(svc in COOP_ROLE_NAMES,'仅支持：收银、推销宣传、服务台服务、理货')
         check(type(wage)==int and 10<=wage<=120,'工资范围 ¥10–¥120')
         check(dur in (180,300,600),'请选择有效服务时长')
         # One-role-per-friend constraint (一人不可兼任多职), while multiple DIFFERENT friends allowed!
-        check(not any(x['to']==to_uid and x['status'] in ('pending','active') for x in friend_invites),'该好友已有进行中或待确认的服务邀请，一人不可兼任多职')
-        check(me['cash']>=wage,'可用资金不足以托管好友工资')
+        check(not any(x['to']==to_uid and x['status'] in ('pending','active') for x in friend_invites),'该好友已有进行中或待确认的服务邀请，一人不可兼任多职','E_PERMISSION')
+        check(me['cash']>=wage,'可用资金不足以托管好友工资','E_INSUFFICIENT_FUNDS')
         me['cash']=round(me['cash']-wage,1)
         iid=uuid.uuid4().hex
         sub=platform_subsidy(iid+str(len(friend_invites)))
@@ -473,9 +558,9 @@ def run(world,u,p,now):
     if a=='accept_invite':
         iid=p.get('inviteId')
         inv=next((x for x in friend_invites if x['id']==iid),None)
-        check(inv and inv['to']==u and inv['status']=='pending','仅限受邀本人接受有效邀请（非受邀拒绝）')
-        check(inv['owner'] in me['friends'],'非好友关系无法进入对方店铺')
-        check(not w and not fi,'你正在执行其他服务，一人不可兼任多职')
+        check(inv and inv['to']==u and inv['status']=='pending','仅限受邀本人接受有效邀请（非受邀拒绝）','E_PERMISSION')
+        check(inv['owner'] in me['friends'],'非好友关系无法进入对方店铺','E_PERMISSION')
+        check(not w and not fi,'你正在执行其他服务，一人不可兼任多职','E_PERMISSION')
         check(not room.get('cargo'),'请先放下手头货箱')
         inv['status']='active'
         inv['until']=now+inv['duration']
@@ -506,7 +591,7 @@ def run(world,u,p,now):
         cur_lv=me['speedLevel']
         check(cur_lv<len(catalog.SPEED_LEVELS),'移动速度已升至满级')
         nxt=catalog.SPEED_LEVELS[cur_lv]
-        check(me['cash']>=nxt['cost'],'可用金币不足')
+        check(me['cash']>=nxt['cost'],'可用金币不足','E_INSUFFICIENT_FUNDS')
         me['cash']=round(me['cash']-nxt['cost'],1)
         me['speedLevel']=nxt['level']
         room['last']=f'👟 移动速度升级至 Lv.{nxt["level"]}（{nxt["name"]} · {nxt["speed"]} m/s）！'
@@ -533,7 +618,7 @@ def run(world,u,p,now):
     check(p.get('job')==active_job_id and p['at']==me['at'])
     s=place(fi) if fi else (place(w) if w else me['shops'][me['at']])
     check(p['day']==s['day'])
-    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','layout','story','switch_floor','expand_scale','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'),'已打烊，请先开门')
+    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -549,21 +634,21 @@ def run(world,u,p,now):
         'pickup':'理货','unseal':'理货','return':'理货','补货':'理货','stock_ext':'理货',
     }.get(a)
     if fi:
-        check(coop_role==fi['service'],f'仅可执行受邀指定的「{fi["service"]}」服务，一人不可兼任多职')
+        check(coop_role==fi['service'],f'仅可执行受邀指定的「{fi["service"]}」服务，一人不可兼任多职','E_PERMISSION')
     elif w:
-        check(role==w['role'],'仅可执行约定岗位')
+        check(role==w['role'],'仅可执行约定岗位','E_PERMISSION')
     else:
         if active:
-            check(all(role!=x['role'] for x in active),'请先完成或撤回该岗位委托')
+            check(all(role!=x['role'] for x in active),'请先完成或撤回该岗位委托','E_PERMISSION')
         if active_invs and coop_role:
-            check(all(coop_role!=x['service'] for x in active_invs),f'好友正在值守「{coop_role}」工位，避免并发冲突')
+            check(all(coop_role!=x['service'] for x in active_invs),f'好友正在值守「{coop_role}」工位，避免并发冲突','E_PERMISSION')
     job=active_job_id
     if s['cargo'] and s['cargo']['job']==job:
         check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
     if a in ('pickup','unseal','return','补货','scan','pack','整理','收银','skip','宣传','poster','推销','裁剪','design','reproduce','label','expand','buy','price','self_checkout','gacha','photo','serve_tea','service_desk'):
         atelier.near(s,p)
     def debit(cost):
-        check(me['cash']>=cost,'可用金币不足')
+        check(me['cash']>=cost,'可用金币不足（负债状态下禁止进货/扩建/雇佣，请先售货或清仓回笼）','E_INSUFFICIENT_FUNDS')
         me['cash']=round(me['cash']-cost,1)
     def available(role):
         if role=='收银':
@@ -594,56 +679,82 @@ def run(world,u,p,now):
             s.update(expanded=True,scale=2,revision=s['revision']+1,last='旗舰扩建完成 · 220㎡ 豪华广场落成！')
         else:
             raise ValueError('已达最大 220㎡ 旗舰规模')
+    elif a=='preview_floor':
+        sid=p.get('styleId')
+        tpl=p.get('template','T01')
+        tz=p.get('targetZone','omni')
+        spec=next((x for x in catalog.B1_STYLES+catalog.UPPER_STYLES if x['id']==sid),None)
+        check(spec,'无效楼层预览风格')
+        check(any(t['id']==tpl for t in catalog.FLOOR_TEMPLATES),'无效楼层格局模板（T01–T05）')
+        s['previewFloor']=dict(styleId=sid,template=tpl,targetZone=tz,at=now)
+        s['last']=f'👀 已预览「{spec["name"]}」（模板 {tpl} · 免费预览未扣费、未锁定风格）'
     elif a=='build_floor':
         fm=s['floorMeta']
         if 'styleId' in p:
-            sid=p.get('styleId')
-            check(p.get('confirmLock') is True,'请确认：选定此楼层建设风格后不可撤回更改')
-            check(len(fm)<8,'单店最多仅可建设 8 层（地下层 B1×1 + 1F~7F）')
+            sid=catalog.LEGACY_STYLE_MAP.get(p.get('styleId'), p.get('styleId'))
+            tpl_id=p.get('template')
+            check(p.get('confirmLock') is True,'请二次确认：选定此楼层建设风格后不可撤回更改','E_IRREVERSIBLE')
+            check(len(fm)<8,'单店最多仅可建设 8 层（地下层 B1×1 + 1F~7F）','E_LAYOUT_BLOCKED')
             b1_spec=next((x for x in catalog.B1_STYLES if x['id']==sid),None)
             if b1_spec:
-                check('0' not in fm,'地下层 B1 仅最多建设 1 层')
+                check('0' not in fm,'地下层 B1 仅最多建设 1 层','E_STYLE_USED')
+                tpl=tpl_id or b1_spec.get('template','T05')
+                check(any(t['id']==tpl for t in catalog.FLOOR_TEMPLATES),'无效楼层格局模板')
                 debit(b1_spec['cost'])
-                fm['0']=dict(floor=0,label='B1',zone='basement',styleId=sid,blueprint=0,theme=b1_spec['theme'],locked=True,
+                fm['0']=dict(floor=0,label='B1',zone='basement',styleId=sid,template=tpl,blueprint=0,theme=b1_spec['theme'],locked=True,
                              rackLimit=b1_spec['rackLimit'],area=b1_spec['area'],luxury=b1_spec['luxury'],orientation=b1_spec['orientation'],readyAt=now+b1_spec['waitSec'])
                 s['floorLayouts']['0']=[list(x) for x in b1_spec['layout']]
                 s['hasBasement']=True
+                s['previewFloor']=None
                 s['transit']['elevator']=True
-                s['last']=f'🏗 B1 地下活动层「{b1_spec["name"]}」开工建设（{b1_spec["area"]} · 约 {b1_spec["waitSec"]}s，可跳过）'
+                s['last']=f'🏗 B1 地下活动层「{b1_spec["name"]}」开工建设（{b1_spec["area"]} · {tpl} · 约 {b1_spec["waitSec"]}s，可跳过）'
             else:
                 up_spec=next((x for x in catalog.UPPER_STYLES if x['id']==sid),None)
                 check(up_spec,'无效楼层建设风格')
                 above=[m for m in fm.values() if m['floor']>=1]
-                check(len(above)<7,'1F~7F 最多建设 7 层（含地下层共 8 层）')
+                check(len(above)<7,'1F~7F 最多建设 7 层（含地下层共 8 层）','E_LAYOUT_BLOCKED')
                 used_styles={m.get('styleId') for m in above if m.get('styleId')}
-                check(sid not in used_styles,f'「{up_spec["name"]}」风格已在本店使用，1~7层风格不可重复选择')
+                check(sid not in used_styles,f'「{up_spec["name"]}」风格已在本店使用，1~7层风格不可重复选择','E_STYLE_USED')
+                target_zone=up_spec['zone']
+                if not up_spec.get('exclusive',True):
+                    tz=p.get('targetZone','omni')
+                    check(tz in ('women','men','kids','omni'),'全品类通用风格可绑定女装/男装/童装/综合分区')
+                    target_zone=tz
+                zspec=next((z for z in catalog.FLOOR_ZONES if z['key']==target_zone),None)
+                if zspec:
+                    existing_z=sum(1 for m in fm.values() if m['zone']==target_zone)
+                    check(existing_z<zspec['maxFloors'],f'「{zspec["name"]}」限建 {zspec["maxFloors"]} 层，不可重复建设','E_STYLE_USED')
+                tpl=tpl_id or up_spec.get('template','T01')
+                check(any(t['id']==tpl for t in catalog.FLOOR_TEMPLATES),'无效楼层格局模板')
                 fl=max(m['floor'] for m in above)+1
                 lbl=f'{fl}F'
                 debit(up_spec['cost'])
-                fm[str(fl)]=dict(floor=fl,label=lbl,zone=up_spec['zone'],styleId=sid,blueprint=0,theme=up_spec['theme'],locked=True,
+                fm[str(fl)]=dict(floor=fl,label=lbl,zone=target_zone,styleId=sid,template=tpl,blueprint=0,theme=up_spec['theme'],locked=True,
                                  rackLimit=up_spec['rackLimit'],area=up_spec['area'],luxury=up_spec['luxury'],orientation=up_spec['orientation'],readyAt=now+up_spec['waitSec'])
                 s['floorLayouts'][str(fl)]=[list(x) for x in up_spec['layout']]
+                s['usedStyleIds']=sorted({m['styleId'] for m in fm.values() if m.get('floor',0)>=1 and m.get('styleId')})
+                s['previewFloor']=None
                 if fl>s.get('floors',1):s['floors']=fl
                 if fl>=2:s['transit']['escalator']=True
                 if fl>=3:s['transit']['elevator']=True
-                s['last']=f'🏗 {lbl} · {up_spec["zoneName"]}「{up_spec["name"]}」开工（{up_spec["area"]} · 风格已锁定不可重复）'
+                s['last']=f'🏗 {lbl} · {up_spec["zoneName"]}「{up_spec["name"]}」开工（{up_spec["area"]} · {tpl} · 风格已锁定不可重复）'
         elif 'zone' in p:
             zkey=p.get('zone');bp_idx=p.get('blueprint',0)
             zspec=next((z for z in catalog.FLOOR_ZONES if z['key']==zkey),None)
             check(zspec and type(bp_idx)==int and 0<=bp_idx<5,'无效楼层区域或蓝图示例')
-            check(p.get('confirmLock') is True,'请确认：选定此楼层装修风格后不可撤回更改')
-            check(len(fm)<8,'已达 8 层高楼建造上限')
+            check(p.get('confirmLock') is True,'请确认：选定此楼层装修风格后不可撤回更改','E_IRREVERSIBLE')
+            check(len(fm)<8,'已达 8 层高楼建造上限','E_LAYOUT_BLOCKED')
             existing_zone=sum(1 for m in fm.values() if m['zone']==zkey)
-            check(existing_zone<zspec['maxFloors'],f'「{zspec["name"]}」最多仅可建设 {zspec["maxFloors"]} 层')
+            check(existing_zone<zspec['maxFloors'],f'「{zspec["name"]}」最多仅可建设 {zspec["maxFloors"]} 层','E_STYLE_USED')
             if zspec['isBasement']:
                 fl=0;lbl='B1'
             else:
                 above=[m['floor'] for m in fm.values() if m['floor']>=1]
                 fl=max(above)+1;lbl=f'{fl}F'
-            check(str(fl) not in fm,'该楼层已存在')
+            check(str(fl) not in fm,'该楼层已存在','E_DUPLICATE')
             bp=catalog.FLOOR_BLUEPRINTS[zkey][bp_idx]
             debit(zspec['cost'])
-            fm[str(fl)]=dict(floor=fl,label=lbl,zone=zkey,blueprint=bp_idx,theme=bp['theme'],locked=True,rackLimit=bp['rackLimit'],orientation=bp['orientation'],readyAt=now+zspec['waitSec'])
+            fm[str(fl)]=dict(floor=fl,label=lbl,zone=zkey,template='T01',blueprint=bp_idx,theme=bp['theme'],locked=True,rackLimit=bp['rackLimit'],orientation=bp['orientation'],readyAt=now+zspec['waitSec'])
             s['floorLayouts'][str(fl)]=[list(x) for x in bp['layout']]
             s['hasBasement']='0' in fm
             if fl>s.get('floors',1):s['floors']=fl
@@ -658,24 +769,36 @@ def run(world,u,p,now):
             s['floors']=fl
             zkey='men' if fl==2 else 'kids'
             bp=catalog.FLOOR_BLUEPRINTS[zkey][0]
-            fm[str(fl)]=dict(floor=fl,label=f'{fl}F',zone=zkey,styleId='men_savile' if fl==2 else 'kids_cloud',blueprint=0,theme=bp['theme'],locked=True,rackLimit=bp['rackLimit'],orientation=bp['orientation'],readyAt=0)
+            fm[str(fl)]=dict(floor=fl,label=f'{fl}F',zone=zkey,styleId='f_men_british' if fl==2 else 'f_kids_cloud',template='T02' if fl==2 else 'T04',blueprint=0,theme=bp['theme'],locked=True,rackLimit=bp['rackLimit'],orientation=bp['orientation'],readyAt=0)
             s['floorLayouts'].setdefault(str(fl),[list(x) for x in bp['layout']])
+            s['usedStyleIds']=sorted({m['styleId'] for m in fm.values() if m.get('floor',0)>=1 and m.get('styleId')})
             if fl==2:
                 s['transit']['escalator']=True
                 s['last']='🎉 2F 男装绅士馆建成 · 已同步开通 3D 自动扶梯！'
             else:
                 s['transit']['elevator']=True
                 s['last']='🎉 3F 童装亲子乐园建成 · 已同步开通 3D 观光电梯！'
-    elif a=='b1_event':
+    elif a in ('b1_event','store_event'):
         ev_id=p.get('event','runway')
-        ev=next((x for x in catalog.B1_EVENTS if x['id']==ev_id),None)
-        check(ev,'无效地下层活动类型')
-        check(s.get('hasBasement'),'请先建设地下层 B1，再举办大型活动')
-        check(now>=s.get('showUntil',0)-2,'地下层活动正在火热进行中，请稍候')
-        b1_meta=s['floorMeta'].get('0',{})
-        style_bonus=60 if (b1_meta.get('styleId')=='b1_runway' and ev_id=='runway') or (b1_meta.get('styleId')=='b1_launch' and ev_id=='launch') or (b1_meta.get('styleId')=='b1_celebrity' and ev_id=='celebrity') else 25
+        ev=next((x for x in catalog.STORE_EVENTS if x['id']==ev_id),None)
+        check(ev,'无效店铺活动类型')
+        if ev.get('reqB1'):
+            check(s.get('hasBasement'),'请先建设地下层 B1，再举办大型活动','E_LAYOUT_BLOCKED')
+            b1_meta=s['floorMeta'].get('0',{})
+            check(now>=b1_meta.get('readyAt',0),'B1 地下层仍在施工中，完工后方可举办活动','E_IN_TRANSIT')
+        else:
+            b1_meta=s['floorMeta'].get('0',{})
+        check(now>=s.get('showUntil',0),'当前已有活动正在进行中，不可重复叠加触发','E_IN_TRANSIT')
+        debit(ev['cost'])
+        style_bonus=0
+        if ev_id=='runway' and b1_meta.get('styleId')=='b1_runway':style_bonus=round(ev['baseReward']*0.35)
+        elif ev_id=='launch' and b1_meta.get('styleId')=='b1_launch':style_bonus=round(ev['baseReward']*0.25)+max(0,len(s['designs'])-floor.BASE_COUNT)*25
+        elif ev_id=='celebrity' and b1_meta.get('styleId')=='b1_celebrity':style_bonus=75
+        elif ev_id=='coop_flash' and active_invs:style_bonus=round(ev['baseReward']*0.30)
+        elif ev_id=='floor_promo':style_bonus=20*len(s['floorMeta'])
+        else:style_bonus=25
         sty_bonus=10*sum(st['level'] for st in s['staff'] if st['role']=='stylist')
-        reward=ev['baseReward']+style_bonus+sty_bonus
+        reward=round(ev['baseReward']+style_bonus+sty_bonus,1)
         s['showUntil']=now+ev['cd']
         s['showCount']=s.get('showCount',0)+1
         s['b1EventType']=ev_id
@@ -686,9 +809,9 @@ def run(world,u,p,now):
         me['cash']=round(me['cash']+reward,1)
         s['sales']=round(s['sales']+reward,1)
         s['totalSales']=round(s['totalSales']+reward,1)
-        s['profit']=round(s['profit']+reward,1)
+        s['profit']=round(s['profit']+reward-ev['cost'],1)
         add_staff_xp(s,18)
-        s['last']=f'✨ B1「{ev["name"]}」盛大开幕！收益 +¥{reward} · 预算 +{ev["boost"]} · 满意度 +{ev["sat"]}'
+        s['last']=f'✨ 活动「{ev["name"]}」盛大开幕（投入 ¥{ev["cost"]}）！收益 +¥{reward} · 预算 +{ev["boost"]} · 满意度 +{ev["sat"]}'
     elif a=='service_desk':
         check(now>=s.get('serviceDeskAt',0),'服务台接待冷却中，请稍候')
         s['serviceDeskAt']=now+10
@@ -705,10 +828,14 @@ def run(world,u,p,now):
     elif a=='skip_build':
         fl=p.get('floor')
         meta=s['floorMeta'].get(str(fl))
-        check(meta and meta.get('readyAt',0)>now,'该楼层已完工，无需加速')
-        meta['readyAt']=0
-        s['satisfaction']=min(100,s['satisfaction']+1)
-        s['last']=f'📺 广告加速完成 · {meta["label"]} 装修瞬间完工开放！'
+        check(meta is not None,'楼层不存在')
+        # Ch6.2: Idempotent completion (never double-reward)
+        if meta.get('readyAt',0)>now:
+            meta['readyAt']=0
+            s['satisfaction']=min(100,s['satisfaction']+1)
+            s['last']=f'📺 广告加速完成 · {meta["label"]} 装修瞬间完工开放！'
+        else:
+            s['last']=f'{meta["label"]} 已完工开放'
     elif a=='build_transit':
         kind=p.get('kind')
         check(kind in ('escalator','elevator') and not s['transit'].get(kind),'该垂直交通设施已建成')
@@ -719,7 +846,7 @@ def run(world,u,p,now):
         fl=p.get('floor')
         meta=s['floorMeta'].get(str(fl))
         check(type(fl)==int and meta is not None,'该楼层尚未开放')
-        check(now>=meta.get('readyAt',0),f'{meta["label"]} 正在装修中（剩余 {int(meta["readyAt"]-now)}s），可等待或点击看广告跳过')
+        check(now>=meta.get('readyAt',0),f'{meta["label"]} 正在施工中（剩余 {int(meta["readyAt"]-now)}s），完工前不可进入','E_IN_TRANSIT')
         s['currentFloor']=fl
         zname=next((z['name'] for z in catalog.FLOOR_ZONES if z['key']==meta['zone']),meta['label'])
         s['last']=f'已乘梯抵达 {meta["label"]} · {zname}'
@@ -731,12 +858,17 @@ def run(world,u,p,now):
         lin=[0]*floor.BASE_COUNT
         lin[j]=3
         s.update(setup=True,shelf=shelf,ledgerIn=lin,ledgerSold=[0]*floor.BASE_COUNT,started=now,lastTick=now,clockElapsed=0.0,theme=p['theme'],suppliers=[j],layout=[[j,p['x'],p['z'],p['r']]],last='新店开张',clientAt=now+6,arrivals=[now+7*i-24 for i in range(4)])
+        s['floorMeta']['1']['theme']=p['theme']
+        if len(me['shops'])==1:
+            me['sharedSuppliers']=[j]
+        sync_account_shared(me)
     elif a=='supplier':
         j=p['i']
         check(type(j)==int and j in range(floor.BASE_COUNT) and j not in s['suppliers'] and s['level']>=SUPPLIER_LVL[j],'等级不足或已签约')
         debit(SUPPLIER_COST[j])
         s['suppliers'].append(j)
-        s['last']='签约成功，可以订货'
+        sync_account_shared(me)
+        s['last']='签约成功（全连锁共享），可以订货'
     elif a=='fixture':
         j=p['i']
         check(type(j)==int and j in range(len(FIXTURE_COST)) and s['level']>=FIXTURE_LVL[j],'店铺等级不足')
@@ -761,7 +893,8 @@ def run(world,u,p,now):
         check(s['level']>=ws['lvl'],f'需店铺 Lv.{ws["lvl"]} 方可签约「{ws["name"]}」')
         debit(ws['signCost'])
         s['wholesalers'].append(wid)
-        s['last']=f'🤝 已签约「{ws["name"]}」· {ws["perk"]}'
+        sync_account_shared(me)
+        s['last']=f'🤝 已签约「{ws["name"]}」（全连锁共享）· {ws["perk"]}'
     elif a=='buy_fabric':
         qty=p.get('qty',1)
         check('W12' in s['wholesalers'] and type(qty)==int and 1<=qty<=10,'请先签约 W12 面料辅料批发（每次 1–10 卷）')
@@ -781,6 +914,7 @@ def run(world,u,p,now):
                 s['extPrice'].setdefault(str(cid),it['price'])
             s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+4
         s['clearanceLots']=s.get('clearanceLots',0)+1
+        sync_account_shared(me)
         names='、'.join(it['name'] for it in picked)
         s['last']=f'📦 55折尾货盲盒开箱：{names}（各 +4 件已入架！）'
     elif a=='unlock_catalog':
@@ -796,7 +930,8 @@ def run(world,u,p,now):
             for cid in batch:
                 s['extPrice'].setdefault(str(cid),catalog.CATALOG_200[cid]['price'])
                 s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+2
-            s['last']=f'已解锁 {catalog.DEPTS[dept]["name"]} {len(batch)} 款新品并试陈列上架！'
+            sync_account_shared(me)
+            s['last']=f'已解锁 {catalog.DEPTS[dept]["name"]} {len(batch)} 款新品（全连锁共享）并试陈列上架！'
         else:
             cid=p.get('id')
             check(type(cid)==int and 6<=cid<total_skus and cid not in s['extUnlocked'],'款式无效或已解锁')
@@ -805,11 +940,14 @@ def run(world,u,p,now):
             s['extUnlocked'].append(cid)
             s['extPrice'][str(cid)]=item['price']
             s['extShelf'][str(cid)]=2
-            s['last']=f'已签约「{item["name"]}」· 首批样衣已陈列'
+            sync_account_shared(me)
+            s['last']=f'已签约「{item["name"]}」（全连锁共享）· 首批样衣已陈列'
     elif a=='buy_ext':
         cid=p.get('id');qty=p.get('qty');delivery=p.get('delivery','instant')
         total_skus=len(catalog.CATALOG_200)
         check(type(cid)==int and 6<=cid<total_skus and cid in s['extUnlocked'] and type(qty)==int and 1<=qty<=30,'请先解锁该款（订货 1-30 件）')
+        wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
+        check(wh_used+qty<=floor.warehouse_capacity(s),'仓库容量已满，请先上架、清仓或添置仓库货架','E_WAREHOUSE_FULL')
         item=catalog.CATALOG_200[cid]
         ws=next((x for x in catalog.WHOLESALERS if x['id']==item.get('wholesaler')),catalog.WHOLESALERS[0])
         if delivery=='next_day':
@@ -821,7 +959,9 @@ def run(world,u,p,now):
             s['last']=f'🚚 已向 {ws["name"]} 下单 {item["name"]} ×{qty}（次日{int(ws["nextDayRate"]*100)}折，明天开门自动到货！）'
         else:
             debit(item['cost']*qty)
-            auto_shelf=any(st['role']=='merchandiser' for st in s['staff'])
+            # Ch5.3 Priority: Player > Authorized Friend > AI Staff (AI never overrides active friend '理货')
+            friend_stocking=any(inv['service']=='理货' for inv in active_invs)
+            auto_shelf=any(st['role']=='merchandiser' for st in s['staff']) and not friend_stocking
             if auto_shelf:
                 s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+qty
                 add_staff_xp(s,8)
@@ -845,12 +985,13 @@ def run(world,u,p,now):
         role_id=p.get('role');fl=p.get('floor',s.get('currentFloor',1))
         spec=next((r for r in catalog.STAFF_ROLES if r['id']==role_id),None)
         check(spec and len(s['staff'])<12 and str(fl) in s['floorMeta'],'岗位无效、人手已满或楼层未开放')
+        check(now>=s['floorMeta'][str(fl)].get('readyAt',0),'该楼层尚在施工中，完工后方可排班入职','E_IN_TRANSIT')
         debit(spec['hireCost'])
         used={st['name'] for st in s['staff']}
         nm=next((n for n in catalog.STAFF_NAMES if n not in used),f'顾问{len(s["staff"])+1}')
         lbl=s['floorMeta'][str(fl)]['label']
         s['staff'].append(dict(id='st_'+uuid.uuid4().hex[:6],name=nm,role=role_id,level=1,xp=0,floor=fl))
-        s['last']=f'🎉 {nm}（{spec["name"]}）已入职 {lbl}！'
+        s['last']=f'🎉 {nm}（{spec["name"]} · 日薪 ¥{spec["dailyWage"]}）已入职 {lbl}！'
     elif a=='train_staff':
         sid=p.get('id')
         st=next((x for x in s['staff'] if x['id']==sid),None)
@@ -865,8 +1006,36 @@ def run(world,u,p,now):
         sid=p.get('id');fl=p.get('floor')
         st=next((x for x in s['staff'] if x['id']==sid),None)
         check(st and type(fl)==int and str(fl) in s['floorMeta'],'无效调岗目标')
+        check(now>=s['floorMeta'][str(fl)].get('readyAt',0),'目标楼层尚在施工中，不可排班','E_IN_TRANSIT')
         st['floor']=fl
         s['last']=f'{st["name"]} 已调任至 {s["floorMeta"][str(fl)]["label"]} 值守'
+    elif a=='fire_staff':
+        sid=p.get('id')
+        st=next((x for x in s['staff'] if x['id']==sid),None)
+        check(st,'未找到该员工')
+        dw=staff_daily_wage(st)
+        me['cash']=round(me['cash']-dw,1)
+        s['wage']=round(s['wage']+dw,1)
+        s['profit']=round(s['profit']-dw,1)
+        s['staff'].remove(st)
+        if s.get('custodian')==sid:
+            s['custodian']=None
+        s['last']=f'👋 已解雇员工 {st["name"]} · 结清当日工资 ¥{dw}'
+    elif a=='transfer_staff':
+        sid=p.get('id');to=p.get('to')
+        st=next((x for x in s['staff'] if x['id']==sid),None)
+        check(st,'未找到该员工')
+        check(type(to)==int and 0<=to<len(me['shops']) and to!=me['at'],'请选择有效的目标分店')
+        dst=me['shops'][to]
+        floor.init_store(dst,now)
+        check(not dst.get('soldOutBranch') and to not in me['soldBranches'],'目标分店已售出，无法调派','E_IRREVERSIBLE')
+        check(len(dst['staff'])<12,'目标分店员工人数已满')
+        s['staff'].remove(st)
+        if s.get('custodian')==sid:
+            s['custodian']=None
+        st['floor']=1
+        dst['staff'].append(st)
+        s['last']=f'🚌 已将 {st["name"]} 跨店调派至 {catalog.BRANCH_SPECS[to]["name"]}（单店占用，不重复值守）'
     elif a=='claim_commission':
         cid=p.get('id')
         spec=next((c for c in catalog.COMMISSIONS if c['id']==cid),None)
@@ -874,8 +1043,7 @@ def run(world,u,p,now):
         s['commissions'].append(cid)
         me['cash']=round(me['cash']+spec['rewardCash'],1)
         s['satisfaction']=min(100,s['satisfaction']+spec['rewardSat'])
-        s['reviews']+=1
-        s['level']=1+s['reviews']//2
+        add_brand_reviews(me,1)
         add_staff_xp(s,spec['rewardXp'])
         s['last']=f'📜 完成「{spec["title"]}」· +¥{spec["rewardCash"]} · 全员熟练度 +{spec["rewardXp"]}'
     elif a=='fashion_show':
@@ -897,20 +1065,27 @@ def run(world,u,p,now):
         fl=str(p.get('floor'))
         meta=s['floorMeta'].get(fl)
         check(meta is not None and fl!='1','楼层未解锁')
-        check(len(p['items'])<=meta.get('rackLimit',24),f'该楼层蓝图上限 {meta.get("rackLimit",24)} 组设施')
+        check(now>=meta.get('readyAt',0),'该楼层尚在施工中，完工后方可摆放货架','E_IN_TRANSIT')
+        check(len(p['items'])<=meta.get('rackLimit',24),f'该楼层蓝图上限 {meta.get("rackLimit",24)} 组设施','E_LAYOUT_BLOCKED')
         floor.validate(p['items'],s['expanded'],s.get('scale',0),require_display=False)
+        for item in p['items']:
+            if len(item)==5 and item[4]>=0:
+                floor.check_fixture_sku_compat(item[0], item[4], s['designs'], is_ext=bool(p.get('isExt', item[4]>=floor.BASE_COUNT)))
         s['floorLayouts'][fl]=p['items']
         s['revision']+=1
         s['last']=f'{meta["label"]} 3D 布局已保存'
     elif a=='ambiance':
         if 'theme' in p:
             check(type(p['theme'])==int and p['theme'] in range(10),'无效装潢主题')
+            cur_meta=s['floorMeta'].get(str(s.get('currentFloor',1)),{})
+            if cur_meta.get('locked') and p['theme']!=cur_meta.get('theme',s['theme']):
+                raise floor.GameError('该楼层装修风格已锁定不可更改（仅支持调节灯光氛围）','E_IRREVERSIBLE')
             s['theme']=p['theme']
             s['decorChanged']=True
         if 'lightMode' in p:
             check(type(p['lightMode'])==int and p['lightMode'] in range(4),'无效灯光氛围')
             s['lightMode']=p['lightMode']
-        s['last']='店内光影与装潢氛围已切换'
+        s['last']='店内光影氛围已切换'
     elif a=='clock':
         if 'speed' in p:
             check(type(p['speed'])==int and p['speed'] in (0,1,2,4),'无效流速')
@@ -951,13 +1126,16 @@ def run(world,u,p,now):
     elif role=='补货':
         if not atelier.cargo(s,p,job):return view()
     elif a=='layout':
-        check(not s['cargo'],'搬货时不能移动货架')
+        check(not s['cargo'],'搬货时不能移动货架','E_IN_TRANSIT')
         check(p['revision']==s['revision'],'布局已更改，请重新装修')
         floor.validate(p['items'],s['expanded'],s.get('scale',0))
         check(type(p['theme'])==int and p['theme'] in range(10))
+        if s['floorMeta'].get('1',{}).get('locked') and p['theme']!=s['theme']:
+            raise floor.GameError('1F 装修风格已锁定不可更改','E_IRREVERSIBLE')
         for item in p['items']:
             if item[0]<3 or len(item)>4:
                 check(floor.is_display_kind(item[0]) and floor.allowed(s,floor.sku(item)),'请先签约供应商')
+                floor.check_fixture_sku_compat(item[0], floor.sku(item), s['designs'], is_ext=False)
         for j,qty in enumerate(s['owned']):
             check(sum(floor.owned_index(x[0])==j for x in p['items'])<=qty,'请先购买对应家具')
         for item in p['items']:
@@ -989,6 +1167,8 @@ def run(world,u,p,now):
         if a=='buy':
             qty=p.get('qty')
             check(j<floor.BASE_COUNT and type(qty)==int and 1<=qty<=30,'原创款仅限店内制作，订货范围 1–30 件')
+            wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
+            check(wh_used+qty<=floor.warehouse_capacity(s),'仓库容量已满，请先上架、清仓或添置仓库货架','E_WAREHOUSE_FULL')
             debit(COST[j]*qty)
             s['orders'].append(dict(i=j,qty=qty,at=now+8))
             s['last']='订货成功 · 8 秒后到店'
@@ -997,6 +1177,19 @@ def run(world,u,p,now):
             check(type(p['value']) in (int,float) and 1<=p['value']<=999 and round(p['value'],1)==p['value'],'售价范围 1–999')
             s['price'][j]=p['value']
             s['last']='新标价已生效'
+    elif a=='clearance_liquidate':
+        # Ch4.3: Negative-cash recovery via inventory clearance liquidation
+        j=p.get('i');qty=p.get('qty',1)
+        check(type(j)==int and 0<=j<len(s['stock']) and type(qty)==int and 1<=qty<=30,'无效清仓参数')
+        check(s['stock'][j]>=qty,'仓库库存不足以清仓','E_OUT_OF_STOCK')
+        unit_c=COST[j] if j<floor.BASE_COUNT else 30
+        recover=round(max(10.0, unit_c*0.5)*qty, 1)
+        s['stock'][j]-=qty
+        s['ledgerSold'][j]+=qty
+        me['cash']=round(me['cash']+recover,1)
+        s['sales']=round(s['sales']+recover,1)
+        s['totalSales']=round(s['totalSales']+recover,1)
+        s['last']=f'🏷 库存清仓回笼现金 +¥{recover}（出清 ×{qty} 件）'
     elif a=='photo':
         check(any(x[0]==11 for x in s['layout']),'请先购买并摆放花间打卡花墙')
         check(now>=s['photoAt'],'花墙闪光灯正在充电，请稍候')
@@ -1070,8 +1263,7 @@ def run(world,u,p,now):
         atelier.near(s,p)
         if not atelier.repair(s,p,job,now):return view()
         s['cut']+=1
-        s['reviews']+=1
-        s['level']=1+s['reviews']//2
+        add_brand_reviews(users[w['owner'] if w else u],1)
         s['satisfaction']=min(100,s['satisfaction']+4)
         s['clientAt']=now+6
         s['sales']=round(s['sales']+55,1)
@@ -1114,8 +1306,8 @@ def run(world,u,p,now):
             me['cash']=round(me['cash']+55,1);s['profit']=round(s['profit']+55,1)
             prize=dict(tier=0,title='金币福袋',desc='获得 ¥55 营业彩金',color='#e8b85b',at=now)
         elif roll==1:
-            s['reviews']+=1;s['level']=1+s['reviews']//2
-            prize=dict(tier=1,title='好评徽章',desc='店铺好评 +1（当前 Lv.'+str(s['level'])+'）',color='#5fa382',at=now)
+            add_brand_reviews(me,1)
+            prize=dict(tier=1,title='好评徽章',desc='全连锁好评 +1（当前 Lv.'+str(s['level'])+'）',color='#5fa382',at=now)
         elif roll==2:
             s['boost']=min(24,s['boost']+8);s['satisfaction']=min(100,s['satisfaction']+5)
             prize=dict(tier=2,title='人气礼券',desc='顾客预算 +8 · 满意度 +5',color='#d97a63',at=now)
@@ -1131,8 +1323,7 @@ def run(world,u,p,now):
         s['stories'].append(ch)
         rewards=[120,200,320,480,888][ch]
         me['cash']=round(me['cash']+rewards,1)
-        s['reviews']+=2
-        s['level']=1+s['reviews']//2
+        add_brand_reviews(me,2)
         if ch==4:
             s['satisfaction']=100
         else:
@@ -1144,6 +1335,13 @@ def run(world,u,p,now):
         s.update(hours=times,last='营业时间已更新（与现实时间无关）')
         if not s['closed'] and s['clockElapsed']>=floor.duration(s):settle(me,s)
     elif a=='close':
+        # Ch5.2 PRD Override: Block manual close while unfinished friend invites / worker jobs / active checkout ticket / cargo exist!
+        check(not any(place(inv) is s and inv['status'] in ('pending','active') for inv in friend_invites),
+              '尚有未结束的好友协作邀请，请先完成或取消后再打烊','E_IN_TRANSIT')
+        check(not any(place(j) is s for j in jobs),
+              '尚有未结束的岗位委托，请先完成后再打烊','E_IN_TRANSIT')
+        check(not s.get('ticket'),'当前有进行中的收银/装袋订单，请先结账后再打烊','E_IN_TRANSIT')
+        check(not s.get('cargo'),'当前有未上架的搬运货箱，请先上架或退仓后再打烊','E_IN_TRANSIT')
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
@@ -1204,26 +1402,53 @@ def run(world,u,p,now):
             check(bool(s.get('custodian')),'原店铺需有人进行托管，请先指派托管人员后再传送')
         me['at']=target_idx
     elif a=='transfer_stock':
+        # Ch4.3 PRD: Transfer State Machine REQUESTED -> IN_TRANSIT -> RECEIVED / CANCELLED
         to=p.get('to');sku_i=p.get('i');qty=p.get('qty')
         check(type(to)==int and 0<=to<len(me['shops']) and to!=me['at'],'请选择有效的目标分店')
         dst=me['shops'][to]
         floor.init_store(dst,now)
-        check(not dst.get('soldOutBranch') and to not in me['soldBranches'],'目标分店已售出，无法调拨')
+        check(not dst.get('soldOutBranch') and to not in me['soldBranches'],'目标分店已售出，无法调拨','E_IRREVERSIBLE')
         check(type(sku_i)==int and 0<=sku_i<floor.BASE_COUNT and type(qty)==int and 1<=qty<=30,'仅支持调拨基础款库存（1–30件）')
-        check(s['stock'][sku_i]>=qty,'本店仓库库存不足')
+        check(s['stock'][sku_i]>=qty,'本店仓库库存不足','E_OUT_OF_STOCK')
         s['stock'][sku_i]-=qty
         s['ledgerIn'][sku_i]-=qty
-        dst['stock'][sku_i]+=qty
-        dst['ledgerIn'][sku_i]+=qty
-        if sku_i not in dst['suppliers']:
-            dst['suppliers'].append(sku_i)
-        s['last']=f'🚚 已向 {catalog.BRANCH_SPECS[to]["name"]} 调拨库存 ×{qty}'
+        tid='tr_'+uuid.uuid4().hex[:8]
+        transit_sec=int(p.get('transitSec',0))
+        me['transfers'].append(dict(id=tid,fromIdx=me['at'],toIdx=to,sku=sku_i,qty=qty,status='IN_TRANSIT',createdAt=now,eta=now+max(0,transit_sec)))
+        s['last']=f'🚚 已向 {catalog.BRANCH_SPECS[to]["name"]} 发出调拨单 {tid}（×{qty} 在途中，请签收）'
+    elif a=='receive_transfer':
+        tid=p.get('transferId')
+        tr=next((x for x in me['transfers'] if x['id']==tid),None)
+        check(tr,'未找到该调拨单')
+        check(tr['status']=='IN_TRANSIT','该调拨单已签收或已取消，不可重复入账','E_DUPLICATE')
+        check(now>=tr.get('eta',0),'货物仍在跨店运输途中，尚未抵达','E_IN_TRANSIT')
+        dst=me['shops'][tr['toIdx']]
+        floor.init_store(dst,now)
+        check(not dst.get('soldOutBranch') and tr['toIdx'] not in me['soldBranches'],'目标分店已售出，请取消调拨单','E_IRREVERSIBLE')
+        dst['stock'][tr['sku']]+=tr['qty']
+        dst['ledgerIn'][tr['sku']]+=tr['qty']
+        tr['status']='RECEIVED'
+        tr['receivedAt']=now
+        sync_account_shared(me)
+        s['last']=f'📦 调拨单 {tid} 已签收入库（+{tr["qty"]} 件）'
+    elif a=='cancel_transfer':
+        tid=p.get('transferId')
+        tr=next((x for x in me['transfers'] if x['id']==tid),None)
+        check(tr,'未找到该调拨单')
+        check(tr['status']=='IN_TRANSIT','该调拨单已结束，不可取消','E_DUPLICATE')
+        src=me['shops'][tr['fromIdx']]
+        floor.init_store(src,now)
+        src['stock'][tr['sku']]+=tr['qty']
+        src['ledgerIn'][tr['sku']]+=tr['qty']
+        tr['status']='CANCELLED'
+        tr['cancelledAt']=now
+        s['last']=f'↩ 调拨单 {tid} 已取消，库存 ×{tr["qty"]} 已退回原店'
     elif a=='sell_branch':
         idx=p.get('idx')
         check(type(idx)==int and idx in (1,2) and idx<len(me['shops']),'仅可卖出已开设的分店（总店不可出售）')
-        check(p.get('confirmIrreversible') is True,'请确认：分店卖出后无法赎回')
+        check(p.get('confirmIrreversible') is True,'请确认：分店卖出后无法赎回','E_IRREVERSIBLE')
         b=me['shops'][idx]
-        check(not b.get('soldOutBranch') and idx not in me['soldBranches'],'该分店已售出，无法重复出售或赎回')
+        check(not b.get('soldOutBranch') and idx not in me['soldBranches'],'该分店已售出，无法重复出售或赎回','E_IRREVERSIBLE')
         spec=catalog.BRANCH_SPECS[idx]
         extra_floors=max(0,len(b.get('floorMeta',{'1':1}))-1)
         inv_val=sum(b['stock'][k]*COST[k] for k in range(min(floor.BASE_COUNT,len(b['stock']))))
@@ -1264,7 +1489,7 @@ def request(u,p,pose=None):
             check(isinstance(key,str) and len(key)<=80 and key)
             old=db.execute('select body from receipts where actor=? and id=?',(u,key)).fetchone()
             if old:
-                check(old[0]==raw,'重复编号的参数不一致')
+                check(old[0]==raw,'重复编号的参数不一致','E_REPLAY')
                 p=None
             else:
                 db.execute('insert into receipts values(?,?,?)',(u,key,raw))
@@ -1317,6 +1542,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(200)
         except (KeyError,ValueError,TypeError,IndexError) as e:
             data={'error':str(e)}
+            if getattr(e,'code',None):data['code']=e.code
             self.send_response(409)
         self.send_header('Set-Cookie',f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
