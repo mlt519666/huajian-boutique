@@ -6,6 +6,48 @@ const base=[68,88,118,142,168,208],cost=[34,46,60,72,86,105],baseCount=6,fixture
 const supplierLvl=[2,2,3,2,3,4],supplierCost=[90,90,180,120,160,220]
 const fixtureLvl=[1,2,1,2,2,2,3,3,1,2,3],fixtureCost=[65,140,25,55,165,150,240,190,85,210,230]
 const roles=['收银','补货','裁剪','宣传','设计','整理','推销']
+const coopRoleNames=['收银','推销宣传','服务台服务','理货']
+function simpleHashHex(str){
+ let h=2166136261>>>0
+ for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+ let h2=0x9e3779b9>>>0
+ for(let i=str.length-1;i>=0;i--){h2^=str.charCodeAt(i);h2=Math.imul(h2,2246822519)>>>0}
+ return (h.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0')).toUpperCase()
+}
+const makePid=u=>'RK-'+simpleHashHex(String(u)).slice(0,6)
+const platformSubsidy=seed=>8+(parseInt(simpleHashHex(String(seed)).slice(0,8),16)%28)
+function ensureUser(users,u){
+ if(!users[u]){
+  const n=Object.keys(users).length
+  check(n<32,'本试玩房间已满，请另开房间')
+  users[u]={name:n?'时尚分号 '+(n+1):'人靠衣装',cash:880,shops:[],at:0,earned:0}
+ }
+ const acc=users[u]
+ acc.pid??=makePid(u)
+ acc.speedLevel??=1
+ acc.soldBranches??=[]
+ acc.friends??={}
+ acc.friendRequests??=[]
+ acc.notices??=[]
+ return acc
+}
+function pushNotice(acc,text,now){
+ acc.notices??=[]
+ acc.notices.push({text,at:now})
+ if(acc.notices.length>12)acc.notices=acc.notices.slice(-12)
+}
+function inventoryAudit(s){
+ const n=s.price.length,fitting=new Array(n).fill(0)
+ for(const t of Object.values(s.trials||{})){
+  if(['trying','left','returning'].includes(t.state)&&int(t.i,0,n-1))fitting[t.i]++
+ }
+ const inSum=(s.ledgerIn||[]).reduce((a,b)=>a+b,0)
+ const whSum=s.stock.reduce((a,b)=>a+b,0)+(s.cargo?s.cargo.left:0)
+ const shSum=s.shelf.reduce((a,b)=>a+b,0)
+ const fitSum=fitting.reduce((a,b)=>a+b,0)
+ const soldSum=(s.ledgerSold||[]).reduce((a,b)=>a+b,0)
+ return {purchased:inSum,warehouse:whSum,shelf:shSum,fitting:fitSum,sold:soldSum,balanced:inSum===whSum+shSum+fitSum+soldSum}
+}
 const displayKinds=[0,1,2,3,6,7]
 const smallShapes=new Set(['plant','mannequin','kiosk','gacha','mirror','photo','tea','glass_case','jewelry_case','fire_ext','tower','lamp','table','fountain'])
 const smallKinds=[4,7,8,9,10,11,12,...BD.FIXTURES_60.slice(11).filter(f=>smallShapes.has(f.shape)).map(f=>f.id+2)]
@@ -15,7 +57,7 @@ const id=()=>crypto.randomUUID()
 function check(ok,msg='操作已失效，请重新操作'){if(!ok)throw Error(msg)}
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  function shop(now,day=1,old={}){
- return {price:[...base],setup:false,stock:[0,0,0,0,0,0],shelf:[3,0,0,0,0,0],expanded:false,scale:0,floors:1,currentFloor:1,hasBasement:false,transit:{escalator:false,elevator:false},floorMeta:{'1':{floor:1,label:'1F',zone:'women',blueprint:0,theme:old.theme??0,locked:false,rackLimit:24,orientation:'纵深对称双排',readyAt:0}},floorLayouts:{'2':[],'3':[]},extUnlocked:[],extStock:{},extShelf:{},extPrice:{},extOwned:{},wholesalers:['W01','W02','W03'],extOrders:[],fabricRolls:0,clearanceLots:0,staff:[],commissions:[],showUntil:0,showCount:0,vipCount:0,decorChanged:false,theme:0,lightMode:0,revision:0,designs:[null,null,null,null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0,0,0,0,0,0,0,0],orders:[],reviews:0,level:1,satisfaction:80,poster:null,stories:[],totalSales:0,streak:0,clockSpeed:1,_v11migrated:true,last:'欢迎来到花间衣铺',...old,
+ return {price:[...base],setup:false,stock:[0,0,0,0,0,0],shelf:[3,0,0,0,0,0],ledgerIn:[3,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],expanded:false,scale:0,floors:1,currentFloor:1,hasBasement:false,transit:{escalator:false,elevator:false},floorMeta:{'1':{floor:1,label:'1F',zone:'women',styleId:'women_atelier',blueprint:0,theme:old.theme??0,locked:true,rackLimit:20,area:'156㎡',luxury:'★★★★☆',orientation:'纵深对称双排',readyAt:0}},floorLayouts:{'2':[],'3':[]},extUnlocked:[],extStock:{},extShelf:{},extPrice:{},extOwned:{},wholesalers:['W01','W02','W03'],extOrders:[],fabricRolls:0,clearanceLots:0,staff:[],custodian:null,soldOutBranch:false,serviceDeskAt:0,serviceDeskCount:0,b1EventType:null,b1EventCount:0,commissions:[],showUntil:0,showCount:0,vipCount:0,decorChanged:false,theme:0,lightMode:0,revision:0,designs:[null,null,null,null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0,0,0,0,0,0,0,0],orders:[],reviews:0,level:1,satisfaction:80,poster:null,stories:[],totalSales:0,streak:0,clockSpeed:1,_v11migrated:true,last:'欢迎来到《人靠衣装》',...old,
  started:now,lastTick:now,clockElapsed:0,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,trials:{},penalized:[],posterBoost:false,promoUntil:0,pitchUntil:0,pitchSku:0,pitchCount:0,gachaCount:0,lastGacha:null,selfAt:0,selfUsed:0,photoAt:0,photoCount:0,teaAt:0,teaCount:0,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
 }
 function migrateShop(s,now){
@@ -27,12 +69,14 @@ function migrateShop(s,now){
  s.scale??=(s.expanded?1:0);s.floors??=1;s.currentFloor??=1
  s.transit??={escalator:false,elevator:false};s.floorLayouts??={'2':[],'3':[]}
  s.floorMeta??={}
- if(!s.floorMeta['1'])s.floorMeta['1']={floor:1,label:'1F',zone:'women',blueprint:0,theme:s.theme||0,locked:false,rackLimit:24,orientation:'纵深对称双排',readyAt:0}
- for(const [kfl,zkey,th] of [['2','men',2],['3','kids',3]]){
-  if(Number(kfl)<=s.floors&&!s.floorMeta[kfl])s.floorMeta[kfl]={floor:Number(kfl),label:kfl+'F',zone:zkey,blueprint:0,theme:th,locked:true,rackLimit:18,orientation:zkey==='men'?'纵深西装长廊':'开阔圆弧动线',readyAt:0}
+ if(!s.floorMeta['1'])s.floorMeta['1']={floor:1,label:'1F',zone:'women',styleId:'women_atelier',blueprint:0,theme:s.theme||0,locked:true,rackLimit:20,area:'156㎡',luxury:'★★★★☆',orientation:'纵深对称双排',readyAt:0}
+ else{s.floorMeta['1'].styleId??='women_atelier';s.floorMeta['1'].area??='156㎡';s.floorMeta['1'].luxury??='★★★★☆'}
+ for(const [kfl,zkey,stId,th] of [['2','men','men_savile',2],['3','kids','kids_cloud',3]]){
+  if(Number(kfl)<=s.floors&&!s.floorMeta[kfl])s.floorMeta[kfl]={floor:Number(kfl),label:kfl+'F',zone:zkey,styleId:stId,blueprint:0,theme:th,locked:true,rackLimit:18,area:zkey==='men'?'168㎡':'150㎡',luxury:'★★★★☆',orientation:zkey==='men'?'纵深西装长廊':'开阔圆弧动线',readyAt:0}
  }
  s.hasBasement=!!s.floorMeta['0']
  s.wholesalers??=['W01','W02','W03'];s.extOrders??=[];s.fabricRolls??=0;s.clearanceLots??=0
+ s.custodian??=null;s.soldOutBranch??=false;s.serviceDeskAt??=0;s.serviceDeskCount??=0;s.b1EventType??=null;s.b1EventCount??=0
  s.extUnlocked??=[];s.extStock??={};s.extShelf??={};s.extPrice??={};s.extOwned??={}
  s.staff??=[];s.commissions??=[];s.showUntil??=0;s.showCount??=0;s.vipCount??=0;s.decorChanged??=false
  s.designs??=[null,null,null,null,null,null]
@@ -46,6 +90,18 @@ function migrateShop(s,now){
  }
  s._v11migrated=true
  while(s.owned.length<fixtureCount)s.owned.push(0)
+ const nSkus=s.price.length,fitMap={}
+ for(const t of Object.values(s.trials||{}))if(['trying','left','returning'].includes(t.state)&&int(t.i,0,nSkus-1))fitMap[t.i]=(fitMap[t.i]||0)+1
+ if(!s.ledgerIn||!s.ledgerSold){
+  s.ledgerSold=new Array(nSkus).fill(0)
+  s.ledgerIn=Array.from({length:nSkus},(_,k)=>s.stock[k]+s.shelf[k]+(s.cargo?.i===k?s.cargo.left:0)+(fitMap[k]||0))
+ }else{
+  while(s.ledgerIn.length<nSkus){
+   const k=s.ledgerIn.length
+   s.ledgerSold.push(0)
+   s.ledgerIn.push(s.stock[k]+s.shelf[k]+(s.cargo?.i===k?s.cargo.left:0)+(fitMap[k]||0))
+  }
+ }
  const n=(s.sold||0)+(s.lost||0)
  s.arrivals??=Array.from({length:n+4},(_,k)=>now+7*(k-n)-24)
  while(s.arrivals.length<n+4){
@@ -60,10 +116,10 @@ function flagshipShop(now){
  for(const k of [6,7,16,30,80,85,104,120,151,165,183,211,237,249,262,269,270,279]){extShelf[k]=6;extStock[k]=10}
  for(const x of BD.CATALOG_200.slice(6))extPrice[x.id]=x.price
  for(let k=11;k<60;k++)extOwned[k]=2
- const bpB1=BD.FLOOR_BLUEPRINTS.basement[0],bp2=BD.FLOOR_BLUEPRINTS.men[0],bp3=BD.FLOOR_BLUEPRINTS.kids[0],bp4=BD.FLOOR_BLUEPRINTS.accessories[0]
+ const stB1=BD.B1_STYLES[0],st1=BD.UPPER_STYLES[0],st2=BD.UPPER_STYLES[1],st3=BD.UPPER_STYLES[2],st4=BD.UPPER_STYLES[4]
  const s=shop(now,1,{
  setup:true,expanded:true,scale:2,floors:4,currentFloor:1,hasBasement:true,transit:{escalator:true,elevator:true},
- level:8,reviews:15,satisfaction:98,theme:6,lightMode:1,decorChanged:true,
+ level:8,reviews:15,satisfaction:98,theme:st1.theme,lightMode:1,decorChanged:true,
  suppliers:[0,1,2,3,4,5],owned:[4,4,3,3,3,3,2,2,3,2,2],
  wholesalers:['W01','W02','W03','W04','W05','W06','W07','W08','W09','W10','W11','W12','W13','W14'],fabricRolls:4,
  extUnlocked,extShelf,extStock,extPrice,extOwned,
@@ -74,20 +130,20 @@ function flagshipShop(now){
  shelf:[6,6,8,6,8,2,6,2],stock:[14,14,12,12,12,10,12,12],
  layout:[[0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[6,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[6,-3.5,6.5,0,4],
   [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[3,3.5,0.5,0,3],
-  [8,2.0,-1.5,0],[9,2.0,5.5,0],[11,3.5,6.0,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0],
+  [8,2.0,-1.5,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0],
   [39,4.5,8.0,0],[40,-2.0,7.5,0]],
  floorMeta:{
-  '0':{floor:0,label:'B1',zone:'basement',blueprint:0,theme:bpB1.theme,locked:true,rackLimit:bpB1.rackLimit,orientation:bpB1.orientation,readyAt:0},
-  '1':{floor:1,label:'1F',zone:'women',blueprint:0,theme:6,locked:false,rackLimit:24,orientation:'纵深对称双排',readyAt:0},
-  '2':{floor:2,label:'2F',zone:'men',blueprint:0,theme:bp2.theme,locked:true,rackLimit:bp2.rackLimit,orientation:bp2.orientation,readyAt:0},
-  '3':{floor:3,label:'3F',zone:'kids',blueprint:0,theme:bp3.theme,locked:true,rackLimit:bp3.rackLimit,orientation:bp3.orientation,readyAt:0},
-  '4':{floor:4,label:'4F',zone:'accessories',blueprint:0,theme:bp4.theme,locked:true,rackLimit:bp4.rackLimit,orientation:bp4.orientation,readyAt:0}
+  '0':{floor:0,label:'B1',zone:'basement',styleId:stB1.id,blueprint:0,theme:stB1.theme,locked:true,rackLimit:stB1.rackLimit,area:stB1.area,luxury:stB1.luxury,orientation:stB1.orientation,readyAt:0},
+  '1':{floor:1,label:'1F',zone:'women',styleId:st1.id,blueprint:0,theme:st1.theme,locked:true,rackLimit:st1.rackLimit,area:st1.area,luxury:st1.luxury,orientation:st1.orientation,readyAt:0},
+  '2':{floor:2,label:'2F',zone:'men',styleId:st2.id,blueprint:0,theme:st2.theme,locked:true,rackLimit:st2.rackLimit,area:st2.area,luxury:st2.luxury,orientation:st2.orientation,readyAt:0},
+  '3':{floor:3,label:'3F',zone:'kids',styleId:st3.id,blueprint:0,theme:st3.theme,locked:true,rackLimit:st3.rackLimit,area:st3.area,luxury:st3.luxury,orientation:st3.orientation,readyAt:0},
+  '4':{floor:4,label:'4F',zone:'accessories',styleId:st4.id,blueprint:0,theme:st4.theme,locked:true,rackLimit:st4.rackLimit,area:st4.area,luxury:st4.luxury,orientation:st4.orientation,readyAt:0}
  },
  floorLayouts:{
-  '0':bpB1.layout.map(x=>[...x]),
-  '2':[...bp2.layout.map(x=>[...x]),[40,-3.5,3.5,0],[39,3.5,3.5,0]],
-  '3':[...bp3.layout.map(x=>[...x]),[48,-3.5,3.5,0],[11,3.5,3.5,0]],
-  '4':[...bp4.layout.map(x=>[...x]),[39,-3.5,3.5,0],[37,3.5,3.5,0]]
+  '0':stB1.layout.map(x=>[...x]),
+  '2':[...st2.layout.map(x=>[...x]),[40,-3.5,3.5,0],[39,3.5,3.5,0]],
+  '3':[...st3.layout.map(x=>[...x]),[48,-3.5,3.5,0],[12,3.5,3.5,0]],
+  '4':[...st4.layout.map(x=>[...x]),[39,-3.5,3.5,0],[37,3.5,3.5,0]]
  },
  staff:[
   {id:'st1',name:'沈念安',role:'cashier',level:6,xp:40,floor:1},
@@ -97,12 +153,15 @@ function flagshipShop(now){
   {id:'st5',name:'苏星禾',role:'promoter',level:5,xp:50,floor:3},
   {id:'st6',name:'温知夏',role:'barista',level:6,xp:70,floor:4}
  ],
+ custodian:'st1',
  commissions:[],poster:{i:7,at:now},stories:[0,1,2],totalSales:3680,hours:[540,1260],
- last:'欢迎来到花间 5 层旗舰殿堂（B1~4F）· 280款PRD单品、15家批发商、9层扩建蓝图已就绪！'
+ last:'欢迎来到《人靠衣装》5 层旗舰体验店（B1~4F）· 8层风格扩建、邀请制好友协作与连锁分店已就绪！'
  })
  Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:now+26,showCount:1,vipCount:12,
  trials:{2:{i:0,at:now-20,leave:true,state:'left'}},sold:12,sales:1420,profit:960,cut:4,clockElapsed:120,
  arrivals:[...Array.from({length:12},(_,k)=>now-60+k*2),now-30,now-25,now-16,now-11,now-5,now+2]})
+ s.ledgerSold=new Array(s.price.length).fill(0)
+ s.ledgerIn=s.price.map((_,k)=>s.stock[k]+s.shelf[k]+(k===0?1:0))
  return s
 }
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)
@@ -249,13 +308,36 @@ function layout(items,extra,s,requireDisplay=true){
 }
 export function play(world,u,p,now,live,pose){
  const {users,jobs}=world
- if(!users[u]){
- const n=Object.keys(users).length
- check(n<16,'本试玩房间已满，请另开房间')
- users[u]={name:n?'春日衣铺 '+(n+1):'花间衣铺',cash:880,shops:[shop(now)],at:0,earned:0}
+ world.friendInvites??=[]
+ world.inviteLinks??={}
+ const friendInvites=world.friendInvites,inviteLinks=world.inviteLinks
+ const me=ensureUser(users,u)
+ if(!me.shops.length)me.shops.push(shop(now))
+ for(const uid of Object.keys(users))ensureUser(users,uid)
+ const place=x=>users[x.owner].shops[x.at],mine=()=>jobs.find(j=>j.worker===u)
+ const activeFriendInvite=(uid=u)=>friendInvites.find(x=>x.to===uid&&x.status==='active')
+ const local=()=>{const fi=activeFriendInvite(u);return fi?place(fi):mine()?place(mine()):me.shops[me.at]}
+ function finishInvite(inv,completed=false){
+  const ownerAcc=users[inv.owner],t=place(inv)
+  if(t.cargo?.job===inv.id){t.stock[t.cargo.i]+=t.cargo.left;t.cargo=null}
+  if(t.repair?.job===inv.id)t.repair=null
+  if(t.ticket?.job===inv.id)t.ticket=null
+  if(completed){
+   const workerAcc=users[inv.to],sub=inv.subsidy,totalEarn=money(inv.wage+sub)
+   workerAcc.cash=money(workerAcc.cash+totalEarn);workerAcc.earned=money(workerAcc.earned+totalEarn)
+   t.profit=money(t.profit-inv.wage);t.wage=money(t.wage+inv.wage)
+   if(ownerAcc.friends[inv.to])ownerAcc.friends[inv.to].intimacy=(ownerAcc.friends[inv.to].intimacy||0)+10
+   if(workerAcc.friends[inv.owner])workerAcc.friends[inv.owner].intimacy=(workerAcc.friends[inv.owner].intimacy||0)+10
+   t.last='好友 '+workerAcc.name+' 完成「'+inv.service+'」· 支付工资 ¥'+inv.wage+' · 亲密度 +10'
+   pushNotice(ownerAcc,'🤝 好友 '+workerAcc.name+' 已完成「'+inv.service+'」（工资 ¥'+inv.wage+' · 亲密度 +10）',now)
+   pushNotice(workerAcc,'💰 完成好友「'+inv.service+'」获得 ¥'+totalEarn+'（工资 ¥'+inv.wage+' + 平台补贴 ¥'+sub+' · 亲密度 +10）',now)
+  }else{
+   ownerAcc.cash=money(ownerAcc.cash+inv.wage)
+   t.last='好友「'+inv.service+'」邀请已结束 · 退回托管工资 ¥'+inv.wage
+  }
+  const idx=friendInvites.indexOf(inv)
+  if(idx>=0)friendInvites.splice(idx,1)
  }
- const me=users[u],place=x=>users[x.owner].shops[x.at],mine=()=>jobs.find(j=>j.worker===u)
- const local=()=>mine()?place(mine()):me.shops[me.at]
  function finish(j,paid=false){
  let s=place(j)
  if(s.cargo?.job===j.id){s.stock[s.cargo.i]+=s.cargo.left;s.cargo=null}
@@ -278,6 +360,7 @@ export function play(world,u,p,now,live,pose){
  if(t.closed)return
  tryOn(t,now,true)
  for(let j of [...jobs])if(place(j)===t)finish(j)
+ for(let inv of [...friendInvites])if(place(inv)===t)finishInvite(inv,false)
  if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
  account.cash=money(account.cash-80)
  let net=money(t.profit-80)
@@ -289,60 +372,193 @@ export function play(world,u,p,now,live,pose){
  }
  for(const account of Object.values(users))for(const t of account.shops){
  migrateShop(t,now)
- t.orders=t.orders.filter(q=>{if(now<q.at)return true;t.stock[q.i]+=q.qty;t.last='新货已送到收货区';return false})
+ t.orders=t.orders.filter(q=>{if(now<q.at)return true;t.stock[q.i]+=q.qty;t.ledgerIn[q.i]+=q.qty;t.last='新货已送到收货区';return false})
  if(!t.setup){t.started=now;t.lastTick=now;continue}
  if(!t.closed&&advanceClock(t,now)){
  tickMood(t,now)
  settle(account,t)
  }}
  for(let j of [...jobs])if(j.until<=now)finish(j)
+ for(let inv of [...friendInvites])if(inv.until<=now)finishInvite(inv,false)
  let s=local()
  tryOn(s,now)
  tickMood(s,now)
  const visible=({id,role,at,until,pay,shift,left,owner,worker})=>({id,role,at,until,pay,shift,left,name:users[owner].name,taken:!!worker})
+ const visInvite=inv=>({
+  id:inv.id,owner:inv.owner,ownerPid:users[inv.owner].pid,ownerName:users[inv.owner].name,
+  to:inv.to,toPid:users[inv.to].pid,toName:users[inv.to].name,at:inv.at,
+  service:inv.service,wage:inv.wage,subsidy:inv.subsidy,duration:inv.duration,status:inv.status,until:inv.until,intimacyGain:10
+ })
  function view(){
- const w=mine(),o=w?.owner||u,at=w?.at??me.at,t=local(),room=users[o].name+'-'+at
+ const fi=activeFriendInvite(u),w=mine(),o=fi?.owner||w?.owner||u,at=fi?.at??w?.at??me.at,t=local(),room=users[o].name+'-'+at
  migrateShop(t,now)
  const team=jobs.filter(j=>place(j)===t)
+ const activeInvs=friendInvites.filter(inv=>place(inv)===t&&inv.status==='active')
  if(pose?.room===room&&pose.pos.every(n=>Number.isFinite(n)&&Math.abs(n)<100))live.set(u,{...pose,ts:now})
  const peers=[]
- for(const [m,role] of [[o,'店长'],...team.map(j=>[j.worker,j.role])]){
+ for(const [m,role] of [[o,'店长'],...team.map(j=>[j.worker,j.role]),...activeInvs.map(inv=>[inv.to,inv.service])]){
  let other=live.get(m)
  if(m!==u&&other?.room===room&&now-other.ts<4)peers.push({role,pos:other.pos})
  }
- return {name:me.name,cash:me.cash,earned:me.earned,at:me.at,count:me.shops.length,work:w?visible(w):null,own:!w&&team.length?visible(team[0]):null,team:team.map(visible),hall:jobs.filter(j=>j.owner!==u&&!j.worker).map(visible),shop:t,guest:visitor(t,now),room,peers,now}
+ const friendsList=Object.entries(me.friends).filter(([fuid])=>users[fuid]).map(([fuid,meta])=>({
+  uid:fuid,pid:users[fuid].pid,name:users[fuid].name,intimacy:meta.intimacy||0,intimacyLv:1+Math.floor((meta.intimacy||0)/20)
+ }))
+ const incomingInvites=friendInvites.filter(x=>x.to===u&&x.status==='pending').map(visInvite)
+ const outgoingInvites=friendInvites.filter(x=>x.owner===u).map(visInvite)
+ const myLinks=Object.entries(inviteLinks).filter(([,lk])=>lk.owner===u&&!lk.usedBy).map(([token,lk])=>({token,service:lk.service,wage:lk.wage,duration:lk.duration,used:false}))
+ const branchesInfo=me.shops.map((sh,k)=>({
+  idx:k,setup:sh.setup,level:sh.level,floors:Object.keys(sh.floorMeta||{'1':1}).length,
+  custodian:sh.custodian||null,soldOut:!!sh.soldOutBranch||me.soldBranches.includes(k),
+  stockTotal:sh.stock.reduce((a,b)=>a+b,0),shelfTotal:sh.shelf.reduce((a,b)=>a+b,0),sales:sh.totalSales||0
+ }))
+ return {name:me.name,pid:me.pid,cash:me.cash,earned:me.earned,speedLevel:me.speedLevel,soldBranches:me.soldBranches,
+  at:me.at,count:me.shops.length,branches:branchesInfo,
+  friends:friendsList,friendRequests:me.friendRequests,incomingInvites,outgoingInvites,
+  activeInvite:fi?visInvite(fi):null,inviteLinks:myLinks,notices:(me.notices||[]).slice(-6),
+  inventoryAudit:inventoryAudit(t),
+  work:w?visible(w):null,own:!w&&team.length?visible(team[0]):null,team:team.map(visible),hall:jobs.filter(j=>j.owner!==u&&!j.worker).map(visible),shop:t,guest:visitor(t,now),room,peers,now}
  }
  if(!p)return view()
- const a=p.action,w=mine()
+ const a=p.action,w=mine(),fi=activeFriendInvite(u)
  if(a==='showcase'){
- check(!w,'打工期间不能切换旗舰体验店')
+ check(!w&&!fi,'协作服务期间不能切换体验店')
  const b1=shop(now,1,{setup:true,level:6,reviews:11,suppliers:[0,1,2,3,4,5],owned:[2,2,2,2,2,2,1,1,2,1,1],
-  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],theme:2,lightMode:0,floors:2,transit:{escalator:true,elevator:false},
-  layout:[[0,-3,1,0,0],[3,3,1,0,4],[7,3,-1.5,0,4],[8,-3,-1.5,0]],last:'绅士轻奢分店 · 营业中'})
+  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],ledgerIn:[16,16,16,16,16,16],ledgerSold:[0,0,0,0,0,0],theme:2,lightMode:0,floors:2,transit:{escalator:true,elevator:false},
+  staff:[{id:'b1_mgr',name:'程慕远',role:'cashier',level:4,xp:20,floor:1}],custodian:'b1_mgr',
+  layout:[[0,-3,1,0,0],[3,3,1,0,4],[7,3,-1.5,0,4],[8,-3,-1.5,0]],last:'分店 1 · 都市轻奢馆营业中'})
  const b2=shop(now,1,{setup:true,level:5,reviews:9,suppliers:[0,1,2,3,4,5],owned:[2,2,2,2,2,2,1,1,2,1,1],
-  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],theme:5,lightMode:3,
-  layout:[[0,-3,1,0,1],[3,3,1,0,3],[11,3,-1.5,0],[12,-3,-1.5,0]],last:'童趣高定分店 · 营业中'})
- Object.assign(me,{name:'花间旗舰殿堂',cash:28800,shops:[flagshipShop(now),b1,b2],at:0})
+  shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],ledgerIn:[16,16,16,16,16,16],ledgerSold:[0,0,0,0,0,0],theme:5,lightMode:3,
+  staff:[{id:'b2_mgr',name:'许青栀',role:'stylist',level:4,xp:10,floor:1}],custodian:'b2_mgr',
+  layout:[[0,-3,1,0,1],[3,3,1,0,3],[12,-3,-1.5,0]],last:'分店 2 · 潮流高定馆营业中'})
+ Object.assign(me,{name:'人靠衣装旗舰馆',cash:28800,speedLevel:3,soldBranches:[],shops:[flagshipShop(now),b1,b2],at:0})
  const partner='vip_partner'
  if(!users[partner]){
- users[partner]={name:'云锦旗舰邻店',cash:2400,earned:120,at:0,shops:[shop(now,1,{setup:true,level:4,suppliers:[0,1,2,3],shelf:[5,4,3,4,0,0],stock:[6,6,6,6,0,0],layout:[[0,-3,1,0,0],[3,3,1,0,1]],last:'春日邻店欢迎协助'})]}
+  users[partner]={name:'林主理人 · 好友店',pid:'RK-FRIEND',cash:2400,earned:120,speedLevel:2,soldBranches:[],friends:{},friendRequests:[],notices:[],at:0,shops:[shop(now,1,{setup:true,level:4,suppliers:[0,1,2,3],shelf:[5,4,3,4,0,0],stock:[6,6,6,6,0,0],ledgerIn:[11,10,9,10,0,0],ledgerSold:[0,0,0,0,0,0],layout:[[0,-3,1,0,0],[3,3,1,0,1]],last:'好友精品店营业中'})]}
  }
- if(!jobs.some(j=>j.owner===partner)){
- jobs.push({owner:partner,worker:null,role:'收银',id:id(),at:0,until:now+3600,shift:true,pay:35,left:420})
- jobs.push({owner:partner,worker:null,role:'推销',id:id(),at:0,until:now+3600,shift:false,pay:28,left:28})
+ me.friends[partner]??={intimacy:35,since:now}
+ users[partner].friends[u]??={intimacy:35,since:now}
+ if(!friendInvites.some(x=>x.owner===partner&&x.to===u)){
+  const iid=id()
+  friendInvites.push({id:iid,owner:partner,at:0,to:u,service:'收银',wage:35,duration:300,status:'pending',subsidy:platformSubsidy(iid),created:now,until:now+3600})
  }
  return view()
  }
  if(a==='starter'){
- check(!w,'打工期间不能重置体验店')
- const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],shelf:[3,0,0,0,0,0],layout:[[0,-3,1,0]],last:'初心小店开张 · 欢迎体验从零经营！'})
- Object.assign(me,{name:'花间初心店',cash:880,shops:[st],at:0})
+ check(!w&&!fi,'协作服务期间不能重置体验店')
+ const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],shelf:[3,0,0,0,0,0],ledgerIn:[3,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],layout:[[0,-3,1,0]],last:'《人靠衣装》1F 女装标准店开张！'})
+ Object.assign(me,{name:'人靠衣装初心店',cash:880,speedLevel:1,soldBranches:[],shops:[st],at:0})
  return view()
+ }
+ // --- V2.0 Invite-Only Friend Co-op Actions ---
+ if(a==='friend_request'){
+  const pid=String(p.pid||'').trim().toUpperCase()
+  const targetUid=Object.keys(users).find(uid=>users[uid].pid===pid)
+  check(targetUid&&targetUid!==u,'未找到该玩家 ID 或不能添加自己')
+  check(!me.friends[targetUid],'你们已经是好友了')
+  const targetAcc=users[targetUid]
+  check(!targetAcc.friendRequests.some(r=>r.fromUid===u),'已发送过好友申请，请等待对方通过')
+  targetAcc.friendRequests.push({fromUid:u,fromPid:me.pid,fromName:me.name,at:now})
+  pushNotice(me,'已向 '+targetAcc.name+'（'+pid+'）发送好友申请',now)
+  return view()
+ }
+ if(a==='friend_accept'){
+  const fuid=p.fromUid,idx=me.friendRequests.findIndex(r=>r.fromUid===fuid)
+  check(idx>=0&&users[fuid],'好友申请已失效')
+  me.friendRequests.splice(idx,1)
+  me.friends[fuid]={intimacy:0,since:now};users[fuid].friends[u]={intimacy:0,since:now}
+  pushNotice(me,'🎉 已与 '+users[fuid].name+' 成为好友，现在可以互相邀请协店！',now)
+  pushNotice(users[fuid],'🎉 '+me.name+' 已通过你的好友申请！',now)
+  return view()
+ }
+ if(a==='friend_reject'){
+  const fuid=p.fromUid,idx=me.friendRequests.findIndex(r=>r.fromUid===fuid)
+  check(idx>=0,'好友申请已失效')
+  me.friendRequests.splice(idx,1)
+  if(users[fuid])pushNotice(users[fuid],me.name+' 婉拒了你的好友申请',now)
+  return view()
+ }
+ if(a==='create_invite_link'){
+  check(!w&&!fi,'当前正在好友店协助，无法发出邀请')
+  const svc=p.service,wage=p.wage??30,dur=p.duration??300
+  check(coopRoleNames.includes(svc),'仅支持：收银、推销宣传、服务台服务、理货')
+  check(int(wage,10,120),'工资范围 ¥10–¥120')
+  check([180,300,600].includes(dur),'请选择有效服务时长')
+  check(me.cash>=wage,'可用资金不足以托管好友工资')
+  me.cash=money(me.cash-wage)
+  const token=id().replace(/-/g,'').slice(0,12)
+  inviteLinks[token]={owner:u,at:me.at,service:svc,wage,duration:dur,created:now,usedBy:null}
+  pushNotice(me,'🔗 已生成「'+svc+'」专属邀请链接（托管工资 ¥'+wage+'）',now)
+  return view()
+ }
+ if(a==='join_invite_link'){
+  const token=String(p.token||'').trim(),lk=inviteLinks[token]
+  check(lk&&!lk.usedBy,'该邀请链接无效或已被使用')
+  check(lk.owner!==u,'不能加入自己发出的邀请链接')
+  check(!w&&!fi,'你当前已在执行其他服务，一人不可兼任多职')
+  check(!local().cargo,'请先上架或归还货箱')
+  const ow=users[lk.owner]
+  ow.friends[u]??={intimacy:0,since:now};me.friends[lk.owner]??={intimacy:0,since:now}
+  const iid=id()
+  friendInvites.push({id:iid,owner:lk.owner,at:lk.at,to:u,service:lk.service,wage:lk.wage,duration:lk.duration,status:'active',subsidy:platformSubsidy(iid),created:now,until:now+lk.duration})
+  lk.usedBy=u
+  pushNotice(ow,'🤝 好友 '+me.name+' 通过邀请链接进店执行「'+lk.service+'」',now)
+  return view()
+ }
+ if(a==='invite_friend'){
+  check(!w&&!fi,'当前正在好友店协助，无法发出邀请')
+  const toUid=p.toUid,svc=p.service,wage=p.wage??30,dur=p.duration??300
+  check(me.friends[toUid]&&users[toUid],'仅允许邀请已添加的好友（非好友拒绝）')
+  check(coopRoleNames.includes(svc),'仅支持：收银、推销宣传、服务台服务、理货')
+  check(int(wage,10,120),'工资范围 ¥10–¥120')
+  check([180,300,600].includes(dur),'请选择有效服务时长')
+  check(!friendInvites.some(x=>x.to===toUid&&(x.status==='pending'||x.status==='active')),'该好友已有进行中或待确认的服务邀请，一人不可兼任多职')
+  check(me.cash>=wage,'可用资金不足以托管好友工资')
+  me.cash=money(me.cash-wage)
+  const iid=id(),sub=platformSubsidy(iid+friendInvites.length)
+  friendInvites.push({id:iid,owner:u,at:me.at,to:toUid,service:svc,wage,duration:dur,status:'pending',subsidy:sub,created:now,until:now+600})
+  pushNotice(me,'📨 已向好友 '+users[toUid].name+' 发送「'+svc+'」邀请（托管 ¥'+wage+'）',now)
+  pushNotice(users[toUid],'💌 收到好友 '+me.name+' 的「'+svc+'」协助邀请（工资 ¥'+wage+' + 平台补贴 ¥'+sub+'）',now)
+  return view()
+ }
+ if(a==='accept_invite'){
+  const inv=friendInvites.find(x=>x.id===p.inviteId)
+  check(inv&&inv.to===u&&inv.status==='pending','仅限受邀本人接受有效邀请（非受邀拒绝）')
+  check(me.friends[inv.owner],'非好友关系无法进入对方店铺')
+  check(!w&&!fi,'你正在执行其他服务，一人不可兼任多职')
+  check(!local().cargo,'请先放下手头货箱')
+  inv.status='active';inv.until=now+inv.duration
+  pushNotice(users[inv.owner],'✅ 好友 '+me.name+' 已接受「'+inv.service+'」邀请并进店值守！',now)
+  return view()
+ }
+ if(a==='reject_invite'){
+  const inv=friendInvites.find(x=>x.id===p.inviteId)
+  check(inv&&inv.to===u&&inv.status==='pending','邀请不存在或已处理')
+  const ow=users[inv.owner];ow.cash=money(ow.cash+inv.wage)
+  friendInvites.splice(friendInvites.indexOf(inv),1)
+  pushNotice(ow,'❌ 好友 '+me.name+' 拒绝了「'+inv.service+'」邀请，工资 ¥'+inv.wage+' 已退回',now)
+  return view()
+ }
+ if(a==='cancel_invite'){
+  const inv=friendInvites.find(x=>x.id===p.inviteId&&x.owner===u&&x.status==='pending')
+  check(inv,'邀请已生效或不存在');finishInvite(inv,false);return view()
+ }
+ if(a==='leave_invite'){
+  const inv=friendInvites.find(x=>x.id===p.inviteId&&x.to===u&&x.status==='active')
+  check(inv,'未找到正在进行的服务');finishInvite(inv,false);return view()
+ }
+ if(a==='upgrade_speed'){
+  const curLv=me.speedLevel
+  check(curLv<BD.SPEED_LEVELS.length,'移动速度已升至满级')
+  const nxt=BD.SPEED_LEVELS[curLv]
+  check(me.cash>=nxt.cost,'可用金币不足')
+  me.cash=money(me.cash-nxt.cost);me.speedLevel=nxt.level
+  local().last='👟 移动速度升级至 Lv.'+nxt.level+'（'+nxt.name+' · '+nxt.speed+' m/s）！'
+  return view()
  }
  if(a==='accept'||a==='match'){
  check(local().setup)
  let j=jobs.find(j=>!j.worker&&j.owner!==u&&(a==='accept'?p.job===j.id:([j.role,'不限'].includes(p.role)&&p.minPay<=j.pay&&(!j.shift||p.long))))
- check(!w&&j&&!local().cargo,'没有合适工作或有货物在途')
+ check(!w&&!fi&&j&&!local().cargo,'没有合适工作或有货物在途')
  j.worker=u;j.until=now+(j.shift?600:180);return view()
  }
  if(a==='cancel'||a==='leave'){
@@ -350,12 +566,19 @@ export function play(world,u,p,now,live,pose){
  check(j&&(a==='leave'?w===j:j.owner===u&&!j.worker));finish(j);return view()
  }
  s=local()
- let job=w?.id||null
- check(!s.closed||['hours','clock','ambiance','open','switch','branch','layout','story','switch_floor','expand_scale','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'].includes(a),'已打烊，请先开门')
+ let job=fi?.id||w?.id||null
+ check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','layout','story','switch_floor','expand_scale','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  const g=visitor(s,now),i=g.i,n=g.n,j=p.i,extra=(s.scale||0)>=2?6:(s.expanded?3:0),active=jobs.filter(q=>place(q)===s)
+ const activeInvsHere=friendInvites.filter(q=>place(q)===s&&q.status==='active')
  let role=({reproduce:'设计',design:'设计',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',pack:'收银',self_checkout:'收银',poster:'宣传',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
- check(w?w.role===role:!active.some(q=>q.role===role),'岗位已委托或权限不足')
+ const coopRole=({scan:'收银',pack:'收银','收银':'收银',self_checkout:'收银','宣传':'推销宣传',poster:'推销宣传','推销':'推销宣传',service_desk:'服务台服务',serve_tea:'服务台服务','整理':'服务台服务',pickup:'理货',unseal:'理货',return:'理货','补货':'理货',stock_ext:'理货'})[a]
+ if(fi)check(coopRole===fi.service,'仅可执行受邀指定的「'+fi.service+'」服务，一人不可兼任多职')
+ else if(w)check(w.role===role,'仅可执行约定岗位')
+ else{
+  check(!active.some(q=>q.role===role),'岗位已委托或权限不足')
+  if(coopRole)check(!activeInvsHere.some(q=>q.service===coopRole),'好友正在值守「'+coopRole+'」工位，避免并发冲突')
+ }
  const c=s.cargo
  if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
  const near=(x,z,r=1.42)=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<=r
@@ -369,9 +592,10 @@ export function play(world,u,p,now,live,pose){
  if(a==='gacha')check(s.layout.some(x=>x[0]===9&&near(x[1],x[2],2.2)),'请靠近花间扭蛋机')
  if(a==='photo')check(s.layout.some(x=>x[0]===11&&near(x[1],x[2],2.2)),'请靠近花间打卡花墙')
  if(a==='serve_tea')check(s.layout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请靠近香氛茶歇吧台')
+ if(a==='service_desk')check(near(.68,-2.5,2.2)||s.layout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请走到服务台或前台附近操作')
  if(a==='推销')check(near(0,0,3.6)||s.layout.some(x=>sku(x)>=0&&near(x[1],x[2],3.6)),'请在店内货架区推销')
  const debit=v=>{check(me.cash>=v,'余额不足');me.cash=money(me.cash-v)}
- const owner=users[w?.owner||u]
+ const owner=users[fi?.owner||w?.owner||u]
  check(s.setup||a==='setup','请先布置新店')
  const cashier=active.find(v=>v.role==='收银')
  if(a==='整理'){
@@ -381,7 +605,8 @@ export function play(world,u,p,now,live,pose){
  }else if(a==='setup'){
  check(!s.setup&&int(j,0,1)&&[-3,3].includes(p.x)&&[1,-1.5].includes(p.z)&&int(p.r,0,3)&&int(p.theme,0,9))
  const shelf=[0,0,0,0,0,0];shelf[j]=3
- Object.assign(s,shop(now,s.day,{...s,setup:true,theme:p.theme,shelf,suppliers:[j],layout:[[j,p.x,p.z,p.r]],last:'新店开张'}))
+ const ledgerIn=[0,0,0,0,0,0];ledgerIn[j]=3
+ Object.assign(s,shop(now,s.day,{...s,setup:true,theme:p.theme,shelf,ledgerIn,ledgerSold:[0,0,0,0,0,0],suppliers:[j],layout:[[j,p.x,p.z,p.r]],last:'新店开张'}))
  }else if(a==='supplier'){
  check(int(j,0,baseCount-1)&&!s.suppliers.includes(j)&&s.level>=supplierLvl[j],'等级不足或已签约')
  debit(supplierCost[j]);s.suppliers.push(j);s.last='签约成功，可以订货'
@@ -403,11 +628,39 @@ export function play(world,u,p,now,live,pose){
  else throw Error('已达最大 220㎡ 旗舰规模')
  }else if(a==='build_floor'){
  const fm=s.floorMeta
- if(p.zone){
+ if(p.styleId){
+  const sid=p.styleId
+  check(p.confirmLock===true,'请确认：选定此楼层建设风格后不可撤回更改')
+  check(Object.keys(fm).length<8,'单店最多仅可建设 8 层（地下层 B1×1 + 1F~7F）')
+  const b1Spec=BD.B1_STYLES.find(x=>x.id===sid)
+  if(b1Spec){
+   check(!fm['0'],'地下层 B1 仅最多建设 1 层')
+   debit(b1Spec.cost)
+   fm['0']={floor:0,label:'B1',zone:'basement',styleId:sid,blueprint:0,theme:b1Spec.theme,locked:true,rackLimit:b1Spec.rackLimit,area:b1Spec.area,luxury:b1Spec.luxury,orientation:b1Spec.orientation,readyAt:now+b1Spec.waitSec}
+   s.floorLayouts['0']=b1Spec.layout.map(x=>[...x])
+   s.hasBasement=true;s.transit.elevator=true
+   s.last='🏗 B1 地下活动层「'+b1Spec.name+'」开工建设（'+b1Spec.area+' · 约 '+b1Spec.waitSec+'s，可跳过）'
+  }else{
+   const upSpec=BD.UPPER_STYLES.find(x=>x.id===sid)
+   check(upSpec,'无效楼层建设风格')
+   const above=Object.values(fm).filter(m=>m.floor>=1)
+   check(above.length<7,'1F~7F 最多建设 7 层（含地下层共 8 层）')
+   const used=new Set(above.map(m=>m.styleId).filter(Boolean))
+   check(!used.has(sid),'「'+upSpec.name+'」风格已在本店使用，1~7层风格不可重复选择')
+   const fl=Math.max(...above.map(m=>m.floor))+1,lbl=fl+'F'
+   debit(upSpec.cost)
+   fm[fl]={floor:fl,label:lbl,zone:upSpec.zone,styleId:sid,blueprint:0,theme:upSpec.theme,locked:true,rackLimit:upSpec.rackLimit,area:upSpec.area,luxury:upSpec.luxury,orientation:upSpec.orientation,readyAt:now+upSpec.waitSec}
+   s.floorLayouts[fl]=upSpec.layout.map(x=>[...x])
+   if(fl>s.floors)s.floors=fl
+   if(fl>=2)s.transit.escalator=true
+   if(fl>=3)s.transit.elevator=true
+   s.last='🏗 '+lbl+' · '+upSpec.zoneName+'「'+upSpec.name+'」开工（'+upSpec.area+' · 风格已锁定不可重复）'
+  }
+ }else if(p.zone){
   const zspec=BD.FLOOR_ZONES.find(z=>z.key===p.zone),bpIdx=p.blueprint??0
   check(zspec&&int(bpIdx,0,4),'无效楼层区域或蓝图示例')
   check(p.confirmLock===true,'请确认：选定此楼层装修风格后不可撤回更改')
-  check(Object.keys(fm).length<9,'已达 9 层高楼建造上限')
+  check(Object.keys(fm).length<8,'已达 8 层高楼建造上限')
   const curZoneCnt=Object.values(fm).filter(m=>m.zone===p.zone).length
   check(curZoneCnt<zspec.maxFloors,'「'+zspec.name+'」最多仅可建设 '+zspec.maxFloors+' 层')
   let fl,lbl
@@ -427,11 +680,31 @@ export function play(world,u,p,now,live,pose){
   const fl=p.floor;check((fl===2||fl===3)&&fl===s.floors+1,'请按顺序逐层扩建（2F → 3F）')
   debit(fl===2?960:1480);s.floors=fl
   const zkey=fl===2?'men':'kids',bp=BD.FLOOR_BLUEPRINTS[zkey][0]
-  fm[fl]={floor:fl,label:fl+'F',zone:zkey,blueprint:0,theme:bp.theme,locked:true,rackLimit:bp.rackLimit,orientation:bp.orientation,readyAt:0}
+  fm[fl]={floor:fl,label:fl+'F',zone:zkey,styleId:fl===2?'men_savile':'kids_cloud',blueprint:0,theme:bp.theme,locked:true,rackLimit:bp.rackLimit,orientation:bp.orientation,readyAt:0}
   s.floorLayouts[fl]=bp.layout.map(x=>[...x])
-  if(fl===2){s.transit.escalator=true;s.last='🎉 2F 男装与配饰馆建成 · 已开通 3D 自动扶梯！'}
-  else{s.transit.elevator=true;s.last='🎉 3F 童装与高定沙龙建成 · 已开通 3D 观光电梯！'}
+  if(fl===2){s.transit.escalator=true;s.last='🎉 2F 男装绅士馆建成 · 已开通 3D 自动扶梯！'}
+  else{s.transit.elevator=true;s.last='🎉 3F 童装亲子乐园建成 · 已开通 3D 观光电梯！'}
  }
+ }else if(a==='b1_event'){
+ const evId=p.event||'runway',ev=BD.B1_EVENTS.find(x=>x.id===evId)
+ check(ev,'无效地下层活动类型')
+ check(s.hasBasement,'请先建设地下层 B1，再举办大型活动')
+ check(now>=(s.showUntil||0)-2,'地下层活动正在火热进行中，请稍候')
+ const b1m=s.floorMeta['0']||{}
+ const styleBonus=(b1m.styleId==='b1_'+evId)?60:25
+ const styBonus=10*s.staff.filter(st=>st.role==='stylist').reduce((v,st)=>v+st.level,0)
+ const reward=ev.baseReward+styleBonus+styBonus
+ s.showUntil=now+ev.cd;s.showCount=(s.showCount||0)+1;s.b1EventType=evId;s.b1EventCount=(s.b1EventCount||0)+1
+ s.vipCount=(s.vipCount||0)+1;s.boost=Math.min(36,s.boost+ev.boost);s.satisfaction=Math.min(100,s.satisfaction+ev.sat)
+ me.cash=money(me.cash+reward);s.sales=money(s.sales+reward);s.totalSales=money(s.totalSales+reward);s.profit=money(s.profit+reward)
+ addStaffXp(s,18)
+ s.last='✨ B1「'+ev.name+'」盛大开幕！收益 +¥'+reward+' · 预算 +'+ev.boost+' · 满意度 +'+ev.sat
+ }else if(a==='service_desk'){
+ check(now>=(s.serviceDeskAt||0),'服务台接待冷却中，请稍候')
+ s.serviceDeskAt=now+10;s.serviceDeskCount=(s.serviceDeskCount||0)+1;s.penalized=[]
+ s.satisfaction=Math.min(100,s.satisfaction+5);s.boost=Math.min(30,s.boost+4)
+ owner.cash=money(owner.cash+15);s.sales=money(s.sales+15);s.totalSales=money(s.totalSales+15);s.profit=money(s.profit+15)
+ s.last='🛎 服务台礼宾接待完成 · 排队焦躁已安抚（满意度 +5 · 预算 +4 · 小费 +¥15）'
  }else if(a==='skip_build'){
  const meta=s.floorMeta[p.floor]
  check(meta&&(meta.readyAt||0)>now,'该楼层已完工，无需加速')
@@ -577,7 +850,7 @@ export function play(world,u,p,now,live,pose){
  check(int(j,baseCount,s.designs.length-1)&&p.gesture==='sew')
  const bonusRoll=(s.fabricRolls||0)>0?4:0
  if(bonusRoll)s.fabricRolls--
- s.stock[j]+=10+bonusRoll;s.last='★ '+s.designs[j].name+' · 复产 '+(10+bonusRoll)+' 件'+(bonusRoll?'（消耗1卷W12面料+4）':'')
+ s.stock[j]+=10+bonusRoll;s.ledgerIn[j]+=10+bonusRoll;s.last='★ '+s.designs[j].name+' · 复产 '+(10+bonusRoll)+' 件'+(bonusRoll?'（消耗1卷W12面料+4）':'')
  }else if(a==='design'){
  let q=p.design
  check(int(j,0,baseCount-1)&&p.gesture==='sew'&&typeof q.color==='string'&&/^#[0-9a-f]{6}$/i.test(q.color)&&int(q.pattern,0,3)&&[q.sleeve,q.length,q.trim].every(v=>int(v,0,2))&&validInk(q.motif))
@@ -585,7 +858,7 @@ export function play(world,u,p,now,live,pose){
  check(s.price.length<70,'原创款目录已满')
  const name=p.name||'原创 '+(s.price.length-baseCount+1)
  check(validName(name),'请输入 1–12 字的款名')
- s.designs.push({...spec,name:name.trim()});s.price.push(base[j]);s.shelf.push(0);s.stock.push(10)
+ s.designs.push({...spec,name:name.trim()});s.price.push(base[j]);s.shelf.push(0);s.stock.push(10);s.ledgerIn.push(10);s.ledgerSold.push(0)
  s.last='★ '+name+' · 版型已保存，入库 10 件'
  }else if(a==='buy'||a==='price'){
  check(allowed(s,j),'请先签约供应商')
@@ -622,7 +895,7 @@ export function play(world,u,p,now,live,pose){
  check(s.arrivals[n]+24<=now&&g.ok,'暂无可自助结账的顾客')
  const v=money(g.basket.reduce((sum,k)=>sum+s.price[k],0))
  const expense=g.basket.reduce((sum,k)=>sum+(cost[k]||0),0)
- for(const k of g.basket)s.shelf[k]--
+ for(const k of g.basket){s.shelf[k]--;s.ledgerSold[k]++}
  const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
  s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
  depart(s,true);s.sales=money(s.sales+v);s.totalSales=money(s.totalSales+v);s.profit=money(s.profit+v-expense);owner.cash=money(owner.cash+v)
@@ -654,7 +927,7 @@ export function play(world,u,p,now,live,pose){
  check(p.gesture==='bag'&&t.packed===lines.length,'全部装袋后才能交给顾客')
  const expense=g.basket.reduce((v,j)=>v+(cost[j]||0),0)
  const bonus=s.layout.some(x=>x[0]===9)&&n%3===2?15:0
- for(const j of g.basket)s.shelf[j]--
+ for(const j of g.basket){s.shelf[j]--;s.ledgerSold[j]++}
  const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
  s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
  depart(s,true);s.sales=money(s.sales+t.value+bonus);s.totalSales=money(s.totalSales+t.value+bonus);s.profit=money(s.profit+t.value-expense+bonus);owner.cash=money(owner.cash+t.value+bonus);s.last='成交 '+lines.length+' 件 +'+t.value+(bonus?' · 扭蛋 +'+bonus:'')
@@ -718,11 +991,62 @@ export function play(world,u,p,now,live,pose){
  })
  if(delivered)nextS.last='新一天开始 · 批发商次日特惠货已到店上架（+'+delivered+' 件）'
  me.shops[me.at]=nextS
+ }else if(a==='assign_custodian'){
+ const sid=p.staffId
+ if(sid==='__auto__'){
+  if(!s.staff.length){
+   debit(150)
+   const nm=BD.STAFF_NAMES[me.shops.length%BD.STAFF_NAMES.length]
+   const st={id:'st_mgr_'+id().slice(0,5),name:nm,role:'cashier',level:1,xp:0,floor:1}
+   s.staff.push(st);s.custodian=st.id;s.last='🛡 已招募并指派 '+nm+' 担任本店托管店长'
+  }else{s.custodian=s.staff[0].id;s.last='🛡 已指派 '+s.staff[0].name+' 担任本店托管店长'}
+ }else{
+  const st=s.staff.find(x=>x.id===sid);check(st,'请选择本店在岗员工担任托管')
+  s.custodian=st.id;s.last='🛡 已指派 '+st.name+' 担任本店托管店长'
+ }
  }else if(a==='branch'){
- check(me.shops.length<3,'已达 3 间连锁分店上限');debit(me.shops.length===1?1400:2200);me.shops.push(shop(now));me.at=me.shops.length-1
- }else if(a==='switch'){check(me.shops.length>=2);me.at=int(p.to,0,me.shops.length-1)?p.to:(me.at+1)%me.shops.length}
- else throw Error('未知操作')
- if(w?.shift){w.left-=w.pay;me.cash=money(me.cash+w.pay);me.earned=money(me.earned+w.pay);s.profit=money(s.profit-w.pay);s.wage=money(s.wage+w.pay);if(!w.left)finish(w)}
+ check(me.shops.length<3,'同一用户最多仅允许开设 2 间分店（含总店共 3 间）')
+ const spec=BD.BRANCH_SPECS[me.shops.length]
+ if(p.v2Check){
+  check(s.level>=spec.reqLevel||s.totalSales>=spec.reqSales,'开分店需完成任务：店铺达 Lv.'+spec.reqLevel+' 或累计营收 ¥'+spec.reqSales)
+  check(!!s.custodian,'开分店前，原店铺必须先指派托管人员')
+ }
+ debit(spec.openCost);me.shops.push(shop(now));me.at=me.shops.length-1;me.shops[me.at].last='🎉 '+spec.name+' 开业大吉！'
+ }else if(a==='switch'){
+ check(me.shops.length>=2,'尚未开设分店')
+ let targetIdx=int(p.to,0,me.shops.length-1)?p.to:me.shops.findIndex((sh,k)=>k!==me.at&&!sh.soldOutBranch&&!me.soldBranches.includes(k))
+ if(targetIdx<0)targetIdx=me.at
+ check(targetIdx!==me.at,'已在当前门店')
+ check(!me.shops[targetIdx].soldOutBranch&&!me.soldBranches.includes(targetIdx),'该分店已卖出，无法赎回或进入')
+ if(p.requireCustodian)check(!!s.custodian,'原店铺需有人进行托管，请先指派托管人员后再传送')
+ me.at=targetIdx
+ }else if(a==='transfer_stock'){
+ const to=p.to,skuI=p.i,qty=p.qty
+ check(int(to,0,me.shops.length-1)&&to!==me.at,'请选择有效的目标分店')
+ const dst=me.shops[to];migrateShop(dst,now)
+ check(!dst.soldOutBranch&&!me.soldBranches.includes(to),'目标分店已售出，无法调拨')
+ check(int(skuI,0,baseCount-1)&&int(qty,1,30),'仅支持调拨基础款库存（1–30件）')
+ check(s.stock[skuI]>=qty,'本店仓库库存不足')
+ s.stock[skuI]-=qty;s.ledgerIn[skuI]-=qty;dst.stock[skuI]+=qty;dst.ledgerIn[skuI]+=qty
+ if(!dst.suppliers.includes(skuI))dst.suppliers.push(skuI)
+ s.last='🚚 已向 '+BD.BRANCH_SPECS[to].name+' 调拨库存 ×'+qty
+ }else if(a==='sell_branch'){
+ const idx=p.idx
+ check((idx===1||idx===2)&&idx<me.shops.length,'仅可卖出已开设的分店（总店不可出售）')
+ check(p.confirmIrreversible===true,'请确认：分店卖出后无法赎回')
+ const b=me.shops[idx]
+ check(!b.soldOutBranch&&!me.soldBranches.includes(idx),'该分店已售出，无法重复出售或赎回')
+ const spec=BD.BRANCH_SPECS[idx]
+ const extraFloors=Math.max(0,Object.keys(b.floorMeta||{'1':1}).length-1)
+ const invVal=b.stock.slice(0,baseCount).reduce((sum,q,k)=>sum+q*cost[k],0)
+ const salvage=money(spec.openCost*0.6+extraFloors*300+invVal*0.5)
+ b.soldOutBranch=true;b.closed=true;b.last='该分店已在危机中永久出售（不可赎回）'
+ me.soldBranches.push(idx);me.cash=money(me.cash+salvage)
+ if(me.at===idx)me.at=0
+ me.shops[0].last='💸 已出售「'+spec.name+'」回笼资金 +¥'+salvage+'（永久售出，不可赎回）'
+ }else throw Error('未知操作')
+ if(fi)finishInvite(fi,true)
+ else if(w?.shift){w.left-=w.pay;me.cash=money(me.cash+w.pay);me.earned=money(me.earned+w.pay);s.profit=money(s.profit-w.pay);s.wage=money(s.wage+w.pay);if(!w.left)finish(w)}
  else if(w)finish(w,true)
  return view()
 }

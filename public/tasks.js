@@ -1,5 +1,6 @@
 // A destination moves the player, never commits a transaction.
-const carrying=()=>s.cargo&&s.cargo.job===(d.work?.id||null)?s.cargo:null
+const activeJob=()=>d?.activeInvite||d?.work||null
+const carrying=()=>s.cargo&&s.cargo.job===(activeJob()?.id||null)?s.cargo:null
 const door=()=>((s.scale||0)>=2?10.25:s.expanded?7.25:4.25)
 function dest(a){
  if(a==='rack')return floor3d.rackPlace(carrying().i)
@@ -7,17 +8,15 @@ function dest(a){
  if(a==='进货'||a==='电脑')return [.68,-1.96]
  if(a==='设计')return [3.15,3.32]
  if(a==='裁剪')return [-3.65,-2.03]
- if(a==='补货')return [0,door()-.15]
- if(['扩建','宣传','退箱','poster'].includes(a))return [0,door()]
+ if(a==='补货'||a==='理货')return [0,door()-.15]
+ if(['扩建','宣传','推销宣传','退箱','poster'].includes(a))return [0,door()]
  if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
- if(a==='gacha'){const f=s.layout.find(x=>x[0]===9);return f?[f[1],f[2]]:[0,0]}
- if(a==='photo'){const f=s.layout.find(x=>x[0]===11);return f?[f[1],f[2]]:[0,0]}
- if(a==='serve_tea'){const f=s.layout.find(x=>x[0]===12);return f?[f[1],f[2]]:[0,0]}
+ if(a==='serve_tea'||a==='service_desk'||a==='服务台服务'){const f=s.layout.find(x=>x[0]===12);return f?[f[1],f[2]]:[.68,-2.1]}
  if(a==='推销')return [0,0]
  return [.05,-1.98]
 }
 function jobContext(){
- return {day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:d.work?.id||null}
+ return {day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:activeJob()?.id||null}
 }
 function hand(a,values={}){
  return sync({...frame,action:a,...values})
@@ -43,7 +42,10 @@ function atTask(a){
  return workPanel('📦 门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>门口暂时没有待上架纸箱，去店务电脑挑选心仪款式下单吧！</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
- if(['poster','推销','gacha','self_checkout','photo','serve_tea'].includes(a))return openPage(a)
+ if(['poster','推销','self_checkout','serve_tea','service_desk'].includes(a))return openPage(a)
+ if(a==='理货')return atTask('补货')
+ if(a==='推销宣传')return openPage('推销')
+ if(a==='服务台服务')return openPage('service_desk')
  if(['整理','收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
  if(a==='退箱')hand('return')
  else if(a==='定价'){
@@ -52,28 +54,35 @@ function atTask(a){
  else openPage(a)
 }
 let target=''
-const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',self_checkout:'自助收银机',gacha:'花间扭蛋机',photo:'花间打卡花墙',serve_tea:'香氛茶歇吧台',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
+const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',理货:'门口理货',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',推销宣传:'推销宣传',self_checkout:'自助收银机',serve_tea:'香氛茶歇',service_desk:'服务台礼宾',服务台服务:'服务台服务',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
+}
+const allowedForInvite=(svc,a)=>{
+ if(svc==='收银')return ['收银','self_checkout'].includes(a)
+ if(svc==='推销宣传')return ['推销宣传','推销','宣传','poster'].includes(a)
+ if(svc==='服务台服务')return ['服务台服务','service_desk','serve_tea','整理'].includes(a)
+ if(svc==='理货')return ['理货','补货','rack','退箱'].includes(a)
+ return false
 }
 function visit(a){
  if(s.closed)return openPage('时间')
  let cargo=carrying()
  if(cargo&&!['rack','退箱'].includes(a))a='rack'
+ if(d.activeInvite&&!allowedForInvite(d.activeInvite.service,a))return toast('本次受邀仅负责「'+d.activeInvite.service+'」，一人不可兼任多职')
  if(d.work&&a!==d.work.role&&!(d.work.role==='补货'&&['退箱','rack'].includes(a)))return toast('当前岗位是'+d.work.role)
  if(a==='rack'&&!cargo)return toast('请先到门口领货')
  const [x,z]=floor3d.pose()
- const outOfReach=a==='补货'?Math.hypot(+x+1.07,+z-door()+.69)>1.41:
+ const outOfReach=(a==='补货'||a==='理货')?Math.hypot(+x+1.07,+z-door()+.69)>1.65:
    a==='rack'?!floor3d.byRack(cargo.i):
-   a==='推销'?nearTask(a)>3.2:
-   a==='poster'||a==='self_checkout'||a==='gacha'||a==='photo'||a==='serve_tea'?nearTask(a)>1.85:
-   a==='收银'||a==='定价'||a==='skip'?Math.hypot(x-.68,+z+2.5)>1.41||nearTask(a)>1.06:
-   a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.41||nearTask(a)>1.06:nearTask(a)>1.06
+   (a==='推销'||a==='推销宣传')?nearTask(a)>3.4:
+   ['poster','self_checkout','serve_tea','service_desk','服务台服务'].includes(a)?nearTask(a)>2.15:
+   a==='收银'||a==='定价'||a==='skip'?Math.hypot(x-.68,+z+2.5)>1.55||nearTask(a)>1.35:
+   a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.55||nearTask(a)>1.35:nearTask(a)>1.35
  if(outOfReach){
    target=a
-   floor3d.goto(...dest(a))
-
+   toast('请使用移动轮盘走近「'+(captions[a]||a)+'」（还差 '+nearTask(a).toFixed(1)+'m）')
  }else{
    target='';floor3d.stop()
    atTask(a)
@@ -82,10 +91,9 @@ function visit(a){
 function interact(){
  if(s.closed)return openPage('时间')
  if(target)return visit(target)
- if(!carrying()&&!d.work&&nearTask('电脑')<.62&&nearTask('电脑')<nearTask('收银'))return visit('电脑')
+ if(!carrying()&&!activeJob()&&nearTask('电脑')<.68&&nearTask('电脑')<nearTask('收银'))return visit('电脑')
  if(floor3d.pose()[1]*1>door()+.9)return openPage('时间')
- let a=carrying()?'rack':d.work?.role||['收银','裁剪','设计','整理','补货'].sort((a,b)=>nearTask(a)-nearTask(b))[0]
-
+ let a=carrying()?'rack':(d.activeInvite?.service||d.work?.role||['收银','service_desk','裁剪','设计','整理','补货'].sort((a,b)=>nearTask(a)-nearTask(b))[0])
  visit(a)
 }
 function taskResult(p){
@@ -104,7 +112,11 @@ function taskResult(p){
  if(a==='gacha'){window.sfx?.play('gacha');const [gx,gz]=dest('gacha');window.floor3d?.burst(gx,1.5,gz,'#f4c85b');openPage('gacha')}
  if(a==='self_checkout'){window.sfx?.play('cash');const [sx,sz]=dest('self_checkout');window.floor3d?.burst(sx,1.5,sz,'#88e6b4')}
  if(a==='photo'){window.sfx?.play('camera');const [px,pz]=dest('photo');window.floor3d?.burst(px,1.5,pz,'#f59ab0');openPage('photo');toast('📸 咔嚓！打卡人气 +¥20 · 满意度 +3 · 预算 +4')}
- if(a==='serve_tea'){window.sfx?.play('tea');const [tx,tz]=dest('serve_tea');window.floor3d?.burst(tx,1.4,tz,'#ffe7b3');openPage('serve_tea');toast('☕ 香氛花茶已奉上！排队焦躁已清空 · 满意度 +6')}
+ if(a==='service_desk'){window.sfx?.play('tea');window.floor3d?.burst(.68,1.35,-2.1,'#ffe7b3');toast('🛎 服务台礼宾接待完成 · 排队焦躁已清空 · 满意度 +5 · +¥15')}
+ if(a==='b1_event'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,1.5,'#ffd972');modal.close();toast(s.last)}
+ if(a==='upgrade_speed'){window.sfx?.play('story');openPage('经营')}
+ if(['assign_custodian','transfer_stock','sell_branch'].includes(a)){window.sfx?.play('cash');openPage('分店')}
+ if(['friend_request','friend_accept','friend_reject','invite_friend','accept_invite','reject_invite','cancel_invite','leave_invite','create_invite_link','join_invite_link'].includes(a)){window.sfx?.play('story');if(a==='accept_invite'||a==='join_invite_link')modal.close();else if(modal.open)openPage('联机')}
  if(a==='story'){
   window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972')
   celebrateDismissed=-1;guideCollapsed=false;renderStoryHud()
@@ -129,7 +141,7 @@ function taskResult(p){
 }
 function taskHud(){
  if(editingControls)return
- const c=carrying(),w=d.work
+ const c=carrying(),w=activeJob()
  if(target==='rack'&&!c)target=''
  const outdoors=Number(floor3d.pose()[1])>door()+.9
  if(c&&window.floor3d?.byRack(c.i)){
@@ -137,13 +149,13 @@ function taskHud(){
  set('#service','<span class="stockHint">从下往上划 · 挂一件</span>'+btn('整箱上货 ×'+c.left,'bulk','gold','shirt'))
  return
  }
- let a=target||(c?'rack':w?.role||['收银','裁剪','设计','整理','补货'].find(k=>nearTask(k)<1.06))
- if(!target&&!w&&!c&&nearTask('电脑')<.62&&nearTask('电脑')<nearTask('收银'))a='电脑'
+ let a=target||(c?'rack':(d.activeInvite?.service||d.work?.role||['收银','service_desk','裁剪','设计','整理','补货'].find(k=>nearTask(k)<1.35)))
+ if(!target&&!w&&!c&&nearTask('电脑')<.68&&nearTask('电脑')<nearTask('收银'))a='电脑'
  if(!target&&a==='整理'&&!Object.values(s.trials).some(q=>q.state==='left'))a=null
  if(!target&&a==='补货'&&!s.stock.some(Boolean)&&!w)a=null
  let label=a?captions[a]:''
  if(c&&a==='rack')label=lineName(c.i)+'架'
- if(a&&nearTask(a)>1.06)label+=' · '+nearTask(a).toFixed(1)+' m'
+ if(a&&nearTask(a)>1.35)label+=' · '+nearTask(a).toFixed(1)+' m'
  if(outdoors&&!target)label='营业时间'
  if(s.closed)label='查看结算'
  set('#service',label?btn(label,s.closed?'日报':'task','context',a==='收银'?'cash':a==='裁剪'?'cut':'shop'):'')

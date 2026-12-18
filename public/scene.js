@@ -1911,16 +1911,22 @@ function animatePeople(dt){
  w.root.visible=edit||Math.hypot(player.x-x,player.z-z)>.5
  }
 }
-let zoomValue=Number(localStorage.getItem('fleur-fov'))||0,pinch=null
-function zoom(value){
- zoomValue=clamp(Math.round(value),45,100)
- localStorage.setItem('fleur-fov',zoomValue)
- camera.fov=zoomValue;camera.updateProjectionMatrix()
+let zoomPct=clamp(Math.round(Number(localStorage.getItem('rkyz-zoom-pct'))||100),70,130),pinch=null
+const baseFov=()=>innerHeight>innerWidth?86:70
+function applyZoom(){
+ camera.fov=clamp(baseFov()*(100/zoomPct),42,108)
+ camera.updateProjectionMatrix()
+ window.onZoomChange?.(zoomPct)
+}
+function zoom(pct){
+ zoomPct=clamp(Math.round(pct),70,130)
+ localStorage.setItem('rkyz-zoom-pct',zoomPct)
+ applyZoom()
 }
 function resize(){
  const W=innerWidth,H=innerHeight
  R.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3800000/W/H)));R.setSize(W,H,false)
- camera.aspect=W/H;camera.fov=zoomValue||(H>W?86:72);camera.updateProjectionMatrix()
+ camera.aspect=W/H;applyZoom()
 }
 resize();addEventListener('resize',resize)
 function cast(e){
@@ -2317,13 +2323,13 @@ function updateHands(t,dt,held){
  }
 }
 function roll(angle){if(grip){grip.angle+=angle;grip.v+=angle*.65}}
-canvas.addEventListener('wheel',e=>{if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}else if(!work.engaged()){e.preventDefault();zoom(camera.fov+Math.sign(e.deltaY)*3)}},{passive:false})
+canvas.addEventListener('wheel',e=>{if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}else if(!work.engaged()){e.preventDefault();zoom(zoomPct+(e.deltaY<0?5:-5))}},{passive:false})
 
 
 canvas.onpointerdown=e=>{
  if(!pinch&&!grip&&pointer&&pointer.id!==e.pointerId&&e.pointerType==='touch'){
  canvas.setPointerCapture(e.pointerId)
- pinch={a:pointer.id,b:e.pointerId,x:pointer.x,y:pointer.y,X:e.clientX,Y:e.clientY,fov:camera.fov,d:Math.max(1,Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY))}
+ pinch={a:pointer.id,b:e.pointerId,x:pointer.x,y:pointer.y,X:e.clientX,Y:e.clientY,pct:zoomPct,d:Math.max(1,Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY))}
  pointer=null;return
  }
  if(grip&&pointer&&e.pointerId!==pointer.id){
@@ -2345,7 +2351,7 @@ canvas.onpointerdown=e=>{
  if(edit&&i>=0){sel=i;updateEdit()}
 }
 const hoverBox=document.querySelector('#propHover')
-const hoverLabels={电脑:'🖥 店务电脑 · 200款全品类选款订货',定价:'🏷 价签架 · 调整商品吊牌',联机:'☎ 招工电话 · 互助大厅',经营:'📒 精装账本 · 经营总览',日报:'🧾 小票机 · 营业日报',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 60种设施与工坊',edit:'🔨 装修箱 · 拖拽布局与10种装潢',剧情:'★ 荣誉墙 · 成长指引',分店:'🏬 分店沙盘 · 开设/切换分店',推销:'📣 推销架 · 店员持衣推销',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与楼层',ambiance:'💡 光影与10种装潢风格',时间:'🕰 门外营业牌 · 时间与倍速',floors:'🛗 楼层扩建 · 扶梯与观光电梯',staff:'👥 员工排班 · 分工与熟练度特训',commissions:'📜 剧情委托板 · 接单赢大奖',fashion_show:'✨ 3D霓裳T台走秀 · 新品发布会'}
+const hoverLabels={电脑:'🖥 店务电脑 · 选款订货与批发商',定价:'🏷 价签架 · 调整商品吊牌',联机:'🤝 好友邀请电话 · 仅限好友协作',经营:'📒 经营账本 · 五账库存与移速升级',日报:'🧾 小票机 · 营业日报对账',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 设施与工坊',edit:'🔨 装修箱 · 货架摆放与布局',分店:'🗺 全局分店地图 · 托管/调拨/开分店',推销:'📣 推销架 · 持衣推销宣传',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与8层楼',ambiance:'💡 光影氛围调节',时间:'🕰 门外营业牌 · 离线安全时钟',floors:'🛗 8层扩建 · B1活动层与7风格楼层',staff:'👥 员工管理 · 排班与原店托管',commissions:'📜 经营任务委托',fashion_show:'✨ B1 地下层活动 · 走秀/发布会/名人宣传',service_desk:'🛎 服务台 · 礼宾接待与安抚排队'}
 function updateHover(e){
  if(!hoverBox)return
  if(e.pointerType==='touch'||edit||work.active()||pointer||editingControls||document.querySelector('dialog[open]')||!data){hoverBox.hidden=true;canvas.style.cursor='';return}
@@ -2362,9 +2368,7 @@ function updateHover(e){
  if(!tip){
  const idx=hitItem()
  if(idx>=0&&hit[idx].fixture===8)tip='💳 自助收银机 · 快速结账'
- else if(idx>=0&&hit[idx].fixture===9)tip='🎁 花间扭蛋机 · 抽取惊喜'
- else if(idx>=0&&hit[idx].fixture===11)tip='📷 花间打卡花墙 · 拍照打卡赚赏金'
- else if(idx>=0&&hit[idx].fixture===12)tip='☕ 香氛茶歇吧台 · 端茶安抚排队'
+ else if(idx>=0&&hit[idx].fixture===12)tip='🛎 服务台茶歇 · 礼宾接待与安抚排队'
  }
  if(tip){
  hoverBox.hidden=false;hoverBox.textContent=tip
@@ -2377,7 +2381,7 @@ canvas.onpointermove=e=>{
  if(pinch){
  if(pinch.a===e.pointerId){pinch.x=e.clientX;pinch.y=e.clientY}
  else if(pinch.b===e.pointerId){pinch.X=e.clientX;pinch.Y=e.clientY}
- zoom(pinch.fov*pinch.d/Math.max(1,Math.hypot(pinch.x-pinch.X,pinch.y-pinch.Y)));return
+ zoom(pinch.pct*Math.max(1,Math.hypot(pinch.x-pinch.X,pinch.y-pinch.Y))/pinch.d);return
  }
  if(twist?.id===e.pointerId){grip.angle=twist.start+Math.atan2(e.clientY-grip.y,e.clientX-grip.x)-twist.a;return}
  if(work.active()&&!pointer)return work.move(e)
@@ -2391,7 +2395,7 @@ canvas.onpointermove=e=>{
  if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
  if(edit&&pointer.i>=0){moveItem(cast(e));return}
- yaw+=dx*.005;pitch=clamp(pitch-dy*.004,-1.34,1.18)
+ // V2.0 PRD: View movement/rotation is controlled via wheels (no canvas drag/click view steering)
 }
 canvas.onpointercancel=e=>{pinch=null;if(work.active())work.up(e);putDown();pointer=null}
 canvas.onpointerup=e=>{
@@ -2409,9 +2413,9 @@ canvas.onpointerup=e=>{
  if(edit){if(i<0)moveItem(v);return}
  const tag=ray.intersectObjects(allPriceTags,false)[0]
  if(tag&&!heldCargo()){
- if(tag.distance<=1.65)return window.editLabel(tag.object.userData.sku)
- window.feedback('走近价签后轻点调价')
- goal=route(player.x,player.z,...actions.rackPlace(tag.object.userData.sku));return
+ if(tag.distance<=1.85)return window.editLabel(tag.object.userData.sku)
+ window.feedback('请用移动轮盘走近价签后再点击调价')
+ return
  }
  if(!heldCargo()&&i<0){
  const device=objectAt(e)
@@ -2424,37 +2428,29 @@ canvas.onpointerup=e=>{
   const th=ray.intersectObject(structure,true)[0]
   if(th){
    let o=th.object;while(o&&!o.userData.walkTransit)o=o.parent
-   if(o?.userData.walkTransit==='esc'){actions.goto(-2.35,3.85+depth);return}
-   if(o?.userData.walkTransit==='elv'){actions.goto(2.35,3.85+depth);return}
+   if(o?.userData.walkTransit==='esc'||o?.userData.walkTransit==='elv'){window.prop('floors');return}
   }
  }
  if(player.z>5.17+depth&&ray.intersectObject(noticeBoard,true).length){window.storeHours();return}
  if(i>=0&&hit[i].fixture===8&&!heldCargo()){window.station('self_checkout');return}
- if(i>=0&&hit[i].fixture===9&&!heldCargo()){window.station('gacha');return}
- if(i>=0&&hit[i].fixture===11&&!heldCargo()){window.station('photo');return}
- if(i>=0&&hit[i].fixture===12&&!heldCargo()){window.station('serve_tea');return}
+ if(i>=0&&hit[i].fixture===12&&!heldCargo()){window.station('service_desk');return}
  if(i>=0&&hit[i].k>=0){
  if(heldCargo())window.station('补货',hit[i].k)
- else{
- const a=hit[i],front=a.w<.5?[Math.sign(player.x-a.x)||1,0]:[0,Math.sign(player.z-a.z)||1]
- actions.goto(a.x+front[0]*1.09,a.z+front[1]*1.09)
- }
+ else window.feedback('请用移动轮盘走近货架后拾取端详或点价签调价')
  return
+ }
+ // Click NPC customer/staff to interact directly!
+ const npcHit=ray.intersectObjects([...walkers.values()].filter(w=>w.root.visible).map(w=>w.root),true)[0]
+ if(npcHit&&!heldCargo()){
+  window.feedback('💬 顾客正在挑选中 · 可前往服务台礼宾接待或到收银台结账')
+  return
  }
  let back=ray.ray.intersectPlane(new T.Plane(new V(0,0,1),3),new V())
  if(back&&back.y>=0&&back.y<1.8&&player.z<4.8+depth){
  if(Math.abs(back.x)<1.7)return window.station('收银')
  if(back.x< -2.45&&back.x> -5.25)return window.station('裁剪')
  }
- if(v){
- stopAt=null
- const station=[[.05,-1.98],[-3.65,-2.03],[3.15,3.32]].find(([x,z])=>Math.hypot(x-v.x,z-v.z)<.88)
- if(station)actions.goto(...station)
- else if(Math.hypot(v.x-player.x,v.z-player.z)>.4){
- goal=route(player.x,player.z,v.x,v.z)
- stopAt={x:v.x,z:v.z,radius:.43}
- }else goal=[]
- }
+ // V2.0 PRD: Click-to-move on floor is strictly disabled! Movement uses wheel only.
 }
 addEventListener('keydown',e=>{
  if(editingControls||document.querySelector('dialog[open]')||work.active()&&!e.code.startsWith('Arrow'))return
@@ -2464,7 +2460,8 @@ addEventListener('keydown',e=>{
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();putDown();pointer=pinch=null;stick.x=stick.z=0})
+addEventListener('blur',()=>{keys.clear();putDown();pointer=pinch=null;stick.x=stick.z=0;lookStick.x=lookStick.y=0})
+const lookStick={x:0,y:0}
 let pad=document.querySelector('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
@@ -2477,6 +2474,19 @@ pad.onpointermove=e=>{
  pad.classList.toggle('moving',amount>0)
 }
 pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform='';pad.classList.remove('moving')}
+let lookPad=document.querySelector('#lookPad')
+if(lookPad){
+ lookPad.onpointerdown=e=>{lookPad.setPointerCapture(e.pointerId);lookPad.onpointermove(e)}
+ lookPad.onpointermove=e=>{
+  if(!lookPad.hasPointerCapture(e.pointerId))return
+  const r=lookPad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
+  const dist=Math.hypot(x,y),reach=r.width*.318,amount=clamp((dist-4)/reach,0,1)
+  lookStick.x=x/Math.max(1,dist)*amount;lookStick.y=y/Math.max(1,dist)*amount
+  lookPad.firstChild.style.transform='translate('+lookStick.x*reach+'px,'+lookStick.y*reach+'px)'
+  lookPad.classList.toggle('moving',amount>0)
+ }
+ lookPad.onlostpointercapture=lookPad.onpointerup=lookPad.onpointercancel=()=>{lookStick.x=lookStick.y=0;lookPad.firstChild.style.transform='';lookPad.classList.remove('moving')}
+}
 let last=performance.now(),rackNear=false
 scene.add(camera)
 const load=group(camera,0,-.47,-.94),crate=parcel(load)
@@ -2555,7 +2565,9 @@ function render(t){
  const held=heldCargo()
  load.visible=!!held&&!work.active()
  load.position.y=-.47+Math.sin(t*.004)*.005
- let pace=held?2.35:3.45
+ const spdLv=Math.min(5,Math.max(1,data?.speedLevel||1))
+ const basePace=BD?.SPEED_LEVELS?.[spdLv-1]?.speed||3.0
+ let pace=held?basePace*.74:basePace
  extraCeiling.visible=depth>=3;extraCeiling2.visible=depth>=6
  let movedStep=0
  if(rideCooldown>0)rideCooldown=Math.max(0,rideCooldown-dt)
@@ -2587,7 +2599,8 @@ function render(t){
  }else if(!editingControls&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
- yaw+=(k('ArrowRight')-k('ArrowLeft'))*dt*1.9;pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.34,1.18)
+ yaw+=(lookStick.x*2.2+(k('ArrowRight')-k('ArrowLeft'))*1.9)*dt
+ pitch=clamp(pitch+(-lookStick.y*1.4+(k('ArrowUp')-k('ArrowDown')))*dt,-1.15,1.05)
  if(work.active()){goal=[];velX=velZ=0}
  else if(x||z){
  goal=[]
@@ -2760,7 +2773,7 @@ const actions={
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
- fov:()=>camera.fov,zoom,
+ fov:()=>camera.fov,zoomPct:()=>zoomPct,zoom,
  edit(){document.querySelector('#merch').innerHTML=stockOptions();edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
  rotate(){if(sel>=0){draft[sel][3]=(draft[sel][3]+1)%4;updateEdit()}},
  assign(id){

@@ -507,14 +507,82 @@ DECOR_THEMES = [
 ]
 assert len(DECOR_THEMES) == 10
 
-# 6 Floor Zone Types (Max 9 total floors; basement/accessories/jewelry max 1 floor each; women/men/kids customizable!)
+# 6 Floor Zone Types (V2.0 《人靠衣装》: Max 8 total floors = B1×1 + 1F~7F×7)
 FLOOR_ZONES = [
-    dict(key='basement', name='B1 地下秀场展览层', short='地下秀场', maxFloors=1, isBasement=True, cost=1280, waitSec=120, accent='#9e3d58', desc='举办 T 台大秀、原创设计服装展览与大型主题发布会（限建 1 层）'),
-    dict(key='women', name='女装时尚层', short='女装层', maxFloors=8, isBasement=False, cost=960, waitSec=90, accent='#d9788e', desc='可自定义多层：法式轻奢、礼服旗袍、通勤与针织分区陈列'),
-    dict(key='men', name='男装绅士层', short='男装层', maxFloors=8, isBasement=False, cost=1060, waitSec=100, accent='#426780', desc='可自定义多层：精裁西装、商务衬衫、户外夹克与新中式唐装'),
-    dict(key='kids', name='童装乐园层', short='童装层', maxFloors=8, isBasement=False, cost=1120, waitSec=100, accent='#e8a54b', desc='可自定义多层：童装矮挂架、公主礼服台、校服与亲子体验区'),
-    dict(key='accessories', name='服饰装饰鞋包层', short='装饰鞋包', maxFloors=1, isBasement=False, cost=1260, waitSec=120, accent='#9f78b8', desc='帽架/丝巾/鞋架/包架/试鞋凳全套搭配区（限建 1 层）'),
-    dict(key='jewelry', name='珠宝奢华典藏层', short='珠宝层', maxFloors=1, isBasement=False, cost=1580, waitSec=150, accent='#d4a644', desc='防盗丝绒首饰柜、腕表恒温柜与 VIP 鉴赏厅（限建 1 层）'),
+    dict(key='basement', name='B1 地下活动层', short='地下层 B1', maxFloors=1, isBasement=True, cost=1280, waitSec=120, accent='#9e3d58', desc='举办走秀、新品发布会与名人宣传活动（限建 1 层，3 种风格择一不可逆）'),
+    dict(key='women', name='女装专区', short='女装区', maxFloors=7, isBasement=False, cost=960, waitSec=90, accent='#d9788e', desc='法式轻奢、礼服旗袍、通勤与针织分区陈列'),
+    dict(key='men', name='男装专区', short='男装区', maxFloors=7, isBasement=False, cost=1060, waitSec=100, accent='#426780', desc='精裁西装、商务衬衫、户外夹克与新中式唐装'),
+    dict(key='kids', name='童装专区', short='童装区', maxFloors=7, isBasement=False, cost=1120, waitSec=100, accent='#e8a54b', desc='童装矮挂架、公主礼服台、校服与亲子体验区'),
+    dict(key='accessories', name='衣帽鞋专区', short='衣帽鞋区', maxFloors=7, isBasement=False, cost=1260, waitSec=110, accent='#9f78b8', desc='帽架、丝巾、鞋架、包架与试鞋凳全套搭配区'),
+    dict(key='jewelry', name='珠宝专区', short='珠宝区', maxFloors=7, isBasement=False, cost=1580, waitSec=140, accent='#d4a644', desc='防盗丝绒首饰柜、腕表恒温柜与 VIP 鉴赏厅'),
+]
+
+# V2.0 B1 Underground Activity Hall: 3 distinct irreversible styles (pick 1 of 3)
+B1_STYLES = [
+    dict(id='b1_runway', zone='basement', name='霓裳红毯纵深秀场', area='180㎡', luxury='★★★★★', theme=7, orientation='纵深 T 台轴线', rackLimit=12, cost=1280, waitSec=120,
+         gridDesc='秀道 60% · 观礼 25% · 通道 15%', bonus='走秀票房 +35%', miniGrid='E.E.E/R.E.R/R.E.R/.C.C.',
+         layout=[[49,-3.5,-1.5,0],[49,3.5,-1.5,0],[46,-3.5,1.2,0],[46,3.5,1.2,0]]),
+    dict(id='b1_launch', zone='basement', name='先锋新品发布艺廊', area='210㎡', luxury='★★★★☆', theme=9, orientation='横向环幕展厅', rackLimit=16, cost=1420, waitSec=130,
+         gridDesc='展陈 55% · 发布会 30% · 通道 15%', bonus='新品发布转化 +25%', miniGrid='R.R.R/E.C.E/R.R.R/..E..',
+         layout=[[37,-3.5,-1.5,0],[37,3.5,-1.5,0],[47,-2.2,1.2,0],[47,2.2,1.2,0]]),
+    dict(id='b1_celebrity', zone='basement', name='鎏金名人星光殿堂', area='240㎡', luxury='★★★★★', theme=6, orientation='对称双翼星光厅', rackLimit=18, cost=1680, waitSec=150,
+         gridDesc='酒会 45% · 高定 40% · 通道 15%', bonus='名人宣传预算 +18', miniGrid='R.C.R/E.E.E/R.C.R/..E..',
+         layout=[[19,-3.5,-1.5,0],[37,3.5,-1.5,0],[50,-2.0,1.2,0],[50,2.0,1.2,0]]),
+]
+
+B1_EVENTS = [
+    dict(id='runway', name='3D 霓裳 T 台走秀', desc='中央红毯模特走秀，大幅拉升秀场票房与 VIP 会员', baseReward=180, boost=12, sat=8, cd=22),
+    dict(id='launch', name='季度新品发布会', desc='媒体买手看秀订货，提升全店新品溢价与品牌口碑', baseReward=220, boost=16, sat=7, cd=26),
+    dict(id='celebrity', name='名人星光宣传活动', desc='特邀明星主理人空降引流，客流预算暴涨并增全员熟练度', baseReward=260, boost=20, sat=10, cd=30),
+]
+
+# V2.0 1F~7F: 7 distinct non-repeatable styles (5 zone-exclusive + 2 universal/comprehensive)
+UPPER_STYLES = [
+    dict(id='women_atelier', zone='women', zoneName='女装区专属', exclusive=True, name='法式高定女装回廊', area='156㎡', luxury='★★★★☆', theme=0, orientation='纵深对称双排', rackLimit=20, cost=960, waitSec=90,
+         gridDesc='挂装 65% · 试衣 20% · 通道 15%', bonus='女装预算 +6 · 满意度 +4', miniGrid='R...R/R.C.R/R...R/.C.C.',
+         layout=[[13,-3.5,-1.5,0],[19,3.5,-1.5,0],[46,-2.5,1.0,0],[32,2.5,1.0,0]]),
+    dict(id='men_savile', zone='men', zoneName='男装区专属', exclusive=True, name='英伦绅士商务长廊', area='168㎡', luxury='★★★★☆', theme=2, orientation='纵深西装长廊', rackLimit=18, cost=1060, waitSec=100,
+         gridDesc='正装 65% · 试衣 20% · 通道 15%', bonus='男装西装预算 +8', miniGrid='R...R/R.C.R/R...R/.R.R.',
+         layout=[[21,-3.5,-1.5,0],[17,3.5,-1.5,0],[37,-2.5,1.0,0],[46,2.5,1.0,0]]),
+    dict(id='kids_cloud', zone='kids', zoneName='童装区专属', exclusive=True, name='云朵童趣亲子乐园', area='150㎡', luxury='★★★☆☆', theme=3, orientation='开阔圆弧动线', rackLimit=18, cost=1120, waitSec=100,
+         gridDesc='童架 60% · 亲子 25% · 通道 15%', bonus='亲子满意度 +8 · 耐心 +10s', miniGrid='R...R/R.C.R/E.C.E/.R.R.',
+         layout=[[23,-3.5,-1.5,0],[48,3.5,-1.5,0],[27,-2.5,1.0,0],[32,2.5,1.0,0]]),
+    dict(id='jewelry_vault', zone='jewelry', zoneName='珠宝区专属', exclusive=True, name='凡尔赛鎏金珍宝殿', area='140㎡', luxury='★★★★★', theme=6, orientation='殿堂中轴防盗展阵', rackLimit=14, cost=1580, waitSec=140,
+         gridDesc='珍宝柜 60% · VIP 25% · 通道 15%', bonus='珠宝高客单 +14', miniGrid='R.C.R/R.E.R/R.C.R/..E..',
+         layout=[[39,-3.5,-1.5,0],[39,3.5,-1.5,0],[37,-2.5,1.0,0],[37,2.5,1.0,0]]),
+    dict(id='acc_gallery', zone='accessories', zoneName='衣帽鞋区专属', exclusive=True, name='买手衣帽鞋配饰廊', area='176㎡', luxury='★★★★☆', theme=4, orientation='鞋帽包双翼展廊', rackLimit=22, cost=1260, waitSec=110,
+         gridDesc='鞋帽包 65% · 试鞋 20% · 通道 15%', bonus='配饰连带加购 +18%', miniGrid='R...R/R.C.R/E.C.E/R...R',
+         layout=[[40,-3.5,-1.5,0],[41,3.5,-1.5,0],[50,-2.5,1.0,0],[42,2.5,1.0,0]]),
+    dict(id='omni_minimal', zone='omni', zoneName='全品类通用 A', exclusive=False, name='米兰极简高密买手厅', area='220㎡', luxury='★★★★☆', theme=9, orientation='横向高密度矩阵', rackLimit=26, cost=1380, waitSec=120,
+         gridDesc='全品类货架 75% · 中岛 15% · 通道 10%', bonus='超大货架上限 26 组', miniGrid='R.C.R/R.C.R/R.C.R/R...R',
+         layout=[[13,-3.5,-1.5,0],[14,3.5,-1.5,0],[25,-3.5,1.0,0],[34,3.5,1.0,0]]),
+    dict(id='omni_guofeng', zone='omni', zoneName='全品类通用 B', exclusive=False, name='琉璃新中式综合雅阁', area='196㎡', luxury='★★★★★', theme=8, orientation='对称庭院回廊', rackLimit=22, cost=1460, waitSec=125,
+         gridDesc='综合展陈 60% · 沙龙 25% · 通道 15%', bonus='全品类预算 +10 · 口碑 +6', miniGrid='R.E.R/R.C.R/R.E.R/..E..',
+         layout=[[20,-3.5,-1.5,0],[22,3.5,-1.5,0],[38,-2.5,1.0,0],[50,2.5,1.0,0]]),
+]
+
+# V2.0 Invite-Only Friend Co-op Services (strictly 4 services; 1 role per friend at a time)
+COOP_SERVICES = [
+    dict(id='收银', name='收银', icon='cash', desc='协助连续扫码收款装袋，分担高峰结账压力', defaultWage=30, minWage=10, maxWage=120, durations=[180,300,600]),
+    dict(id='推销宣传', name='推销宣传', icon='call', desc='店外喇叭宣传与店内持衣推介，拉升客流与预算', defaultWage=25, minWage=10, maxWage=120, durations=[180,300,600]),
+    dict(id='服务台服务', name='服务台服务', icon='tea', desc='接待咨询、奉茶安抚排队并整理试衣间留件', defaultWage=25, minWage=10, maxWage=120, durations=[180,300,600]),
+    dict(id='理货', name='理货', icon='box', desc='门口扛箱补货与快速陈列上架，保持货架充盈', defaultWage=25, minWage=10, maxWage=120, durations=[180,300,600]),
+]
+
+# V2.0 Player Movement Speed Upgrades (default medium speed Lv.1 -> up to Lv.5)
+SPEED_LEVELS = [
+    dict(level=1, name='默认中速', speed=3.0, cost=0, desc='初始舒适步行速度（3.0 m/s）'),
+    dict(level=2, name='轻快步伐', speed=3.4, cost=280, desc='理货与巡店效率 +13%（3.4 m/s）'),
+    dict(level=3, name='敏捷理货', speed=3.8, cost=560, desc='跨区补货与招待提速 +27%（3.8 m/s）'),
+    dict(level=4, name='疾风顾问', speed=4.2, cost=980, desc='多层高节奏经营利器（4.2 m/s）'),
+    dict(level=5, name='闪影店长', speed=4.6, cost=1580, desc='旗舰满配巅峰移动速度（4.6 m/s）'),
+]
+
+# V2.0 Chain Store Specs (1 flagship + max 2 branches = 3 stores; crisis sale irreversible)
+BRANCH_SPECS = [
+    dict(idx=0, name='总店 · 人靠衣装旗舰馆', openCost=0, reqLevel=1, reqSales=0, sellable=False),
+    dict(idx=1, name='分店 1 · 都市轻奢馆', openCost=1400, reqLevel=3, reqSales=600, sellable=True),
+    dict(idx=2, name='分店 2 · 潮流高定馆', openCost=2200, reqLevel=5, reqSales=1800, sellable=True),
 ]
 
 # 5 Blueprint Layout Examples per Zone (30 presets total; irreversible once selected & locked!)

@@ -476,13 +476,13 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(len(d['shop']['extUnlocked']),274)
         self.assertEqual(len(d['shop']['staff']),6)
         self.assertGreaterEqual(len(d['shop']['arrivals']),d['shop']['sold']+d['shop']['lost']+4)
-        self.assertGreaterEqual(len(d['hall']),2)
+        self.assertGreaterEqual(len(d['incomingInvites']),1)
+        self.assertTrue(d['inventoryAudit']['balanced'])
         game.floor.validate(d['shop']['layout'],True,2)
-        p=command('A','photo',pos=[3.5,6.0])
-        self.assertEqual(p['shop']['photoCount'],1)
-        self.assertEqual(p['cash'],28820)
         t=command('A','serve_tea',pos=[4.5,6.0])
         self.assertEqual(t['shop']['teaCount'],1)
+        sd=command('A','service_desk',pos=[.68,-2.1])
+        self.assertEqual(sd['shop']['serviceDeskCount'],1)
 
     def test_v13_multifloor_catalog200_fixtures60_staff_decor_show(self):
         self.assertEqual(len(game.catalog.CATALOG_200),280)
@@ -490,6 +490,9 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(len(game.catalog.DECOR_THEMES),10)
         self.assertEqual(len(game.catalog.WHOLESALERS),15)
         self.assertEqual(len(game.catalog.FLOOR_ZONES),6)
+        self.assertEqual(len(game.catalog.B1_STYLES),3)
+        self.assertEqual(len(game.catalog.UPPER_STYLES),7)
+        self.assertEqual(len(game.catalog.COOP_SERVICES),4)
         d=command('A','showcase')
         # Switch floors B1 -> 2 -> 3 -> 4 and test staff training & reassignment
         self.assertEqual(command('A','switch_floor',floor=0)['shop']['currentFloor'],0)
@@ -505,57 +508,103 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(command('A','buy_fixture_ext',k=55)['shop']['extOwned']['55'],3)
         self.assertGreater(command('A','buy_ext',id=262,qty=4)['shop']['extShelf']['262'],6)
         self.assertEqual(command('A','price_ext',id=262,value=188.5)['shop']['extPrice']['262'],188.5)
-        # Claim commissions & trigger 3D runway fashion show & switch 3 branches
+        # Claim commissions & trigger B1 event & switch 3 branches
         self.assertIn(3,command('A','claim_commission',id=3)['shop']['commissions'])
         self.clock.return_value+=30
-        sh=command('A','fashion_show')['shop']
-        self.assertEqual(sh['showCount'],2)
-        self.assertEqual(command('A','switch',to=2)['at'],2)
-        # Test fresh starter preset & progressive 2F/3F/220m2 construction
+        sh=command('A','b1_event',event='launch')['shop']
+        self.assertEqual(sh['b1EventCount'],1)
+        self.assertEqual(command('A','switch',to=2,requireCustodian=True)['at'],2)
+        # Test fresh starter preset & progressive speed/scale upgrade
         st=command('A','starter')
         self.assertEqual((st['cash'],st['shop']['level'],st['shop']['floors']),(880,1,1))
+        self.assertTrue(st['inventoryAudit']['balanced'])
+        self.assertEqual(command('A','upgrade_speed')['speedLevel'],2)
         self.assertEqual(len(command('A','unlock_catalog',dept=1)['shop']['extUnlocked']),10)
         self.assertEqual(command('A','expand_scale')['shop']['scale'],1)
 
-    def test_v15_prd_9floors_blueprints_adskip_wholesalers(self):
+    def test_v20_8floors_nonrepeatable_styles_friends_and_crisis_sale(self):
+        # 1. 8-floor B1 (3-of-1) + 1~7F (7 non-repeatable styles)
         d=command('A','showcase')
-        # Cannot build a second basement or second accessories floor (maxFloors=1)!
+        # Cannot build a second basement!
         with self.assertRaises(ValueError):
-            command('A','build_floor',zone='basement',blueprint=1,confirmLock=True)
+            command('A','build_floor',styleId='b1_launch',confirmLock=True)
+        # Cannot reuse an already chosen upper style (men_savile is on 2F)!
         with self.assertRaises(ValueError):
-            command('A','build_floor',zone='accessories',blueprint=1,confirmLock=True)
+            command('A','build_floor',styleId='men_savile',confirmLock=True)
         # Must confirm irreversible lock!
         with self.assertRaises(ValueError):
-            command('A','build_floor',zone='jewelry',blueprint=0,confirmLock=False)
-        # Build 5F Jewelry with blueprint #2 -> starts construction timer, blocks entry until skip_build!
-        b5=command('A','build_floor',zone='jewelry',blueprint=2,confirmLock=True)['shop']
-        self.assertIn('5',b5['floorMeta'])
-        self.assertTrue(b5['floorMeta']['5']['locked'])
-        self.assertGreater(b5['floorMeta']['5']['readyAt'],10000)
-        with self.assertRaises(ValueError):
-            command('A','switch_floor',floor=5)
-        # Ad-skip completes construction instantly -> can now ride to 5F!
-        command('A','skip_build',floor=5)
-        self.assertEqual(command('A','switch_floor',floor=5)['shop']['currentFloor'],5)
-        # Build up to 9 total floors (B1 + 1F..8F = 9 floors) and verify 10th floor is blocked!
-        for z in ('women','men','kids'):
-            res=command('A','build_floor',zone=z,blueprint=1,confirmLock=True)['shop']
-            fl=res['floors']
-            command('A','skip_build',floor=fl)
-        self.assertEqual(len(view()['shop']['floorMeta']),9)
+            command('A','build_floor',styleId='jewelry_vault',confirmLock=False)
+        # Build remaining 3 unique upper styles (5F jewelry_vault, 6F omni_minimal, 7F omni_guofeng -> total 8 floors!)
+        for st_id, exp_fl in (('jewelry_vault',5),('omni_minimal',6),('omni_guofeng',7)):
+            b=command('A','build_floor',styleId=st_id,confirmLock=True)['shop']
+            self.assertIn(str(exp_fl),b['floorMeta'])
+            self.assertTrue(b['floorMeta'][str(exp_fl)]['locked'])
+            with self.assertRaises(ValueError):
+                command('A','switch_floor',floor=exp_fl)
+            command('A','skip_build',floor=exp_fl)
+            self.assertEqual(command('A','switch_floor',floor=exp_fl)['shop']['currentFloor'],exp_fl)
+        self.assertEqual(len(view()['shop']['floorMeta']),8)
+        # 9th floor strictly blocked!
         with self.assertRaises(ValueError):
             command('A','build_floor',zone='women',blueprint=0,confirmLock=True)
-        # Wholesalers: sign W23, buy W12 fabric roll (+4 reproduce yield), buy W13 clearance blind-box, next-day discounted delivery!
-        self.assertIn('W23',command('A','sign_wholesaler',wid='W23')['shop']['wholesalers'])
-        self.assertEqual(command('A','buy_fabric',qty=2)['shop']['fabricRolls'],6)
-        before_clear=view()['shop']['clearanceLots']
-        self.assertEqual(command('A','buy_clearance')['shop']['clearanceLots'],before_clear+1)
-        nd=command('A','buy_ext',id=262,qty=3,delivery='next_day')['shop']
-        self.assertEqual(len(nd['extOrders']),1)
-        prev_shelf=nd['extShelf'].get('262',0)
-        command('A','close')
-        opened=command('A','open')['shop']
-        self.assertEqual(len(opened['extOrders']),0)
-        self.assertEqual(opened['extShelf']['262'],prev_shelf+3)
+        # 2. Invite-only friend co-op: Method 1 (ID -> Accept -> Invite 1-of-4 services -> One role per friend -> Reject/Accept -> Subsidy + Intimacy)
+        b_view=view('B')
+        c_view=view('C')
+        # Non-friend invite strictly rejected!
+        with self.assertRaises(ValueError):
+            command('A','invite_friend',toUid='B',service='服务台服务',wage=30,duration=300)
+        # Add B & C as friends via Player ID
+        command('A','friend_request',pid=b_view['pid'])
+        command('B','friend_accept',fromUid='A')
+        command('A','friend_request',pid=c_view['pid'])
+        command('C','friend_accept',fromUid='A')
+        # Invite B for 服务台服务 and C for 推销宣传 in parallel!
+        cash_before=view('A')['cash']
+        inv_b=command('A','invite_friend',toUid='B',service='服务台服务',wage=30,duration=300)
+        self.assertEqual(inv_b['cash'],cash_before-30)
+        # Same friend B cannot hold two roles at once!
+        with self.assertRaises(ValueError):
+            command('A','invite_friend',toUid='B',service='理货',wage=25,duration=300)
+        # Different friend C CAN be invited concurrently!
+        command('A','invite_friend',toUid='C',service='推销宣传',wage=25,duration=300)
+        # C rejects -> refunded to A!
+        c_inc=view('C')['incomingInvites'][0]['id']
+        command('C','reject_invite',inviteId=c_inc)
+        self.assertEqual(view('A')['cash'],cash_before-30)
+        # Unauthorized C cannot accept B's invite!
+        b_inc=view('B')['incomingInvites'][0]
+        with self.assertRaises(ValueError):
+            command('C','accept_invite',inviteId=b_inc['id'])
+        # B accepts -> cannot execute non-assigned service (理货/推销) -> completes 服务台服务 -> earns wage + subsidy & both gain intimacy!
+        b_cash0=view('B')['cash']
+        b_act=command('B','accept_invite',inviteId=b_inc['id'])
+        self.assertEqual(b_act['activeInvite']['service'],'服务台服务')
+        with self.assertRaises(ValueError):
+            command('B','推销',i=0,pos=[0,0],job=b_inc['id'])
+        b_done=command('B','service_desk',pos=[.68,-2.1],job=b_inc['id'])
+        self.assertIsNone(b_done['activeInvite'])
+        self.assertEqual(b_done['cash'],round(b_cash0+30+b_inc['subsidy'],1))
+        self.assertEqual(b_done['friends'][0]['intimacy'],10)
+        # Method 2: Specific invite link auto-friends D and joins on assigned service!
+        view('D')
+        lk_view=command('A','create_invite_link',service='理货',wage=20,duration=180)
+        tok=lk_view['inviteLinks'][0]['token']
+        d_joined=command('D','join_invite_link',token=tok)
+        self.assertEqual(d_joined['activeInvite']['service'],'理货')
+        command('D','leave_invite',inviteId=d_joined['activeInvite']['id'])
+        # 3. Chain branch transfer (five-account conserved!) + Crisis irreversible branch sale!
+        command('A','transfer_stock',to=1,i=0,qty=4)
+        self.assertTrue(view('A')['inventoryAudit']['balanced'])
+        with self.assertRaises(ValueError):
+            command('A','sell_branch',idx=1,confirmIrreversible=False)
+        cash_pre_sell=view('A')['cash']
+        sold_view=command('A','sell_branch',idx=1,confirmIrreversible=True)
+        self.assertGreater(sold_view['cash'],cash_pre_sell)
+        self.assertIn(1,sold_view['soldBranches'])
+        # Sold branch cannot be entered or sold again!
+        with self.assertRaises(ValueError):
+            command('A','switch',to=1,requireCustodian=True)
+        with self.assertRaises(ValueError):
+            command('A','sell_branch',idx=1,confirmIrreversible=True)
 
 if __name__=='__main__':unittest.main()

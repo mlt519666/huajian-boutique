@@ -32,7 +32,8 @@ def point(s,action,i=0):
     if action=='self_checkout':return [a[1:3] for a in s['layout'] if a[0]==8] or [(.68,-2.5)]
     if action=='gacha':return [a[1:3] for a in s['layout'] if a[0]==9] or [(0,0)]
     if action=='photo':return [a[1:3] for a in s['layout'] if a[0]==11] or [(0,0)]
-    if action=='serve_tea':return [a[1:3] for a in s['layout'] if a[0]==12] or [(0,0)]
+    if action=='serve_tea':return [a[1:3] for a in s['layout'] if a[0]==12] or [(.68,-2.5)]
+    if action=='service_desk':return [(.68,-2.5)]+[a[1:3] for a in s['layout'] if a[0]==12]
     if action=='推销':return [(0,0)]+[a[1:3] for a in s['layout'] if floor.sku(a)>=0]
     return [(.68,-2.5)]
 
@@ -59,7 +60,7 @@ def near(s,p):
     a=p['action']
     x,z=p['pos']
     loc=point(s,a,p.get('i'))
-    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha','photo','serve_tea') else 1.42
+    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha','photo','serve_tea','service_desk') else 1.42
     require(any(math.hypot(x-X,z-Z)<=radius for X,Z in loc),'请走到对应工位再操作')
 
 def cargo(s,p,job):
@@ -152,4 +153,6 @@ def save_design(s,p):
     s['price'].append(BASE[i])
     s['stock'].append(10)
     s['shelf'].append(0)
+    if 'ledgerIn' in s:s['ledgerIn'].append(10)
+    if 'ledgerSold' in s:s['ledgerSold'].append(0)
     s['last']='★ '+item['name']+' · 版型已保存，入库 10 件'

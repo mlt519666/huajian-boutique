@@ -162,18 +162,28 @@ def migrate_store(s,now):
     s.setdefault('showCount',0)
     s.setdefault('vipCount',0)
     s.setdefault('decorChanged',False)
-    # V1.5 PRD: 9-floor building with B1 basement, 6 zones, 5 irreversible blueprints & 15 wholesalers
+    # V2.0 《人靠衣装》: 8-floor building (B1×1 + 1F~7F×7), 7 non-repeatable upper styles & 3 B1 styles
     fm=s.setdefault('floorMeta',{})
     if '1' not in fm:
-        fm['1']=dict(floor=1,label='1F',zone='women',blueprint=0,theme=s.get('theme',0),locked=False,rackLimit=24,orientation='纵深对称双排',readyAt=0)
-    for kfl,zkey,th in (('2','men',2),('3','kids',3)):
+        fm['1']=dict(floor=1,label='1F',zone='women',styleId='women_atelier',blueprint=0,theme=s.get('theme',0),locked=True,rackLimit=20,area='156㎡',luxury='★★★★☆',orientation='纵深对称双排',readyAt=0)
+    else:
+        fm['1'].setdefault('styleId','women_atelier')
+        fm['1'].setdefault('area','156㎡')
+        fm['1'].setdefault('luxury','★★★★☆')
+    for kfl,zkey,st_id,th in (('2','men','men_savile',2),('3','kids','kids_cloud',3)):
         if int(kfl)<=s.get('floors',1) and kfl not in fm:
-            fm[kfl]=dict(floor=int(kfl),label=f'{kfl}F',zone=zkey,blueprint=0,theme=th,locked=True,rackLimit=18,orientation='纵深西装长廊' if zkey=='men' else '开阔圆弧动线',readyAt=0)
+            fm[kfl]=dict(floor=int(kfl),label=f'{kfl}F',zone=zkey,styleId=st_id,blueprint=0,theme=th,locked=True,rackLimit=18,area='168㎡' if zkey=='men' else '150㎡',luxury='★★★★☆',orientation='纵深西装长廊' if zkey=='men' else '开阔圆弧动线',readyAt=0)
     s['hasBasement']='0' in fm
     s.setdefault('wholesalers',['W01','W02','W03'])
     s.setdefault('extOrders',[])
     s.setdefault('fabricRolls',0)
     s.setdefault('clearanceLots',0)
+    s.setdefault('custodian',None)
+    s.setdefault('soldOutBranch',False)
+    s.setdefault('serviceDeskAt',0)
+    s.setdefault('serviceDeskCount',0)
+    s.setdefault('b1EventType',None)
+    s.setdefault('b1EventCount',0)
     # Pad base garment arrays from older 3-item saves while preserving custom designs!
     designs=s.setdefault('designs',[None]*BASE_COUNT)
     if len(designs)<BASE_COUNT or (len(designs)>=3 and designs[3] is not None and not s.get('_v11migrated')):
@@ -194,6 +204,26 @@ def migrate_store(s,now):
         s['_v11migrated']=True
     while len(s['owned'])<FIXTURE_COUNT:
         s['owned'].append(0)
+    # Five-account inventory ledger (进货入库 = 仓库+在途搬运 + 货架陈列 + 试衣占用 + 累计售出)
+    n_skus=len(s['price'])
+    active_trials={}
+    for t in s.get('trials',{}).values():
+        if t.get('state') in ('trying','left','returning'):
+            ti=t.get('i')
+            if type(ti)==int and 0<=ti<n_skus:
+                active_trials[ti]=active_trials.get(ti,0)+1
+    cargo=s.get('cargo')
+    if 'ledgerIn' not in s or 'ledgerSold' not in s:
+        s['ledgerSold']=[0]*n_skus
+        s['ledgerIn']=[
+            s['stock'][k]+s['shelf'][k]+(cargo['left'] if cargo and cargo.get('i')==k else 0)+active_trials.get(k,0)
+            for k in range(n_skus)
+        ]
+    else:
+        while len(s['ledgerIn'])<n_skus:
+            k=len(s['ledgerIn'])
+            s['ledgerSold'].append(0)
+            s['ledgerIn'].append(s['stock'][k]+s['shelf'][k]+(cargo['left'] if cargo and cargo.get('i')==k else 0)+active_trials.get(k,0))
     s.setdefault('sold',0)
     s.setdefault('lost',0)
     n=s['sold']+s['lost']
@@ -243,3 +273,20 @@ def tick(s,now):
             s['penalized'].append(k)
             s['satisfaction']=max(0,s['satisfaction']-5)
             s['last']='排队过久，顾客露出不满（满意度 −5）'
+
+def inventory_audit(s):
+    """Five-account inventory conservation audit (进货入库 = 仓储 + 在架 + 试衣间 + 售出)."""
+    n=len(s['price'])
+    cargo=s.get('cargo')
+    fitting=[0]*n
+    for t in s.get('trials',{}).values():
+        if t.get('state') in ('trying','left','returning'):
+            ti=t.get('i')
+            if type(ti)==int and 0<=ti<n:fitting[ti]+=1
+    in_sum=sum(s.get('ledgerIn',[]))
+    wh_sum=sum(s['stock'])+(cargo['left'] if cargo else 0)
+    sh_sum=sum(s['shelf'])
+    fit_sum=sum(fitting)
+    sold_sum=sum(s.get('ledgerSold',[]))
+    return dict(purchased=in_sum,warehouse=wh_sum,shelf=sh_sum,fitting=fit_sum,sold=sold_sum,
+                balanced=(in_sum==wh_sum+sh_sum+fit_sum+sold_sum))
