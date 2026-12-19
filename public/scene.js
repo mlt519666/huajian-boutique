@@ -322,9 +322,81 @@ function drape(p,c,profile,depth,pleat=.035){
  }
  return mesh(p,drapes.get(key),c,0,0,0)
 }
-function accessoryModel(p,kind,color='#d9a653',y=0){
+function accessoryModel(p,kind,color='#d9a653',y=0,item=null){
  const g=group(p,0,y,0)
  const silk=textile(color,3)
+ const nm=((item?.name||'')+' '+(item?.sub||''))
+ // Shoes / heels / boots
+ if(/高跟|细跟|粗跟|玛丽珍|鞋|靴|乐福|板鞋|运动鞋/.test(nm)){
+  const heel=/高跟|细跟|粗跟|玛丽珍/.test(nm),boot=/靴/.test(nm)
+  for(const s of [-1,1]){
+   const sx=s*.095
+   box(g,'#241d18',sx,-.12,.02,.092,.028,.24)
+   box(g,silk,sx,-.075,.05,.088,.075,.16)
+   if(boot){cyl(g,silk,sx,.04,-.035,.046,.18)}
+   else if(heel){
+    box(g,silk,sx,-.045,-.06,.07,.09,.08)
+    cyl(g,'#241d18',sx,-.11,-.082,.012,.09)
+   }else{
+    box(g,silk,sx,-.07,-.04,.086,.065,.11)
+   }
+   box(g,gold,sx,-.04,.08,.04,.016,.024)
+  }
+  return g
+ }
+ // Wristwatch
+ if(/腕表|手表|机械表/.test(nm)){
+  box(g,silk,0,.11,0,.078,.11,.026)
+  box(g,silk,0,-.11,0,.078,.11,.026)
+  cyl(g,gold,0,0,0,.078,.032).rotation.x=pi/2
+  cyl(g,'#faf3e4',0,0,.014,.064,.012).rotation.x=pi/2
+  box(g,ink,0,.02,.024,.008,.038,.006)
+  box(g,ink,.018,0,.024,.032,.008,.006)
+  return g
+ }
+ // Belt
+ if(/腰带|皮带|腰封/.test(nm)){
+  mesh(g,new T.TorusGeometry(.13,.026,10,32),silk,0,-.02,0).rotation.x=pi/2
+  box(g,gold,0,-.02,.14,.078,.062,.022)
+  box(g,'#231b14',0,-.02,.152,.042,.034,.01)
+  return g
+ }
+ // Ring
+ if(/戒指|钻戒|指环/.test(nm)){
+  mesh(g,new T.TorusGeometry(.095,.018,12,32),gold,0,-.03,0)
+  oval(g,new T.MeshStandardMaterial({color:'#eef8ff',roughness:.04,metalness:.3,envMapIntensity:2.2}),0,.085,0,.042,.042,.042)
+  return g
+ }
+ // Earrings
+ if(/耳钉|耳环|耳坠|耳饰/.test(nm)){
+  for(const s of [-1,1]){
+   oval(g,gold,s*.085,.08,0,.022,.022,.018)
+   oval(g,new T.MeshStandardMaterial({color,roughness:.12,metalness:.35,envMapIntensity:1.9}),s*.085,-.03,0,.038,.065,.022)
+   link(g,gold,[s*.085,.06,0],[s*.085,.02,0],.006)
+  }
+  return g
+ }
+ // Bracelet / bangle / jade
+ if(/手链|手镯|脚链|玉佩|发簪/.test(nm)){
+  mesh(g,new T.TorusGeometry(.115,.024,12,32),new T.MeshStandardMaterial({color,roughness:.15,metalness:.25,envMapIntensity:1.7}),0,0,0)
+  oval(g,gold,0,.115,0,.026,.026,.026)
+  return g
+ }
+ // Backpack
+ if(/双肩包|背包/.test(nm)){
+  box(g,silk,0,-.01,0,.26,.32,.14)
+  box(g,color,0,-.06,.076,.2,.14,.045)
+  box(g,gold,0,.01,.095,.08,.014,.014)
+  mesh(g,new T.TorusGeometry(.055,.012,8,20,pi),gold,0,.16,0)
+  return g
+ }
+ // Baseball cap
+ if(/棒球帽|鸭舌帽/.test(nm)){
+  oval(g,silk,0,.02,-.02,.15,.11,.16)
+  box(g,silk,0,-.03,.13,.19,.018,.15)
+  oval(g,gold,0,.125,-.02,.018,.012,.018)
+  return g
+ }
  if(kind===10){
   mesh(g,new T.TorusGeometry(.085,.012,10,28),gold,0,.11,0).rotation.x=pi/2
   box(g,silk,-.055,-.07,.02,.17,.36,.022).rotation.z=.19
@@ -364,6 +436,17 @@ function accessoryModel(p,kind,color='#d9a653',y=0){
   }
   link(g,gold,[-.024,.03,.044],[.024,.03,.044],.008)
   cyl(g,gold,0,-.02,-.045,.064,.042);cyl(g,color,0,-.016,-.045,.052,.044)
+ }
+ return g
+}
+function trousersModel(p,c,y=0,shorts=false,pattern=0){
+ const g=group(p,0,y,0),fabric=textile(c,pattern)
+ link(g,gold,[-.17,.08,0],[.17,.08,0],.01)
+ box(g,fabric,0,-.05,0,.33,.16,.13)
+ box(g,gold,0,.02,.068,.06,.028,.01)
+ const legLen=shorts?.30:.82
+ for(const s of [-1,1]){
+  cyl(g,fabric,s*.085,-.11-legLen/2,0,.076,legLen,.072)
  }
  return g
 }
@@ -1694,24 +1777,27 @@ function walk(pos,path,speed){
  return moved
 }
 function avatar(w,dist,dt,angle){
- w.step+=dist*5.3
+ const spd=dt>.001?dist/dt:0
+ const moving=spd>.14
+ const amp=moving?clamp(spd/1.45,.22,1)*.41:0
+ if(moving)w.step+=dist*4.45
  const blink=performance.now()*.001+w.root.userData.blink
  for(const lid of w.lids)lid.visible=blink%4.2<.119
- let a=dist>.0001?sin(w.step)*.39:0,f=1-Math.exp(-15*dt)
+ const a=moving?sin(w.step)*amp:0,f=1-Math.exp(-15*dt)
  w.legs.forEach((m,i)=>{
  m.rotation.x=T.MathUtils.lerp(m.rotation.x,i?a:-a,f)
- w.knees[i].rotation.x=T.MathUtils.lerp(w.knees[i].rotation.x,dist?Math.max(0,cos(w.step)*(i?-1:1))*.48:0,f)
- w.arms[i].rotation.x=T.MathUtils.lerp(w.arms[i].rotation.x,-m.rotation.x*.8,f)
- w.elbows[i].rotation.x=T.MathUtils.lerp(w.elbows[i].rotation.x,-.14-Math.abs(a)*.29,f)
+ w.knees[i].rotation.x=T.MathUtils.lerp(w.knees[i].rotation.x,moving?Math.max(0,cos(w.step)*(i?-1:1))*amp*1.12:0,f)
+ w.arms[i].rotation.x=T.MathUtils.lerp(w.arms[i].rotation.x,-m.rotation.x*.78,f)
+ w.elbows[i].rotation.x=T.MathUtils.lerp(w.elbows[i].rotation.x,-.14-Math.abs(a)*.28,f)
  })
  const breath=performance.now()*.0025+w.step
- w.torso.position.y=Math.abs(a)*.028+sin(breath)*.0035
- w.torso.rotation.z=T.MathUtils.lerp(w.torso.rotation.z,-a*.052+.004*sin(breath),f)
- w.head.rotation.y=T.MathUtils.lerp(w.head.rotation.y,.074*sin(breath*.7)-a*.12,f)
- w.torso.rotation.y=-a*.19
- w.head.rotation.z=sin(w.step*.48)*Math.abs(a)*.033
+ w.torso.position.y=Math.abs(a)*.024+sin(breath)*.003
+ w.torso.rotation.z=T.MathUtils.lerp(w.torso.rotation.z,-a*.045+.003*sin(breath),f)
+ w.head.rotation.y=T.MathUtils.lerp(w.head.rotation.y,.06*sin(breath*.7)-a*.09,f)
+ w.torso.rotation.y=-a*.16
+ w.head.rotation.z=moving?sin(w.step*.48)*Math.abs(a)*.028:0
  w.head.rotation.x=T.MathUtils.lerp(w.head.rotation.x,0,f)
- const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*10)
+ const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
 }
 // Local separation is cosmetic. Work order and queue ownership remain server decisions.
 function steer(w,dt,speed){
@@ -1725,21 +1811,25 @@ function steer(w,dt,speed){
  if(m!==w&&m.root.visible&&m.root.position.distanceToSquared(p)<1.9)others.push(m.root.position)
  }
  let dest=w.path[0]
- while(dest&&p.distanceTo(dest)<.09){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
+ while(dest&&p.distanceTo(dest)<.11){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
+ if(!dest){
+  const tooClose=others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<(o===player?.52:.34))
+  if(!tooClose)return 0
+ }
  let dx=dest?dest.x-p.x:0,dz=dest?dest.z-p.z:0
  let l=Math.hypot(dx,dz)||1,travel=Math.min(l,dt*speed)
  let bx=p.x,bz=p.z,best=Infinity
  for(let ang of [0,.47,-.47,.97,-.97,1.57,-1.57,2.45,-2.45,pi,7]){
  let x=p.x,z=p.z
  if(ang!==7){
- let d=dest?travel:dt*.9
+ let d=dest?travel:dt*.6
  x+=d*(cos(ang)*(dest?dx/l:1)-sin(ang)*dz/l);z+=d*(sin(ang)*(dest?dx/l:1)+cos(ang)*dz/l)
  }
  if(!free(x,z))continue
- let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)
+ let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)*.35
  for(let o of others){
- let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?.69:.52
- score+=Math.max(0,radius-gap)*3.5+Math.max(0,radius+.13-gap)*.37
+ let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?.65:.48
+ score+=Math.max(0,radius-gap)*3.5+Math.max(0,radius+.12-gap)*.32
  }
  if(score<best){best=score;bx=x;bz=z}
  }
@@ -1896,13 +1986,13 @@ function animatePeople(dt){
  const carryingTrial=trial&&['trying','returning'].includes(trial.state)
  if(carryingTrial)basket.push(trial.i)
  const pick=basket[Math.min(basket.length-1,age<4?0:age<6.8?1:2)]
- if(!s.setup||s.closed||age<0||id<g.n&&(!depart||out>9)){
+ if(!s.setup||s.closed||age<0||id<g.n&&(!depart||out>12)){
  if(w){scene.remove(w.root);clear(w.root);walkers.delete(id)}
  continue
  }
  let q=id-g.n,X,Z,angle
  let phase='挑选'
- if(depart){X=-.67;Z=6.79+depth;angle=0;phase='离店'}
+ if(depart){X=-.58;Z=7.55+depth;angle=0;phase='离店'}
  else if(trial?.state==='returning'){
  if(w?.returnKey!==signature+':'+trial.i&&w){w.returnSpot=shoppingSpot(trial.i,id);w.returnKey=signature+':'+trial.i}
  ;[X,Z,angle]=w?.returnSpot||shoppingSpot(trial.i,id)
@@ -1924,17 +2014,17 @@ function animatePeople(dt){
  if(!w||w.fresh){
  if(!w){w=person(id);walkers.set(id,w)}
  w.fresh=false
- w.root.position.set(age>=6?X:.34,0,age>=6?Z:5.65+depth)
- w.root.rotation.y=angle
+ w.root.position.set(age>=6?X:.38,0,age>=6?Z:6.95+depth)
+ w.root.rotation.y=age>=6?angle:pi
  }
  let p=w.root.position,key=[X,Z,phase].join()
  if(w.routeKey!==key){
  w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=route(p.x,p.z,X,Z)
- if(age<6&&phase=='挑选'&&!w.started){w.started=true;walk(p,w.path,age*1.29)}
+ if(age<6&&phase=='挑选'&&!w.started){w.started=true;walk(p,w.path,age*1.15)}
  }
  const x=p.x,z=p.z
- let distance=steer(w,dt,phase=='离店'?1.86:1.54)
- if(distance)angle=Math.atan2(p.x-x,p.z-z)
+ let distance=steer(w,dt,phase=='离店'?1.78:1.48)
+ if(distance>dt*.22)angle=Math.atan2(p.x-x,p.z-z)
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<1.18))
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
@@ -2170,9 +2260,14 @@ function preview(id,host){
   if(id.type==='extSku'){
    const item=BD?.CATALOG_200?.[id.id]
    if(item){
+    const nm=(item.name||'')+' '+(item.sub||'')
     if(item.kind>=10){
      cyl(podium,walnut,0,.1,0,.44,.16);cyl(podium,gold,0,.19,0,.46,.03)
-     accessoryModel(podium,item.kind,item.color,.82).scale.setScalar(2.4)
+     accessoryModel(podium,item.kind,item.color,.82,item).scale.setScalar(2.4)
+    }else if(/裤|牛仔裤|西裤|短裤/.test(nm)&&!/裙裤/.test(nm)){
+     cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
+     link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
+     trousersModel(podium,item.color,1.56,/短裤/.test(nm),item.pattern||0).scale.setScalar(1.44)
     }else{
      cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
      link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
@@ -2694,22 +2789,46 @@ const streetCars=[
  {mesh:makeCar('#e3a28c'),z:9.25,dir:-1,x:11,spd:2.7}
 ]
 streetCars.forEach(c=>{c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.dir>0?0:pi})
-// 4 ambient upper-floor shoppers so 2F & 3F also feel bustling and alive!
+// Real waypoint-driven upper-floor shoppers (enter from escalator/elevator, browse racks, pause, leave)
+function pickBrowseSpot(seed){
+ const stands=hit.filter(b=>b.k>=0)
+ if(stands.length){
+  const b=stands[seed%stands.length]
+  for(const [ox,oz,ang] of [[.85,0,-pi/2],[-.85,0,pi/2],[0,.85,pi],[0,-.85,0]]){
+   if(free(b.x+ox,b.z+oz))return [b.x+ox,b.z+oz,ang]
+  }
+ }
+ const fallback=[[-1.5,1,pi/2],[1.5,1,-pi/2],[-1.5,-1,pi/2],[1.5,-1,-pi/2],[0,2.2,pi]]
+ const f=fallback[seed%fallback.length]
+ return free(f[0],f[1])?f:[0,1.2,pi]
+}
 const upperShoppers=Array.from({length:4},(_,i)=>{
  const av=person(42+i);av.root.visible=false;av.bag.visible=i%2===0
- return {av,ang:i*1.57,rad:1.8+(i%2)*.7}
+ return {av,phase:'wait',timer:i*1.6,path:[],aim:pi,idx:i,stops:0}
+})
+// Real 1F ambient entry/exit & vertical transit shoppers (enter from street, browse, ride escalator/elevator up or down, exit with bag)
+const transitShoppers=Array.from({length:4},(_,i)=>{
+ const av=person(60+i);av.root.visible=false
+ return {av,idx:i,dir:i%2===0?'up':'down',mode:i<2?'escalator':'elevator',phase:'idle',timer:i*2.2,path:[],aim:0,rideT:0}
 })
 let velX=0,velZ=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
+function staffHome(role,idx){
+ if(role==='cashier')return [-.58,-2.52,0]
+ if(role==='tailor')return [-3.35,-2.35,pi]
+ if(role==='barista')return [2.15,-2.15,0]
+ return pickBrowseSpot(idx+3)
+}
 function syncStaff(s){
  const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
  const keep=new Set(list.map(st=>st.id))
- for(const [sid,av] of staffAvatars){if(!keep.has(sid)){scene.remove(av.root);staffAvatars.delete(sid)}}
+ for(const [sid,stObj] of staffAvatars){if(!keep.has(sid)){scene.remove(stObj.av.root);staffAvatars.delete(sid)}}
  list.forEach((st,idx)=>{
   if(!staffAvatars.has(st.id)){
    const roleName=BD?.STAFF_ROLES?.find(r=>r.id===st.role)?.name||st.role
    const av=person(20+idx,st.name+' · '+roleName+' Lv.'+st.level)
-   av.root.position.set(idx%2?2.1:-2.1,0,-1.2+idx*1.6)
-   staffAvatars.set(st.id,av)
+   const [hx,hz,ha]=staffHome(st.role,idx)
+   av.root.position.set(hx,0,hz);av.root.rotation.y=ha
+   staffAvatars.set(st.id,{av,role:st.role,idx,path:[],wait:3+idx*1.7,aim:ha,stepCount:0})
   }
  })
 }
@@ -2817,7 +2936,8 @@ function render(t){
  camera.position.set(player.x,player.y+floorGlide,player.z);camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.updateMatrixWorld()
  posterSheet.rotation.x=.055*sin(t*.0026)
- const nearElv=tr.elevator&&Math.hypot(player.x-ELV_X,player.z-(elvTz-.82))<2.15
+ const shopperNearElv=transitShoppers.some(ts=>ts.av.root.visible&&ts.mode==='elevator'&&(ts.phase==='ride_up'||ts.phase==='ride_down')&&(ts.rideT<.26||ts.rideT>.76))
+ const nearElv=tr.elevator&&(Math.hypot(player.x-ELV_X,player.z-(elvTz-.82))<2.15||shopperNearElv)
  const doorOpen=ride?.type==='elevator'?(ride.t<.18||ride.t>.76?1:0):(nearElv?1:0)
  structure.traverse(o=>{
   if(o.userData.escStep!==undefined){const ph=(t*.00052+o.userData.escStep/11)%1;o.position.y=.08+ph*2.02;o.position.z=-.94+ph*1.92}
@@ -2839,26 +2959,153 @@ function render(t){
   if(sc.x<-17)sc.x=17
   sc.mesh.position.x=sc.x
  }
- // Animate ambient upper-floor shoppers on 2F & 3F!
+ // Animate real 1F entry/exit + Escalator & Elevator riding shoppers (zero circling, zero moonwalk)
+ const multiFloor=Object.keys(data?.shop?.floorMeta||{'1':1}).length>1&&(tr.escalator||tr.elevator)
+ const showTransit=curFl===1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
+ transitShoppers.forEach((ts,idx)=>{
+  const activeSlot=showTransit&&(multiFloor||idx<2)
+  if(!activeSlot){ts.av.root.visible=false;ts.phase='idle';return}
+  const useEsc=tr.escalator&&(!tr.elevator||idx%2===0)
+  ts.mode=useEsc?'escalator':'elevator'
+  const p=ts.av.root.position
+  if(ts.phase==='idle'){
+   ts.av.root.visible=false;ts.timer-=dt
+   if(ts.timer<=0){
+    if(multiFloor&&ts.dir==='down'){
+     ts.av.bag.visible=true;ts.phase='ride_down';ts.rideT=0
+     if(useEsc){p.set(ESC_X,2.10,escTz+.98);ts.aim=pi}
+     else{p.set(ELV_X,2.95,elvTz);ts.aim=pi}
+     ts.av.root.rotation.y=ts.aim;ts.av.root.visible=true
+    }else{
+     ts.av.bag.visible=false;ts.phase='enter_browse'
+     const sx=(idx%2?.42:-.38),sz=7.25+depth
+     p.set(sx,0,sz);ts.av.root.rotation.y=pi
+     const [bx,bz,ba]=pickBrowseSpot(idx*3+Math.floor(t*.0001))
+     ts.aim=ba;ts.path=route(sx,sz,bx,bz);ts.av.root.visible=true
+    }
+   }
+   return
+  }
+  if(ts.phase==='ride_up'){
+   ts.rideT+=dt/3.2
+   if(ts.rideT>=1){ts.phase='idle';ts.timer=4.2+idx*1.4;ts.av.root.visible=false;return}
+   if(useEsc){
+    p.set(ESC_X,.08+ts.rideT*2.02,T.MathUtils.lerp(escTz-.94,escTz+.98,ts.rideT))
+    avatar(ts.av,0,dt,0)
+   }else{
+    const lift=clamp((ts.rideT-.2)/.65,0,1)
+    p.set(ELV_X,lift*3.1,elvTz)
+    avatar(ts.av,0,dt,pi)
+   }
+   ts.av.root.visible=true;return
+  }
+  if(ts.phase==='ride_down'){
+   ts.rideT+=dt/3.2
+   if(ts.rideT>=1){
+    const startX=useEsc?ESC_X:ELV_X,startZ=useEsc?escTz-1.35:elvTz-.85
+    p.set(startX,0,startZ)
+    ts.phase='exit';ts.path=route(startX,startZ,-.45+(idx%2)*.9,7.55+depth);ts.aim=0
+    return
+   }
+   if(useEsc){
+    p.set(ESC_X,.08+(1-ts.rideT)*2.02,T.MathUtils.lerp(escTz+.98,escTz-.94,ts.rideT))
+    avatar(ts.av,0,dt,pi)
+   }else{
+    const lift=clamp((ts.rideT-.15)/.65,0,1)
+    p.set(ELV_X,(1-lift)*2.95,elvTz)
+    avatar(ts.av,0,dt,pi)
+   }
+   ts.av.root.visible=true;return
+  }
+  const ox=p.x,oz=p.z
+  const moved=walk(p,ts.path,1.38*dt)
+  const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):ts.aim
+  avatar(ts.av,moved,dt,heading)
+  ts.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>1.12
+  if(!ts.path.length){
+   if(ts.phase==='enter_browse'){
+    ts.phase='pause_browse';ts.timer=3.0+(idx%2)*1.5
+   }else if(ts.phase==='pause_browse'){
+    ts.timer-=dt
+    if(ts.timer<=0){
+     if(multiFloor){
+      const tx=useEsc?ESC_X:ELV_X,tz=useEsc?escTz-1.32:elvTz-.75
+      ts.phase='to_transit';ts.path=route(p.x,p.z,tx,tz);ts.aim=0
+     }else{
+      ts.av.bag.visible=idx%2===0;ts.phase='exit';ts.path=route(p.x,p.z,-.52+idx*.35,7.6+depth);ts.aim=0
+     }
+    }
+   }else if(ts.phase==='to_transit'){
+    ts.phase='ride_up';ts.rideT=0
+   }else if(ts.phase==='exit'){
+    ts.phase='idle';ts.timer=3.8+idx*1.6;ts.av.root.visible=false
+   }
+  }
+ })
+ // Animate upper-floor shoppers on 2F~7F & B1 (walk from escalator/elevator to racks, pause & browse, never orbit circles!)
  upperShoppers.forEach((us,idx)=>{
   const vis=curFl!==1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
-  us.av.root.visible=!!vis
-  if(vis){
-   const ang=t*.00035+us.ang,tx=(idx%2?2.1:-2.1)+sin(ang)*.95,tz=1.2+idx*1.1+cos(ang)*.95
-   const prev=us.av.root.position.clone()
-   us.av.root.position.lerp(point(tx,tz),1-Math.exp(-dt*1.9))
-   avatar(us.av,us.av.root.position.distanceTo(prev),dt,Math.atan2(tx-prev.x,tz-prev.z))
+  if(!vis){us.av.root.visible=false;us.phase='wait';us.timer=idx*.9;return}
+  const p=us.av.root.position
+  if(us.phase==='wait'){
+   us.timer-=dt
+   if(us.timer<=0){
+    const sx=idx%2===0&&tr.escalator?ESC_X:ELV_X,sz=idx%2===0&&tr.escalator?escTz-1.35:elvTz-.85
+    p.set(free(sx,sz)?sx:0,0,free(sx,sz)?sz:2.8)
+    const [bx,bz,ba]=pickBrowseSpot(idx*2+curFl)
+    us.aim=ba;us.path=route(p.x,p.z,bx,bz);us.phase='walk';us.stops=0;us.av.root.visible=true
+   }
+   return
+  }
+  const ox=p.x,oz=p.z
+  const moved=walk(p,us.path,1.32*dt)
+  const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):us.aim
+  avatar(us.av,moved,dt,heading)
+  us.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>1.12
+  if(!us.path.length){
+   if(us.phase==='walk'){us.phase='browse';us.timer=4.2+(idx%3)*1.4}
+   else if(us.phase==='browse'){
+    us.timer-=dt
+    if(us.timer<=0){
+     us.stops++
+     if(us.stops>=2){
+      const tx=idx%2===0&&tr.escalator?ESC_X:ELV_X,tz=idx%2===0&&tr.escalator?escTz-1.35:elvTz-.85
+      us.path=route(p.x,p.z,free(tx,tz)?tx:0,free(tx,tz)?tz:2.8);us.aim=0;us.phase='leave'
+     }else{
+      const [bx,bz,ba]=pickBrowseSpot(idx*5+us.stops+Math.floor(t*.0002))
+      us.aim=ba;us.path=route(p.x,p.z,bx,bz);us.phase='walk'
+     }
+    }
+   }else if(us.phase==='leave'){
+    us.av.root.visible=false;us.phase='wait';us.timer=3.2+idx*1.1
+   }
   }
  })
  decor.traverse(o=>{if(o.userData.steam!==undefined){const ph=(t*.0012+o.userData.steam/3)%1;o.position.y=1.16+ph*.48;o.scale.setScalar(.7+ph*.9);o.material.opacity=Math.max(0,.62-ph*.62)}})
- // Animate 3D Hired Staff
- let si=0
- for(const av of staffAvatars.values()){
-  const ang=t*.00045+si*2.1,tx=(si%2?1.8:-1.8)+sin(ang)*.45,tz=-.6+si*1.2+cos(ang)*.55
-  const prevP=av.root.position.clone()
-  av.root.position.lerp(point(tx,tz),1-Math.exp(-dt*2.4))
-  avatar(av,av.root.position.distanceTo(prevP),dt,Math.atan2(tx-prevP.x,tz-prevP.z))
-  av.root.visible=!work.active();si++
+ // Animate 3D Hired Staff (role-anchored workstations & calm rack-to-rack patrols with pauses; zero circular spinning!)
+ for(const stObj of staffAvatars.values()){
+  const {av,role}=stObj,p=av.root.position
+  const ox=p.x,oz=p.z
+  const moved=walk(p,stObj.path,1.18*dt)
+  const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
+  avatar(av,moved,dt,heading)
+  av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>1.05
+  if(!stObj.path.length){
+   stObj.wait-=dt
+   if(stObj.wait<=0){
+    stObj.stepCount++
+    if(role==='cashier'){
+     const tx=stObj.stepCount%2?-.58:.55,tz=-2.52
+     stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
+    }else if(role==='tailor'||role==='barista'){
+     const [hx,hz,ha]=staffHome(role,stObj.idx)
+     stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
+    }else{
+     const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
+     stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=5.5+(stObj.stepCount%3)*1.6
+    }
+   }
+  }
  }
  // Animate 3D Runway Fashion Show
  const showOn=data&&!data.shop.closed&&(data.shop.showUntil||0)>(data.now+(performance.now()-stamp)/1000)&&!work.active()

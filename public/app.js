@@ -161,9 +161,120 @@ function floorMap(){
  '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+'</div><div class="sysIcons">'+sysTools+'</div><b>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　'+icon('coin')+fmt(d.cash)+'</b></div>'
 }
 let nextDelivery=false,pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,sellBranchIdx=null,sellBranchConfirm=false
+const itemShapes={
+ heel:'<path d="M7 33c7 0 11-4 14-12l3-8 4 1c1 6 5 11 11 13l3 2v4H26l-3-7-5 7H7v-4Z"/><path class="trim" d="M23 26v11M9 36h11M27 33h14"/>',
+ boot:'<path d="M15 8h13l1 15 11 4c2 1 3 3 3 5v5H12V24l3-16Z"/><path class="trim" d="M15 14h13M15 20h13M12 34h31M25 25l4 2"/>',
+ shoe:'<path d="M6 31c0-5 3-11 7-13l5 5c4 2 8 1 12-2l6 4c4 1 6 4 6 7v4H6v-5Z"/><path class="trim" d="M6 34h36M18 23l4 3M22 21l4 3M11 31h24"/>',
+ glasses:'<path d="M4 21h17v6a7 7 0 0 1-14 0v-6Zm23 0h17v6a7 7 0 0 1-14 0v-6Z"/><path class="trim" d="M4 21h40M21 24h6M8 24l4 4M31 24l4 4"/>',
+ backpack:'<rect x="11" y="13" width="26" height="28" rx="7"/><path class="trim" d="M18 13v-3a6 6 0 0 1 12 0v3M16 25h16v10H16zM16 21h16"/>',
+ crossbody:'<rect x="10" y="21" width="28" height="19" rx="5"/><path class="trim" d="M13 21C15 8 33 8 35 21M10 27l14 5 14-5M22 30h4v4h-4z"/>',
+ handbag:'<path d="M10 18h28l3 22H7l3-22Z"/><path class="trim" d="M17 18v-5a7 7 0 0 1 14 0v5M12 24h24M21 24v4h6v-4"/>',
+ cap:'<path d="M8 29a15 15 0 0 1 30 0l7 3v3H7v-6Z"/><path class="trim" d="M8 29h30M23 14v15M15 17l8 12"/>',
+ hat:'<ellipse cx="24" cy="31" rx="20" ry="6"/><path d="M13 30c1-11 4-16 11-16s10 5 11 16Z"/><path class="trim" d="M13 27h22M8 31q16 5 32 0"/>',
+ jeans:'<path d="M12 7h24l2 35h-11l-3-21-3 21H10L12 7Z"/><path class="trim" d="M12 12h24M24 7v12M13 16q4 1 5-4M35 16q-4 1-5-4M14 27h6M28 27h6"/>',
+ cargo:'<path d="M11 7h26l2 35h-11l-4-20-4 20H9L11 7Z"/><path class="trim" d="M11 12h26M24 7v11M9 21h7v8H9zM32 21h7v8h-7z"/>',
+ shorts:'<path d="M11 10h26l3 21h-13l-3-9-3 9H8l3-21Z"/><path class="trim" d="M11 15h26M24 10v10M13 26h7M28 26h7"/>',
+ overalls:'<path d="M14 7h4v9h12V7h4v12l3 23H26l-2-15-2 15H11l3-23V7Z"/><path class="trim" d="M14 19h20M19 16h10v6H19zM16 13h2M30 13h2"/>',
+ pants:'<path d="M13 7h22l2 35H26l-2-22-2 22H11L13 7Z"/><path class="trim" d="M13 11h22M24 7v11M18 14v24M30 14v24"/>',
+ skirt:'<path d="M14 10h20l8 29q-18 6-36 0l8-29Z"/><path class="trim" d="M14 15h20M19 15l-4 25M24 15v26M29 15l4 25"/>',
+ qipao:'<path d="M19 6h10l1 4 9 4 3 9-8 2-3-6 4 23H13l4-23-3 6-8-2 3-9 9-4Z"/><path class="trim" d="M18 10l11 8v23M23 20h9M23 24h9M31 33v9"/>',
+ gown:'<path d="M17 7h14l2 10 10 24q-19 5-38 0l10-24 2-10Z"/><path class="trim" d="M16 19h16M19 19l-5 22M29 19l5 22M12 37q12 4 24 0"/>',
+ dress:'<path d="M16 8h16l5 8-5 4 5 19q-13 5-26 0l5-19-5-4 5-8Z"/><path class="trim" d="M16 21h16M20 8q4 6 8 0M24 21v18"/>',
+ hanfu:'<path d="M15 8h18l11 10-5 9-6-4 4 19H11l4-19-6 4-5-9Z"/><path class="trim" d="M16 9l14 14M32 9L21 19M14 25h20M24 25v14"/>',
+ hoodie:'<path d="M16 11a8 8 0 0 1 16 0l11 7-4 9-5-3v17H14V24l-5 3-4-9 11-7Z"/><path class="trim" d="M18 11q6 7 12 0M22 15v7M26 15v7M17 29h14v7H17z"/>',
+ shirt:'<path d="M15 8h18l11 8-5 9-5-3v19H14V22l-5 3-5-9 11-8Z"/><path class="trim" d="M18 8l6 7 6-7M24 15v26M24 20h1M24 26h1M24 32h1M28 21h5v5h-5z"/>',
+ polo:'<path d="M16 9h16l10 7-4 8-5-2v19H15V22l-5 2-4-8 10-7Z"/><path class="trim" d="M18 9l6 6 6-6M24 15v8M15 37h18"/>',
+ sweater:'<path d="M15 10h18l11 8-4 9-6-3v17H14V24l-6 3-4-9 11-8Z"/><path class="trim" d="M18 10q6 4 12 0M14 36h20M17 18h14M17 24h14M17 30h14"/>',
+ tank:'<path d="M15 9h4v9q5 4 10 0V9h4v32H15V9Z"/><path class="trim" d="M15 18q9 5 18 0M15 36h18"/>',
+ vest:'<path d="M14 9h6l4 10 4-10h6v31l-10-4-10 4V9Z"/><path class="trim" d="M24 19v17M17 28h5M26 28h5"/>',
+ tee:'<path d="M15 10L6 15 3 25l8 4 3-5v17h20V24l3 5 8-4-3-10-9-5q-9 7-18 0Z"/><path class="trim" d="M16 11q8 8 16 0M14 37h20"/>',
+ blazer:'<path d="M14 8h20l9 8-4 9-5-3v19H14V22l-5 3-4-9 9-8Z"/><path class="trim" d="M18 8l6 13 6-13M24 21v20M17 29h6M27 29h6"/>',
+ coat:'<path d="M14 7h20l9 8-4 8-4-2 2 21H11l2-21-4 2-4-8 9-8Z"/><path class="trim" d="M18 7l6 11 6-11M13 24h22M20 19v22M28 19v22"/>',
+ puffer:'<path d="M15 8h18l10 8-3 10-6-2v17H14V24l-6 2-3-10 10-8Z"/><path class="trim" d="M24 8v33M14 16h20M14 23h20M14 30h20M14 36h20"/>',
+ jacket:'<path d="M15 9h18l10 7-4 9-5-2v18H14V23l-5 2-4-9 10-7Z"/><path class="trim" d="M24 9v32M14 36h20M17 25h4M27 25h4"/>',
+ jumpsuit:'<path d="M16 7h16l5 8-4 4-1 5 3 18H26l-2-14-2 14h-9l3-18-1-5-4-4 5-8Z"/><path class="trim" d="M15 22h18M24 7v15"/>',
+ suit:'<path d="M8 9h14l4 5-3 6-2-2v12H9V18l-2 2-3-6 4-5Zm19 10h14l1 23h-6l-1-13-1 13h-6l-1-23Z"/><path class="trim" d="M12 9l3 7 3-7M27 23h14"/>',
+ underwear:'<path d="M10 16h28l-2 10-12 11-12-11-2-10Z"/><path class="trim" d="M10 20h28M24 20v16"/>',
+ pajama:'<path d="M14 8h20l8 7-4 8-4-2v19H14V21l-4 2-4-8 8-7Z"/><path class="trim" d="M18 8l6 7 6-7M24 15v25M17 24h5v5h-5zM14 35h20"/>',
+ scarf:'<path d="M14 11h20a4 4 0 0 1 0 8H28v21h-8V19h-6a4 4 0 0 1 0-8Z"/><path class="trim" d="M14 15h20M20 35h8M22 39v4M26 39v4"/>',
+ belt:'<rect x="6" y="19" width="36" height="10" rx="5"/><rect x="17" y="16" width="12" height="16" rx="2" fill="#d9a653"/><path class="trim" d="M19 24h8M33 24h1M37 24h1"/>',
+ tie:'<path d="M20 7h8l-2 7 5 20-7 8-7-8 5-20-2-7Z"/><path class="trim" d="M20 14h8M19 24l10-4M18 31l12-5"/>',
+ socks:'<path d="M15 7h11v18l10 6a5 5 0 0 1-5 9l-14-8a4 4 0 0 1-2-4V7Z"/><path class="trim" d="M15 12h11M15 16h11M29 31l4 7"/>',
+ gloves:'<path d="M14 25V12a2.5 2.5 0 0 1 5 0v8V9a2.5 2.5 0 0 1 5 0v11V10a2.5 2.5 0 0 1 5 0v10v-6a2.5 2.5 0 0 1 5 0v16c0 6-4 11-10 11h-3c-5 0-9-4-11-9l-3-7a2.5 2.5 0 0 1 4-2l3 4Z"/><path class="trim" d="M15 35h18"/>',
+ hairpin:'<path d="M9 32a15 15 0 0 1 30 0h-5a10 10 0 0 0-20 0H9Z"/><circle cx="24" cy="14" r="4" fill="#fff2d6"/><path class="trim" d="M16 18l3 2M32 18l-3 2"/>',
+ umbrella:'<path d="M6 25a18 18 0 0 1 36 0H6Z"/><path class="trim" d="M24 7v30a4 4 0 0 1-8 0M15 25q9-9 9-18M33 25q-9-9-9-18"/>',
+ fan:'<path d="M24 38L6 20a24 24 0 0 1 36 0L24 38Z"/><path class="trim" d="M24 38V11M24 38L14 14M24 38l10-24M11 24q13-8 26 0"/>',
+ necklace:'<path fill="none" stroke="#d9a653" stroke-width="3" d="M11 10c0 12 6 20 13 20s13-8 13-20"/><path d="M24 27l6 7-6 7-6-7 6-7Z"/><path class="trim" d="M24 30v8"/>',
+ earrings:'<circle cx="15" cy="14" r="3" fill="#d9a653"/><path d="M15 18l5 10-5 9-5-9 5-10Z"/><circle cx="33" cy="14" r="3" fill="#d9a653"/><path d="M33 18l5 10-5 9-5-9 5-10Z"/>',
+ bracelet:'<circle cx="24" cy="25" r="13" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="24" cy="12" r="4" fill="#d9a653"/><path class="trim" d="M14 20l4 2M34 20l-4 2"/>',
+ ring:'<circle cx="24" cy="29" r="11" fill="none" stroke="#d9a653" stroke-width="4.5"/><path d="M24 7l7 7-7 6-7-6 7-7Z"/><path class="trim" d="M19 14h10M24 7v13"/>',
+ brooch:'<path d="M24 8l5 9 10 2-7 7 2 10-10-5-10 5 2-10-7-7 10-2 5-9Z"/><circle cx="24" cy="24" r="5" fill="#fff4d8"/>',
+ jade:'<circle cx="24" cy="26" r="12"/><circle cx="24" cy="26" r="4.5" fill="#173831"/><path class="trim" d="M24 7v7M20 10h8M24 38v5"/>',
+ watch:'<rect x="19" y="5" width="10" height="10" rx="2"/><rect x="19" y="33" width="10" height="10" rx="2"/><circle cx="24" cy="24" r="11" fill="#f7efe0" stroke="#d9a653" stroke-width="3"/><path class="trim" d="M24 18v6l4 3"/>'
+}
+function itemShapeKey(item){
+ const nm=(item?.name||'')+' '+(item?.sub||'')
+ const sub=item?.sub||'',dept=item?.dept??0,isAcc=dept>=3||(item?.kind??0)>=10
+ if(isAcc){
+  if(/腕表|手表|机械表/.test(nm))return 'watch'
+  if(/高跟|细跟|粗跟|玛丽珍/.test(nm))return 'heel'
+  if(/靴/.test(nm))return 'boot'
+  if(sub==='鞋履'||sub==='国风鞋'||/鞋|乐福|板鞋|运动鞋|凉鞋/.test(nm))return 'shoe'
+  if(sub==='眼镜'||/眼镜|太阳镜|墨镜|平光镜/.test(nm))return 'glasses'
+  if(/双肩包|背包/.test(nm))return 'backpack'
+  if(/斜挎|马鞍|链条|腋下|胸包|腰包/.test(nm))return 'crossbody'
+  if(sub==='包袋'||/手提包|托特|手拿包|钱包|公文包|水桶包|包袋/.test(nm))return 'handbag'
+  if(/棒球帽|鸭舌帽/.test(nm))return 'cap'
+  if(sub==='帽子'||/礼帽|渔夫帽|贝雷帽|草帽/.test(nm))return 'hat'
+  if(sub==='戒指'||/戒指|钻戒|指环/.test(nm))return 'ring'
+  if(sub==='耳饰'||/耳钉|耳环|耳坠|耳饰/.test(nm))return 'earrings'
+  if(sub==='项链'||/项链|锁骨链|吊坠/.test(nm))return 'necklace'
+  if(sub==='手饰'||/手链|手镯|脚链|手饰/.test(nm))return 'bracelet'
+  if(/玉佩|发簪|发钗|步摇/.test(nm))return 'jade'
+  if(sub==='胸针'||sub==='男饰'||/胸针|袖扣|领针|领带夹/.test(nm))return 'brooch'
+  if(sub==='领带'||/领带|领结/.test(nm))return 'tie'
+  if(sub==='腰带'||/腰带|皮带|腰封/.test(nm))return 'belt'
+  if(sub==='丝巾'||sub==='围巾'||/丝巾|围巾|披肩/.test(nm))return 'scarf'
+  if(sub==='袜子'||/袜/.test(nm))return 'socks'
+  if(sub==='手套'||/手套/.test(nm))return 'gloves'
+  if(sub==='发饰'||/发箍|发夹|抓夹|发带|发饰/.test(nm))return 'hairpin'
+  if(/伞/.test(nm))return 'umbrella'
+  if(/扇/.test(nm))return 'fan'
+ }
+ if(sub==='袜子')return 'socks'
+ if(/背带裤/.test(nm))return 'overalls'
+ if(/连体/.test(nm))return 'jumpsuit'
+ if(/工装裤|多袋裤/.test(nm))return 'cargo'
+ if(/短裤|裙裤/.test(nm))return 'shorts'
+ if(/牛仔裤/.test(nm))return 'jeans'
+ if(/裤|西裤|阔腿|烟管|瑜伽/.test(nm))return 'pants'
+ if(/旗袍/.test(nm))return 'qipao'
+ if(/半裙|百褶|蛋糕裙|马面裙|纱裙|伞裙/.test(nm))return 'skirt'
+ if(/礼服|婚纱|公主裙|长裙/.test(nm))return 'gown'
+ if(/连衣裙|茶歇裙|背带裙|卫衣裙|棉裙/.test(nm))return 'dress'
+ if(/汉服|汉裳|唐装|中山装|盘扣/.test(nm))return 'hanfu'
+ if(/卫衣/.test(nm))return 'hoodie'
+ if(/睡衣|浴袍|家居/.test(nm))return 'pajama'
+ if(/内衣|内裤|平角/.test(nm))return 'underwear'
+ if(/Polo|POLO/.test(nm))return 'polo'
+ if(/衬衫/.test(nm))return 'shirt'
+ if(/毛衣|针织/.test(nm))return 'sweater'
+ if(/马甲/.test(nm))return 'vest'
+ if(/吊带|背心|抹胸/.test(nm))return 'tank'
+ if(/羽绒/.test(nm))return 'puffer'
+ if(/套装|两件套|亲子/.test(nm))return 'suit'
+ if(/西装/.test(nm))return 'blazer'
+ if(/风衣|大衣|披风/.test(nm))return 'coat'
+ if(/夹克|棒球服|冲锋衣|牛仔外套|外套/.test(nm))return 'jacket'
+ if(sub==='T恤'||sub==='打底'||sub==='上衣'||sub==='防晒')return 'tee'
+ return ['tee','skirt','qipao','gown','coat','hanfu'][item?.kind]||'tee'
+}
 function catIcon(item){
- const k=item.kind<6?item.kind:item.kind===10?0:item.kind===11?1:item.kind===12?2:item.kind===13?3:4
- return productIcon(k,item.color)
+ const key=itemShapeKey(item)
+ const col=item?.color||'#58839b'
+ const badge=item?.high_value?'<circle cx="40" cy="9" r="4.5" fill="#f3c65f" stroke="#22190f" stroke-width="1.2"/>':''
+ const pat=item?.pattern===1?'<path d="M18 18h12M18 24h12" stroke="#fff6e0" stroke-width="1.4" opacity=".45"/>':item?.pattern===2?'<circle cx="21" cy="22" r="1.4" fill="#fff6e0" opacity=".55"/><circle cx="27" cy="26" r="1.4" fill="#fff6e0" opacity=".55"/>':''
+ return '<svg class="mini" viewBox="0 0 48 48" style="fill:'+col+';color:'+col+'">'+itemShapes[key]+pat+badge+'</svg>'
 }
 function desk(){
  const BD=window.BOUTIQUE_DATA
