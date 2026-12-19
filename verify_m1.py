@@ -16,8 +16,8 @@ try:
    a.mouse.move(490,210)
    a.mouse.wheel(0,-220)
    a.wait_for_timeout(600)
-   print(a.evaluate('[d.cash,s.shelf,d.inventoryAudit.balanced,floor3d.zoomPct(),floor3d.pose()]'))
-   assert a.evaluate('d.inventoryAudit.balanced && d.cash===880 && floor3d.zoomPct()===105')
+   print(a.evaluate('[d.cash,s.shelf,d.inventoryAudit.balanced,floor3d.fov(),floor3d.pose()]'))
+   assert a.evaluate('d.inventoryAudit.balanced && d.cash===880 && floor3d.fov()===70')
    start=a.evaluate('floor3d.pose()')
    a.keyboard.down('w')
    a.wait_for_timeout(950)
@@ -26,7 +26,7 @@ try:
    assert start!=a.evaluate('floor3d.pose()')
    a.reload()
    a.wait_for_function('s?.setup && window.floor3d')
-   assert a.evaluate('d.cash===880 && floor3d.zoomPct()===105') and not errors
+   assert a.evaluate('d.cash===880 && floor3d.fov()===70') and not errors
    # Stub only the station coordinates. Use real UI, storage and game clock.
    a.evaluate("floor3d.pose=()=>[.68,-2.5,0];atTask('电脑')")
    a.locator('[data-a="pcDept:-2"]').click()

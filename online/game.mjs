@@ -1,4 +1,5 @@
 import '../public/catalog.js'
+import '../public/display.js'
 // Room state is committed atomically by the caller only when this function succeeds.
 // Schema-safe migration preserves all existing player progress across version upgrades.
 const BD=globalThis.BOUTIQUE_DATA
@@ -182,9 +183,9 @@ function flagshipShop(now){
   {kind:0,color:'#b5463a',pattern:1,length:1,sleeve:1,trim:2,motif:'0180409555807065558040',name:'醉桃春'},
   {kind:5,color:'#2a6a61',pattern:3,length:2,sleeve:2,trim:2,motif:'1170359050706550507035',name:'青鸾锦'}],
  price:[68,88,118,142,168,208,96,228],
- shelf:[6,6,8,6,8,2,6,2],stock:[14,14,12,12,12,10,12,12],
- layout:[[0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[6,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[6,-3.5,6.5,0,4],
-  [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[3,3.5,0.5,0,3],
+ shelf:[6,6,6,6,6,1,6,1],stock:[14,14,14,12,14,11,12,11],
+ layout:[[0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[20,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[19,-3.5,6.5,0,4],
+  [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[19,3.5,0.5,0,3],
   [8,2.0,-1.5,0],[12,4.5,6.0,0],[10,4.5,7.0,0],[5,2.5,7.0,0],[4,-1.5,0.5,0],
   [39,4.5,8.0,0],[40,-2.0,7.5,0]],
  floorMeta:{
@@ -220,7 +221,7 @@ function flagshipShop(now){
  return s
 }
 const sku=a=>a[4]??(a[0]<3?a[0]:-1)
-const slotCap=k=>k===6?8:k===7?2:(k>=13&&k-2<totalFixtures?BD.FIXTURES_60[k-2].cap:6)
+const slotCap=globalThis.ShopDisplay.capacity
 const capacity=(s,i)=>s.layout.reduce((sum,a)=>sum+(sku(a)===i?slotCap(a[0]):0),0)
 const allowed=(s,i)=>int(i,0,s.price.length-1)&&(i>=baseCount||s.suppliers.includes(i))
 const validName=v=>typeof v==='string'&&/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(v)&&v.trim().length>0
@@ -366,8 +367,8 @@ function checkFixtureSkuCompat(fixtureKind,skuId,designs=null,isExt=false){
   else return
  }
  if(item.high_value&&!fx.highValueOk)check(false,'高价值商品「'+item.name+'」必须陈列于玻璃防盗展示柜','E_HIGH_VALUE_UNLOCK')
- const accept=fx.acceptTags||[]
- if(accept.length&&item.display_tag&&!accept.includes(item.display_tag))check(false,'陈列标签不匹配：「'+item.name+'」('+item.display_tag+') 不可陈列于「'+fx.name+'」','E_TAG_MISMATCH')
+ const conflict=globalThis.ShopDisplay.reason(fixtureKind,item)
+ check(!conflict,conflict,'E_TAG_MISMATCH')
 }
 function warehouseCapacity(s){
  let extra=0
@@ -548,6 +549,13 @@ function applyCommand(world,u,p,now,live,pose){
  syncAccountShared(account)
  for(const t of account.shops){
  migrateShop(t,now)
+ if(t.setup&&!t.ticket&&!t.cargo&&!t.displayVersion){
+  t.shelf.forEach((count,i)=>{
+   const over=Math.max(0,count-capacity(t,i))
+   t.shelf[i]-=over;t.stock[i]+=over
+  })
+  t.displayVersion=1
+ }
  if(t.ticket){
   // Pre-upgrade saves only stored payment evidence after the first bag insert.
   if(t.ticket.packed>0)t.ticket.paid=true

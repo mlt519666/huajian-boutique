@@ -22,7 +22,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
   a=b.new_page(viewport={'width':915,'height':412},has_touch=True,is_mobile=True)
-  a.set_default_timeout(12000)
+  a.set_default_timeout(24000)
   errors=[]
   a.on('pageerror',lambda e: errors.append(str(e)))
   a.on('response',lambda r:print(r.status,r.url) if r.status>=400 else None)
@@ -43,10 +43,21 @@ try:
    assert swipe(0,-60)[1]>p
    assert abs(swipe(0,60)[1]-p)<.01
    print('Touch directions OK',flush=True)
-   def till():
+   def approach():
     a.wait_for_function('s?.setup && window.floor3d')
-    a.evaluate("modal.close();floor3d.pose=()=>[.05,-1.98,0];atTask('收银')")
-   a.evaluate("floor3d.pose=()=>[.05,-1.98,0];sync({...jobContext(),action:'price',i:0,value:50})")
+    a.keyboard.down('w')
+    try:
+     a.wait_for_function('Number(floor3d.pose()[1]) < -1.69')
+    finally:
+     a.keyboard.up('w')
+    a.wait_for_timeout(950)
+   def till():
+    if float(a.evaluate('floor3d.pose()[1]'))>0: approach()
+    a.evaluate('modal.close()')
+    a.keyboard.press('e')
+    a.wait_for_function("floor3d.work.active()==='收银' && !floor3d.debug().aligning")
+   approach()
+   a.evaluate("sync({...jobContext(),action:'price',i:0,value:50})")
    a.wait_for_function('s.price[0]===50')
    till()
    drag(a)

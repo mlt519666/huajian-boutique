@@ -363,3 +363,32 @@ now+=50
 assert.equal(full().queueStatus[0].seconds,0)
 assert.equal(run().lost,0)
 console.log('Refund, replay, arrival cutoff, cash and queue checks OK')
+
+// Display capacity, tag rules, allocation and legacy shelf migration
+const SD=globalThis.ShopDisplay
+assert.equal(SD.capacity(0),6)
+assert.equal(SD.capacity(6),8)
+assert.equal(SD.capacity(7),1)
+assert.equal(SD.capacity(49),2) // duo_mannequin (FIXTURES_60[47])
+assert.equal(SD.capacity(35),8) // TABLE_SHOW clamped to 8
+assert.equal(SD.capacity(13),12) // double_rack
+assert.equal(SD.capacity(4),0) // plant
+assert.deepEqual(SD.allocation([[7,-3,1,0,0],[0,3,1,0,0]],[6]),[1,5])
+assert.deepEqual(SD.allocation([[7,-3,1,0,0],[0,3,1,0,0]],[0]),[0,0])
+world={users:{},jobs:[]};now=8000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const s8=world.users.test.shops[0]
+s8.level=3;s8.suppliers.push(2);s8.owned[5]=1;s8.extOwned[17]=1
+assert.throws(()=>run('layout',{revision:0,theme:0,items:[[0,-3,1,0,2]]}),e=>e.code==='E_TAG_MISMATCH')
+assert.throws(()=>run('layout',{revision:0,theme:0,items:[[6,-3,1,0,2]]}),e=>e.code==='E_TAG_MISMATCH')
+run('layout',{revision:0,theme:0,items:[[7,-3,1,0,2],[19,3,1,0,2]]})
+// Legacy save migration: excess shelf above new mannequin capacity (2 -> 1) returns to warehouse
+const s9=world.users.test.shops[0]
+s9.layout=[[7,-3,1,0,0]];s9.shelf[0]=2;s9.stock[0]=1;s9.ledgerIn[0]=3;s9.ledgerSold[0]=0;s9.trials={};s9.arrivals=[now+999]
+delete s9.displayVersion
+const migrated=full()
+assert.equal(migrated.shop.shelf[0],1)
+assert.equal(migrated.shop.stock[0],2)
+assert.equal(migrated.shop.displayVersion,1)
+assert.equal(migrated.inventoryAudit.balanced,true)
+console.log('Display capacity, tag matching, allocation and migration checks OK')

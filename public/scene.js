@@ -1237,16 +1237,18 @@ function fixtureModel(g,k,id,count,price){
  if(k===6){
  shade(g,0,0,3.1,1.5)
  box(g,walnut,0,.43,0,1.94,.82,.78);box(g,gold,0,.85,0,1.98,.032,.82);box(g,cream,0,.88,0,1.92,.04,.76)
- for(let side of [-1,1])for(let n=0;n<Math.min(4,Math.ceil(count/2));n++){
+ for(let side of [-1,1])for(let n=0;n<Math.min(4,Math.floor((count-1+(side<0?1:0))/2));n++){
  const col=data?.shop?.designs?.[id]?.color||palettes[id%6][(n+(side>0?4:0))%8]
  box(g,col,side*.46,.93+n*.062,0,.48,.052,.38)
  }
  for(let a of [-.22,.22])cyl(g,gold,a,1.29,0,.018,.82)
  link(g,gold,[-.24,1.69,0],[.24,1.69,0],.02)
  if(id>=0){
+ if(count>0){
  const spec=data?.shop?.designs?.[id]
  const topG=group(g,0,1.54,0);garment(topG,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec);topG.scale.setScalar(.72)
  topG.traverse(m=>m.userData.racked=true);displayItems.push({node:topG,k:id,home:topG.position.clone()})
+ }
  for(let a of [0,pi]){
  let p2=group(g);p2.rotation.y=a
  const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+'  ¥'+price,0,1.86,.024,.88,.22,id>=6?'#664124':'#20453e',id>=6?'#ffe39a':'#fff2ce')
@@ -1263,9 +1265,11 @@ function fixtureModel(g,k,id,count,price){
  form(g,'#e5d5bc',[[.07,1.04],[.16,1.12],[.13,1.25],[.17,1.44],[.15,1.53],[.05,1.59]],0,0,0,.68)
  oval(g,gold,0,1.64,0,.052,.072,.052)
  if(id>=0){
+ if(count>0){
  const spec=data?.shop?.designs?.[id]
  const dress=group(g,0,1.55,0);garment(dress,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec,true);dress.scale.setScalar(.96)
  dress.traverse(m=>m.userData.racked=true);displayItems.push({node:dress,k:id,home:dress.position.clone()})
+ }
  const plate=label(g,(id>=6?window.itemName(id):shortNames[id])+' ¥'+price,0,.14,.44,.74,.18,id>=6?'#664124':'#1c443c','#ffe7a8')
  plate.userData.sku=id;allPriceTags.push(plate)
  if(id>=6)priceTags.push(plate)
@@ -1489,6 +1493,103 @@ function fixtureModel(g,k,id,count,price){
  }
  }
 }
+function priceTag(g,id,price,y=1.86,z=.024){
+ if(id<0)return
+ for(const a of [0,pi]){
+  const p2=group(g);p2.rotation.y=a
+  const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+'  ¥'+price,0,y,z,.88,.22,id>=6?'#664124':'#20453e',id>=6?'#ffe39a':'#fff2ce')
+  plate.userData.sku=id;allPriceTags.push(plate)
+  if(id>=6)priceTags.push(plate)
+ }
+}
+function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
+ const spec=data?.shop?.designs?.[id]
+ const m=group(g,x,y,z);m.rotation.y=rotY
+ garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
+ if(scale!==1)m.scale.setScalar(scale)
+ batch(m);m.traverse(n=>n.userData.racked=true)
+ displayItems.push({node:m,k:id,home:m.position.clone()})
+}
+function storeDisplay(g,k,id,count,price){
+ const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
+ if(sh==='mannequin'){fixtureModel(g,7,id,count,price);return}
+ if(sh==='island'&&ShopDisplay.capacity(k)<=8){fixtureModel(g,6,id,count,price);return}
+ if(sh==='rack'){rack(g,id,count,price);return}
+ shade(g,0,0,smallKinds.includes(k)?1.4:2.8,1.4)
+ if(sh==='arch_rack'){
+  box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
+  for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
+  mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
+  const span=count>1?1.32/(count-1):0
+  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.66+n*span:0,1.56,0,-.5,.96,false,n)
+  priceTag(g,id,price,1.92,.03)
+ }else if(sh==='double_rack'){
+  box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+  for(const sz of [-.22,.22]){
+   for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
+   link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
+  }
+  const per=Math.ceil(count/2)
+  for(let n=0;n<count;n++){
+   const rail=n<per?-.22:.22,idx=n<per?n:n-per,len=n<per?per:count-per
+   const span=len>1?1.36/(len-1):0
+   pushDisplayGarment(g,id,len>1?-.68+idx*span:0,1.52,rail,rail>0?-.45:.45,.86,false,n)
+  }
+  priceTag(g,id,price,1.88,.25)
+ }else if(sh==='round_rack'){
+  cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
+  mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
+  for(let n=0;n<count;n++){
+   const a=n*2*pi/Math.max(1,count)
+   pushDisplayGarment(g,id,.46*cos(a),1.52,.46*sin(a),-a,.84,false,n)
+  }
+  priceTag(g,id,price,1.92,.03)
+ }else if(sh==='duo_mannequin'){
+  box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
+  for(let n=0;n<2;n++){
+   const s=n?-0.48:0.48
+   cyl(g,gold,s,.82,0,.03,1.06)
+   form(g,'#e7d7bf',[[.07,1.04],[.16,1.12],[.13,1.25],[.17,1.44],[.15,1.53],[.05,1.59]],s,0,0,.68)
+   if(n<count)pushDisplayGarment(g,id,s,1.55,0,0,.92,true,n)
+  }
+  priceTag(g,id,price,.18,.4)
+ }else if(sh==='kids_rack'||sh==='garment_cart'){
+  if(sh==='kids_rack'){
+   box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
+   for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
+   link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
+  }else{
+   for(const sx of [-.8,.8])for(const sz of [-.24,.24])cyl(g,ink,sx,.05,sz,.05,.04).rotation.z=pi/2
+   box(g,steelMat,0,.12,0,1.76,.045,.58)
+   for(const sx of [-.82,.82])cyl(g,steelMat,sx,.9,0,.022,1.52)
+   link(g,steelMat,[-.82,1.65,0],[.82,1.65,0],.022)
+  }
+  const span=count>1?1.24/(count-1):0,y=sh==='kids_rack'?1.15:1.48,sc=sh==='kids_rack'?.72:.86
+  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.62+n*span:0,y,0,-.5,sc,false,n)
+  priceTag(g,id,price,sh==='kids_rack'?1.48:1.84,.03)
+ }else if(sh==='glass_case'||sh==='jewelry_case'){
+  box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
+  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.26,roughness:.05,metalness:.15,envMapIntensity:1.9,depthWrite:false})
+  box(g,gl,0,1.38,0,.8,.76,.68)
+  for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
+  const cols=Math.min(2,count)
+  for(let n=0;n<count;n++){
+   const col=cols>1?(n%2-.5)*.32:0,row=Math.floor(n/2)
+   pushDisplayGarment(g,id,col,1.18+Math.min(2,row)*.18,(row%2-.5)*.14,0,.46,false,n)
+  }
+  priceTag(g,id,price,.58,.37)
+ }else{
+  rack(g,id,Math.min(6,count),price)
+  if(count>6){
+   const extra=count-6,span=extra>1?1.32/(extra-1):0
+   for(let n=0;n<extra;n++)pushDisplayGarment(g,id,extra>1?-.66+n*span:0,1.18,.22,-.45,.72,false,n+6)
+  }
+  if(sh==='cabinet'){
+   for(const side of [-1,1]){box(g,walnut,.96*side,1,0,.071,1.96,.79);box(g,gold,.96*side,1,.4,.022,1.96,.02)}
+   box(g,wood,0,1.99,0,2.04,.093,.84);box(g,lamp,0,1.93,.27,1.87,.017,.034)
+  }
+ }
+}
 function rebuild(items,t){
  const curFloor=data?.shop?.currentFloor??1
  const activeItems=edit||curFloor===1?items:(data?.shop?.floorLayouts?.[String(curFloor)]||[])
@@ -1497,18 +1598,17 @@ function rebuild(items,t){
  signature=key
  if(grip)putDown()
  extend(data.shop.expanded,data.shop.scale||0);clear(decor);displayItems.length=priceTags.length=allPriceTags.length=0;backdrop(t);layout=activeItems;hit=[]
+ const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
  activeItems.forEach(([k,x,z,r],i)=>{
  const g=group(decor,x,0,z);g.rotation.y=r*pi/2
  const id=product(activeItems[i])
  const small=smallKinds.includes(k)
  if(k>=6){
- const copies=id>=0?activeItems.filter(a=>product(a)===id).length:1,rank=id>=0?activeItems.slice(0,i).filter(a=>product(a)===id).length:0
- const cap=k===6?8:2
- const qty=id>=0?Math.min(cap,Math.ceil((data.shop.shelf[id]-rank)/copies)):0
- fixtureModel(g,k,id,qty,id>=0?data.shop.price[id]:0)
+ const qty=amounts[i]
+ if(curFloor===1&&k>=13&&id>=0&&ShopDisplay.capacity(k))storeDisplay(g,k,id,qty,data.shop.price[id])
+ else fixtureModel(g,k,id,qty,id>=0?data.shop.price[id]:0)
  }else if(id>=0){
- const copies=activeItems.filter(a=>product(a)===id).length,rank=activeItems.slice(0,i).filter(a=>product(a)===id).length
- rack(g,id,Math.min(6,Math.ceil((data.shop.shelf[id]-rank)/copies)),data.shop.price[id])
+ rack(g,id,amounts[i],data.shop.price[id])
  if(k===3){
  for(const side of [-1,1]){
  box(g,walnut,.96*side,1,0,.071,1.96,.79)
@@ -1928,22 +2028,12 @@ function animatePeople(dt){
  w.root.visible=edit||Math.hypot(player.x-x,player.z-z)>.5
  }
 }
-let zoomPct=clamp(Math.round(Number(localStorage.getItem('rkyz-zoom-pct'))||100),70,130),pinch=null
+// Fixed per orientation. Ignore zoom settings from earlier saves.
 const baseFov=()=>innerHeight>innerWidth?86:70
-function applyZoom(){
- camera.fov=clamp(baseFov()*(100/zoomPct),45,100)
- camera.updateProjectionMatrix()
- window.onZoomChange?.(zoomPct)
-}
-function zoom(pct){
- zoomPct=clamp(Math.round(pct),70,130)
- localStorage.setItem('rkyz-zoom-pct',zoomPct)
- applyZoom()
-}
 function resize(){
  const W=innerWidth,H=innerHeight
  R.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3800000/W/H)));R.setSize(W,H,false)
- camera.aspect=W/H;applyZoom()
+ camera.aspect=W/H;camera.fov=baseFov();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
 function cast(e){
@@ -2175,6 +2265,73 @@ function showSpots(){
  }
 }
 let stopAt=null,braked=false
+// Anchor is the actual working surface, distinct from the standing zone.
+// [standing X,Z, radius, focus X,Y,Z]
+const stationViews={
+ 收银:[.05,-1.98,.58,0,1.24,-3.38],
+ 电脑:[.68,-1.96,.45,.84,1.42,-3.42],
+ 裁剪:[-3.65,-2.03,.63,-3.65,1.17,-3.8],
+ 整理:[2.12,-2.12,.53,2.22,.97,-3.155],
+ 设计:[3.15,3.32,.65,4.87,1.18,3.32]
+}
+let focusMove=null,lastDesk='',stoppedAt=null,walkingInput=false
+function stopMotion(){
+ velX=velZ=stick.x=stick.z=0;goal=[];stopAt=null;keys.clear()
+ pad.firstChild.style.transform='';pad.classList.remove('moving')
+ braked=false;walkingInput=false;cancelFocus()
+}
+function cancelFocus(){focusMove=null;stoppedAt=null}
+function faceTarget(name,x,y,z,explicit=false){
+ const dx=x-player.x,dz=z-player.z
+ const angle=Math.atan2(dx,-dz)-yaw
+ const turn=Math.atan2(sin(angle),cos(angle))
+ const tilt=clamp(Math.atan2(y-player.y,Math.hypot(dx,dz)),-1.15,1.05)-pitch
+ if(!explicit&&(Math.abs(turn)>.98||Math.abs(tilt)>.72))return
+ if(Math.max(Math.abs(turn),Math.abs(tilt))<.013)return
+ focusMove={name,from:yaw,level:pitch,turn,tilt,elapsed:0,duration:clamp(.22+Math.abs(turn)*.19,.22,.74)}
+}
+function faceDesk(name,explicit=false){
+ const spot=stationViews[name]
+ if(!spot)return
+ const [,,,x,y,z]=spot
+ faceTarget(name,x,y,z,explicit)
+}
+function updateFocus(t,dt){
+ const desk=work.active()||''
+ if(desk!==lastDesk){
+  stopMotion();lastDesk=desk
+  if(desk)faceDesk(desk,true)
+ }
+ if(edit||ride||grip||editingControls||document.querySelector('dialog[open]')){cancelFocus();return}
+ if(!desk&&stoppedAt!==null&&t-stoppedAt>=180&&!pointer){
+  stoppedAt=null
+  let closest=Infinity,station=null
+  for(const [name,[x,z,r]] of Object.entries(stationViews)){
+   const d=Math.hypot(player.x-x,player.z-z)
+   if(d<r&&d<closest){station=name;closest=d}
+  }
+  if(station)faceDesk(station)
+  else if(deliveries[0]?.visible&&Math.hypot(player.x+1.07,player.z-(3.56+depth))<1.35){
+   faceTarget('收货区',-1.07,.72,3.56+depth)
+  }else{
+   const cargo=heldCargo()
+   const stands=hit.filter(b=>b.k>=0&&(!cargo||b.k===cargo.i))
+   let rackDist=Infinity,rack=null
+   for(const b of stands){
+    const d=Math.hypot(player.x-b.x,player.z-b.z)
+    if(d<(cargo?1.55:1.45)&&d<rackDist){rack=b;rackDist=d}
+   }
+   if(rack)faceTarget('摊位',rack.x,1.24,rack.z)
+  }
+ }
+ const f=focusMove
+ if(!f)return
+ f.elapsed+=Math.min(dt,.05)
+ const u=Math.min(1,f.elapsed/f.duration),ease=u*u*(3-2*u)
+ yaw=f.from+f.turn*ease;pitch=f.level+f.tilt*ease
+ if(u===1)focusMove=null
+}
+
 function brake(dx,dz){
  if(edit||grip)return false
  const places=heldCargo()?hit.filter(b=>b.k===heldCargo().i).map(b=>[b.x,b.z,1.08]):
@@ -2302,11 +2459,11 @@ function updateHands(t,dt,held){
  forearm.visible=!!grip
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
- const bob=.005*sin(t*.004),sx=Math.min(.244,camera.aspect*.21)
+ const sx=Math.min(.244,camera.aspect*.21)
  for(const [n,h] of hands.entries()){
  h.visible=!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
- h.position.set((n?1:-1)*sx,-.308+bob-.015*n,-.438)
+ h.position.set((n?1:-1)*sx,-.308-.015*n,-.438)
  h.position.multiplyScalar(Math.tan(camera.fov*pi/360)/.727);h.position.z=-.438
  }
  if(!grip)return
@@ -2340,21 +2497,25 @@ function updateHands(t,dt,held){
  }
 }
 function roll(angle){if(grip){grip.angle+=angle;grip.v+=angle*.65}}
-addEventListener('wheel',e=>{if(document.querySelector('dialog[open]'))return;if(grip){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}else if(!work.engaged()){e.preventDefault();zoom(zoomPct+(e.deltaY<0?5:-5))}},{passive:false})
-
-
+addEventListener('wheel',e=>{
+ if(grip&&!document.querySelector('dialog[open]')){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}
+},{passive:false})
+const multiTouch=new Set()
 canvas.onpointerdown=e=>{
- if(!pinch&&!grip&&pointer&&pointer.id!==e.pointerId&&e.pointerType==='touch'){
- canvas.setPointerCapture(e.pointerId)
- pinch={a:pointer.id,b:e.pointerId,x:pointer.x,y:pointer.y,X:e.clientX,Y:e.clientY,pct:zoomPct,d:Math.max(1,Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY))}
- pointer=null;return
+ if(!grip&&e.pointerType==='touch'&&(multiTouch.size||pointer&&pointer.id!==e.pointerId)){
+  canvas.setPointerCapture(e.pointerId)
+  if(pointer)multiTouch.add(pointer.id)
+  multiTouch.add(e.pointerId);pointer=null;return
  }
  if(grip&&pointer&&e.pointerId!==pointer.id){
  canvas.setPointerCapture(e.pointerId)
  twist={id:e.pointerId,start:grip.angle,a:Math.atan2(e.clientY-grip.y,e.clientX-grip.x)};return
  }
- if(work.active()){work.down(e);if(work.engaged())return}
- if(editingControls||!data||pointer||pinch)return
+ if(work.active()){
+  if(focusMove){pointer=null;return}
+  work.down(e);return
+ }
+ if(editingControls||!data||pointer||multiTouch.size)return
  canvas.setPointerCapture(e.pointerId)
  let v=cast(e),i=hitItem()
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,i}
@@ -2395,11 +2556,7 @@ function updateHover(e){
  }else{hoverBox.hidden=true;canvas.style.cursor=''}
 }
 canvas.onpointermove=e=>{
- if(pinch){
- if(pinch.a===e.pointerId){pinch.x=e.clientX;pinch.y=e.clientY}
- else if(pinch.b===e.pointerId){pinch.X=e.clientX;pinch.Y=e.clientY}
- zoom(pinch.pct*Math.max(1,Math.hypot(pinch.x-pinch.X,pinch.y-pinch.Y))/pinch.d);return
- }
+ if(multiTouch.has(e.pointerId))return
  if(twist?.id===e.pointerId){grip.angle=twist.start+Math.atan2(e.clientY-grip.y,e.clientX-grip.x)-twist.a;return}
  if(work.active()&&!pointer)return work.move(e)
  if(!pointer){updateHover(e);return}
@@ -2413,11 +2570,11 @@ canvas.onpointermove=e=>{
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
  if(edit&&pointer.i>=0){moveItem(cast(e));return}
  // Ch1/Ch3 PRD: Single wheel moves; swiping/dragging screen adjusts camera yaw & pitch (no click-to-move)
- yaw+=dx*.0048;pitch=clamp(pitch-dy*.0038,-1.15,1.05)
+ cancelFocus();yaw+=dx*.0036;pitch=clamp(pitch-dy*.0031,-1.15,1.05)
 }
-canvas.onpointercancel=e=>{pinch=null;if(work.active())work.up(e);putDown();pointer=null}
+canvas.onpointercancel=e=>{if(multiTouch.delete(e.pointerId))return;if(work.active())work.up(e);putDown();pointer=null}
 canvas.onpointerup=e=>{
- if(pinch){pinch=null;return}
+ if(multiTouch.delete(e.pointerId))return
  if(twist?.id===e.pointerId){twist=null;return}
  if(work.active()&&!pointer)return work.up(e)
  if(!pointer||pointer.id!==e.pointerId)return
@@ -2471,20 +2628,20 @@ canvas.onpointerup=e=>{
  // V2.0 PRD: Click-to-move on floor is strictly disabled! Movement uses wheel only.
 }
 addEventListener('keydown',e=>{
- if(editingControls||document.querySelector('dialog[open]')||work.active()&&!e.code.startsWith('Arrow'))return
+ if(editingControls||document.querySelector('dialog[open]')||work.active())return
  if(grip&&['KeyQ','KeyR'].includes(e.code)){roll(e.code==='KeyQ'?-.22:.22);return}
  if(e.code=='KeyR'&&edit&&!e.repeat)actions.rotate()
  if(e.code=='KeyE'&&!edit&&!e.repeat)window.station('E')
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();putDown();pointer=pinch=null;stick.x=stick.z=0})
+addEventListener('blur',()=>{keys.clear();putDown();pointer=null;multiTouch.clear();stopMotion()})
 let pad=document.querySelector('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
  if(!pad.hasPointerCapture(e.pointerId))return
  const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
- const dist=Math.hypot(x,z),reach=r.width*.318,amount=clamp((dist-4)/reach,0,1)
+ const dist=Math.hypot(x,z),reach=r.width*.318,dead=reach*.16,amount=clamp((dist-dead)/(reach-dead),0,1)
  stick.x=x/Math.max(1,dist)*amount;stick.z=z/Math.max(1,dist)*amount
  pad.firstChild.style.transform='translate('+stick.x*reach+'px,'+stick.z*reach+'px)'
  pad.style.setProperty('--heading',Math.atan2(z,x)+'rad')
@@ -2542,7 +2699,7 @@ const upperShoppers=Array.from({length:4},(_,i)=>{
  const av=person(42+i);av.root.visible=false;av.bag.visible=i%2===0
  return {av,ang:i*1.57,rad:1.8+(i%2)*.7}
 })
-let velX=0,velZ=0,walkBob=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
+let velX=0,velZ=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function syncStaff(s){
  const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
  const keep=new Set(list.map(st=>st.id))
@@ -2568,12 +2725,11 @@ function render(t){
  let dt=clamp((t-last)/1000,0,.1);last=t
  const held=heldCargo()
  load.visible=!!held&&!work.active()
- load.position.y=-.47+Math.sin(t*.004)*.005
+ load.position.y=-.47
  const spdLv=Math.min(5,Math.max(1,data?.speedLevel||1))
  const basePace=BD?.SPEED_LEVELS?.[spdLv-1]?.speed||3.0
  let pace=held?basePace*.74:basePace
  extraCeiling.visible=depth>=3;extraCeiling2.visible=depth>=6
- let movedStep=0
  if(rideCooldown>0)rideCooldown=Math.max(0,rideCooldown-dt)
  const curFl=data?.shop?.currentFloor??1,tr=data?.shop?.transit||{},escTz=3.62+depth,elvTz=3.92+depth
  // Walk-on 3D Escalator & Walk-in 3D Glass Elevator (ZERO button click, ZERO clipping!)
@@ -2603,6 +2759,9 @@ function render(t){
  }else if(!editingControls&&!document.querySelector('dialog[open]')){
  let k=a=>+keys.has(a)
  let x=stick.x+k('KeyD')-k('KeyA'),z=stick.z+k('KeyS')-k('KeyW')
+ if(x||z){walkingInput=true;cancelFocus()}
+ else if(walkingInput){walkingInput=false;stoppedAt=t}
+ if(k('ArrowRight')||k('ArrowLeft')||k('ArrowUp')||k('ArrowDown'))cancelFocus()
  yaw+=(k('ArrowRight')-k('ArrowLeft'))*1.9*dt
  pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*dt,-1.15,1.05)
  if(work.active()){goal=[];velX=velZ=0}
@@ -2617,21 +2776,20 @@ function render(t){
  braked=brake(dx,dz)
  if(free(player.x+dx,player.z))player.x+=dx;else velX*=.2
  if(free(player.x,player.z+dz))player.z+=dz;else velZ*=.2
- movedStep=Math.hypot(dx,dz)
  }
+ if(braked)velX=velZ=0
  }else{
  braked=false
- const damp=1-Math.exp(-18*dt)
+ const damp=1-Math.exp(-32*dt)
  velX=T.MathUtils.lerp(velX,0,damp);velZ=T.MathUtils.lerp(velZ,0,damp)
  if(Math.hypot(velX,velZ)>.06&&!goal.length){
   const dx=velX*dt,dz=velZ*dt
   if(free(player.x+dx,player.z))player.x+=dx
   if(free(player.x,player.z+dz))player.z+=dz
-  movedStep=Math.hypot(dx,dz)
  }
  const gap=stopAt?Math.hypot(player.x-stopAt.x,player.z-stopAt.z)-(stopAt.radius??.12):Infinity
  if(gap<.015){goal=[];stopAt=null}
- movedStep+=walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
+ walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
  }
  // Auto-board when walking directly onto Escalator comb-plate or into Glass Elevator cabin!
  const readyFls=Object.values(data?.shop?.floorMeta||{}).filter(m=>(data?.now||0)>=(m.readyAt||0)).sort((a,b)=>a.floor-b.floor)
@@ -2649,15 +2807,14 @@ function render(t){
   }
  }
  }
- if(movedStep>.002)walkBob+=movedStep*6.2
+ updateFocus(t,dt)
  if(!ride)floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
  for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
  const inRange=!!held&&byRack(held.i)
  if(inRange!==rackNear){rackNear=inRange;taskHud();applyControls()}
  beacon.visible=!!goal.length&&!edit
  if(goal.length)beacon.position.copy(goal.at(-1))
- const bobY=movedStep>.002&&!ride?sin(walkBob)*.018:0
- camera.position.set(player.x,player.y+bobY+floorGlide,player.z);camera.rotation.set(pitch,-yaw,0,'YXZ')
+ camera.position.set(player.x,player.y+floorGlide,player.z);camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.updateMatrixWorld()
  posterSheet.rotation.x=.055*sin(t*.0026)
  const nearElv=tr.elevator&&Math.hypot(player.x-ELV_X,player.z-(elvTz-.82))<2.15
@@ -2742,6 +2899,7 @@ function exitEdit(){
 const actions={
  update(d){
  if(data&&(data.room!=d.room||data.shop.day!=d.shop.day)){
+ stopMotion()
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
  player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.19;goal=[]
@@ -2763,7 +2921,7 @@ const actions={
  goto(x,z){
  stopAt={x,z};goal=route(player.x,player.z,x,z)
  },
- stop(){goal=[];stopAt=null;keys.clear()},
+ stop:stopMotion,
  rackPlace(i){
  let best=null
  for(let a of hit.filter(a=>a.k===i))for(let side of [1,-1]){
@@ -2777,11 +2935,13 @@ const actions={
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
- fov:()=>camera.fov,zoomPct:()=>zoomPct,zoom,
+ fov:()=>camera.fov,
  edit(){document.querySelector('#merch').innerHTML=stockOptions();edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
  rotate(){if(sel>=0){draft[sel][3]=(draft[sel][3]+1)%4;updateEdit()}},
  assign(id){
  if(sel<0||!displayKinds.includes(draft[sel][0]))return window.feedback('请先点选一组可陈列服装的货架或模特台')
+ const why=ShopDisplay.reason(draft[sel][0],BD.CATALOG_200[data.shop.designs[id]?.kind??id])
+ if(why)return window.feedback(why)
  draft[sel][4]=id;updateEdit()
  },
  add(k,id){
@@ -2789,7 +2949,13 @@ const actions={
  if(draft.length>=18+depth*3||draft.filter(a=>Math.max(0,a[0]-2)===k).length>=ownedQty)return false
  const [x,z]=[[3,1],[-3,1],[-3,-1.5],[3,-1.5],[-3,3.5],[3,-1.5],[2.5,1.5],[-2.5,2],[2,5.5],[3.5,6],[-3.5,6],[3.5,8.5],[-3.5,8.5]].find(([x,z])=>!hit.some(a=>Math.abs(a.x-x)<2.2&&Math.abs(a.z-z)<1.5))||[3,1]
  const item=[k===0?0:k+2,x,z,0]
- if([0,1,4,5].includes(k))item.push(id)
+ if(displayKinds.includes(item[0])){
+  const skus=data.shop.price.map((_,i)=>i).filter(i=>i>=6||data.shop.suppliers.includes(i))
+  const valid=i=>i>=0&&!ShopDisplay.reason(item[0],BD.CATALOG_200[data.shop.designs[i]?.kind??i])
+  const chosen=valid(id)?id:skus.find(valid)
+  if(chosen!==undefined)item.push(chosen)
+  else if(k===0){window.feedback('没有适合该衣架的款式');return true}
+ }
  sel=draft.push(item)-1;updateEdit();return true
  },
  remove(){if(sel>=0){draft.splice(sel,1);sel=-1;updateEdit()}},
@@ -2797,7 +2963,7 @@ const actions={
  burst,
  revert:exitEdit,
  payload(){return {action:'layout',items:draft,theme,revision:actions.rev}},
- debug(){return {computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible})),
