@@ -227,6 +227,23 @@ const validName=v=>typeof v==='string'&&/^[一-鿿A-Za-z0-9 ·_-]{1,12}$/.test(v
 const validInk=m=>typeof m==='string'&&m.length<=2600&&(!m||m.split('.').every(row=>/^[0-4][0-2](?:[0-9a-f]{4})+$/.test(row)))
 // M1 trial values. Only received merchandise enters weighted average cost.
 const purchasing={carton:3,discount:0.9,dailyPerSku:60,maxOutstanding:8}
+function openBooks(account,s){
+ s.books={day:s.day,cash:account.cash,reviews:account.brandReviews||0,orders:0,salesBySku:{}}
+}
+function recordSale(s,basket){
+ if(!s.books)return
+ for(const i of basket)s.books.salesBySku[i]=(s.books.salesBySku[i]||0)+1
+}
+function dailySnapshot(account,s){
+ const audit=inventoryAudit(s),books=s.books
+ const assets=audit.rows.reduce((sum,r)=>sum+(r.warehouse+r.shelf+r.reserved)*stockCost(s,r.i),0)
+ const incoming=s.orders.reduce((sum,q)=>sum+q.qty*(q.unit??cost[q.i]),0)
+ const top=Object.entries(books?.salesBySku||{}).sort((a,b)=>b[1]-a[1])[0]
+ const empty=[...new Set(s.layout.map(sku).filter(i=>i>=0&&!s.shelf[i]))]
+ return {audit,assets:money(assets),incoming:money(incoming),empty,top:top?[+top[0],top[1]]:null,
+  cashClose:account.cash,cashOpen:books?.cash??null,orders:books?.orders??null,
+  reputation:books?(account.brandReviews||0)-books.reviews:null}
+}
 function stockCost(s,i){return s.averageCost?.[i]??cost[i]??0}
 const money=v=>Math.round(v*10)/10
 function comfortBonus(s){
@@ -359,7 +376,12 @@ function visitor(s,now=null){
  const j=all[(all.indexOf(i)+offset)%all.length]
  if(s.shelf[j]>basket.filter(k=>k===j).length&&s.price[j]<=base[s.designs[j]?.kind??j]+s.boost+mb(j)+segBonus)basket.push(j)
  }
- return {i,n,budget,basket,ok:s.price[i]<=budget&&s.shelf[i]>0,measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
+ const locked=s.ticket?.n===n&&s.ticket.day===s.day?s.ticket.lines:null
+ if(locked){
+  i=locked[0][0]
+  basket.splice(0,basket.length,...locked.map(([sku])=>sku))
+ }
+ return {i,n,budget,basket,ok:locked?basket.every(k=>s.shelf[k]>=basket.filter(v=>v===k).length):s.price[i]<=budget&&s.shelf[i]>0,measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
 }
 function storyReady(me,s,ch){
  if(ch===0)return s.setup&&s.sold>=1&&(s.cut>=1||s.reviews>=1)
@@ -465,7 +487,7 @@ export function play(world,u,p,now,live,pose){
  if(paid)s.sold++;else s.lost++
  }
  function settle(account,t){
- if(t.closed)return
+ if(t.closed||t.ticket)return
  tryOn(t,now,true)
  for(let j of [...jobs])if(place(j)===t)finish(j)
  for(let inv of [...friendInvites])if(place(inv)===t)finishInvite(inv,false)
@@ -478,7 +500,8 @@ export function play(world,u,p,now,live,pose){
  t.streak=net<0?t.streak+1:0
  const reset=t.streak>=3
  if(reset){t.price=t.price.map((_,i)=>base[t.designs[i]?.kind??i]);t.streak=0}
- t.bill={day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:money(t.sales-t.profit-t.wage),wage:totalWage,staffWage,rent:80,net,reset,satisfaction:t.satisfaction}
+ t.cargo=null
+ t.bill={...dailySnapshot(account,t),day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:money(t.sales-t.profit-t.wage),wage:totalWage,staffWage,rent:80,net,reset,satisfaction:t.satisfaction}
  Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊（租金 ¥80 + 员工日薪 ¥'+staffWage+'）'})
  }
  const activeRoom=local()
@@ -486,6 +509,11 @@ export function play(world,u,p,now,live,pose){
  syncAccountShared(account)
  for(const t of account.shops){
  migrateShop(t,now)
+ if(t.ticket){
+  // Pre-upgrade saves only stored payment evidence after the first bag insert.
+  if(t.ticket.packed>0)t.ticket.paid=true
+  if(!t.ticket.paid&&now>t.ticket.expires){t.ticket=null;t.last='锁价已过期，请重新扫码'}
+ }
  for(const q of t.orders){
   // V1 recorded incoming units only on delivery. Count outstanding orders once.
   if(!q.id){q.id=id();t.ledgerIn[q.i]+=q.qty}
@@ -699,10 +727,12 @@ export function play(world,u,p,now,live,pose){
  let job=fi?.id||w?.id||null
  check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
+ if(s.ticket&&['skip','price','label','layout','self_checkout'].includes(a))
+  check(false,'请先完成当前收银单','E_IN_TRANSIT')
  const g=visitor(s,now),i=g.i,n=g.n,j=p.i,extra=(s.scale||0)>=2?6:(s.expanded?3:0),active=jobs.filter(q=>place(q)===s)
  const activeInvsHere=friendInvites.filter(q=>place(q)===s&&q.status==='active')
- let role=({reproduce:'设计',design:'设计',accept_delivery:'补货',pickup:'补货',unseal:'补货',return:'补货',scan:'收银',pack:'收银',self_checkout:'收银',poster:'宣传',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
- const coopRole=({scan:'收银',pack:'收银','收银':'收银',self_checkout:'收银','宣传':'推销宣传',poster:'推销宣传','推销':'推销宣传',service_desk:'服务台服务',serve_tea:'服务台服务','整理':'服务台服务',accept_delivery:'理货',pickup:'理货',unseal:'理货',return:'理货','补货':'理货',stock_ext:'理货'})[a]
+ let role=({reproduce:'设计',design:'设计',accept_delivery:'补货',pickup:'补货',unseal:'补货',return:'补货',pay:'收银',scan:'收银',pack:'收银',self_checkout:'收银',poster:'宣传',receive:'裁剪',place:'裁剪',stitch:'裁剪'})[a]||a
+ const coopRole=({pay:'收银',scan:'收银',pack:'收银','收银':'收银',self_checkout:'收银','宣传':'推销宣传',poster:'推销宣传','推销':'推销宣传',service_desk:'服务台服务',serve_tea:'服务台服务','整理':'服务台服务',accept_delivery:'理货',pickup:'理货',unseal:'理货',return:'理货','补货':'理货',stock_ext:'理货'})[a]
  if(fi)check(coopRole===fi.service,'仅可执行受邀指定的「'+fi.service+'」服务，一人不可兼任多职','E_PERMISSION')
  else if(w)check(w.role===role,'仅可执行约定岗位','E_PERMISSION')
  else{
@@ -715,7 +745,7 @@ export function play(world,u,p,now,live,pose){
  if(a==='pickup'||a==='accept_delivery')check(near(-1.07,3.56+extra))
  if(['return','expand','宣传'].includes(a))check(near(0,4.25+extra))
  if(a==='poster')check(near(0,4.25+extra,2.2))
- if(['收银','scan','pack','buy','skip','price'].includes(a))check(near(.68,-2.5))
+ if(['收银','scan','pay','pack','buy','skip','price'].includes(a))check(near(.68,-2.5))
  if(role==='裁剪')check(near(-3.65,-2.5))
  if(a==='design'||a==='reproduce')check(near(3.15,3.32),'请到进门右侧的原创设计台')
  if(a==='self_checkout')check(s.layout.some(x=>x[0]===8&&near(x[1],x[2],2.2)),'请靠近自助收银机')
@@ -737,6 +767,7 @@ export function play(world,u,p,now,live,pose){
  const shelf=[0,0,0,0,0,0];shelf[j]=3
  const ledgerIn=[0,0,0,0,0,0];ledgerIn[j]=3
  Object.assign(s,shop(now,s.day,{...s,setup:true,theme:p.theme,shelf,ledgerIn,ledgerSold:[0,0,0,0,0,0],suppliers:[j],layout:[[j,p.x,p.z,p.r]],last:'新店开张'}))
+ openBooks(me,s)
  s.floorMeta['1'].theme=p.theme
  if(me.shops.length===1)me.sharedSuppliers=[j]
  syncAccountShared(me)
@@ -1074,6 +1105,7 @@ export function play(world,u,p,now,live,pose){
  check(whUsed+p.qty<=warehouseCapacity(s),'仓库容量已满，请先上架、清仓或添置仓库货架','E_WAREHOUSE_FULL')
  const unit=money(cost[j]*(next?purchasing.discount:1))
  debit(money(p.qty*unit))
+ if(s.books)s.books.orders=money(s.books.orders+p.qty*unit)
  s.dailyBought[j]=(s.dailyBought[j]||0)+p.qty
  if(p.key)s.purchaseKeys.push(p.key)
  s.ledgerIn[j]+=p.qty
@@ -1135,12 +1167,13 @@ export function play(world,u,p,now,live,pose){
  check(s.arrivals[n]+24<=now&&g.ok,'暂无可自助结账的顾客')
  const v=money(g.basket.reduce((sum,k)=>sum+s.price[k],0))
  const expense=g.basket.reduce((sum,k)=>sum+stockCost(s,k),0)
+ recordSale(s,g.basket)
  for(const k of g.basket){s.shelf[k]--;s.ledgerSold[k]++}
  const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
  s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
  depart(s,true);s.sales=money(s.sales+v);s.totalSales=money(s.totalSales+v);s.profit=money(s.profit+v-expense);owner.cash=money(owner.cash+v)
  s.selfUsed++;s.selfAt=now+5;s.last='自助收银完成 '+g.basket.length+' 件 +'+v
- }else if(['scan','pack','收银','skip'].includes(a)){
+ }else if(['scan','pay','pack','收银','skip'].includes(a)){
  check(p.n===n&&s.arrivals[n]+24<=now,'顾客还未到达或已离开')
  if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false);s.satisfaction=Math.max(0,s.satisfaction-4);s.last='客人去了邻店（满意度 −4）'}
  else{
@@ -1152,11 +1185,11 @@ export function play(world,u,p,now,live,pose){
  }
  check(s.shelf[i]>0,'货架缺货，请先补货','E_OUT_OF_STOCK')
  check(g.ok&&p.value===s.price[i],'价格或库存发生变化')
- const current=()=>t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.job===job&&now<=t.expires&&JSON.stringify(t.lines)===JSON.stringify(lines)
+ const current=()=>t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.job===job&&(t.paid||now<=t.expires)&&JSON.stringify(t.lines)===JSON.stringify(lines)
  if(a==='scan'){
  check(p.gesture==='barcode'&&int(p.slot,0,lines.length-1)&&p.sku===lines[p.slot][0],'条码与清单不符')
  if(p.slot===0){
- check(!p.token)
+ check(!p.token&&!t,'已有进行中的收银单，请继续处理')
  t=s.ticket={token:id(),n,job,lines,scanned:0,packed:0,value:0,day:s.day,method:['qr','cash','pos'][n%3]}
  }else check(current()&&t.scanned===p.slot,'请重新核对扫码顺序')
  t.scanned++;t.value=money(t.value+lines[p.slot][1]);t.expires=now+150
@@ -1165,6 +1198,12 @@ export function play(world,u,p,now,live,pose){
  }
  check(current()&&t.scanned===lines.length,'请逐件扫码后装袋')
  check(p.method===t.method&&p.amount===t.value&&p.change===(t.method==='cash'?money(t.tender-t.value):0),'收款方式、金额或找零错误')
+ if(a==='pay'){
+  check(!t.paid,'本单已收款')
+  t.paid=true
+  return view()
+ }
+ check(t.paid,'请先完成收款')
  if(a==='pack'){
  check(t.packed<lines.length&&p.slot===t.packed&&p.sku===lines[t.packed][0]&&p.gesture==='insert','请逐件放入纸袋')
  t.packed++;t.expires=now+150;return view()
@@ -1172,6 +1211,7 @@ export function play(world,u,p,now,live,pose){
  check(p.gesture==='bag'&&t.packed===lines.length,'全部装袋后才能交给顾客')
  const expense=g.basket.reduce((v,j)=>v+stockCost(s,j),0)
  const bonus=s.layout.some(x=>x[0]===9)&&n%3===2?15:0
+ recordSale(s,g.basket)
  for(const j of g.basket){s.shelf[j]--;s.ledgerSold[j]++}
  const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
  s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
@@ -1240,6 +1280,7 @@ export function play(world,u,p,now,live,pose){
   return true
  })
  if(delivered)nextS.last='新一天开始 · 批发商次日特惠货已到店上架（+'+delivered+' 件）'
+ openBooks(me,nextS)
  me.shops[me.at]=nextS
  }else if(a==='assign_custodian'){
  const sid=p.staffId

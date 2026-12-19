@@ -522,9 +522,11 @@ export function createWorkshop(lib){
  if(!g.ok||s.arrivals[g.n]+24>now()){
  phase='waitingNext'
  stand.visible=true;buyer.visible=false
- cue(!g.ok?'下一位缺货或预算不足 · 点右上 × 退出处理':'连续收银待命 · 下一位顾客正在赶来（点 × 退出）')
+ const pending=Object.values(s.trials).some(t=>t.i===k&&!t.leave&&['trying','returning'].includes(t.state))
+ cue(g.ok?'连续收银 · 等待下一位顾客':s.shelf[k]?'超出顾客预算 · 离开工位后调整售价':pending?'顾客正在试穿 · 归还后自动继续收银':'架上缺货 · 请整理试衣间或补货')
  return
  }
+ window.beginCheckout()
  phase='serving'
  if(buyerId!==g.n){
  scene.remove(buyer);clear(buyer);buyerId=g.n
@@ -537,7 +539,7 @@ export function createWorkshop(lib){
  const scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
  shade(table,-.28,.17,.76,.51,.003)
- let ticket=null
+ let ticket=s.ticket?.n===g.n?s.ticket:null
  const stackX=-.245
  function next(slot){
  const id=g.basket[slot],item=pieces[slot],progress=(slot+1)+' / '+pieces.length+'　'+window.itemName(id)
@@ -555,7 +557,18 @@ export function createWorkshop(lib){
  await Promise.all([fly(scanner,pos(.23,.06,.11),220,.05),fly(item,pos(.045,.014+slot*.11,-.26),255,.04)])
  if(serial!==key)return
  if(slot+1<pieces.length)return next(slot+1)
- payment(ticket,k,proof=>{
+ finishScanning()
+ },{scan:true})
+ })
+ }
+ function finishScanning(){
+  if(ticket.paid)return bagItems({method:ticket.method,amount:ticket.value,change:ticket.method==='cash'?Math.round((ticket.tender-ticket.value)*10)/10:0})
+  payment(ticket,k,async proof=>{
+   if(data.purchasing&&!await submit('pay',{token:ticket.token,...proof}))return
+   bagItems(proof)
+  })
+ }
+ function bagItems(proof){
  pieces.forEach((o,n)=>{
  o.position.set(stackX-.11*n,.014+(pieces.length-n-1)*.105,.18-.052*n)
  o.rotation.set(0,0,0);o.scale.z=.76
@@ -573,24 +586,33 @@ export function createWorkshop(lib){
  if(key!==serial)return
  paper.attach(obj)
  if(n+1<pieces.length)return pack(n+1)
+ deliver()
+ },{radius:.19})
+ }
+ function deliver(){
  carry(paper,pos(.68,.243,.015),pos(-.635,.351,-.252),'已装 '+pieces.length+' 件 · 递给客人',async()=>{
  const key=serial
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
  window.sfx?.play('cash')
  if(key!==serial||action!=='收银')return
- notify('本单完成 · 继续接待下一位（点右上 × 退出收银）')
+ notify('本单完成 · 继续接待下一位（点「离开工位」退出收银）')
  await sleep(260)
  if(key===serial&&action==='收银')checkout()
  }
  },{radius:.205})
- },{radius:.19})
  }
- pack(0)
- })
- },{scan:true})
- })
+ for(let n=0;n<ticket.packed;n++){
+  pieces[n].scale.z=.53
+  pieces[n].position.set(.68,.045+n*.091,.015)
+  paper.attach(pieces[n])
  }
- next(0)
+ if(ticket.packed===pieces.length)deliver()
+ else pack(ticket.packed)
+ }
+ const scanned=ticket?.scanned||0
+ for(let n=0;n<scanned;n++)pieces[n].position.set(.045,.014+n*.11,-.26)
+ if(scanned===pieces.length)finishScanning()
+ else next(scanned)
  }
 
  // Game tender only. The phone graphic carries no account or payment data.
@@ -606,10 +628,10 @@ export function createWorkshop(lib){
  const device=group(table,-.48,.28,-.04)
  device.rotation.x=-.46
  box(device,qr?ink:cash?'#ae4743':sage,0,0,0,.205,qr?.366:.138,.025)
- label(device,cash?'¥100':qr?'付款码':'FLEUR   VISA',0,qr?.131:0,.014,.185,.05)
+ label(device,cash?'¥'+t.tender:qr?'付款码':'人靠衣装 · POS',0,qr?.131:0,.014,.185,.05)
  terminal.hidden=false
  terminal.className=cash?'cashDrawer':''
- terminal.innerHTML='<header><b>F L E U R</b><span>'+title+'</span></header><canvas hidden width="100" height="100"></canvas>'+
+ terminal.innerHTML='<header><b>人靠衣装</b><span>'+title+'</span></header><canvas hidden width="100" height="100"></canvas>'+
  '<div class="display"><small>'+(cash?'应收 ¥'+t.value+'　已收 ¥'+t.tender:'请输入收款金额')+'</small>'+
  '<strong>'+(cash?'应找':'应收')+'　¥'+amount.toFixed(2)+'</strong></div>'+
  (cash?'<div class="notes"></div><div class="row"><output></output><button id="undo">撤回</button></div>':'<input type="text" inputmode="decimal" autocomplete="off" maxlength="7" aria-label="收款金额" placeholder="¥ 0.00">')+

@@ -66,6 +66,16 @@ for(const [n,method] of ['qr','cash','pos'].entries()){
  assert.equal(ticket.method,method)
  const p={n,value,gesture:'bag',token:ticket.token,method,amount:ticket.value,change:n===1?65.2:0}
  for(const bad of [{method:'wrong'},{amount:0},{change:1},{token:'stale'}])assert.throws(()=>run('收银',{...p,...bad}))
+ assert.throws(()=>run('pay',{...p,amount:0}))
+ assert.throws(()=>run('pack',{...p,gesture:'insert',slot:0,sku:ticket.lines[0][0]}))
+ const before=full().cash
+ assert.equal(run('pay',p).ticket.paid,true)
+ assert.throws(()=>run('pay',p))
+ assert.throws(()=>run('scan',{n,value,gesture:'barcode',slot:0,sku:0}))
+ assert.throws(()=>run('self_checkout',p))
+ assert.throws(()=>run('close'))
+ world=JSON.parse(JSON.stringify(world))
+ assert.equal(full().cash,before)
  for(let slot=0;slot<ticket.lines.length;slot++){
  assert.throws(()=>run('收银',p))
  const item={...p,slot,sku:ticket.lines[slot][0],gesture:'insert'}
@@ -261,10 +271,18 @@ const delayed=run('buy',bulk).orders[0]
 assert.equal(full().cash,788.2)
 now+=12
 assert.throws(()=>run('accept_delivery',{...receipt,orderId:delayed.id}))
-assert.equal(run('close').bill.cost,0)
+const report=run('close').bill
+assert.equal(report.cost,0)
+assert.equal(report.cashOpen,880)
+assert.equal(report.cashClose,708.2)
+assert.equal(report.orders,91.8)
+assert.equal(report.assets,102)
+assert.equal(report.incoming,91.8)
+assert.equal(report.audit.transit,3)
 assert.equal(run('open').orders[0].arrived,true)
 const accepted=full('accept_delivery',{...receipt,orderId:delayed.id,day:2})
 assert.equal(accepted.shop.stock[0],3)
+assert.equal(accepted.shop.bill.audit.transit,3)
 assert.ok(Math.abs(accepted.shop.averageCost[0]-32.3)<1e-9)
 assert.equal(accepted.inventoryAudit.balanced,true)
 const mismatch=structuredClone(accepted.shop)
@@ -273,3 +291,28 @@ assert.equal(inventoryAudit(mismatch).balanced,false)
 run('clearance_liquidate',{day:2,i:0,qty:1})
 assert.equal(run('close',{day:2}).bill.cost,32.3)
 console.log('Next day, weighted costs and SKU imbalance checks OK')
+world={users:{},jobs:[]};now=5000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const first={n:0,value:68,gesture:'barcode',slot:0,sku:0}
+const old=run('scan',first).ticket
+now+=151
+assert.equal(run().ticket,null)
+assert.throws(()=>run('pay',{...first,token:old.token,amount:68,method:'qr',change:0}))
+const current=run('scan',first).ticket
+const proof={n:0,value:68,token:current.token,amount:68,method:'qr',change:0}
+run('pay',proof)
+for(let i=0;i<3;i++)run('clock',{skip:180})
+now+=200
+assert.equal(run().closed,false)
+assert.equal(run().ticket.paid,true)
+assert.throws(()=>run('price',{i:0,value:69}))
+assert.throws(()=>run('skip',proof))
+run('pack',{...proof,gesture:'insert',slot:0,sku:0})
+run('收银',{...proof,gesture:'bag'})
+const closing=full()
+assert.equal(closing.shop.closed,true)
+assert.equal(closing.shop.bill.net,-46)
+assert.equal(closing.shop.bill.cashClose,868)
+assert.deepEqual(closing.shop.bill.top,[0,1])
+assert.equal(closing.shop.bill.audit.balanced,true)
+console.log('Price expiry and deferred settlement OK')

@@ -163,6 +163,7 @@ function taskHud(){
 }
 window.feedback=toast
 window.workAction=(a,fields)=>hand(a,fields)
+window.beginCheckout=()=>{frame=jobContext()}
 
 window.storeHours=()=>openPage('时间')
 

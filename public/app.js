@@ -567,6 +567,17 @@ function manage(){
  '<div class="row ledgerHead"><b>商品在架与库存</b><span class="pursePill dark">'+icon('coin')+'¥'+fmt(d.cash)+'</span></div>'+
  catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="line ledgerItem">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div><b>'+lineName(i)+'</b>　<span class="priceTag">¥'+s.price[i]+'</span><small>'+(i<BASE_COUNT?makers[i]:'原创款 · 每批 10 件')+' · 待上架 '+s.stock[i]+'</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div></div><div class="row">'+(s.stock[i]>0?btn('清仓变现','liquidateStock:'+i,'coral'):'')+btn(cap?'调架':'配架','edit','',cap?'hammer':'box')+'</div></div>'}).join('')+transit()
 }
+function reportDetails(r){
+ if(!r?.audit)return ''
+ const section=(title,rows)=>'<section class="v2Audit"><b>'+title+'</b>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>¥ '+fmt(v)+'</b></div>').join('')+'</section>'
+ const flow=r.cashOpen===null?[['期末可用现金',r.cashClose]]:[
+  ['期初现金',r.cashOpen],['营业收入',r.sales],['订货付款',-r.orders],['房租与薪酬',-r.rent-r.wage],
+  ['其他净收支',Math.round((r.cashClose-r.cashOpen-r.sales+r.orders+r.rent+r.wage)*10)/10],['期末可用现金',r.cashClose]]
+ return section('现金流',flow)+section('库存资产 · 按成本计价',[['已验收库存',r.assets],['在途及待验',r.incoming],['合计',Math.round((r.assets+r.incoming)*10)/10]])+
+ '<section class="v2Audit"><b>经营回顾</b><p>畅销款　'+(r.top?lineName(r.top[0])+' × '+r.top[1]:'暂无成交')+'</p><p>架上缺货　'+(r.empty.length?r.empty.map(lineName).join('、')+' · 请及时补货':'无')+'</p>'+
+ (r.reputation===null?'<small>旧档缺少期初数据，新营业日起完整记录。</small>':'<p>口碑变化　'+(r.reputation>0?'+':'')+r.reputation+'</p>')+
+ (r.cashClose<0?'<strong>现金不足，建议先清仓回款。</strong>':r.net<0?'<strong>今日亏损，检查售价与员工支出。</strong>':'')+'</section>'
+}
 function auditDetails(a){
  if(!a.rows)return '<p>请查看库存明细</p>'
  return '<div class="auditRow"><span>净入 '+a.purchased+'</span><span>仓 '+a.warehouse+'</span><span>架 '+a.shelf+'（含试穿 '+a.fitting+'）</span><span>在途 / 待验 '+a.transit+'</span><span>裁剪预留 '+a.reserved+'</span><span>售出 '+a.sold+'</span></div>'+a.rows.filter(r=>!r.balanced).map(r=>'<p>'+lineName(r.i)+' 数量不符</p>').join('')
@@ -1016,10 +1027,10 @@ function openPage(a){
  const noticeHtml=(d.notices?.length?'<div class="ambLabel">🔔 协作与好友动态</div><div class="noticeBox">'+d.notices.slice().reverse().map(n=>'<small>• '+n.text+'</small>').join('')+'</div>':'')
  html=myCard+activeBanner+reqHtml+incHtml+outHtml+frHtml+linkHtml+noticeHtml
  }else if(a=='日报'){
- const r=s.bill,aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
+ const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'🧾 第 '+r.day+' 天 · 营业结算小票':'🧾 营业结算小票'
- html=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>人 靠 衣 装 · 营业小票</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与好友工资（含员工日薪 ¥'+(r.staffWage||0)+'）',-r.wage,'people'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>')+
- '<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div>'
+ html=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与好友工资（含员工日薪 ¥'+(r.staffWage||0)+'）',-r.wage,'people'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>')+
+ reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div>'
  if(s.closed&&!d.work&&!d.activeInvite)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop')
  }else if(a=='分店'){
  title='🗺 全局分店地图（最多开 2 间分店 · 托管 · 调拨 · 危机卖店）'
