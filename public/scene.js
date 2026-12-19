@@ -2398,7 +2398,7 @@ canvas.onpointermove=e=>{
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
  if(edit&&pointer.i>=0){moveItem(cast(e));return}
  // Ch1/Ch3 PRD: Single wheel moves; swiping/dragging screen adjusts camera yaw & pitch (no click-to-move)
- yaw-=dx*.0048;pitch=clamp(pitch-dy*.0038,-1.15,1.05)
+ yaw+=dx*.0048;pitch=clamp(pitch-dy*.0038,-1.15,1.05)
 }
 canvas.onpointercancel=e=>{pinch=null;if(work.active())work.up(e);putDown();pointer=null}
 canvas.onpointerup=e=>{
