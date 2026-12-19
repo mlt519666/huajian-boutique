@@ -168,7 +168,7 @@ function catIcon(item){
 function desk(){
  const BD=window.BOUTIQUE_DATA
  const tabs=window.singlePreview?[[-1,'即时 · 8 秒'],[-2,'次日 · 3 件/箱 · 9 折']]:[[-1,'⭐ 核心 6'],[0,'👗 女装 80'],[1,'👔 男装 72'],[2,'🧸 童装 60'],[3,'🎀 饰包鞋 50'],[4,'💎 珠宝 18'],[99,'🏭 批发商 15']]
- const tabBar='<div class="deptTabs">'+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+((nextDelivery?-2:pcDept)===id?'picked':'')+'">'+lbl+'</button>').join('')+'</div>'
+ const tabBar='<div class="deptTabs">'+(window.singlePreview?btn('采购单 · '+s.orders.length,'orderLog','','box'):'')+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+((nextDelivery?-2:pcDept)===id?'picked':'')+'">'+lbl+'</button>').join('')+'</div>'
  if(pcDept===-1){
   if(!s.suppliers.includes(pcSku))pcSku=s.suppliers[0]
   const i=pcSku,presets=nextDelivery?[3,6,9,12]:[1,3,6,10]
@@ -238,9 +238,14 @@ function priceOrder(){
  }
  const b=$('.pcCart .orderBtn')
  const total=Math.round(qty*orderUnit(pcSku)*10)/10
- const error=!Number.isInteger(qty)||qty<1||qty>30?'请输入 1–30 件':nextDelivery&&qty%d.purchasing.carton?'请按整箱订货':total>d.cash?'余额不足':''
+ const supply=d.purchasing?.suppliers?.[pcSku]
+ const left=supply?supply.dailyLimit-(s.buyDay===s.day?s.dailyBought[pcSku]||0:0):Infinity
+ const error=qty>left?'今日剩余 '+left+' 件':!Number.isInteger(qty)||qty<1||qty>30?'请输入 1–30 件':nextDelivery&&qty%d.purchasing.carton?'请按整箱订货':total>d.cash?'余额不足':''
  b.disabled=!!error
- b.querySelector('.orderLabel').textContent=error||((nextDelivery?'次日到店':'8 秒送达')+' · 支付 ¥'+fmt(total))
+ const fee=nextDelivery?Math.round(total*(d.purchasing?.depositRate||0)*10)/10:0
+ b.querySelector('.orderLabel').textContent=error||((nextDelivery?'次日':'8 秒送达')+' · ¥'+fmt(total)+(fee?' · 含定金 ¥'+fmt(fee):''))
+ if(supply)document.querySelector('.pcCart .orderBtn').title='今日剩余 '+left+' 件'
+ if(supply&&nextDelivery&&qty>supply.dispatchLimit&&!error)b.querySelector('.orderLabel').textContent='限发 '+supply.dispatchLimit+' 件 · 退差 · ¥'+fmt(total)+' 含定金 '+fmt(fee)
 }
 function showPurchase(){
  const mark=document.createElement('b');mark.className='acquired';mark.textContent=nextDelivery?'整箱已订 · 次日开门送达':'已发货 · 8 秒送达'
@@ -563,18 +568,35 @@ function manage(){
  const whLine='<div class="v2Audit"><b>📦 仓库容量 '+(d.warehouseUsed??0)+' / '+(d.warehouseCap??240)+' 件 · 全球品牌 Lv.'+(d.brandLevel??s.level)+'（★'+(d.brandReviews??s.reviews)+'）'+(d.cash<0?' · <span class="locked">⚠ 负债中（可清仓回笼现金）</span>':'')+'</b></div>'
  const auditBox='<div class="v2Audit"><b>📊 基础款与原创 · 五账核对 '+(aud.balanced?'<span class="claimed">✓ 账实守恒</span>':'<span class="locked">⚠ 待核对</span>')+'</b>'+
   auditDetails(aud)+'</div>'
- return meter+kpis+speedBox+whLine+auditBox+
+ return meter+kpis+speedBox+whLine+auditBox+cashLog(s.books?.entries)+
  '<div class="row ledgerHead"><b>商品在架与库存</b><span class="pursePill dark">'+icon('coin')+'¥'+fmt(d.cash)+'</span></div>'+
  catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="line ledgerItem">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div><b>'+lineName(i)+'</b>　<span class="priceTag">¥'+s.price[i]+'</span><small>'+(i<BASE_COUNT?makers[i]:'原创款 · 每批 10 件')+' · 待上架 '+s.stock[i]+'</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div></div><div class="row">'+(s.stock[i]>0?btn('清仓变现','liquidateStock:'+i,'coral'):'')+btn(cap?'调架':'配架','edit','',cap?'hammer':'box')+'</div></div>'}).join('')+transit()
+}
+function cashLog(entries){
+ const labels={buy:'进货付款',cancel_order:'撤单退款',accept_delivery:'少发退差',rent:'房租',staff_daily:'员工日薪',收银:'收银成交',self_checkout:'自助结账',clearance_liquidate:'清仓回款',supplier:'签约货源',fixture:'添置设施',service_desk:'服务台',hire_staff:'招聘',train_staff:'培训',design:'原创制样',reproduce:'复产',upgrade_speed:'提升移速',裁剪:'改衣'}
+ if(!entries?.length)return ''
+ return '<details class="v2Audit cashLog"><summary>资金流水 · '+entries.length+' 笔</summary>'+entries.slice().reverse().map(e=>'<div class="cashEntry"><span>'+e.seq+' · '+(labels[e.kind]||'其他收支')+(e.ref?'<small>'+lineName(e.sku)+' × '+e.qty+' · #'+e.ref+'</small>':'')+'</span><b class="'+(e.delta>0?'income':'expense')+'">'+(e.delta>0?'+':'')+fmt(e.delta)+'</b><small>余额 ¥'+fmt(e.balance)+'</small></div>').join('')+'</details>'
+}
+function orderLog(confirmId){
+ const active=s.orders.map(q=>{
+  const amount=Math.round(q.unit*q.qty*10)/10,fee=q.deposit||0
+  const status=q.arrived?'待验收':q.dueDay?'第 '+q.dueDay+' 天开门到货':'<b data-eta="'+q.at+'">运输中</b>'
+  const confirm=q.id===confirmId
+  return '<section class="purchaseRow"><div><b>'+lineName(q.i)+' × '+q.qty+'　¥'+fmt(amount)+'</b><small>#'+q.id.slice(-6)+' · '+status+'</small></div>'+
+   (q.arrived?'请到门口验收':confirm?btn('保留订单','orderLog')+btn('确认取消','voidOrder:'+q.id,'coral'):btn('取消订单','askVoid:'+q.id))+
+   (confirm?'<p>扣除定金 ¥'+fmt(fee)+'，退回 ¥'+fmt(Math.round((amount-fee)*10)/10)+'。取消后无法恢复。</p>':'')+'</section>'
+ }).join('')
+ const history=(s.orderHistory||[]).slice().reverse().map(q=>'<section class="purchaseRow"><div><b>'+lineName(q.i)+' × '+q.qty+'</b><small>第 '+q.day+' 天 · #'+q.id.slice(-6)+'</small></div><span>'+(q.status==='CANCELLED'?'已取消 · 定金 ¥'+fmt(q.fee):'实收 '+q.received+' 件')+(q.refund?' · 已退 ¥'+fmt(q.refund):'')+'</span></section>').join('')
+ workPanel('采购单',btn('返回选款','backDesk','green','pc')+'<h3>待收货</h3>'+(active||'<p>暂无待收货订单</p>')+(history?'<h3>历史记录</h3>'+history:''))
 }
 function reportDetails(r){
  if(!r?.audit)return ''
  const section=(title,rows)=>'<section class="v2Audit"><b>'+title+'</b>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>¥ '+fmt(v)+'</b></div>').join('')+'</section>'
  const flow=r.cashOpen===null?[['期末可用现金',r.cashClose]]:[
-  ['期初现金',r.cashOpen],['营业收入',r.sales],['订货付款',-r.orders],['房租与薪酬',-r.rent-r.wage],
-  ['其他净收支',Math.round((r.cashClose-r.cashOpen-r.sales+r.orders+r.rent+r.wage)*10)/10],['期末可用现金',r.cashClose]]
- return section('现金流',flow)+section('库存资产 · 按成本计价',[['已验收库存',r.assets],['在途及待验',r.incoming],['合计',Math.round((r.assets+r.incoming)*10)/10]])+
- '<section class="v2Audit"><b>经营回顾</b><p>畅销款　'+(r.top?lineName(r.top[0])+' × '+r.top[1]:'暂无成交')+'</p><p>架上缺货　'+(r.empty.length?r.empty.map(lineName).join('、')+' · 请及时补货':'无')+'</p>'+
+  ['期初现金',r.cashOpen],['营业收入',r.sales],['订货付款',-r.orders],['采购退款',r.refunds||0],['房租与薪酬',-r.rent-r.wage],
+  ['其他净收支',Math.round((r.cashClose-r.cashOpen-r.sales+r.orders-(r.refunds||0)+r.rent+r.wage)*10)/10],['期末可用现金',r.cashClose]]
+ return section('现金流',flow)+cashLog(r.entries)+section('库存资产 · 按成本计价',[['已验收库存',r.assets],['在途及待验',r.incoming],['合计',Math.round((r.assets+r.incoming)*10)/10]])+
+ '<section class="v2Audit"><b>经营回顾</b><p>架上缺货率　'+(r.shortage??0)+'%</p><p>畅销款　'+(r.top?lineName(r.top[0])+' × '+r.top[1]:'暂无成交')+'</p><p>架上缺货　'+(r.empty.length?r.empty.map(lineName).join('、')+' · 请及时补货':'无')+'</p>'+
  (r.reputation===null?'<small>旧档缺少期初数据，新营业日起完整记录。</small>':'<p>口碑变化　'+(r.reputation>0?'+':'')+r.reputation+'</p>')+
  (r.cashClose<0?'<strong>现金不足，建议先清仓回款。</strong>':r.net<0?'<strong>今日亏损，检查售价与员工支出。</strong>':'')+'</section>'
 }
@@ -730,7 +752,7 @@ function draw(){
   }
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','第 '+s.day+' 天　<b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+'　'+status)
-  set('#satTxt','¥ '+fmt(d.cash))
+  set('#satTxt','¥ '+fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货 '+d.shortage+'%':''))
   const curF=s.currentFloor??1,fmList=Object.values(s.floorMeta||{})
   const curLbl=s.floorMeta?.[String(curF)]?.label||(curF===0?'B1':curF+'F')
   set('#flTxt',window.singlePreview?'1F · 女装':curLbl)
@@ -740,7 +762,8 @@ function draw(){
   $('#audioBtn').classList.toggle('lit',!!bgmOn)
   $('#showBtn').classList.toggle('lit',(s.showUntil||0)>d.now)
  }
- set('#queue',!s.closed&&s.peak&&q?'高峰排队 '+q+' 位 · 队首 '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'（排队过久仅降满意度）':'')
+ const patience=d.queueStatus?.[g.n]?.seconds
+ set('#queue',!s.closed&&q&&(s.peak||patience<=15)&&!s.ticket?'排队 '+q+' 位 · '+(patience>0?'队首耐心 '+patience+' 秒':'队首等候过久'):'')
  if(!editingControls){taskHud();renderStoryHud()}
  applyControls()
 }
@@ -1001,7 +1024,7 @@ function openPage(a){
  html='<div class="guideGrid">'+guides.map(([t,desc])=>'<div class="guideTile"><b>'+t+'</b><small>'+desc+'</small></div>').join('')+'</div>'
  }else if(a==='经营'){
  html=manage()
- if(s.arrivals[g.n]+24<=d.now)html+='<div class="guestBanner">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div><b>当前队首：'+lineName(g.i)+(g.segmentName?' <span class="tierTag" style="background:'+(g.segmentColor||'#3a647a')+';color:#fff">'+g.segmentName+' · '+g.secondaryTag+'</span>':'')+'</b><small>预算 ¥'+g.budget+' · 本店现价 ¥'+s.price[g.i]+' · '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+btn('礼貌送客','skip','','door')+'</div>'
+ if(s.arrivals[g.n]+24<=d.now)html+='<div class="guestBanner">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div><b>当前队首：'+lineName(g.i)+(g.segmentName?' <span class="tierTag" style="background:'+(g.segmentColor||'#3a647a')+';color:#fff">'+g.segmentName+' · '+g.secondaryTag+'</span>':'')+'</b><small>预算 ¥'+g.budget+' · 本店现价 ¥'+s.price[g.i]+(d.queueStatus?' · 耐心 '+d.queueStatus[g.n].seconds+' 秒':'')+' · '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+btn('礼貌送客','skip','','door')+'</div>'
  }else if(a=='联机'){
  title='🤝 邀请制好友协作中心（拒绝陌生人）'
  const svcs=(window.BOUTIQUE_DATA?.COOP_SERVICES||[]).map(x=>x.id)
@@ -1029,7 +1052,7 @@ function openPage(a){
  }else if(a=='日报'){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'🧾 第 '+r.day+' 天 · 营业结算小票':'🧾 营业结算小票'
- html=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与好友工资（含员工日薪 ¥'+(r.staffWage||0)+'）',-r.wage,'people'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>')+
+ html=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与好友工资（含员工日薪 ¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金损失',-(r.fees||0),'box'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>')+
  reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div>'
  if(s.closed&&!d.work&&!d.activeInvite)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop')
  }else if(a=='分店'){
@@ -1140,6 +1163,15 @@ document.onclick=e=>{
  if(!a||!d)return
  window.sfx?.unlock()
  if(!['exit','toggleBgm','toggleSfx'].includes(a))window.sfx?.play('click')
+ if(a==='backDesk')return openPage('电脑')
+ if(a==='orderLog')return orderLog()
+ if(a.startsWith('askVoid:'))return orderLog(a.slice(8))
+ if(a.startsWith('voidOrder:')){
+  if(awaitDelivery)return
+  awaitDelivery=true
+  sync({...jobContext(),action:'cancel_order',orderId:a.slice(10)}).then(()=>orderLog()).finally(()=>awaitDelivery=false)
+  return
+ }
  if(deviceAction(a)||handleStore(a))return
  if(a==='normalZoom'){$('#zoom').value=100;$('#zoom').dispatchEvent(new Event('input'));return}
  if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}

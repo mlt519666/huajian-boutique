@@ -1,0 +1,46 @@
+{
+  "carton": 3,
+  "discount": 0.9,
+  "dailyPerSku": 60,
+  "maxOutstanding": 8,
+  "depositRate": 0.1,
+  "instantSeconds": 8,
+  "suppliers": [
+    {
+      "supplier_id": "M1-01",
+      "name": "棉禾制衣",
+      "dailyLimit": 60,
+      "dispatchLimit": 15
+    },
+    {
+      "supplier_id": "M1-02",
+      "name": "青黛织造",
+      "dailyLimit": 60,
+      "dispatchLimit": 18
+    },
+    {
+      "supplier_id": "M1-03",
+      "name": "绵绣坊",
+      "dailyLimit": 60,
+      "dispatchLimit": 21
+    },
+    {
+      "supplier_id": "M1-04",
+      "name": "云锦织社",
+      "dailyLimit": 60,
+      "dispatchLimit": 24
+    },
+    {
+      "supplier_id": "M1-05",
+      "name": "竹影工坊",
+      "dailyLimit": 60,
+      "dispatchLimit": 27
+    },
+    {
+      "supplier_id": "M1-06",
+      "name": "兰亭霓裳",
+      "dailyLimit": 60,
+      "dispatchLimit": 30
+    }
+  ]
+}

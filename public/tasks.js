@@ -35,7 +35,7 @@ function atTask(a){
  if(a==='扩建'&&(s.expanded||d.cash<360))return toast(s.expanded?'已完成扩建':'扩建需要 360 金币')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')
  if(a==='补货'){
- const arrivals=s.orders.filter(q=>q.arrived).map(q=>'<div class="dockCrateCard">'+crateSvg(3)+'<b>'+lineName(q.i)+'</b><small>到货待验 · '+q.qty+' 件</small>'+btn('验收并入库','accept:'+q.id,'green wide','box')+'</div>').join('')
+ const arrivals=s.orders.filter(q=>q.arrived).map(q=>'<div class="dockCrateCard">'+crateSvg(3)+'<b>'+lineName(q.i)+'</b><small>到货待验 · '+q.qty+' 件'+(q.shipped<q.qty?' · 实到 '+q.shipped+' 件，退 ¥'+fmt(Math.round((q.qty-q.shipped)*q.unit*10)/10):'')+'</small>'+btn('验收并入库','accept:'+q.id,'green wide','box')+'</div>').join('')
  const rows=arrivals+catalog().filter(i=>s.stock[i]>0).map(i=>{
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
  return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'

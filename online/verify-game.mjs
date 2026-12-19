@@ -316,3 +316,50 @@ assert.equal(closing.shop.bill.cashClose,868)
 assert.deepEqual(closing.shop.bill.top,[0,1])
 assert.equal(closing.shop.bill.audit.balanced,true)
 console.log('Price expiry and deferred settlement OK')
+
+world={users:{},jobs:[]};now=6000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const cancelMe=run('buy',bulk).orders[0]
+const cancel={orderId:cancelMe.id,key:'cancel-1',pos:bulk.pos}
+assert.throws(()=>run('cancel_order',{...cancel,pos:[0,4]}))
+assert.equal(full('cancel_order',cancel).cash,870.8)
+assert.equal(full('cancel_order',cancel).cash,870.8)
+assert.equal(full().inventoryAudit.transit,0)
+assert.equal(run().books.entries.length,2)
+assert.equal(run().books.entries[1].ref,run().books.entries[0].ref)
+assert.throws(()=>run('cancel_order',{...cancel,key:'new'}))
+assert.equal(full('buy',bulk).cash,870.8)
+const partial=run('buy',{...bulk,key:'partial',qty:18}).orders[0]
+const firstDay=run('close').bill
+assert.equal(firstDay.cost,0)
+assert.equal(firstDay.net,-89.2)
+assert.equal(firstDay.cashClose,240)
+assert.equal(firstDay.entries.reduce((sum,e)=>sum+Math.round(e.delta*10),8800),2400)
+run('open')
+assert.throws(()=>run('cancel_order',{...cancel,day:2,key:'late',orderId:partial.id}))
+const receivePartial={day:2,orderId:partial.id,pos:[0,4.25],key:'accept-partial',shipped:0,refund:999}
+for(let i=0;i<2;i++){
+ world=JSON.parse(JSON.stringify(world))
+ const v=full('accept_delivery',receivePartial)
+ assert.equal(v.cash,331.8)
+ assert.equal(v.shop.stock[0],15)
+ assert.equal(v.inventoryAudit.transit,0)
+ assert.equal(v.inventoryAudit.balanced,true)
+ assert.equal(v.shop.books.entries.length,1)
+ assert.equal(v.shop.books.entries[0].delta,91.8)
+ assert.equal(v.shop.orderHistory.at(-1).status,'PARTIAL_REFUND')
+}
+assert.equal(run('close',{day:2}).bill.assets,561)
+world={users:{},jobs:[]};now=7000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const express=run('buy',order).orders[0]
+assert.equal(full('cancel_order',{...cancel,orderId:express.id}).cash,880)
+const late=run('buy',{...order,key:'express2'}).orders[0]
+now+=8
+assert.throws(()=>run('cancel_order',{...cancel,orderId:late.id}))
+assert.equal(full().inventoryAudit.transit,3)
+assert.equal(full().queueStatus[0].seconds,47)
+now+=50
+assert.equal(full().queueStatus[0].seconds,0)
+assert.equal(run().lost,0)
+console.log('Refund, replay, arrival cutoff, cash and queue checks OK')

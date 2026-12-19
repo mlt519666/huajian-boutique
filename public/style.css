@@ -714,3 +714,10 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .invCtrl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .noticeBox{background:#faf4e8;border:1px solid #dfcca8;border-radius:12px;padding:8px 10px;display:grid;gap:4px;max-height:130px;overflow:auto}
 @media(max-width:640px),(max-height:500px){.wsGrid{grid-template-columns:1fr}.zoneRow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.cashLog summary{cursor:pointer;font-weight:bold;padding:8px 0}
+.cashEntry,.purchaseRow{display:grid;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #81745538;font-variant-numeric:tabular-nums;grid-template-columns:1fr auto auto}
+.cashEntry small,.purchaseRow small{display:block;opacity:.82}
+.cashEntry .income{color:#246754}.cashEntry .expense{color:#994531}
+.purchaseRow p{grid-column:1/-1;margin:0;color:#8c482c}
+.purchaseRow button{min-height:40px}

@@ -1573,6 +1573,7 @@ function route(x,z,X,Z,avoid=[]){
  if(d<.021)break
  for(let [m,n] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
  let u=a+m,v=b+n,k=u+','+v
+ if(m&&n&&(!free(u/4,b/4)||!free(a/4,v/4)))continue
  if(seen.has(k)||!free(u/4,v/4)||!free((a+m*.5)/4,(b+n*.5)/4))continue
  if(avoid.some(o=>Math.hypot(u/4-o.x,v/4-o.z)<.56))continue
  seen.add(k);nodes.push([u,v,i])
@@ -1624,7 +1625,7 @@ function steer(w,dt,speed){
  if(m!==w&&m.root.visible&&m.root.position.distanceToSquared(p)<1.9)others.push(m.root.position)
  }
  let dest=w.path[0]
- while(dest&&p.distanceTo(dest)<.09){w.path.shift();dest=w.path[0]}
+ while(dest&&p.distanceTo(dest)<.09){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
  let dx=dest?dest.x-p.x:0,dz=dest?dest.z-p.z:0
  let l=Math.hypot(dx,dz)||1,travel=Math.min(l,dt*speed)
  let bx=p.x,bz=p.z,best=Infinity
@@ -1645,12 +1646,15 @@ function steer(w,dt,speed){
  let dist=Math.hypot(bx-p.x,bz-p.z)
  p.x=bx;p.z=bz
  if(dest){
- w.stall=(w.stall||0)+dt
+ // A blocked waypoint, not elapsed walking time, triggers a new route.
+ const remaining=p.distanceTo(dest)
+ if(remaining+.025<(w.closest??Infinity)){w.closest=remaining;w.stall=0}
+ else w.stall=(w.stall||0)+dt
  if(w.stall>1.1){
- const last=w.path.at(-1)
- let alt=route(p.x,p.z,last.x,last.z,others)
- w.path=alt.length&&alt.at(-1).distanceTo(last)<.42?alt:route(p.x,p.z,last.x,last.z)
- w.stall=0
+  const last=w.path.at(-1)
+  const alt=route(p.x,p.z,last.x,last.z,others)
+  w.path=alt.length&&alt.at(-1).distanceTo(last)<.42?alt:route(p.x,p.z,last.x,last.z)
+  w.stall=0;w.closest=Infinity
  }
  }
  return dist
@@ -1661,10 +1665,20 @@ function shoppingSpot(i,id){
  let options=hit.filter(h=>h.k==i),a=options[Math.floor(id/3)%options.length]
  if(!a)return [0,1,0]
  let dx=a.w<.5?.75:0,dz=dx?0:.75
- let sign=free(a.x+dx,a.z+dz)?1:-1
- const end=route(0,0,a.x+dx*sign,a.z+dz*sign).at(-1)
- if(!end||Math.hypot(end.x-a.x-dx*sign,end.z-a.z-dz*sign)>.1)sign=-sign
- return [a.x+dx*sign,a.z+dz*sign,Math.atan2(-dx*sign,-dz*sign)]
+ const choices=[]
+ for(const sign of [1,-1]){
+  for(const offset of [0,.5,-.5]){
+   const x=a.x+dx*sign+(dz?offset:0),z=a.z+dz*sign+(dx?offset:0)
+   if(!free(x,z))continue
+   const occupied=[...walkers].some(([other,w])=>other!==id&&w.spot&&w.routeKey?.endsWith('挑选')&&Math.hypot(w.spot[0]-x,w.spot[1]-z)<.55)
+   choices.push({x,z,score:(occupied?4:0)+(Math.hypot(x-player.x,z-player.z)<1?2:0)+Math.abs(offset)})
+  }
+ }
+ for(const {x,z} of choices.sort((p,q)=>p.score-q.score)){
+  const end=route(0,0,x,z).at(-1)
+  if(end&&Math.hypot(end.x-x,end.z-z)<.19)return [x,z,Math.atan2(a.x-x,a.z-z)]
+ }
+ return [0,0,Math.atan2(a.x,a.z)]
 }
 function dressGuest(w,k,s,id,age,phase,dt,extras){
  const design=s.designs[k],kind=design?.kind??k
@@ -1790,13 +1804,14 @@ function animatePeople(dt){
  let phase='挑选'
  if(depart){X=-.67;Z=6.79+depth;angle=0;phase='离店'}
  else if(trial?.state==='returning'){
- ;[X,Z,angle]=shoppingSpot(trial.i,id)
+ if(w?.returnKey!==signature+':'+trial.i&&w){w.returnSpot=shoppingSpot(trial.i,id);w.returnKey=signature+':'+trial.i}
+ ;[X,Z,angle]=w?.returnSpot||shoppingSpot(trial.i,id)
  phase='放回'
  }else if(age>=20){
  X=q<7?-.32:.54;Z=-2.45+(q<7?q:12-q)*.82;angle=pi;phase='排队'
- }else if(age>=18){
+ }else if(age>=18&&carryingTrial){
  X=3.05+id%2*1.45;Z=-2.49;angle=sin(age*3)*.45;phase='展示'
- }else if(age>9){
+ }else if(age>9&&carryingTrial){
  X=3.05+id%2*1.45;Z=-2.59;angle=pi;phase='试穿'
  }else{
  if(!w?.spot||w.spotKey!==signature||w.pick!==pick){
@@ -1814,7 +1829,7 @@ function animatePeople(dt){
  }
  let p=w.root.position,key=[X,Z,phase].join()
  if(w.routeKey!==key){
- w.routeKey=key;w.path=route(p.x,p.z,X,Z)
+ w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=route(p.x,p.z,X,Z)
  if(age<6&&phase=='挑选'&&!w.started){w.started=true;walk(p,w.path,age*1.29)}
  }
  const x=p.x,z=p.z
@@ -1853,7 +1868,7 @@ function animatePeople(dt){
  else w.arms[1].rotation.z=.071
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
  if(w.moodSprite){
- const mood=guestMoodLocal(s,id,now)
+ const mood=data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now)
  const showMood=!depart&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
