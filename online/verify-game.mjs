@@ -481,3 +481,70 @@ assert.throws(()=>act('guestA','friend_request',{pid:act('host',null).pid}),e=>e
 act('host','unblock_user',{targetUid:'guestA'})
 act('guestA','friend_request',{pid:act('host',null).pid})
 console.log('M2 invite-only co-op (expiry, revoke, room lock, station lock, kick cargo rollback, blocklist, preset phrases) OK')
+
+// M3 Vertical Space, Branch Transfer Safety & TapTap Rewarded Construction Ad Receipt Contract
+world={users:{},jobs:[]};now=15000
+const m3Live=new Map()
+const m3=(action,params={})=>{
+ const copy=structuredClone(world)
+ const res=play(copy,'m3owner',action?{action,day:1,at:0,job:null,pos:[.05,-1.98],...params}:null,now,m3Live,null)
+ world=copy
+ return res
+}
+m3('setup',{i:0,x:-3,z:1,r:0,theme:0})
+world.users.m3owner.cash=25000
+// Preview must not debit or lock style
+const cashPre=m3(null).cash
+m3('preview_floor',{styleId:'f_men_british',template:'T02'})
+assert.equal(m3(null).cash,cashPre)
+assert.equal(m3(null).shop.usedStyleIds.includes('f_men_british'),false)
+// Build floor with confirmLock creates buildId + audit & rejects entry/staff while constructing
+assert.throws(()=>m3('build_floor',{styleId:'f_men_british',confirmLock:false}),e=>e.code==='E_IRREVERSIBLE')
+const b2=m3('build_floor',{styleId:'f_men_british',confirmLock:true}).shop
+const b2Meta=b2.floorMeta['2']
+assert.ok(b2Meta.buildId&&b2Meta.readyAt>now)
+assert.equal(b2.floorAudit.at(-1).buildId,b2Meta.buildId)
+assert.throws(()=>m3('switch_floor',{floor:2}),e=>e.code==='E_IN_TRANSIT')
+assert.throws(()=>m3('hire_staff',{role:'stylist',floor:2}),e=>e.code==='E_IN_TRANSIT')
+// Default ad skip must be disabled
+assert.throws(()=>m3('skip_build',{floor:2,receipt:{receiptId:'rc-00001',buildId:b2Meta.buildId,floor:2,branch:0}}),e=>e.code==='E_PERMISSION')
+// Enable trusted server-side ad verification contract (with daily limit 1 for test)
+const adCfg={enabled:true,dailyLimit:1,verifyReceipt:(rc)=>rc.sig==='ok'}
+const m3Ad=(action,params={})=>{
+ const copy=structuredClone(world);copy.adConfig=adCfg
+ const res=play(copy,'m3owner',action?{action,day:1,at:0,job:null,pos:[.05,-1.98],...params}:null,now,m3Live,null)
+ delete copy.adConfig;world=copy
+ return res
+}
+// Forged signature & wrong buildId rejected
+assert.throws(()=>m3Ad('skip_build',{floor:2,receipt:{receiptId:'rc-bad01',buildId:b2Meta.buildId,floor:2,branch:0,sig:'forged'}}),e=>e.code==='E_PERMISSION')
+assert.throws(()=>m3Ad('skip_build',{floor:2,receipt:{receiptId:'rc-bad02',buildId:'bld_wrong',floor:2,branch:0,sig:'ok'}}),e=>e.code==='E_PERMISSION')
+// Valid receipt completes floor once; replay is idempotent without double counting
+const goodRc={receiptId:'rc-valid1',buildId:b2Meta.buildId,floor:2,branch:0,sig:'ok'}
+m3Ad('skip_build',{floor:2,receipt:goodRc})
+assert.equal(world.users.m3owner.adSkipCountToday,1)
+assert.equal(m3('switch_floor',{floor:2}).shop.currentFloor,2)
+m3Ad('skip_build',{floor:2,receipt:goodRc})
+assert.equal(world.users.m3owner.adSkipCountToday,1)
+// Second construction hits dailyLimit=1 -> rejected, natural completion still works and late callback does not error
+const b3=m3('build_floor',{styleId:'f_kids_cloud',confirmLock:true}).shop.floorMeta['3']
+assert.throws(()=>m3Ad('skip_build',{floor:3,receipt:{receiptId:'rc-limit',buildId:b3.buildId,floor:3,branch:0,sig:'ok'}}),e=>e.code==='E_PERMISSION')
+now=b3.readyAt+1
+m3Ad('skip_build',{floor:3,receipt:{receiptId:'rc-late1',buildId:b3.buildId,floor:3,branch:0,sig:'ok'}})
+assert.equal(world.users.m3owner.adSkipCountToday,1)
+assert.equal(m3('switch_floor',{floor:3}).shop.currentFloor,3)
+// Branch transfer in-transit blocks distress sale until cancelled/received
+m3('assign_custodian',{staffId:'__auto__'})
+m3('branch',{v2Check:false})
+m3('setup',{at:1,i:0,x:-3,z:1,r:0,theme:0})
+m3('switch',{at:1,to:0})
+world.users.m3owner.shops[0].stock[0]=4;world.users.m3owner.shops[0].ledgerIn[0]=7
+const trM3=m3('transfer_stock',{to:1,i:0,qty:2,transitSec:30}).transfers.at(-1)
+assert.throws(()=>m3('sell_branch',{idx:1,confirmIrreversible:true}),e=>e.code==='E_IN_TRANSIT')
+m3('cancel_transfer',{transferId:trM3.id})
+assert.equal(world.users.m3owner.shops[0].stock[0],4)
+const soldM3=m3('sell_branch',{idx:1,confirmIrreversible:true})
+assert.ok(soldM3.soldBranches.includes(1))
+assert.ok(soldM3.shop.floorAudit.some(x=>x.action==='sell_branch'&&x.idx===1))
+assert.equal(soldM3.inventoryAudit.balanced,true)
+console.log('M3 vertical floors, branch transfer guard and rewarded ad receipt contract OK')

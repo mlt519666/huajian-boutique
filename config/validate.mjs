@@ -18,8 +18,14 @@ export function validateConfigs() {
   const fixtures = load('fixtures.json')
   const catalog = load('catalog.json')
   const onlineInvite = load('online_invite.json')
+  const floorsStyles = load('floors_styles.json')
+  const branches = load('branches.json')
+  const staff = load('staff.json')
 
-  for (const [name, doc] of [['balance', balance], ['suppliers', suppliers], ['fixtures', fixtures], ['catalog', catalog], ['online_invite', onlineInvite]]) {
+  for (const [name, doc] of [
+    ['balance', balance], ['suppliers', suppliers], ['fixtures', fixtures], ['catalog', catalog],
+    ['online_invite', onlineInvite], ['floors_styles', floorsStyles], ['branches', branches], ['staff', staff]
+  ]) {
     assert.match(String(doc.schema_version || ''), semver, `${name}.json missing valid schema_version`)
   }
 
@@ -80,12 +86,46 @@ export function validateConfigs() {
   assert.equal(onlineInvite.subsidy_daily_cap, balance.subsidyDailyCap)
   assert.ok(Array.isArray(onlineInvite.allowed_jobs) && onlineInvite.allowed_jobs.length === 4)
   assert.ok(Array.isArray(onlineInvite.preset_phrases) && onlineInvite.preset_phrases.length >= 5)
+
+  // M3 Floors & Styles invariants
+  assert.equal(floorsStyles.max_floors_total, 8)
+  assert.equal(floorsStyles.b1_styles.length, 3, 'B1 must offer 3-of-1 styles')
+  assert.equal(floorsStyles.upper_styles.length, 7, '1F~7F must offer 7 non-repeatable styles')
+  assert.equal(floorsStyles.templates.length, 5, 'must declare T01-T05 floor templates')
+  const styleIds = new Set()
+  for (const st of [...floorsStyles.b1_styles, ...floorsStyles.upper_styles]) {
+    assert.ok(st.style_id && !styleIds.has(st.style_id), `duplicate style_id ${st.style_id}`)
+    styleIds.add(st.style_id)
+    assert.equal(st.irreversible, true)
+    assert.equal(st.max_count_global, 1)
+    assert.ok(st.rack_cap > 0 && st.cost >= 0)
+  }
+
+  // M3 Branches invariants
+  assert.equal(branches.max_branches, 2)
+  assert.equal(branches.sale_distress_rate, 0.6)
+  assert.equal(branches.branches.length, 3)
+  assert.ok(branches.max_in_transit_transfers >= 1)
+
+  // Staff invariants
+  assert.equal(staff.max_per_shop, balance.maxStaffPerShop)
+  assert.equal(staff.roles.length, 6)
+  const roleIds = new Set()
+  for (const r of staff.roles) {
+    assert.ok(r.staff_role_id && !roleIds.has(r.staff_role_id), `duplicate staff_role_id ${r.staff_role_id}`)
+    roleIds.add(r.staff_role_id)
+    assert.ok(r.recruit_fee > 0 && r.daily_wage > 0)
+  }
+
   return {
     balance: balance.schema_version,
     suppliers: suppliers.suppliers.length,
     fixtures: fixtures.fixtures.length,
     catalog: catalog.items.length,
-    online_invite: onlineInvite.schema_version
+    online_invite: onlineInvite.schema_version,
+    floors_styles: floorsStyles.b1_styles.length + floorsStyles.upper_styles.length,
+    branches: branches.branches.length,
+    staff: staff.roles.length
   }
 }
 

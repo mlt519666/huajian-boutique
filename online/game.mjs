@@ -2,6 +2,8 @@ import '../public/catalog.js'
 import '../public/display.js'
 import balanceCfg from '../config/balance.json' with {type:'json'}
 import inviteCfg from '../config/online_invite.json' with {type:'json'}
+import floorsCfg from '../config/floors_styles.json' with {type:'json'}
+import branchesCfg from '../config/branches.json' with {type:'json'}
 // Room state is committed atomically by the caller only when this function succeeds.
 // Schema-safe migration preserves all existing player progress across version upgrades.
 const BD=globalThis.BOUTIQUE_DATA
@@ -41,6 +43,9 @@ function ensureUser(users,u){
  acc.notices??=[]
  acc.subsidyDay??=''
  acc.subsidyCountToday??=0
+ acc.adSkipDay??=''
+ acc.adSkipCountToday??=0
+ acc.usedAdReceipts??=[]
  acc.transfers??=[]
  acc.brandReviews??=Math.max(0,...(acc.shops||[]).map(sh=>sh.reviews||0))
  acc.brandLevel=Math.max(1,1+Math.floor(acc.brandReviews/2))
@@ -119,7 +124,7 @@ function migrateShop(s,now){
  s.gachaCount??=0;s.lastGacha??=null;s.selfAt??=0;s.selfUsed??=0
  s.photoAt??=0;s.photoCount??=0;s.teaAt??=0;s.teaCount??=0
  s.stories??=[];s.totalSales??=s.sales||0;s.clockElapsed??=0;s.clockSpeed??=1;s.lastTick??=now
- s.roomLocked??=false;s.coopPhrases??=[];s.coopAudit??=[]
+ s.roomLocked??=false;s.coopPhrases??=[];s.coopAudit??=[];s.floorAudit??=[]
  s.pendingRecovery??=[]
  if(Array.isArray(s.layout)){
   const maxSku=Math.max(baseCount,(s.price||base).length)-1
@@ -992,26 +997,29 @@ function applyCommand(world,u,p,now,live,pose){
  s.previewFloor={styleId:sid,template:tpl,targetZone:tz,at:now}
  s.last='👀 已预览「'+spec.name+'」（模板 '+tpl+' · 免费预览未扣费、未锁定风格）'
  }else if(a==='build_floor'){
+ check(!fi&&!w,'仅店长本人可执行不可逆扩层建设','E_PERMISSION')
  const fm=s.floorMeta
  if(p.styleId){
   const sid=legacyStyleMap[p.styleId]||p.styleId,tplId=p.template
   check(p.confirmLock===true,'请二次确认：选定此楼层建设风格后不可撤回更改','E_IRREVERSIBLE')
-  check(Object.keys(fm).length<8,'单店最多仅可建设 8 层（地下层 B1×1 + 1F~7F）','E_LAYOUT_BLOCKED')
+  check(Object.keys(fm).length<floorsCfg.max_floors_total,'单店最多仅可建设 8 层（地下层 B1×1 + 1F~7F）','E_LAYOUT_BLOCKED')
   const b1Spec=BD.B1_STYLES.find(x=>x.id===sid)
   if(b1Spec){
    check(!fm['0'],'地下层 B1 仅最多建设 1 层','E_STYLE_USED')
    const tpl=tplId||b1Spec.template||'T05'
    check(BD.FLOOR_TEMPLATES.some(t=>t.id===tpl),'无效楼层格局模板')
    debit(b1Spec.cost)
-   fm['0']={floor:0,label:'B1',zone:'basement',styleId:sid,template:tpl,blueprint:0,theme:b1Spec.theme,locked:true,rackLimit:b1Spec.rackLimit,area:b1Spec.area,luxury:b1Spec.luxury,orientation:b1Spec.orientation,readyAt:now+b1Spec.waitSec}
+   const buildId='bld_'+id().replace(/-/g,'').slice(0,8)
+   fm['0']={floor:0,label:'B1',zone:'basement',styleId:sid,template:tpl,blueprint:0,theme:b1Spec.theme,locked:true,rackLimit:b1Spec.rackLimit,area:b1Spec.area,luxury:b1Spec.luxury,orientation:b1Spec.orientation,readyAt:now+b1Spec.waitSec,buildId,completedOnce:false}
    s.floorLayouts['0']=b1Spec.layout.map(x=>[...x])
+   s.floorAudit.push({action:'build_floor',floor:0,styleId:sid,buildId,cost:b1Spec.cost,at:now})
    s.hasBasement=true;s.previewFloor=null;s.transit.elevator=true
    s.last='🏗 B1 地下活动层「'+b1Spec.name+'」开工建设（'+b1Spec.area+' · '+tpl+' · 约 '+b1Spec.waitSec+'s，可跳过）'
   }else{
    const upSpec=BD.UPPER_STYLES.find(x=>x.id===sid)
    check(upSpec,'无效楼层建设风格')
    const above=Object.values(fm).filter(m=>m.floor>=1)
-   check(above.length<7,'1F~7F 最多建设 7 层（含地下层共 8 层）','E_LAYOUT_BLOCKED')
+   check(above.length<floorsCfg.max_above_ground,'1F~7F 最多建设 7 层（含地下层共 8 层）','E_LAYOUT_BLOCKED')
    const used=new Set(above.map(m=>m.styleId).filter(Boolean))
    check(!used.has(sid),'「'+upSpec.name+'」风格已在本店使用，1~7层风格不可重复选择','E_STYLE_USED')
    let targetZone=upSpec.zone
@@ -1029,8 +1037,10 @@ function applyCommand(world,u,p,now,live,pose){
    check(BD.FLOOR_TEMPLATES.some(t=>t.id===tpl),'无效楼层格局模板')
    const fl=Math.max(...above.map(m=>m.floor))+1,lbl=fl+'F'
    debit(upSpec.cost)
-   fm[fl]={floor:fl,label:lbl,zone:targetZone,styleId:sid,template:tpl,blueprint:0,theme:upSpec.theme,locked:true,rackLimit:upSpec.rackLimit,area:upSpec.area,luxury:upSpec.luxury,orientation:upSpec.orientation,readyAt:now+upSpec.waitSec}
+   const buildId='bld_'+id().replace(/-/g,'').slice(0,8)
+   fm[fl]={floor:fl,label:lbl,zone:targetZone,styleId:sid,template:tpl,blueprint:0,theme:upSpec.theme,locked:true,rackLimit:upSpec.rackLimit,area:upSpec.area,luxury:upSpec.luxury,orientation:upSpec.orientation,readyAt:now+upSpec.waitSec,buildId,completedOnce:false}
    s.floorLayouts[fl]=upSpec.layout.map(x=>[...x])
+   s.floorAudit.push({action:'build_floor',floor:fl,styleId:sid,buildId,cost:upSpec.cost,at:now})
    s.usedStyleIds=[...new Set(Object.values(fm).filter(m=>m.floor>=1&&m.styleId).map(m=>m.styleId))].sort()
    s.previewFloor=null
    if(fl>s.floors)s.floors=fl
@@ -1098,7 +1108,25 @@ function applyCommand(world,u,p,now,live,pose){
  owner.cash=money(owner.cash+15);s.sales=money(s.sales+15);s.totalSales=money(s.totalSales+15);s.profit=money(s.profit+15)
  s.last='🛎 服务台礼宾接待完成 · 排队焦躁已安抚（满意度 +5 · 预算 +4 · 小费 +¥15）'
  }else if(a==='skip_build'){
- check(false,'广告加速未启用，请等待自然完工')
+ const adCfg=world.adConfig
+ check(adCfg?.enabled===true,'广告加速未启用，请等待自然完工','E_PERMISSION')
+ check(!fi&&!w&&!s.ticket,'收银或协作期间不可触发广告加速','E_PERMISSION')
+ const meta=s.floorMeta[p.floor]
+ check(Number.isInteger(p.floor)&&meta&&meta.buildId,'未找到施工中的楼层')
+ const rc=p.receipt
+ check(rc&&typeof rc.receiptId==='string'&&rc.receiptId.length>=6&&rc.buildId===meta.buildId&&rc.floor===p.floor&&rc.branch===me.at,'无效或伪造的激励视频回执','E_PERMISSION')
+ if(typeof adCfg.verifyReceipt==='function')check(adCfg.verifyReceipt(rc,{uid:u,floor:p.floor,branch:me.at,buildId:meta.buildId})===true,'渠道广告回执校验未通过','E_PERMISSION')
+ if(me.usedAdReceipts.includes(rc.receiptId))return view()
+ if(now>=(meta.readyAt||0)||meta.completedOnce){meta.completedOnce=true;return view()}
+ const dk=dayKeyOf(now)
+ if(me.adSkipDay!==dk){me.adSkipDay=dk;me.adSkipCountToday=0}
+ const limit=adCfg.dailyLimit??floorsCfg.ad_skip_daily_limit
+ check(me.adSkipCountToday<limit,'今日激励视频加速次数已达上限，请等待自然完工','E_PERMISSION')
+ me.adSkipCountToday++;me.usedAdReceipts.push(rc.receiptId)
+ if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+ meta.readyAt=now;meta.completedOnce=true
+ s.floorAudit.push({action:'skip_build',floor:p.floor,buildId:meta.buildId,receiptId:rc.receiptId,at:now})
+ s.last='🎉 激励视频加速验收通过 · '+meta.label+' 已提前完工！'
  }else if(a==='build_transit'){
  check((p.kind==='escalator'||p.kind==='elevator')&&!s.transit[p.kind],'该设施已建成')
  debit(p.kind==='escalator'?420:680);s.transit[p.kind]=true
@@ -1509,7 +1537,8 @@ function applyCommand(world,u,p,now,live,pose){
   s.custodian=st.id;s.last='🛡 已指派 '+st.name+' 担任本店托管店长'
  }
  }else if(a==='branch'){
- check(me.shops.length<3,'同一用户最多仅允许开设 2 间分店（含总店共 3 间）')
+ check(!fi&&!w,'仅店长本人可开设分店','E_PERMISSION')
+ check(me.shops.length<branchesCfg.max_shops_total,'同一用户最多仅允许开设 2 间分店（含总店共 3 间）')
  const spec=BD.BRANCH_SPECS[me.shops.length]
  if(p.v2Check){
   check(s.level>=spec.reqLevel||s.totalSales>=spec.reqSales,'开分店需完成任务：店铺达 Lv.'+spec.reqLevel+' 或累计营收 ¥'+spec.reqSales)
@@ -1525,6 +1554,8 @@ function applyCommand(world,u,p,now,live,pose){
  if(p.requireCustodian)check(!!s.custodian,'原店铺需有人进行托管，请先指派托管人员后再传送')
  me.at=targetIdx
  }else if(a==='transfer_stock'){
+ check(!s.soldOutBranch&&!me.soldBranches.includes(me.at),'已售出分店不可发起调拨','E_IRREVERSIBLE')
+ check((me.transfers||[]).filter(t=>t.status==='IN_TRANSIT').length<branchesCfg.max_in_transit_transfers,'在途调拨单已达上限，请先签收或取消','E_IN_TRANSIT')
  const to=p.to,skuI=p.i,qty=p.qty
  check(int(to,0,me.shops.length-1)&&to!==me.at,'请选择有效的目标分店')
  const dst=me.shops[to];migrateShop(dst,now)
@@ -1555,17 +1586,20 @@ function applyCommand(world,u,p,now,live,pose){
  tr.status='CANCELLED';tr.cancelledAt=now
  s.last='↩ 调拨单 '+tr.id+' 已取消，库存 ×'+tr.qty+' 已退回原店'
  }else if(a==='sell_branch'){
+ check(!fi&&!w,'仅店长本人可出售分店','E_PERMISSION')
  const idx=p.idx
  check((idx===1||idx===2)&&idx<me.shops.length,'仅可卖出已开设的分店（总店不可出售）')
  check(p.confirmIrreversible===true,'请确认：分店卖出后无法赎回','E_IRREVERSIBLE')
  const b=me.shops[idx]
  check(!b.soldOutBranch&&!me.soldBranches.includes(idx),'该分店已售出，无法重复出售或赎回','E_IRREVERSIBLE')
+ check(!(me.transfers||[]).some(t=>t.status==='IN_TRANSIT'&&(t.fromIdx===idx||t.toIdx===idx)),'该分店尚有在途调拨单，请先签收或取消后再出售','E_IN_TRANSIT')
  const spec=BD.BRANCH_SPECS[idx]
  const extraFloors=Math.max(0,Object.keys(b.floorMeta||{'1':1}).length-1)
  const invVal=b.stock.slice(0,baseCount).reduce((sum,q,k)=>sum+q*cost[k],0)
- const salvage=money(spec.openCost*0.6+extraFloors*300+invVal*0.5)
+ const salvage=money(spec.openCost*branchesCfg.sale_distress_rate+extraFloors*300+invVal*0.5)
  b.soldOutBranch=true;b.closed=true;b.last='该分店已在危机中永久出售（不可赎回）'
  me.soldBranches.push(idx);me.cash=money(me.cash+salvage)
+ me.shops[0].floorAudit??=[];me.shops[0].floorAudit.push({action:'sell_branch',idx,salvage,at:now})
  if(me.at===idx)me.at=0
  me.shops[0].last='💸 已出售「'+spec.name+'」回笼资金 +¥'+salvage+'（永久售出，不可赎回）'
  }else throw Error('未知操作')

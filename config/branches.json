@@ -1,0 +1,46 @@
+{
+  "schema_version": "2.0.0",
+  "max_branches": 2,
+  "max_shops_total": 3,
+  "floor_max": 8,
+  "sale_distress_rate": 0.6,
+  "max_in_transit_transfers": 8,
+  "asset_sharing": {
+    "cash": "shared",
+    "brand_reputation": "shared",
+    "suppliers_and_catalog": "shared",
+    "warehouse_inventory": "per_shop",
+    "pricing_and_layout": "per_shop",
+    "business_clock": "per_shop_frozen_when_unvisited",
+    "staff_pool": "shared_pool_single_shop_assignment"
+  },
+  "branches": [
+    {
+      "branch_id": "store_main",
+      "idx": 0,
+      "name": "总店 · 人靠衣装旗舰馆",
+      "open_cost": 0,
+      "req_level": 1,
+      "req_sales": 0,
+      "custodian_required": false
+    },
+    {
+      "branch_id": "branch_1",
+      "idx": 1,
+      "name": "分店 1 · 都市轻奢馆",
+      "open_cost": 1400,
+      "req_level": 3,
+      "req_sales": 600,
+      "custodian_required": true
+    },
+    {
+      "branch_id": "branch_2",
+      "idx": 2,
+      "name": "分店 2 · 潮流高定馆",
+      "open_cost": 2200,
+      "req_level": 5,
+      "req_sales": 1800,
+      "custodian_required": true
+    }
+  ]
+}
