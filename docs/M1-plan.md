@@ -2,7 +2,13 @@
 
 基线为 2026-12-19 的《PRD重构大框架模板.md》V2.0 Draft，SHA-256 为 A0C020E31DB4531F769D61808B216F3079A1A5AAD5ED2D1D2610488CD28B2829。旧代码 cd156df 仅作候选实现。新文档的硬性条款优先于旧版、启发文字和示例值。每阶段交付可玩构建、变更清单、回归结果和未通过项，未过门槛不标完成。
 
-[打开 Cloudflare 公开单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/) ｜ 横屏，选择货源、色调、货架位置与朝向后开门。左轮盘或 WASD 行走，拖动看向工位，固定横屏 70° / 竖屏 86° 基准视野，靠近工位或摊位停稳后自动对准中心，靠近后点击实物或按 E。进度仅在同一浏览器、同一站点保存。清除站点数据会丢失进度。
+[打开 Cloudflare 单店试玩（M1）](https://yizhuang-m1-preview.pig-ong.workers.dev/) ｜ [打开 Cloudflare 权威多人与 8 层扩建预览（M2/M3）](https://yizhuang-m23-online.pig-ong.workers.dev/) ｜ 横屏，选择货源、色调、货架位置与朝向后开门。左轮盘或 WASD 行走，拖动看向工位，固定横屏 70° / 竖屏 86° 基准视野，靠近工位或摊位停稳后自动对准中心，靠近后点击实物或按 E。
+
+- **M2/M3 满配体验账号（独立 Durable Object 预览房）**：
+  - 房主满配旗舰号（`林主理人 · 满配旗舰`，玩家 ID `RK-D123DC`，¥128,800、Lv.5 满移速、B1～4F 已建且可继续扩建 5F～7F 至 8 层满层、3 店连锁、6 名高阶员工）：`https://yizhuang-m23-online.pig-ong.workers.dev/demo/vip-host`
+  - 协店好友体验号（`苏主理人 · 协店好友`，玩家 ID `RK-773010`，已在同一房间且与房主互为好友，建议在无痕窗口或另一台设备打开）：`https://yizhuang-m23-online.pig-ong.workers.dev/demo/vip-friend`
+  - 重置满配体验房：`https://yizhuang-m23-online.pig-ong.workers.dev/demo/reset`
+  - 双端公网 E2E 回归（[verify_online_m23.py](../verify_online_m23.py)）：实测房主加载满配数据、在线扩建 5F/6F/7F 至 8 层满层并刷新持久化、生成专属邀请链接、第二独立浏览器上下文打开链接自动进房、跨端实时发送预设短语“补货”及服务台结算发薪/平台补贴/亲密度 +10，双端 0 页面报错。
 
 ## 01 · M1-A 第一人称与开店（已交付首轮试玩）
 

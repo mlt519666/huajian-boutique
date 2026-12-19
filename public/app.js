@@ -739,11 +739,11 @@ function draw(){
  if(!s.setup&&!showcaseAuto&&(wantShowcase||wantStarter)){
   showcaseAuto=true;sync({...jobContext(),action:wantShowcase?'showcase':'starter'});return
  }
- if(wantInviteToken&&!inviteJoinTried&&s.setup){
+ if(wantInviteToken&&!inviteJoinTried){
   inviteJoinTried=true;sync({...jobContext(),action:'join_invite_link',token:wantInviteToken});return
  }
- if(!s.setup&&!modal.open)opening()
- if(s.setup&&page==='开店'&&modal.open)modal.close()
+ if(!s.setup&&!d.activeInvite&&!modal.open)opening()
+ if((s.setup||d.activeInvite)&&page==='开店'&&modal.open)modal.close()
  for(const el of document.querySelectorAll('[data-eta]')){
  const sec=Math.ceil(+el.dataset.eta-d.now)
  el.textContent=sec>0?sec+'s':'已送达'
