@@ -657,8 +657,18 @@ function handleStore(a){
  const m=/^(supplier|fixture|buy|price)(\d+)$/.exec(a)
  if(m){
  const [,act,key]=m,i=+key
- if(act==='buy'&&busy)return true
- sync({...frame,action:act,i,...(act==='buy'?{qty:+$('#qty'+key).value,delivery:nextDelivery?'next_day':'instant'}:act==='price'?{value:+$('#v'+key).value}:{})})
+ if(act==='buy'){
+  if(placingOrder)return true
+  placingOrder=true
+  const button=$('.pcCart .orderBtn')
+  button.disabled=true
+  sync({...frame,action:act,i,qty:+$('#qty'+key).value,delivery:nextDelivery?'next_day':'instant'}).finally(()=>{
+   placingOrder=false
+   if(button.isConnected)priceOrder()
+  })
+  return true
+ }
+ sync({...frame,action:act,i,...(act==='price'?{value:+$('#v'+key).value}:{})})
  return true
  }
  return false
@@ -1113,7 +1123,7 @@ async function sync(p){
  return true
  }catch(e){toast('连接中断，等待恢复…');console.error(e)}finally{busy=false}
 }
-let awaitDelivery=false
+let awaitDelivery=false,placingOrder=false
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.a
  if(!a||!d)return

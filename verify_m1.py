@@ -32,7 +32,8 @@ try:
    a.locator('[data-a="pcDept:-2"]').click()
    assert '91.8' in a.locator('.orderLabel').inner_text()
    a.locator('[data-a="pcDept:-1"]').click()
-   a.locator('[data-a=buy0]').click()
+   # Simulate a pending status poll during checkout and a second click.
+   a.evaluate("busy=true;const b=document.querySelector('[data-a=buy0]');b.click();b.click();setTimeout(()=>busy=false,150)")
    a.wait_for_function('d.cash===778 && d.inventoryAudit.transit===3')
    a.evaluate("modal.close();floor3d.pose=()=>[0,4.25,0];atTask('补货')")
    a.wait_for_function('s.orders[0]?.arrived && s.stock[0]===0',timeout=22000)
