@@ -2,7 +2,7 @@
 
 基线为 2026-12-19 的《PRD重构大框架模板.md》V2.0 Draft，SHA-256 为 A0C020E31DB4531F769D61808B216F3079A1A5AAD5ED2D1D2610488CD28B2829。旧代码 cd156df 仅作候选实现。新文档的硬性条款优先于旧版、启发文字和示例值。每阶段交付可玩构建、变更清单、回归结果和未通过项，未过门槛不标完成。
 
-[打开公开单店试玩](https://yizhuang-m1-cd156d.inquisitivefjord5.chatgpt.site/?play=m1b3) ｜ 横屏，选择货源、色调、货架位置与朝向后开门。左轮盘或 WASD 行走，拖动看向工位，固定横屏 70° / 竖屏 86° 基准视野，靠近工位或摊位停稳后自动对准中心，靠近后点击实物或按 E。进度仅在同一浏览器、同一站点保存。清除站点数据会丢失进度。（注：M1-B.4 最新构建已同步至 GitHub 分支 `preview/m1-taptap-1219` 及本地预览与 TapTap H5 压缩包，原 chatgpt.site 公开试玩站点需在原发布渠道刷新。）
+[打开 Cloudflare 公开单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/) ｜ 横屏，选择货源、色调、货架位置与朝向后开门。左轮盘或 WASD 行走，拖动看向工位，固定横屏 70° / 竖屏 86° 基准视野，靠近工位或摊位停稳后自动对准中心，靠近后点击实物或按 E。进度仅在同一浏览器、同一站点保存。清除站点数据会丢失进度。
 
 ## 01 · M1-A 第一人称与开店（已交付首轮试玩）
 
@@ -40,7 +40,7 @@ Edge 横屏模拟验证开店、移动、缩放和读档。采购浏览器用例
 - 新增工位与摊位停稳自动对准：玩家通过轮盘或键盘走到固定工位（收银台、店务电脑、裁剪台、整理台、设计台）、有待收货箱的收货区或陈列货架/摊位附近时，若站位偏离正中且大致朝向目标，松手停稳后视角平滑对准台面/摊位正中；进入工位时主动对准工作面；玩家随时划屏或按方向键即可立即接管视角，不会被强行拉回。
 - 按第 4.2 章新增共享规则模块 [display.js](../public/display.js)（`ShopDisplay`），统一账本规则层（`online/game.mjs`）、装修界面（`public/app.js`）与 3D 场景（`public/scene.js`）的货架容量、陈列标签匹配（`E_TAG_MISMATCH`）及按架分配算法：单人模特台 1 套、双人模特台 2 套、展示台上限 8 件，长挂款需使用礼服长挂架/模特台/玻璃柜，高价值款需使用玻璃展示柜。
 - 修正 3D 陈列渲染与账本不一致问题：同款多架按各架实际容量轮询分配，售罄时隐藏样衣但保留可点击价签，一楼扩展陈列货架按实际分配件数渲染真实衣物与价签；旧档读取时若货架存量超过新容量上限，自动将超出件数退回仓库并保持五账守恒。
-- 回归验证：`node online/verify-game.mjs`、`python -m unittest`（33 项）、`python online/package_taptap.py`、`node online/build.mjs`、`node online/private-build.mjs` 及 Edge 915×412 触屏模拟 6 项脚本（`verify_camera.py`、`verify_checkout.py`、`verify_m1.py`、`verify_orders.py`、`verify_report.py`、`verify_m1_crowd.py`）全部通过，无页面报错。尚未进行真机性能与 TapTap 宿主真机验收。
+- 回归验证：`node online/verify-game.mjs`、`python -m unittest`（33 项）、`python online/package_taptap.py`、`node online/build.mjs`、`node online/private-build.mjs` 及 Edge 915×412 触屏模拟 6 项脚本（`verify_camera.py`、`verify_checkout.py`、`verify_m1.py`、`verify_orders.py`、`verify_report.py`、`verify_m1_crowd.py`）全部通过，无页面报错。并已部署至独立 Cloudflare Worker 预览站 `https://yizhuang-m1-preview.pig-ong.workers.dev/`，公网实测 `verify_camera.py` 通过（0 报错、0 缺资源）。尚未进行真机性能与 TapTap 宿主真机验收。
 
 ### 后续验收清单
 
