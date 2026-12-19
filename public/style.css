@@ -597,7 +597,7 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .mktTabs{border-radius:12px;margin:8px 0}
 .catalogScroll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:205px;overflow-y:auto;padding:4px;background:#f4ecdc;border-radius:12px;border:1px solid #dac59e}
 .catTile{flex-direction:column;gap:2px;padding:6px 3px;font-size:11px;border-radius:10px;background:#fffdf6;border:1.5px solid #decba6;color:#253d34;text-align:center}
-.catTile svg.mini{width:30px;height:30px}
+.catTile svg.mini{width:44px;height:44px;max-width:100%}
 .catTile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-weight:700}
 .catTile small{margin:0;font-size:10px;color:#7a654a}
 .catTile.picked{background:#1b4d41;color:#fff4d8;border-color:#ecc679}

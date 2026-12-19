@@ -28,3 +28,6 @@
 
 ## 人靠衣装 M1
 [当前开发与验收计划](docs/M1-plan.md) · [工程经验与回归案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-reward-boundary.md)。旧版说明仅供历史参考。
+
+### 商品图标验收
+使用 Playwright 与 Edge 运行 python verify_catalog_icons.py，检查 280 个商品在统一主色下的 32 像素渲染冲突与重点品类。相似度仍需按款名分组目检，见[验收案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-reward-boundary.md)。

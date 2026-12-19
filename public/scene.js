@@ -326,6 +326,17 @@ function accessoryModel(p,kind,color='#d9a653',y=0,item=null){
  const g=group(p,0,y,0)
  const silk=textile(color,3)
  const nm=((item?.name||'')+' '+(item?.sub||''))
+ if(/平安扣|玉佩/.test(nm)){
+  link(g,gold,[0,.23,0],[0,.12,0],.012)
+  mesh(g,new T.TorusGeometry(.096,.052,16,36),color,0,0,0)
+  return g
+ }
+ if(/发簪|发钗|步摇/.test(nm)){
+  link(g,gold,[-.16,-.18,0],[.12,.14,0],.012)
+  for(let j=0;j<5;j++)cyl(g,color,.12+.045*cos(j*1.257),.14+.045*sin(j*1.257),0,.032,.055)
+  link(g,gold,[.16,.14,0],[.16,-.04,0],.006)
+  return g
+ }
  // Shoes / heels / boots
  if(/高跟|细跟|粗跟|玛丽珍|鞋|靴|乐福|板鞋|运动鞋/.test(nm)){
   const heel=/高跟|细跟|粗跟|玛丽珍/.test(nm),boot=/靴/.test(nm)
@@ -377,7 +388,7 @@ function accessoryModel(p,kind,color='#d9a653',y=0,item=null){
   return g
  }
  // Bracelet / bangle / jade
- if(/手链|手镯|脚链|玉佩|发簪/.test(nm)){
+ if(/手链|手镯|脚链/.test(nm)){
   mesh(g,new T.TorusGeometry(.115,.024,12,32),new T.MeshStandardMaterial({color,roughness:.15,metalness:.25,envMapIntensity:1.7}),0,0,0)
   oval(g,gold,0,.115,0,.026,.026,.026)
   return g
@@ -2264,14 +2275,14 @@ function preview(id,host){
     if(item.kind>=10){
      cyl(podium,walnut,0,.1,0,.44,.16);cyl(podium,gold,0,.19,0,.46,.03)
      accessoryModel(podium,item.kind,item.color,.82,item).scale.setScalar(2.4)
-    }else if(/裤|牛仔裤|西裤|短裤/.test(nm)&&!/裙裤/.test(nm)){
+    }else if(['pants','jeans','cargo','shorts','boxers','overalls','jumpsuit'].includes(id.shape)){
      cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
      link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
-     trousersModel(podium,item.color,1.56,/短裤/.test(nm),item.pattern||0).scale.setScalar(1.44)
+     trousersModel(podium,item.color,1.56,['shorts','boxers'].includes(id.shape),item.pattern||0).scale.setScalar(1.44)
     }else{
      cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
      link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
-     garment(podium,item.kind,item.color,1.56,{pattern:item.pattern,trim:1,length:1,sleeve:1}).scale.setScalar(1.44)
+     garment(podium,({blazer:4,suit:4,vest:0,shirt:0,hoodDress:3})[id.shape]??item.kind,item.color,1.56,{pattern:item.pattern,trim:1,length:1,sleeve:1}).scale.setScalar(1.44)
     }
    }
   }else if(id.type==='extFix'){
