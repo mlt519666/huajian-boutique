@@ -25,3 +25,6 @@
 双击 `start.cmd` 或运行 `python server.py`，访问 [本机店铺](http://127.0.0.1:8774/)（持久化存档 `boutique-save.sqlite`）。
 - `python -B -m unittest -v`（31 项回归）与 `node online/verify-game.mjs`
 - `python verify_ui.py` / `python verify_fitting.py` / `python verify_private.py`
+
+## 人靠衣装 M1
+[当前开发与验收计划](docs/M1-plan.md) · [工程经验与回归案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-reward-boundary.md)。旧版说明仅供历史参考。
