@@ -1,11 +1,12 @@
 import '../public/catalog.js'
 import '../public/display.js'
+import balanceCfg from '../config/balance.json' with {type:'json'}
 // Room state is committed atomically by the caller only when this function succeeds.
 // Schema-safe migration preserves all existing player progress across version upgrades.
 const BD=globalThis.BOUTIQUE_DATA
 const base=[68,88,118,142,168,208],cost=[34,46,60,72,86,105],baseCount=6,fixtureCount=11,totalFixtures=BD.FIXTURES_60.length
-const supplierLvl=[2,2,3,2,3,4],supplierCost=[90,90,180,120,160,220]
-const fixtureLvl=[1,2,1,2,2,2,3,3,1,2,3],fixtureCost=[65,140,25,55,165,150,240,190,85,210,230]
+const supplierLvl=balanceCfg.supplierLevels,supplierCost=balanceCfg.supplierCosts
+const fixtureLvl=balanceCfg.fixtureLevels,fixtureCost=balanceCfg.fixtureCosts
 const roles=['收银','补货','裁剪','宣传','设计','整理','推销']
 const coopRoleNames=['收银','推销宣传','服务台服务','理货']
 function simpleHashHex(str){
@@ -116,6 +117,29 @@ function migrateShop(s,now){
  s.gachaCount??=0;s.lastGacha??=null;s.selfAt??=0;s.selfUsed??=0
  s.photoAt??=0;s.photoCount??=0;s.teaAt??=0;s.teaCount??=0
  s.stories??=[];s.totalSales??=s.sales||0;s.clockElapsed??=0;s.clockSpeed??=1;s.lastTick??=now
+ s.pendingRecovery??=[]
+ if(Array.isArray(s.layout)){
+  const maxSku=Math.max(baseCount,(s.price||base).length)-1
+  const kept=[]
+  for(const item of s.layout){
+   const badFx=!Array.isArray(item)||!int(item[0],0,totalFixtures+1)
+   const badSku=!badFx&&item.length===5&&!int(item[4],0,maxSku)
+   if(badFx||badSku)s.pendingRecovery.push({kind:badFx?'fixture':'sku',raw:item,reason:badFx?'未知设施编号，已暂存待恢复':'未知款式编号，已暂存待恢复',at:now})
+   else kept.push(item)
+  }
+  if(kept.length!==s.layout.length)s.layout=kept
+ }
+ if(typeof s.lastTick==='number'&&now<s.lastTick-1){
+  const shift=s.lastTick-now
+  s.clockRollbackCount=(s.clockRollbackCount||0)+1
+  for(const k of ['clientAt','photoAt','teaAt','promoUntil','pitchUntil','selfAt','serviceDeskAt','peak','started'])if(s[k]>now)s[k]=Math.max(now,s[k]-shift)
+  if(s.repair?.ready>now)s.repair.ready=Math.max(now,s.repair.ready-shift)
+  if(s.ticket?.expires>now)s.ticket.expires=Math.max(now,s.ticket.expires-shift)
+  for(const q of (s.orders||[]))if(q.at&&q.at>now)q.at=Math.max(now,q.at-shift)
+  for(const tr of Object.values(s.trials||{}))if(tr.at>now)tr.at=Math.max(now,tr.at-shift)
+  if(Array.isArray(s.arrivals))s.arrivals=s.arrivals.map(a=>a>now?a-shift:a)
+  s.lastTick=now
+ }
  s.scale??=(s.expanded?1:0);s.floors??=1;s.currentFloor??=1
  s.transit??={escalator:false,elevator:false};s.floorLayouts??={'2':[],'3':[]}
  s.floorMeta??={}
@@ -264,7 +288,16 @@ function dailySnapshot(account,s){
  const incoming=s.orders.reduce((sum,q)=>sum+q.qty*(q.unit??cost[q.i]),0)
  const top=Object.entries(books?.salesBySku||{}).sort((a,b)=>b[1]-a[1])[0]
  const empty=[...new Set(s.layout.map(sku).filter(i=>i>=0&&!s.shelf[i]))]
- return {audit,entries:books?.entries?.slice()||[],refunds:books?.refunds||0,fees:books?.fees||0,shortage:unavailableRate(s),assets:money(assets),incoming:money(incoming),empty,top:top?[+top[0],top[1]]:null,
+ const shortage=unavailableRate(s)
+ const advice=[]
+ if(account.cash<0)advice.push('现金为负，建议优先在库存页清仓回款，并暂缓新增固定支出。')
+ if(shortage>=balanceCfg.shortageWarnPct)advice.push('架上缺货率偏高（'+shortage+'%），建议提前订货并及时补满货架。')
+ else if(empty.length)advice.push('部分在售款式已售罄，请尽快扛箱补货以免错失成交。')
+ if(s.lost>=2)advice.push('今日流失 '+s.lost+' 位顾客，可核对定价是否高于客群预算。')
+ if((s.satisfaction??80)<60)advice.push('顾客满意度偏低，建议增配舒适设施、加快收银并及时整理试衣间。')
+ if(top&&top[1]>=2)advice.push('畅销款动销良好，可用次日九折整箱备货降低成本。')
+ if(!advice.length)advice.push('当日经营平稳，继续保持合理定价与稳定补货节奏。')
+ return {audit,entries:books?.entries?.slice()||[],refunds:books?.refunds||0,fees:books?.fees||0,shortage,assets:money(assets),incoming:money(incoming),empty,advice,top:top?[+top[0],top[1]]:null,
   cashClose:account.cash,cashOpen:books?.cash??null,orders:books?.orders??null,
   reputation:books?(account.brandReviews||0)-books.reviews:null}
 }
@@ -301,7 +334,7 @@ function advanceClock(s,now){
  migrateShop(s,now)
  const prev=s.lastTick;s.lastTick=now
  if(!s.setup||s.closed)return false
- const dt=Math.max(0,Math.min(now-prev,4))
+ const dt=Math.max(0,Math.min(now-prev,balanceCfg.clockMaxDtSeconds))
  if(s.clockSpeed>0)s.clockElapsed=Math.round((s.clockElapsed+dt*s.clockSpeed)*100)/100
  return s.clockElapsed>=duration(s)
 }
@@ -531,18 +564,19 @@ function applyCommand(world,u,p,now,live,pose){
  if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
  const staffWage=(t.staff||[]).reduce((sum,st)=>sum+staffDailyWage(st),0)
  const totalWage=money(t.wage+staffWage)
- account.cash=money(account.cash-80)
- journal(t,'rent',-80,account.cash)
+ const rent=balanceCfg.dailyRent
+ account.cash=money(account.cash-rent)
+ journal(t,'rent',-rent,account.cash)
  account.cash=money(account.cash-staffWage)
  journal(t,'staff_daily',-staffWage,account.cash)
- let net=money(t.profit-80-staffWage)
+ let net=money(t.profit-rent-staffWage)
  if((t.satisfaction??80)<50)addBrandReviews(account,-1)
  t.streak=net<0?t.streak+1:0
  const reset=t.streak>=3
  if(reset){t.price=t.price.map((_,i)=>base[t.designs[i]?.kind??i]);t.streak=0}
  t.cargo=null
- t.bill={...dailySnapshot(account,t),day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:money(t.sales-t.profit-t.wage-(t.books?.fees||0)),wage:totalWage,staffWage,rent:80,net,reset,satisfaction:t.satisfaction}
- Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊（租金 ¥80 + 员工日薪 ¥'+staffWage+'）'})
+ t.bill={...dailySnapshot(account,t),day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:money(t.sales-t.profit-t.wage-(t.books?.fees||0)),wage:totalWage,staffWage,rent,net,reset,satisfaction:t.satisfaction}
+ Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊（租金 ¥'+rent+' + 员工日薪 ¥'+staffWage+'）'})
  }
  const activeRoom=local()
  for(const account of Object.values(users)){

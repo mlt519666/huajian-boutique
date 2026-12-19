@@ -568,7 +568,8 @@ function manage(){
  const whLine='<div class="v2Audit"><b>📦 仓库容量 '+(d.warehouseUsed??0)+' / '+(d.warehouseCap??240)+' 件 · 全球品牌 Lv.'+(d.brandLevel??s.level)+'（★'+(d.brandReviews??s.reviews)+'）'+(d.cash<0?' · <span class="locked">⚠ 负债中（可清仓回笼现金）</span>':'')+'</b></div>'
  const auditBox='<div class="v2Audit"><b>📊 基础款与原创 · 五账核对 '+(aud.balanced?'<span class="claimed">✓ 账实守恒</span>':'<span class="locked">⚠ 待核对</span>')+'</b>'+
   auditDetails(aud)+'</div>'
- return meter+kpis+speedBox+whLine+auditBox+cashLog(s.books?.entries)+
+ const recBox=s.pendingRecovery?.length?'<div class="v2Audit"><b>🗂 旧档待恢复清单 · '+s.pendingRecovery.length+' 项</b><small>未映射的旧版设施或款式已隔离保留，不影响正常营业与五账核对。</small></div>':''
+ return meter+kpis+speedBox+whLine+auditBox+recBox+cashLog(s.books?.entries)+
  '<div class="row ledgerHead"><b>商品在架与库存</b><span class="pursePill dark">'+icon('coin')+'¥'+fmt(d.cash)+'</span></div>'+
  catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="line ledgerItem">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div><b>'+lineName(i)+'</b>　<span class="priceTag">¥'+s.price[i]+'</span><small>'+(i<BASE_COUNT?makers[i]:'原创款 · 每批 10 件')+' · 待上架 '+s.stock[i]+'</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div></div><div class="row">'+(s.stock[i]>0?btn('清仓变现','liquidateStock:'+i,'coral'):'')+btn(cap?'调架':'配架','edit','',cap?'hammer':'box')+'</div></div>'}).join('')+transit()
 }
@@ -598,6 +599,7 @@ function reportDetails(r){
  return section('现金流',flow)+cashLog(r.entries)+section('库存资产 · 按成本计价',[['已验收库存',r.assets],['在途及待验',r.incoming],['合计',Math.round((r.assets+r.incoming)*10)/10]])+
  '<section class="v2Audit"><b>经营回顾</b><p>架上缺货率　'+(r.shortage??0)+'%</p><p>畅销款　'+(r.top?lineName(r.top[0])+' × '+r.top[1]:'暂无成交')+'</p><p>架上缺货　'+(r.empty.length?r.empty.map(lineName).join('、')+' · 请及时补货':'无')+'</p>'+
  (r.reputation===null?'<small>旧档缺少期初数据，新营业日起完整记录。</small>':'<p>口碑变化　'+(r.reputation>0?'+':'')+r.reputation+'</p>')+
+ (r.advice?.length?'<div class="billAdvice"><strong>经营建议</strong>'+r.advice.map(x=>'<p>· '+x+'</p>').join('')+'</div>':'')+
  (r.cashClose<0?'<strong>现金不足，建议先清仓回款。</strong>':r.net<0?'<strong>今日亏损，检查售价与员工支出。</strong>':'')+'</section>'
 }
 function auditDetails(a){

@@ -1,4 +1,5 @@
 {
+  "schema_version": "2.0.0",
   "carton": 3,
   "discount": 0.9,
   "dailyPerSku": 60,
@@ -8,37 +9,73 @@
   "suppliers": [
     {
       "supplier_id": "M1-01",
-      "name": "棉禾制衣",
+      "sku_index": 0,
+      "name": "棉禅制衣",
+      "tier": "base",
+      "type": "女装基础",
+      "unlock_level": 2,
+      "contract_cost": 90,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 15
     },
     {
       "supplier_id": "M1-02",
+      "sku_index": 1,
       "name": "青黛织造",
+      "tier": "base",
+      "type": "女装基础",
+      "unlock_level": 2,
+      "contract_cost": 90,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 18
     },
     {
       "supplier_id": "M1-03",
-      "name": "绵绣坊",
+      "sku_index": 2,
+      "name": "锦绣坊",
+      "tier": "base",
+      "type": "礼服旗袍新中式",
+      "unlock_level": 3,
+      "contract_cost": 180,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 21
     },
     {
       "supplier_id": "M1-04",
+      "sku_index": 3,
       "name": "云锦织社",
+      "tier": "base",
+      "type": "礼服旗袍新中式",
+      "unlock_level": 2,
+      "contract_cost": 120,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 24
     },
     {
       "supplier_id": "M1-05",
+      "sku_index": 4,
       "name": "竹影工坊",
+      "tier": "base",
+      "type": "外套大衣",
+      "unlock_level": 3,
+      "contract_cost": 160,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 27
     },
     {
       "supplier_id": "M1-06",
+      "sku_index": 5,
       "name": "兰亭霓裳",
+      "tier": "base",
+      "type": "礼服旗袍新中式",
+      "unlock_level": 4,
+      "contract_cost": 220,
+      "min_order_qty": 3,
       "dailyLimit": 60,
       "dispatchLimit": 30
     }

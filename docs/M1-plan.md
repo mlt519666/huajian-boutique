@@ -49,9 +49,15 @@ Edge 横屏模拟验证开店、移动、缩放和读档。采购浏览器用例
 3. 实物扫码、现金找零或电子支付、逐件装袋、连续接客。用同一订单重试付款、断线、刷新，验证仅成交一次。收银未完成时阻止打烊。
 4. 交付首日完整录像与可复现账本。逐 SKU 验证初始与净流入合计等于仓库、货架、在途、裁剪预留、已售之和，调拨与退货按单独凭证调整。核对期初现金、每笔收支、期末余额及日报利润，避免重复计入采购和销售成本。
 
-## 03 · M1-C 创作、成长与持久化
+## 03 · M1-C 创作、成长与持久化（M1-C.1 已交付预览与回归）
 
-改衣按接单、裁剪、缝制、交付验收。原创按版型、面料、印花、命名、定价、首批 10 件、复产验收，禁止从批发商购入原创。完成顾客分群、员工、工资、负现金清仓与日报建议。测试暂停、倍速、跨天、设备回拨、异常退出与存档升级失败回滚。使用旧档脱敏夹具逐项核对资产，不将试玩档直接计入正式经济。单人全流程可通关后再开放协作。
+- **外置带版本数据表与校验（第 4、11 章）**：新增 [balance.json](../config/balance.json)、[fixtures.json](../config/fixtures.json)、[catalog.json](../config/catalog.json) 并升级 [suppliers.json](../config/suppliers.json) 至 `schema_version: 2.0.0`，通过 [validate.mjs](../config/validate.mjs) 在构建与规则回放前强校验版本号、唯一主键、外键引用、陈列标签枚举及与 `ShopDisplay` 容量一致性。`online/game.mjs` 与单店预览构建直接读取 `balance.json` 与 `suppliers.json`。
+- **创作、成长与持久化守卫**：
+  - 改衣台按接单→放衣→缝制→交付完成，客人自带衣物不扣成衣库存，五账始终守恒；
+  - 原创设计台按版型/面料/印花/命名/制样首批 10 件与复产 +10 件闭环，规则层与预览请求均禁止从批发商购入原创款；
+  - 日报新增确定性经营建议（`bill.advice`，覆盖负现金清仓、高缺货预警、客流流失、低满意度与畅销备货）；
+  - 新增设备时钟回拨保护（`now < lastTick` 时平滑校正活动计时器且不倒扣 `clockElapsed`）、旧档未知设施/款式隔离清单（`pendingRecovery`）及损坏/不兼容版本存档原样保留保护。
+- **回归验证**：`node config/validate.mjs`、`node online/verify-game.mjs`、`python online/package_taptap.py`（[人靠衣装-M1B-TapTap-H5.zip](../../人靠衣装-M1B-TapTap-H5.zip)）及 Edge 915×412 触屏模拟 7 项脚本（新增 [verify_m1c.py](../verify_m1c.py) + 原 6 项）全部通过，0 页面报错。已更新至 Cloudflare 独立预览 `https://yizhuang-m1-preview.pig-ong.workers.dev/`。单人全流程已验证，待真机性能摸底后进入 M2 邀请制协作验收。
 
 ## 04 · M2 邀请制协作
 

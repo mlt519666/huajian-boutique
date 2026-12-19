@@ -11,5 +11,5 @@ with ZipFile(target,'w',compression=ZIP_DEFLATED) as z:
         z.write(dist/name,name)
 with ZipFile(target) as z:
     assert z.testzip() is None and set(z.namelist())==set(files)
-    assert b'M1-B' in z.read('index.html')
+    assert b'M1-' in z.read('index.html')
 print(target.name,target.stat().st_size)

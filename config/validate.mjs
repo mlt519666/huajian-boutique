@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import '../public/catalog.js'
+import '../public/display.js'
+
+const load = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
+const semver = /^\d+\.\d+\.\d+$/
+const validTags = new Set(['挂装', '长挂', '裤装', '叠装', '小件', '鞋包', '珠宝', '模特套', '重点款', '高价值', '仓储', '周转'])
+const validProtos = new Set([
+  'RACK_WALL', 'RACK_ISLAND', 'RACK_LONG', 'RACK_PANTS',
+  'SHELF_WALL', 'SHELF_GRID', 'CABINET_GLASS', 'TABLE_SHOW',
+  'MANNEQUIN', 'WAREHOUSE', 'DECOR', 'SERVICE'
+])
+
+export function validateConfigs() {
+  const balance = load('balance.json')
+  const suppliers = load('suppliers.json')
+  const fixtures = load('fixtures.json')
+  const catalog = load('catalog.json')
+
+  for (const [name, doc] of [['balance', balance], ['suppliers', suppliers], ['fixtures', fixtures], ['catalog', catalog]]) {
+    assert.match(String(doc.schema_version || ''), semver, `${name}.json missing valid schema_version`)
+  }
+
+  // Balance invariants
+  assert.ok(balance.startCash > 0 && balance.dailyRent > 0 && balance.tailorReward > 0)
+  assert.equal(balance.moveSpeedLevels.length, 5, 'moveSpeedLevels must define 5 tiers')
+  for (let i = 1; i < balance.moveSpeedLevels.length; i++) {
+    assert.ok(balance.moveSpeedLevels[i].speed > balance.moveSpeedLevels[i - 1].speed)
+    assert.ok(balance.moveSpeedLevels[i].cost > balance.moveSpeedLevels[i - 1].cost)
+  }
+
+  // Suppliers invariants
+  assert.ok(suppliers.carton >= 1 && suppliers.discount > 0 && suppliers.discount <= 1)
+  assert.ok(suppliers.depositRate >= 0 && suppliers.depositRate < 1)
+  const supplierIds = new Set()
+  for (const sup of suppliers.suppliers) {
+    assert.ok(sup.supplier_id && !supplierIds.has(sup.supplier_id), `duplicate supplier_id ${sup.supplier_id}`)
+    supplierIds.add(sup.supplier_id)
+    assert.ok(sup.dailyLimit >= sup.dispatchLimit && sup.dispatchLimit > 0)
+  }
+  assert.equal(suppliers.suppliers.length, 6, 'base M1 suppliers must have 6 entries')
+
+  // Fixtures invariants & parity with ShopDisplay
+  assert.equal(fixtures.prototypes.length, 10, 'must declare 10 PRD fixture prototypes')
+  const protoSet = new Set(fixtures.prototypes.map(p => p.prototype_id))
+  const fixtureIds = new Set()
+  for (const fx of fixtures.fixtures) {
+    assert.ok(fx.fixture_id && !fixtureIds.has(fx.fixture_id), `duplicate fixture_id ${fx.fixture_id}`)
+    fixtureIds.add(fx.fixture_id)
+    assert.ok(validProtos.has(fx.prototype), `invalid prototype ${fx.prototype}`)
+    assert.ok(Number.isInteger(fx.capacity) && fx.capacity >= 0)
+    assert.ok(fx.sell_price >= 0 && fx.unlock_level >= 1)
+    for (const tg of fx.accept_tags) assert.ok(validTags.has(tg), `invalid accept_tag ${tg}`)
+    const layoutCode = fx.id === 0 ? 0 : fx.id + 2
+    assert.equal(fx.capacity, globalThis.ShopDisplay.capacity(layoutCode), `capacity drift on fixture ${fx.fixture_id}`)
+  }
+
+  // Catalog invariants & referential integrity
+  const itemIds = new Set()
+  for (const item of catalog.items) {
+    assert.ok(item.item_id && !itemIds.has(item.item_id), `duplicate item_id ${item.item_id}`)
+    itemIds.add(item.item_id)
+    assert.ok(validTags.has(item.display_tag), `invalid display_tag ${item.display_tag} on ${item.item_id}`)
+    assert.ok(protoSet.has(item.shelf_primary), `unknown shelf_primary ${item.shelf_primary} on ${item.item_id}`)
+    assert.ok(item.cost_price > 0 && item.suggest_price >= item.cost_price, `invalid pricing on ${item.item_id}`)
+    assert.ok(item.box_qty >= 1 && item.unlock_level >= 1)
+    if (item.core) {
+      assert.ok(supplierIds.has(item.supplier_id), `core item ${item.item_id} references unknown supplier ${item.supplier_id}`)
+    }
+  }
+  assert.equal(catalog.items.filter(x => x.core).length, 6, 'must have 6 core items')
+  return {
+    balance: balance.schema_version,
+    suppliers: suppliers.suppliers.length,
+    fixtures: fixtures.fixtures.length,
+    catalog: catalog.items.length
+  }
+}
+
+if (process.argv[1]?.endsWith('validate.mjs')) {
+  console.log('Config validation OK:', validateConfigs())
+}

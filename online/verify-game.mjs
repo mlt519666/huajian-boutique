@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import {play,inventoryAudit} from './game.mjs'
+import {validateConfigs} from '../config/validate.mjs'
+
+const cfgSummary=validateConfigs()
+assert.equal(cfgSummary.balance,'2.0.0')
 
 let world={users:{},jobs:[]},now=1000
 function run(action,params={}){
@@ -392,3 +396,27 @@ assert.equal(migrated.shop.stock[0],2)
 assert.equal(migrated.shop.displayVersion,1)
 assert.equal(migrated.inventoryAudit.balanced,true)
 console.log('Display capacity, tag matching, allocation and migration checks OK')
+
+// M1-C persistence guards: device clock rollback, unknown legacy assets -> pendingRecovery, daily report advice
+world={users:{},jobs:[]};now=9000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const sC=world.users.test.shops[0]
+sC.layout.push([999,3,1,0],[0,3,-1.5,0,99])
+const afterRec=full()
+assert.equal(afterRec.shop.pendingRecovery.length,2)
+assert.equal(afterRec.shop.layout.length,1)
+// Clock rollback by 1 hour must not rewind clockElapsed or freeze active timers
+now+=3
+const beforeBack=run('buy',{i:0,qty:3,pos:[.68,-2.5],key:'rb-1'})
+const elBefore=beforeBack.clockElapsed
+now-=3600
+const afterBack=run()
+assert.ok(afterBack.clockRollbackCount>=1)
+assert.ok(afterBack.clockElapsed>=elBefore)
+assert.ok(afterBack.orders[0].at<=now+10)
+now+=9
+assert.equal(run().orders[0].arrived,true)
+// Daily report advice populated on close
+const closedC=run('close')
+assert.ok(Array.isArray(closedC.bill.advice)&&closedC.bill.advice.length>=1)
+console.log('Config schema, clock rollback, pendingRecovery and daily advice checks OK')

@@ -1,0 +1,1229 @@
+{
+  "schema_version": "2.0.0",
+  "prototypes": [
+    {
+      "prototype_id": "RACK_WALL",
+      "name": "靠墙挂架",
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "default_capacity": 6
+    },
+    {
+      "prototype_id": "RACK_ISLAND",
+      "name": "中岛挂通",
+      "accept_tags": [
+        "挂装",
+        "长挂"
+      ],
+      "default_capacity": 12
+    },
+    {
+      "prototype_id": "RACK_LONG",
+      "name": "礼服长挂架",
+      "accept_tags": [
+        "长挂",
+        "挂装",
+        "模特套"
+      ],
+      "default_capacity": 6
+    },
+    {
+      "prototype_id": "RACK_PANTS",
+      "name": "裤架",
+      "accept_tags": [
+        "裤装"
+      ],
+      "default_capacity": 8
+    },
+    {
+      "prototype_id": "SHELF_WALL",
+      "name": "靠墙层板",
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "default_capacity": 6
+    },
+    {
+      "prototype_id": "SHELF_GRID",
+      "name": "格子柜",
+      "accept_tags": [
+        "叠装",
+        "小件"
+      ],
+      "default_capacity": 8
+    },
+    {
+      "prototype_id": "CABINET_GLASS",
+      "name": "玻璃展示柜",
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "default_capacity": 6
+    },
+    {
+      "prototype_id": "TABLE_SHOW",
+      "name": "展示台",
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "default_capacity": 8
+    },
+    {
+      "prototype_id": "MANNEQUIN",
+      "name": "模特/橱窗台",
+      "accept_tags": [
+        "模特套",
+        "挂装",
+        "长挂"
+      ],
+      "default_capacity": 1
+    },
+    {
+      "prototype_id": "WAREHOUSE",
+      "name": "仓库/补货车",
+      "accept_tags": [],
+      "default_capacity": 0
+    }
+  ],
+  "fixtures": [
+    {
+      "fixture_id": "RACK_WALL_FRONT_01",
+      "id": 0,
+      "name": "靠墙单面正挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "rack",
+      "required_for_open": true,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 6,
+      "sell_price": 65,
+      "unlock_level": 1,
+      "comfort_bonus": 0,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_WALL_SINGLE_01",
+      "id": 1,
+      "name": "靠墙单面层板柜",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "cabinet",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 6,
+      "sell_price": 140,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "DECOR_PLANT_01",
+      "id": 2,
+      "name": "绿植盆栽",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "plant",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 25,
+      "unlock_level": 1,
+      "comfort_bonus": 5,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "BENCH_LOUNGE_01",
+      "id": 3,
+      "name": "休息长凳",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "bench",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 55,
+      "unlock_level": 2,
+      "comfort_bonus": 5,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_FOLDED_01",
+      "id": 4,
+      "name": "叠装展示台",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "island",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 165,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "PLATFORM_WINDOW_01",
+      "id": 5,
+      "name": "橱窗模特台",
+      "prototype": "MANNEQUIN",
+      "category": "mannequin",
+      "shape": "mannequin",
+      "required_for_open": false,
+      "accept_tags": [
+        "模特套",
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 1,
+      "sell_price": 150,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "KIOSK_SELF_01",
+      "id": 6,
+      "name": "自助收银机",
+      "prototype": "SERVICE",
+      "category": "service",
+      "shape": "kiosk",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 240,
+      "unlock_level": 3,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "GACHA_BOUTIQUE_01",
+      "id": 7,
+      "name": "花间扭蛋机",
+      "prototype": "SERVICE",
+      "category": "service",
+      "shape": "gacha",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 190,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "MIRROR_FLOOR_01",
+      "id": 8,
+      "name": "艺术落地镜",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "mirror",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 85,
+      "unlock_level": 1,
+      "comfort_bonus": 5,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "PHOTO_WALL_01",
+      "id": 9,
+      "name": "花间打卡花墙",
+      "prototype": "SERVICE",
+      "category": "service",
+      "shape": "photo",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 210,
+      "unlock_level": 2,
+      "comfort_bonus": 8,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TEA_BAR_01",
+      "id": 10,
+      "name": "香氛茶歇吧台",
+      "prototype": "SERVICE",
+      "category": "service",
+      "shape": "tea",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 230,
+      "unlock_level": 3,
+      "comfort_bonus": 8,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_ISLAND_DOUBLE_01",
+      "id": 11,
+      "name": "双面中岛挂通架",
+      "prototype": "RACK_ISLAND",
+      "category": "rack",
+      "shape": "double_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 12,
+      "sell_price": 155,
+      "unlock_level": 1,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_GANTRY_DOUBLE_01",
+      "id": 12,
+      "name": "双杠龙门架",
+      "prototype": "RACK_ISLAND",
+      "category": "rack",
+      "shape": "double_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 12,
+      "sell_price": 135,
+      "unlock_level": 1,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_T_STAND_01",
+      "id": 13,
+      "name": "T型展示挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "arch_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 4,
+      "sell_price": 115,
+      "unlock_level": 1,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_ROTARY_01",
+      "id": 14,
+      "name": "旋转挂衣架",
+      "prototype": "RACK_ISLAND",
+      "category": "rack",
+      "shape": "round_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 10,
+      "sell_price": 165,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PANTS_PULLOUT_01",
+      "id": 15,
+      "name": "抽拉裤架",
+      "prototype": "RACK_PANTS",
+      "category": "rack",
+      "shape": "pants_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "裤装"
+      ],
+      "capacity": 8,
+      "sell_price": 140,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PANTS_MULTI_01",
+      "id": 16,
+      "name": "多层裤架",
+      "prototype": "RACK_PANTS",
+      "category": "rack",
+      "shape": "pants_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "裤装"
+      ],
+      "capacity": 16,
+      "sell_price": 175,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_LONG_DRESS_01",
+      "id": 17,
+      "name": "礼服长挂架",
+      "prototype": "RACK_LONG",
+      "category": "rack",
+      "shape": "arch_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "长挂",
+        "挂装",
+        "模特套"
+      ],
+      "capacity": 6,
+      "sell_price": 210,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_QIPAO_01",
+      "id": 18,
+      "name": "旗袍长挂架",
+      "prototype": "RACK_LONG",
+      "category": "rack",
+      "shape": "arch_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "长挂",
+        "挂装",
+        "模特套"
+      ],
+      "capacity": 6,
+      "sell_price": 215,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_SUIT_FRONT_01",
+      "id": 19,
+      "name": "西装正挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "cabinet",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 6,
+      "sell_price": 185,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_TANG_LONG_01",
+      "id": 20,
+      "name": "唐装长挂架",
+      "prototype": "RACK_LONG",
+      "category": "rack",
+      "shape": "arch_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "长挂",
+        "挂装",
+        "模特套"
+      ],
+      "capacity": 6,
+      "sell_price": 205,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_KIDS_FRONT_01",
+      "id": 21,
+      "name": "童装矮正挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "kids_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 6,
+      "sell_price": 120,
+      "unlock_level": 1,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PROMO_CART_01",
+      "id": 22,
+      "name": "促销花车挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "clearance_bin",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 8,
+      "sell_price": 130,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_WALL_DOUBLE_01",
+      "id": 23,
+      "name": "靠墙双面层板柜",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "grid_shelf",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 16,
+      "sell_price": 195,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_ISLAND_DOUBLE_01",
+      "id": 24,
+      "name": "双面中岛层板柜",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "island",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 16,
+      "sell_price": 205,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_GRID_01",
+      "id": 25,
+      "name": "九宫格格子柜",
+      "prototype": "SHELF_GRID",
+      "category": "cabinet",
+      "shape": "grid_shelf",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件"
+      ],
+      "capacity": 12,
+      "sell_price": 165,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_DRAWER_01",
+      "id": 26,
+      "name": "抽屉层板柜",
+      "prototype": "SHELF_GRID",
+      "category": "cabinet",
+      "shape": "cabinet",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件"
+      ],
+      "capacity": 8,
+      "sell_price": 175,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_GLASS_01",
+      "id": 27,
+      "name": "玻璃层板展示柜",
+      "prototype": "CABINET_GLASS",
+      "category": "cabinet",
+      "shape": "glass_case",
+      "required_for_open": false,
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 215,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": true
+    },
+    {
+      "fixture_id": "SHELF_WOOD_01",
+      "id": 28,
+      "name": "法式木质层板柜",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "grid_shelf",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 155,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SHELF_METAL_01",
+      "id": 29,
+      "name": "工业金属层板架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "grid_shelf",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 10,
+      "sell_price": 160,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_STEP_01",
+      "id": 30,
+      "name": "阶梯展示台",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "step_stand",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 185,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_ROUND_01",
+      "id": 31,
+      "name": "大理石圆形展台",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "table",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 4,
+      "sell_price": 170,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_FLOW_01",
+      "id": 32,
+      "name": "入口引流流水台",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "island",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 190,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_PROMO_01",
+      "id": 33,
+      "name": "爆款促销堆头",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "clearance_bin",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 145,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "BIN_CLEARANCE_01",
+      "id": 34,
+      "name": "尾货清仓筐架",
+      "prototype": "TABLE_SHOW",
+      "category": "cabinet",
+      "shape": "clearance_bin",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 115,
+      "unlock_level": 2,
+      "comfort_bonus": 1,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "CABINET_GLASS_TALL_01",
+      "id": 35,
+      "name": "玻璃高展示柜",
+      "prototype": "CABINET_GLASS",
+      "category": "cabinet",
+      "shape": "glass_case",
+      "required_for_open": false,
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 255,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": true
+    },
+    {
+      "fixture_id": "CABINET_GLASS_LOW_01",
+      "id": 36,
+      "name": "玻璃矮展示柜",
+      "prototype": "CABINET_GLASS",
+      "category": "cabinet",
+      "shape": "glass_case",
+      "required_for_open": false,
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "capacity": 6,
+      "sell_price": 185,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": true
+    },
+    {
+      "fixture_id": "CABINET_JEWELRY_01",
+      "id": 37,
+      "name": "丝绒首饰展示柜",
+      "prototype": "CABINET_GLASS",
+      "category": "cabinet",
+      "shape": "jewelry_case",
+      "required_for_open": false,
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "capacity": 6,
+      "sell_price": 285,
+      "unlock_level": 3,
+      "comfort_bonus": 4,
+      "high_value_ok": true
+    },
+    {
+      "fixture_id": "RACK_SHOES_01",
+      "id": 38,
+      "name": "多层斜坡鞋架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "shoe_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 12,
+      "sell_price": 175,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_BAGS_01",
+      "id": 39,
+      "name": "奢华包袋展架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "bag_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 205,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_SCARF_01",
+      "id": 40,
+      "name": "丝巾垂挂展示架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "tower",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 10,
+      "sell_price": 150,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_TIE_01",
+      "id": 41,
+      "name": "绅士领带腰带架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "tower",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 10,
+      "sell_price": 145,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_HAT_01",
+      "id": 42,
+      "name": "多头礼帽陈列架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "tower",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 140,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PEGBOARD_01",
+      "id": 43,
+      "name": "发饰洞洞板挂架",
+      "prototype": "SHELF_WALL",
+      "category": "cabinet",
+      "shape": "screen",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "小件",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 8,
+      "sell_price": 135,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "MANNEQUIN_FULL_01",
+      "id": 44,
+      "name": "全身高定模特架",
+      "prototype": "MANNEQUIN",
+      "category": "mannequin",
+      "shape": "mannequin",
+      "required_for_open": false,
+      "accept_tags": [
+        "模特套",
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 1,
+      "sell_price": 185,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "MANNEQUIN_HEAD_01",
+      "id": 45,
+      "name": "法式头模帽模台",
+      "prototype": "CABINET_GLASS",
+      "category": "mannequin",
+      "shape": "glass_case",
+      "required_for_open": false,
+      "accept_tags": [
+        "高价值",
+        "珠宝",
+        "鞋包",
+        "长挂",
+        "叠装",
+        "小件",
+        "挂装"
+      ],
+      "capacity": 4,
+      "sell_price": 155,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": true
+    },
+    {
+      "fixture_id": "PLATFORM_KIDS_01",
+      "id": 46,
+      "name": "童装萌趣模特台",
+      "prototype": "MANNEQUIN",
+      "category": "mannequin",
+      "shape": "mannequin",
+      "required_for_open": false,
+      "accept_tags": [
+        "模特套",
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 1,
+      "sell_price": 150,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "MANNEQUIN_DUO_01",
+      "id": 47,
+      "name": "双人情侣橱窗台",
+      "prototype": "MANNEQUIN",
+      "category": "mannequin",
+      "shape": "duo_mannequin",
+      "required_for_open": false,
+      "accept_tags": [
+        "模特套",
+        "挂装",
+        "长挂"
+      ],
+      "capacity": 2,
+      "sell_price": 245,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "BENCH_SHOE_01",
+      "id": 48,
+      "name": "天鹅绒试鞋凳",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "sofa",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 135,
+      "unlock_level": 2,
+      "comfort_bonus": 7,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "SIGN_PROMO_01",
+      "id": 49,
+      "name": "鎏金促销立牌架",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "photo",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 110,
+      "unlock_level": 1,
+      "comfort_bonus": 4,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "CABINET_CASHIER_BACK_01",
+      "id": 50,
+      "name": "收银后背陈列柜",
+      "prototype": "RACK_WALL",
+      "category": "service",
+      "shape": "cabinet",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 4,
+      "sell_price": 210,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "TABLE_PACKING_01",
+      "id": 51,
+      "name": "丝带礼品包装台",
+      "prototype": "TABLE_SHOW",
+      "category": "service",
+      "shape": "island",
+      "required_for_open": false,
+      "accept_tags": [
+        "叠装",
+        "重点款",
+        "鞋包",
+        "挂装"
+      ],
+      "capacity": 0,
+      "sell_price": 180,
+      "unlock_level": 2,
+      "comfort_bonus": 4,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PACKING_MATERIAL_01",
+      "id": 52,
+      "name": "包装袋耗材架",
+      "prototype": "SERVICE",
+      "category": "service",
+      "shape": "tower",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 125,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "WAREHOUSE_LIGHT_01",
+      "id": 53,
+      "name": "轻型仓库货架",
+      "prototype": "WAREHOUSE",
+      "category": "decor",
+      "shape": "warehouse_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "仓储"
+      ],
+      "capacity": 0,
+      "sell_price": 160,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "WAREHOUSE_HEAVY_01",
+      "id": 54,
+      "name": "重型仓储货架",
+      "prototype": "WAREHOUSE",
+      "category": "decor",
+      "shape": "warehouse_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "仓储"
+      ],
+      "capacity": 0,
+      "sell_price": 220,
+      "unlock_level": 3,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "CART_GARMENT_01",
+      "id": 55,
+      "name": "带轮理货挂衣车",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "garment_cart",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 6,
+      "sell_price": 145,
+      "unlock_level": 2,
+      "comfort_bonus": 2,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_FABRIC_ROLL_01",
+      "id": 56,
+      "name": "高定面料卷架",
+      "prototype": "WAREHOUSE",
+      "category": "decor",
+      "shape": "warehouse_rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "仓储"
+      ],
+      "capacity": 0,
+      "sell_price": 175,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_PICKUP_01",
+      "id": 57,
+      "name": "改衣待取件挂架",
+      "prototype": "RACK_WALL",
+      "category": "rack",
+      "shape": "rack",
+      "required_for_open": false,
+      "accept_tags": [
+        "挂装",
+        "长挂",
+        "鞋包",
+        "裤装"
+      ],
+      "capacity": 6,
+      "sell_price": 135,
+      "unlock_level": 2,
+      "comfort_bonus": 3,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "CABINET_CLEANING_01",
+      "id": 58,
+      "name": "店铺清洁工具柜",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "cabinet",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 120,
+      "unlock_level": 1,
+      "comfort_bonus": 7,
+      "high_value_ok": false
+    },
+    {
+      "fixture_id": "RACK_FIRE_EXT_01",
+      "id": 59,
+      "name": "消防灭火器安全架",
+      "prototype": "DECOR",
+      "category": "decor",
+      "shape": "fire_ext",
+      "required_for_open": false,
+      "accept_tags": [],
+      "capacity": 0,
+      "sell_price": 95,
+      "unlock_level": 1,
+      "comfort_bonus": 6,
+      "high_value_ok": false
+    }
+  ]
+}
