@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {play} from './game.mjs'
+import {play,inventoryAudit} from './game.mjs'
 
 let world={users:{},jobs:[]},now=1000
 function run(action,params={}){
@@ -18,9 +18,23 @@ run('setup',{i:0,x:-3,z:1,r:0,theme:0})
 assert.throws(()=>run('supplier',{i:1}))
 assert.throws(()=>run('fixture',{i:1}))
 assert.throws(()=>run('buy',{i:1,qty:3,pos:[.68,-2.5]}))
-run('buy',{i:0,qty:3,pos:[.68,-2.5]})
+const order={i:0,qty:3,pos:[.68,-2.5],key:'first-order'}
+run('buy',order)
+assert.equal(run('buy',order).orders.length,1)
+assert.equal(full().cash,778)
 assert.equal(run().stock[0],0)
+const incoming=run().orders[0].id
+const receipt={orderId:incoming,pos:[0,4.25]}
+assert.throws(()=>run('accept_delivery',receipt))
 now+=8
+assert.equal(run().stock[0],0)
+assert.equal(full().inventoryAudit.transit,3)
+assert.equal(full().inventoryAudit.balanced,true)
+assert.throws(()=>run('accept_delivery',{orderId:incoming}))
+assert.equal(run('accept_delivery',receipt).stock[0],3)
+assert.throws(()=>run('accept_delivery',receipt))
+assert.equal(full().inventoryAudit.transit,0)
+assert.equal(full().inventoryAudit.balanced,true)
 assert.equal(run().trials[2].state,'left')
 now+=7
 assert.equal(run().trials[3].state,'returning')
@@ -211,6 +225,7 @@ full('hire_staff',{role:'cashier',floor:1})
 full('hire_staff',{role:'stylist',floor:1})
 full('buy',{i:0,qty:14,pos:[.68,-2.5]})
 now+=10
+full('accept_delivery',{orderId:run().orders[0].id,pos:[0,4.25]})
 const closedRes=full('close',{})
 assert.equal(closedRes.shop.bill.staffWage,180)
 assert.ok(closedRes.cash<0)
@@ -237,4 +252,24 @@ for(let r=0;r<5;r++){
  else assert.equal(diff,20)
 }
 assert.equal(play(world,'friendB',null,now,live).subsidyLeftToday,0)
-console.log('V2.0 Ch1-6 PRD Python/JS 1:1 parity OK (subsidy 5-cap, E_* error codes, closing guard, staff wages/fire, 7 segments, f_* styles, global shared matrix, frozen branch clock, 5 events)')
+console.log('M1-B JS replay OK (subsidy 5-cap, E_* error codes, closing guard, staff wages/fire, 7 segments, f_* styles, global shared matrix, frozen branch clock, 5 events)')
+world={users:{},jobs:[]};now=2000
+run('setup',{i:0,x:-3,z:1,r:0,theme:0})
+const bulk={...order,key:'next',delivery:'next_day'}
+assert.throws(()=>run('buy',{...bulk,qty:2}))
+const delayed=run('buy',bulk).orders[0]
+assert.equal(full().cash,788.2)
+now+=12
+assert.throws(()=>run('accept_delivery',{...receipt,orderId:delayed.id}))
+assert.equal(run('close').bill.cost,0)
+assert.equal(run('open').orders[0].arrived,true)
+const accepted=full('accept_delivery',{...receipt,orderId:delayed.id,day:2})
+assert.equal(accepted.shop.stock[0],3)
+assert.ok(Math.abs(accepted.shop.averageCost[0]-32.3)<1e-9)
+assert.equal(accepted.inventoryAudit.balanced,true)
+const mismatch=structuredClone(accepted.shop)
+mismatch.stock[0]--;mismatch.stock[1]++
+assert.equal(inventoryAudit(mismatch).balanced,false)
+run('clearance_liquidate',{day:2,i:0,qty:1})
+assert.equal(run('close',{day:2}).bill.cost,32.3)
+console.log('Next day, weighted costs and SKU imbalance checks OK')

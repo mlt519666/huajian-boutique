@@ -160,23 +160,23 @@ function floorMap(){
  return '<div class="floorMap"><div id="miniStore"></div>'+nodes+'</div>'+
  '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+'</div><div class="sysIcons">'+sysTools+'</div><b>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　'+icon('coin')+fmt(d.cash)+'</b></div>'
 }
-let pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,sellBranchIdx=null,sellBranchConfirm=false
+let nextDelivery=false,pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,sellBranchIdx=null,sellBranchConfirm=false
 function catIcon(item){
  const k=item.kind<6?item.kind:item.kind===10?0:item.kind===11?1:item.kind===12?2:item.kind===13?3:4
  return productIcon(k,item.color)
 }
 function desk(){
  const BD=window.BOUTIQUE_DATA
- const tabs=[[-1,'⭐ 核心 6'],[0,'👗 女装 80'],[1,'👔 男装 72'],[2,'🧸 童装 60'],[3,'🎀 饰包鞋 50'],[4,'💎 珠宝 18'],[99,'🏭 批发商 15']]
- const tabBar='<div class="deptTabs">'+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+(pcDept===id?'picked':'')+'">'+lbl+'</button>').join('')+'</div>'
+ const tabs=window.singlePreview?[[-1,'即时 · 8 秒'],[-2,'次日 · 3 件/箱 · 9 折']]:[[-1,'⭐ 核心 6'],[0,'👗 女装 80'],[1,'👔 男装 72'],[2,'🧸 童装 60'],[3,'🎀 饰包鞋 50'],[4,'💎 珠宝 18'],[99,'🏭 批发商 15']]
+ const tabBar='<div class="deptTabs">'+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+((nextDelivery?-2:pcDept)===id?'picked':'')+'">'+lbl+'</button>').join('')+'</div>'
  if(pcDept===-1){
   if(!s.suppliers.includes(pcSku))pcSku=s.suppliers[0]
-  const i=pcSku,presets=[1,3,6,10]
+  const i=pcSku,presets=nextDelivery?[3,6,9,12]:[1,3,6,10]
   return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · 选款采购工作台</b></div><span class="pursePill">'+icon('coin')+'¥ '+fmt(d.cash)+'</span></div>'+tabBar+
   '<div class="orderSheet"><div class="pcModel"><div id="turntable"></div><div class="sampleTag"><b>'+names[i]+'</b><small>'+makers[i]+'</small></div>'+
   '<div class="statBadges"><span>'+icon('shirt')+'<b>'+s.shelf[i]+'</b><small>在架</small></span><span>'+icon('box')+'<b>'+s.stock[i]+'</b><small>库存</small></span><span>'+icon('coin')+'<b>¥'+s.price[i]+'</b><small>售价</small></span></div></div>'+
   '<div class="pcCart"><div class="swatches10">'+names.map((v,j)=>{const ok=s.suppliers.includes(j);return '<button data-a="chooseSku'+j+'" class="'+(j===i?'picked':'')+(ok?'':' lockedTile')+'" title="'+v+'">'+productIcon(j)+(ok?'<span class="costTag">¥'+cost[j]+'</span>':'<span class="lockTag">'+lockIcon+'Lv.'+supplierLvls[j]+'</span>')+'</button>'}).join('')+'</div>'+
-  '<div class="crateGrid">'+presets.map(n=>'<button type="button" class="crateBtn'+(n===3?' picked':'')+'" data-a="setQty'+n+'">'+crateSvg(n)+'<b>×'+n+'</b><small>¥'+fmt(n*cost[i])+'</small></button>').join('')+'</div>'+
+  '<div class="crateGrid">'+presets.map(n=>'<button type="button" class="crateBtn'+(n===3?' picked':'')+'" data-a="setQty'+n+'">'+crateSvg(n)+'<b>×'+n+'</b><small>¥'+fmt(n*orderUnit(i))+'</small></button>').join('')+'</div>'+
   '<div class="quantity"><button type="button" class="stepBtn" data-a="less" aria-label="减少">−</button><input type="number" id="qty'+i+'" aria-label="订货件数" min="1" max="30" value="3"><button type="button" class="stepBtn" data-a="more" aria-label="增加">＋</button><div id="cratePreview" class="cratePreview"></div><b id="lineTotal"></b></div>'+
   '<button class="green wide orderBtn" data-a="buy'+i+'">'+icon('box')+'<span class="orderLabel">确认订货</span></button>'+transit()+'</div></div></div>'
  }
@@ -224,11 +224,12 @@ function desk(){
  :'<div class="row">'+btn('签约解锁本款 · ¥'+Math.max(35,cur.cost),'unlockSku:'+cur.id,'gold','coin')+(lockedCnt?btn('一键解锁 10 款新品 · ¥220','unlockDept:'+pcDept,'green','gift'):'')+'</div>')+
  '</div></div></div>'
 }
+const orderUnit=i=>Math.round(cost[i]*(nextDelivery?d.purchasing.discount:1)*10)/10
 function priceOrder(){
  if(pcDept!==-1)return
  const el=$('#qty'+pcSku);if(!el)return
  const qty=+el.value
- $('#lineTotal').textContent='¥ '+fmt(qty*cost[pcSku])
+ $('#lineTotal').textContent='¥ '+fmt(qty*orderUnit(pcSku))
  for(const b of document.querySelectorAll('.crateBtn'))b.classList.toggle('picked',b.dataset.a==='setQty'+qty)
  const prev=$('#cratePreview')
  if(prev){
@@ -236,11 +237,13 @@ function priceOrder(){
   prev.innerHTML=Array.from({length:boxes},()=>'<i class="miniCrate"></i>').join('')+(qty>12?'<small>+'+(qty-12)+'</small>':'')
  }
  const b=$('.pcCart .orderBtn')
- b.disabled=!Number.isInteger(qty)||qty<1||qty>30||qty*cost[pcSku]>d.cash
- b.querySelector('.orderLabel').textContent=qty*cost[pcSku]>d.cash?'余额不足':'确认发货 · ¥'+fmt(qty*cost[pcSku])
+ const total=Math.round(qty*orderUnit(pcSku)*10)/10
+ const error=!Number.isInteger(qty)||qty<1||qty>30?'请输入 1–30 件':nextDelivery&&qty%d.purchasing.carton?'请按整箱订货':total>d.cash?'余额不足':''
+ b.disabled=!!error
+ b.querySelector('.orderLabel').textContent=error||((nextDelivery?'次日到店':'8 秒送达')+' · 支付 ¥'+fmt(total))
 }
 function showPurchase(){
- const mark=document.createElement('b');mark.className='acquired';mark.textContent='📦 已发货 · 8 秒送达'
+ const mark=document.createElement('b');mark.className='acquired';mark.textContent=nextDelivery?'整箱已订 · 次日开门送达':'已发货 · 8 秒送达'
  $('#turntable').append(mark);setTimeout(()=>mark.remove(),1900)
 }
 window.prop=a=>{
@@ -441,7 +444,7 @@ function deviceAction(a){
  if(a==='openShowcaseTab'){window.open(location.origin+location.pathname+'?showcase=1#f1a90000000000000000000000000003','_blank');return true}
  if(a==='openStarterTab'){window.open(location.origin+location.pathname+'?starter=1#57a00000000000000000000000000001','_blank');return true}
  if(['showcaseConfirm','ambiance','audio','floors','staff','commissions','fashion_show','service_desk'].includes(a)){openPage(a);return true}
- if(a.startsWith('pcDept:')){pcDept=+a.slice(7);pcWsFilter='';openPage('电脑');return true}
+ if(a.startsWith('pcDept:')){nextDelivery=a==='pcDept:-2';if(nextDelivery)a='pcDept:-1';pcDept=+a.slice(7);pcWsFilter='';openPage('电脑');return true}
  if(a.startsWith('filterWs:')){
   const wid=a.slice(9),first=(window.BOUTIQUE_DATA?.CATALOG_200||[]).find(x=>x.wholesaler===wid)
   pcWsFilter=wid;pcDept=first?first.dept:0;extSku=first?first.id:6;openPage('电脑');return true
@@ -558,15 +561,19 @@ function manage(){
  const speedBox='<div class="line v2Card"><div><b>👟 店长移动速度 · Lv.'+curSpd.level+'（'+curSpd.name+' · '+curSpd.speed+' m/s）</b><small>'+(nxtSpd?'升级至 Lv.'+nxtSpd.level+'（'+nxtSpd.speed+' m/s），理货/收银/跨区跑动更高效':'已升至巅峰移动速度！')+'</small></div>'+(nxtSpd?btn('升级移速 · ¥'+nxtSpd.cost,'upgradeSpeed','gold','coin'):'<span class="claimed">✓ 满级</span>')+'</div>'
  const aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  const whLine='<div class="v2Audit"><b>📦 仓库容量 '+(d.warehouseUsed??0)+' / '+(d.warehouseCap??240)+' 件 · 全球品牌 Lv.'+(d.brandLevel??s.level)+'（★'+(d.brandReviews??s.reviews)+'）'+(d.cash<0?' · <span class="locked">⚠ 负债中（可清仓回笼现金）</span>':'')+'</b></div>'
- const auditBox='<div class="v2Audit"><b>📊 库存五账守恒核对 '+(aud.balanced?'<span class="claimed">✓ 账实守恒</span>':'<span class="locked">⚠ 待核对</span>')+'</b>'+
-  '<div class="auditRow"><span>累计入库 <b>'+aud.purchased+'</b></span><span>=</span><span>仓储 <b>'+aud.warehouse+'</b></span><span>+</span><span>在架 <b>'+aud.shelf+'</b></span><span>+</span><span>试衣 <b>'+aud.fitting+'</b></span><span>+</span><span>售出 <b>'+aud.sold+'</b></span></div></div>'
+ const auditBox='<div class="v2Audit"><b>📊 基础款与原创 · 五账核对 '+(aud.balanced?'<span class="claimed">✓ 账实守恒</span>':'<span class="locked">⚠ 待核对</span>')+'</b>'+
+  auditDetails(aud)+'</div>'
  return meter+kpis+speedBox+whLine+auditBox+
  '<div class="row ledgerHead"><b>商品在架与库存</b><span class="pursePill dark">'+icon('coin')+'¥'+fmt(d.cash)+'</span></div>'+
  catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="line ledgerItem">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div><b>'+lineName(i)+'</b>　<span class="priceTag">¥'+s.price[i]+'</span><small>'+(i<BASE_COUNT?makers[i]:'原创款 · 每批 10 件')+' · 待上架 '+s.stock[i]+'</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div></div><div class="row">'+(s.stock[i]>0?btn('清仓变现','liquidateStock:'+i,'coral'):'')+btn(cap?'调架':'配架','edit','',cap?'hammer':'box')+'</div></div>'}).join('')+transit()
 }
+function auditDetails(a){
+ if(!a.rows)return '<p>请查看库存明细</p>'
+ return '<div class="auditRow"><span>净入 '+a.purchased+'</span><span>仓 '+a.warehouse+'</span><span>架 '+a.shelf+'（含试穿 '+a.fitting+'）</span><span>在途 / 待验 '+a.transit+'</span><span>裁剪预留 '+a.reserved+'</span><span>售出 '+a.sold+'</span></div>'+a.rows.filter(r=>!r.balanced).map(r=>'<p>'+lineName(r.i)+' 数量不符</p>').join('')
+}
 function transit(){
  if(!s.orders.length)return ''
- return '<div class="transitList">'+s.orders.map(q=>'<div class="transitPill">'+icon('box')+productIcon(q.i)+'<span>'+lineName(q.i)+' × '+q.qty+'</span><b data-eta="'+q.at+'"></b></div>').join('')+'</div>'
+ return '<div class="transitList">'+s.orders.map(q=>'<div class="transitPill">'+icon('box')+productIcon(q.i)+'<span>'+lineName(q.i)+' × '+q.qty+'</span>'+(q.arrived?'<b>待验收</b>':q.dueDay?'<b>第 '+q.dueDay+' 天开门</b>':'<b data-eta="'+q.at+'"></b>')+'</div>').join('')+'</div>'
 }
 const drawings=[
  '<path d="M15 11L6 16 2 27l9 4 3-6v18h20V25l3 6 9-4-4-11-9-5q-9 9-18 0Z"/><path class="trim" d="M16 12q8 16 16 0M24 20v22M16 37h16"/>',
@@ -650,7 +657,8 @@ function handleStore(a){
  const m=/^(supplier|fixture|buy|price)(\d+)$/.exec(a)
  if(m){
  const [,act,key]=m,i=+key
- sync({...frame,action:act,i,...(act==='buy'?{qty:+$('#qty'+key).value}:act==='price'?{value:+$('#v'+key).value}:{})})
+ if(act==='buy'&&busy)return true
+ sync({...frame,action:act,i,...(act==='buy'?{qty:+$('#qty'+key).value,delivery:nextDelivery?'next_day':'instant'}:act==='price'?{value:+$('#v'+key).value}:{})})
  return true
  }
  return false
@@ -958,7 +966,7 @@ function openPage(a){
  title='🌙 拉下卷帘门 · 今日打烊'
  html='<div class="kioskCard"><div class="row"><b>第 '+s.day+' 天营业总结预览</b><span>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%</span></div>'+
  '<div class="perkRow"><span>'+icon('coin')+'营收 ¥'+fmt(s.sales)+'</span><span>'+icon('bag')+'成交 '+s.sold+' 单</span><span>'+icon('receipt')+'日租 −¥80</span></div>'+
- '<small>打烊后自动结算账单、退回未完成委托与在途货款，次日可随时重新开门。</small>'+btn('拉下卷帘门并打印账单','close','gold wide','receipt')+'</div>'
+ '<small>打烊后结算账单，待验货物保留到次日。</small>'+btn('拉下卷帘门并打印账单','close','gold wide','receipt')+'</div>'
  }else if(a==='帮助'){
  title='📖 《人靠衣装》V2.0 操作指引'
  const guides=[
@@ -1001,7 +1009,7 @@ function openPage(a){
  const r=s.bill,aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'🧾 第 '+r.day+' 天 · 营业结算小票':'🧾 营业结算小票'
  html=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'✦ 盈利 ✦':'✦ 结算 ✦')+'</div><h3>人 靠 衣 装 · 营业小票</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与好友工资（含员工日薪 ¥'+(r.staffWage||0)+'）',-r.wage,'people'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'连续亏损，已恢复街价。':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今天打烊后自动打印。</p></div>')+
- '<div class="v2Audit"><b>📊 库存五账守恒 '+(aud.balanced?'✓ 守恒':'⚠ 异常')+'</b><div class="auditRow"><span>入库 '+aud.purchased+'</span><span>=</span><span>仓 '+aud.warehouse+'</span><span>+</span><span>架 '+aud.shelf+'</span><span>+</span><span>试 '+aud.fitting+'</span><span>+</span><span>售 '+aud.sold+'</span></div></div>'
+ '<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div>'
  if(s.closed&&!d.work&&!d.activeInvite)html+=btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop')
  }else if(a=='分店'){
  title='🗺 全局分店地图（最多开 2 间分店 · 托管 · 调拨 · 危机卖店）'
@@ -1080,6 +1088,7 @@ async function sync(p){
  if(data.error){toast((data.code?'['+data.code+'] ':'')+data.error);return}
  const changed=d&&((data.work?.id!==d.work?.id)||(data.activeInvite?.id!==d.activeInvite?.id))
  let settled=!s?.closed&&data.shop.closed&&!data.work&&!data.activeInvite
+ const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
  const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','store_event','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk']
@@ -1087,6 +1096,7 @@ async function sync(p){
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
  draw()
+ if(newArrival&&modal.open&&page==='task'&&$('#panel .transitList'))atTask('补货')
  if(modal.open&&stayOpen.includes(p?.action))openPage(page)
  if(settled){target='';if(window.floor3d){floor3d.work.close();floor3d.revert()}openPage('日报')}
  else if(prev&&prev!==s.last&&!modal.open&&!s.last.includes('成交')&&!s.last.includes('收入'))toast(s.last)
@@ -1103,6 +1113,7 @@ async function sync(p){
  return true
  }catch(e){toast('连接中断，等待恢复…');console.error(e)}finally{busy=false}
 }
+let awaitDelivery=false
 document.onclick=e=>{
  let a=e.target.closest('button')?.dataset.a
  if(!a||!d)return
@@ -1113,6 +1124,13 @@ document.onclick=e=>{
  if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}
  if(a=='exit')return modal.close()
  if(a==='bulk')return window.stockUp('bulk')
+ if(a.startsWith('accept:')){
+  const orderId=a.slice(7)
+  if(awaitDelivery)return
+  awaitDelivery=true
+  sync({...jobContext(),action:'accept_delivery',orderId}).then(ok=>{if(ok)atTask('补货')}).finally(()=>awaitDelivery=false)
+  return
+ }
  if(a.startsWith('crate'))return window.takeBox(Number(a.slice(5)))
  if(a==='task')return interact()
  if(['菜单','时间','关店','剧情','缩放'].includes(a))return openPage(a)

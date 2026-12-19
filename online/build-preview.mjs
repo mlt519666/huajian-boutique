@@ -1,4 +1,4 @@
-﻿import {mkdirSync,copyFileSync,readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,copyFileSync,readFileSync,writeFileSync} from 'node:fs'
 const root=new URL('../',import.meta.url)
 const out=new URL('.local/m1/',root)
 for(const dir of ['dist/public/','dist/online/','.openai/'])mkdirSync(new URL(dir,out),{recursive:true})
@@ -7,8 +7,8 @@ for(const path of ['THREE-LICENSE.txt','online/game.mjs','online/preview.mjs',..
  if(path.endsWith('.mjs'))write('dist/'+path.replace('.mjs','.js'),readFileSync(new URL(path,root),'utf8').replace('./game.mjs','./game.js'))
  else copyFileSync(new URL(path,root),new URL('dist/'+path,out))
 const html=readFileSync(new URL('public/index.html',root),'utf8')
-write('dist/index.html',html.replace('<meta charset','<base href="./public/"><style>#head .headLeft>button:nth-child(n+4),[data-a="联机"],[data-a="showcaseConfirm"],[data-a="分店"],[data-a="floors"]:not(#flBtn),[data-a="fashion_show"]{display:none!important}#head #flBtn{pointer-events:none}</style><meta charset').replace('<script src="catalog.js">','<script>window.singlePreview=true</script><script src="catalog.js">').replace('<script type="module" src="scene.js"></script>','<script type="module">import "../online/preview.js";import "./scene.js"</script>'))
-write('.openai/hosting.json',JSON.stringify({}))
+write('dist/index.html',html.replace('V2.0','M1-B').replace('width=device-width','viewport-fit=cover,width=device-width').replace('<meta charset','<base href="./public/"><style>html.tap #head{padding-right:112px;padding-top:env(safe-area-inset-top)}html.tap #head .round{margin-right:104px}#head .headLeft>button:nth-child(n+4),[data-a="联机"],[data-a="showcaseConfirm"],[data-a="分店"],[data-a="floors"]:not(#flBtn),[data-a="fashion_show"]{display:none!important}#head #flBtn{pointer-events:none}</style><meta charset').replace('<script src="catalog.js">','<script>window.singlePreview=true;if(window.tap)document.documentElement.classList.add("tap")</script><script src="catalog.js">').replace('<script type="module" src="scene.js"></script>','<script type="module">import "../online/preview.js";import "./scene.js"</script>'))
+write('.openai/hosting.json',JSON.stringify({project_id:'appgprj_6b26651106b48191be10546f9f291215'}))
 import {readdirSync} from 'node:fs'
 const assets={}
 for(const name of readdirSync(new URL('dist/',out),{recursive:true})){

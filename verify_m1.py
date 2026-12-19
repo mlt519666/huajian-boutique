@@ -1,4 +1,4 @@
-﻿import subprocess,sys
+import subprocess,sys
 from playwright.sync_api import sync_playwright
 proc=subprocess.Popen([sys.executable,'-m','http.server','18772','--bind','127.0.0.1','--directory','.local/m1/dist'],stderr=subprocess.DEVNULL)
 try:
@@ -16,7 +16,7 @@ try:
    a.mouse.move(490,210)
    a.mouse.wheel(0,-220)
    a.wait_for_timeout(600)
-   print(a.evaluate('[d.cash,s.shelf,d.inventoryAudit,floor3d.zoomPct(),floor3d.pose()]'))
+   print(a.evaluate('[d.cash,s.shelf,d.inventoryAudit.balanced,floor3d.zoomPct(),floor3d.pose()]'))
    assert a.evaluate('d.inventoryAudit.balanced && d.cash===880 && floor3d.zoomPct()===105')
    start=a.evaluate('floor3d.pose()')
    a.keyboard.down('w')
@@ -27,6 +27,23 @@ try:
    a.reload()
    a.wait_for_function('s?.setup && window.floor3d')
    assert a.evaluate('d.cash===880 && floor3d.zoomPct()===105') and not errors
+   # Stub only the station coordinates. Use real UI, storage and game clock.
+   a.evaluate("floor3d.pose=()=>[.68,-2.5,0];atTask('电脑')")
+   a.locator('[data-a="pcDept:-2"]').click()
+   assert '91.8' in a.locator('.orderLabel').inner_text()
+   a.locator('[data-a="pcDept:-1"]').click()
+   a.locator('[data-a=buy0]').click()
+   a.wait_for_function('d.cash===778 && d.inventoryAudit.transit===3')
+   a.evaluate("modal.close();floor3d.pose=()=>[0,4.25,0];atTask('补货')")
+   a.wait_for_function('s.orders[0]?.arrived && s.stock[0]===0',timeout=22000)
+   a.locator('[data-a^="accept:"]').click()
+   a.wait_for_function('s.stock[0]===3 && !s.orders.length')
+   a.locator('[data-a=crate0]').click()
+   a.wait_for_function('s.cargo?.left===3 && d.inventoryAudit.balanced')
+   a.reload()
+   a.wait_for_function('s?.cargo?.left===3 && d.cash===778 && d.inventoryAudit.balanced')
+   assert not errors
+   print('M1-B order, delivery, acceptance, pickup and reload OK')
   finally:
    print(errors[:3])
    a.screenshot(path='.local/m1.png')

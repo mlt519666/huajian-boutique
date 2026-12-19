@@ -35,11 +35,12 @@ function atTask(a){
  if(a==='扩建'&&(s.expanded||d.cash<360))return toast(s.expanded?'已完成扩建':'扩建需要 360 金币')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')
  if(a==='补货'){
- const rows=catalog().filter(i=>s.stock[i]>0).map(i=>{
+ const arrivals=s.orders.filter(q=>q.arrived).map(q=>'<div class="dockCrateCard">'+crateSvg(3)+'<b>'+lineName(q.i)+'</b><small>到货待验 · '+q.qty+' 件</small>'+btn('验收并入库','accept:'+q.id,'green wide','box')+'</div>').join('')
+ const rows=arrivals+catalog().filter(i=>s.stock[i]>0).map(i=>{
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
  return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'
  }).join('')
- return workPanel('📦 门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>门口暂时没有待上架纸箱，去店务电脑挑选心仪款式下单吧！</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
+ return workPanel('📦 门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>收货区暂时没有纸箱</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
  if(['poster','推销','self_checkout','serve_tea','service_desk'].includes(a))return openPage(a)
@@ -152,7 +153,7 @@ function taskHud(){
  let a=target||(c?'rack':(d.activeInvite?.service||d.work?.role||['收银','service_desk','裁剪','设计','整理','补货'].find(k=>nearTask(k)<1.35)))
  if(!target&&!w&&!c&&nearTask('电脑')<.68&&nearTask('电脑')<nearTask('收银'))a='电脑'
  if(!target&&a==='整理'&&!Object.values(s.trials).some(q=>q.state==='left'))a=null
- if(!target&&a==='补货'&&!s.stock.some(Boolean)&&!w)a=null
+ if(!target&&a==='补货'&&!s.stock.some(Boolean)&&!s.orders.length&&!w)a=null
  let label=a?captions[a]:''
  if(c&&a==='rack')label=lineName(c.i)+'架'
  if(a&&nearTask(a)>1.35)label+=' · '+nearTask(a).toFixed(1)+' m'
@@ -167,6 +168,10 @@ window.storeHours=()=>openPage('时间')
 
 window.takeBox=i=>{
  if(carrying()||s.closed)return
+ if(!modal.open&&s.orders.some(q=>q.arrived&&q.i===i)){
+  if(nearTask('补货')>1.35)return toast('走近门口收货台验货')
+  return atTask('补货')
+ }
  if(!capacity(i))return toast("请先在装修中给这款衣服分配货架")
  return sync({...jobContext(),action:'pickup',i})
 }

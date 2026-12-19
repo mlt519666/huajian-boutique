@@ -470,11 +470,13 @@ const deliveries=[]
 let baySign
 let packing=''
 function receive(s){
- const key=s.stock.join()
+ const quantities=s.stock.slice()
+ for(const q of s.orders)if(q.arrived)quantities[q.i]+=q.qty
+ const key=quantities.join()
  if(key===packing)return
  packing=key
- baySign.visible=s.stock.some(Boolean)
- const waiting=s.stock.map((n,i)=>i).filter(i=>s.stock[i])
+ baySign.visible=quantities.some(Boolean)
+ const waiting=quantities.map((n,i)=>i).filter(i=>quantities[i])
  deliveries.forEach((p,n)=>{
  const i=waiting[n]
  p.visible=i!==undefined;p.userData.sku=i
@@ -1818,7 +1820,7 @@ function animatePeople(dt){
  const x=p.x,z=p.z
  let distance=steer(w,dt,phase=='离店'?1.86:1.54)
  if(distance)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<.5))
+ w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<1.18))
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
