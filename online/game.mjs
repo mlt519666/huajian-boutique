@@ -822,7 +822,7 @@ export function play(world,u,p,now,live,pose){
   if(fl>s.floors)s.floors=fl
   if(fl>=2)s.transit.escalator=true
   if(fl>=3||fl===0)s.transit.elevator=true
-  s.last='🏗 '+lbl+' · '+zspec.short+'（'+bp.name+'）开工装修中（约 '+zspec.waitSec+'s，可看广告跳过）'
+  s.last='🏗 '+lbl+' · '+zspec.short+'（'+bp.name+'）开工装修中（约 '+zspec.waitSec+'s，到时自动完工）'
  }else{
   const fl=p.floor;check((fl===2||fl===3)&&fl===s.floors+1,'请按顺序逐层扩建（2F → 3F）')
   debit(fl===2?960:1480);s.floors=fl
@@ -863,10 +863,7 @@ export function play(world,u,p,now,live,pose){
  owner.cash=money(owner.cash+15);s.sales=money(s.sales+15);s.totalSales=money(s.totalSales+15);s.profit=money(s.profit+15)
  s.last='🛎 服务台礼宾接待完成 · 排队焦躁已安抚（满意度 +5 · 预算 +4 · 小费 +¥15）'
  }else if(a==='skip_build'){
- const meta=s.floorMeta[p.floor]
- check(meta,'楼层不存在')
- if((meta.readyAt||0)>now){meta.readyAt=0;s.satisfaction=Math.min(100,s.satisfaction+1);s.last='📺 广告加速完成 · '+meta.label+' 装修瞬间完工开放！'}
- else{s.last=meta.label+' 已完工开放'}
+ check(false,'广告加速未启用，请等待自然完工')
  }else if(a==='build_transit'){
  check((p.kind==='escalator'||p.kind==='elevator')&&!s.transit[p.kind],'该设施已建成')
  debit(p.kind==='escalator'?420:680);s.transit[p.kind]=true

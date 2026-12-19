@@ -760,7 +760,7 @@ def run(world,u,p,now):
             if fl>s.get('floors',1):s['floors']=fl
             if fl>=2:s['transit']['escalator']=True
             if fl>=3 or fl==0:s['transit']['elevator']=True
-            s['last']=f'🏗 {lbl} · {zspec["short"]}（{bp["name"]}）开工装修中（约 {zspec["waitSec"]}s，可看广告跳过）'
+            s['last']=f'🏗 {lbl} · {zspec["short"]}（{bp["name"]}）开工装修中（约 {zspec["waitSec"]}s，到时自动完工）'
         else:
             fl=p.get('floor')
             check(fl in (2,3) and fl==s.get('floors',1)+1,'请按顺序逐层扩建（2F → 3F）')
@@ -826,16 +826,7 @@ def run(world,u,p,now):
         s['profit']=round(s['profit']+15,1)
         s['last']='🛎 服务台礼宾接待完成 · 排队焦躁已安抚（满意度 +5 · 预算 +4 · 小费 +¥15）'
     elif a=='skip_build':
-        fl=p.get('floor')
-        meta=s['floorMeta'].get(str(fl))
-        check(meta is not None,'楼层不存在')
-        # Ch6.2: Idempotent completion (never double-reward)
-        if meta.get('readyAt',0)>now:
-            meta['readyAt']=0
-            s['satisfaction']=min(100,s['satisfaction']+1)
-            s['last']=f'📺 广告加速完成 · {meta["label"]} 装修瞬间完工开放！'
-        else:
-            s['last']=f'{meta["label"]} 已完工开放'
+        check(False,'广告加速未启用，请等待自然完工')
     elif a=='build_transit':
         kind=p.get('kind')
         check(kind in ('escalator','elevator') and not s['transit'].get(kind),'该垂直交通设施已建成')

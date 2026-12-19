@@ -549,7 +549,9 @@ class ShopTest(unittest.TestCase):
             self.assertTrue(b['floorMeta'][str(exp_fl)]['locked'])
             with self.assertRaises(ValueError):
                 command('A','switch_floor',floor=exp_fl)
-            command('A','skip_build',floor=exp_fl)
+            with self.assertRaises(ValueError):
+                command('A','skip_build',floor=exp_fl)
+            game.time.time.return_value=b['floorMeta'][str(exp_fl)]['readyAt']+1
             self.assertEqual(command('A','switch_floor',floor=exp_fl)['shop']['currentFloor'],exp_fl)
         self.assertEqual(len(view()['shop']['floorMeta']),8)
         # 9th floor strictly blocked!
@@ -720,9 +722,11 @@ class ShopTest(unittest.TestCase):
             command('A','hire_staff',role='cashier',floor=5)
         self.assertEqual(ctx_con.exception.code,'E_IN_TRANSIT')
         sat_before_skip=view('A')['shop']['satisfaction']
-        command('A','skip_build',floor=5)
-        command('A','skip_build',floor=5) # idempotent second call!
-        self.assertEqual(view('A')['shop']['satisfaction'],min(100,sat_before_skip+1))
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                command('A','skip_build',floor=5)
+        self.assertEqual(view('A')['shop']['satisfaction'],sat_before_skip)
+        game.time.time.return_value=view()['shop']['floorMeta']['5']['readyAt']+1
         # Repeating used style raises E_STYLE_USED
         with self.assertRaises(game.floor.GameError) as ctx_dup_st:
             command('A','build_floor',styleId='f_jewel_versailles',confirmLock=True)

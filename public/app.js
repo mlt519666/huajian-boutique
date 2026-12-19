@@ -160,7 +160,7 @@ function floorMap(){
  return '<div class="floorMap"><div id="miniStore"></div>'+nodes+'</div>'+
  '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+'</div><div class="sysIcons">'+sysTools+'</div><b>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　'+icon('coin')+fmt(d.cash)+'</b></div>'
 }
-let pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,adSkipFloor=null,adSkipTimer=null,adSkipLeft=0,sellBranchIdx=null,sellBranchConfirm=false
+let pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,sellBranchIdx=null,sellBranchConfirm=false
 function catIcon(item){
  const k=item.kind<6?item.kind:item.kind===10?0:item.kind===11?1:item.kind===12?2:item.kind===13?3:4
  return productIcon(k,item.color)
@@ -469,15 +469,13 @@ function deviceAction(a){
   floorLockConfirm=false;return true
  }
  if(a.startsWith('openAdSkip:')){
-  adSkipFloor=+a.slice(11);adSkipLeft=3;clearInterval(adSkipTimer)
-  adSkipTimer=setInterval(()=>{adSkipLeft=Math.max(0,adSkipLeft-1);if(page==='floors'&&modal.open)openPage('floors');if(adSkipLeft<=0)clearInterval(adSkipTimer)},1000)
-  openPage('floors');return true
+  const floor=Number(a.split(':')[1])
+  const provider=window.rewardedConstruction
+  if(provider?.available() && !d.activeInvite && !s.ticket){
+   Promise.resolve().then(()=>provider.request({floor,branch:d.at})).catch(()=>toast('视频暂不可用，施工继续'))
+  }
+  return true
  }
- if(a==='finishAdSkip'){
-  const fl=adSkipFloor;adSkipFloor=null;clearInterval(adSkipTimer)
-  sync({...jobContext(),action:'skip_build',floor:fl});return true
- }
- if(a==='cancelAdSkip'){adSkipFloor=null;clearInterval(adSkipTimer);openPage('floors');return true}
  if(a.startsWith('buildFloor:')){sync({...jobContext(),action:'build_floor',floor:+a.slice(11)});return true}
  if(a.startsWith('buildTransit:')){sync({...jobContext(),action:'build_transit',kind:a.slice(13)});return true}
  if(a.startsWith('switchFloor:')){sync({...jobContext(),action:'switch_floor',floor:+a.slice(12)});return true}
@@ -537,6 +535,12 @@ function opening(){
  '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div>'+
  '<p class="muted">操控说明：左下【单移动轮盘】或 WASD 行走、滑动屏幕（或方向键）调节视角（禁用点击移动），滚轮/双指 70%~130% 视野缩放；点击 3D 实物用于拾取、理货、收银与订货。</p>'+btn('开门迎客（M1 初心标准店起步）','setup','green wide','shop')+
  '<button type="button" class="gold wide vipBtn" data-a="showcase">'+icon('crown')+'一键体验高配旗舰馆（5层 B1~4F · 3店连锁 · 好友邀请演示）</button><div id="warn"></div>'
+ if(window.singlePreview && $('#panel .first')){
+  $('#panel .first h2').textContent='布置你的第一家女装店'
+  $('#panel .first p').textContent='单店试玩 · 起始资金 ¥880 · 首批 3 件 · 自动保存在本机'
+  $('#panel .vipBtn')?.remove()
+  $('#panel [data-a=setup]').textContent='开门迎客'
+ }
  if(!modal.open)modal.showModal()
 }
 modal.onclose=()=>{if(!modal.open){modal.classList.remove('showMarket','pcMode','mapMode');renderStoryHud()}}
@@ -685,7 +689,7 @@ function draw(){
  $('#load').style.display='none'
  const minute=s.closed?s.hours[1]:Math.floor(s.hours[0]+(s.clockElapsed??0))
  const spd=s.clockSpeed??1
- const spdBadge=s.closed?'':spd===0?'⏸':spd>1?spd+'×':''
+ const spdBadge=s.closed?'':spd===0?'⏸':spd+'×'
  const q=Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  const status=d.activeInvite?('协店·'+d.activeInvite.service):d.work?d.work.role:s.closed?'已打烊':s.peak?'高峰':spd===0?'已暂停':'营业中'
  const pendingSocial=(d.friendRequests?.length||0)+(d.incomingInvites?.length||0)
@@ -697,10 +701,10 @@ function draw(){
   }
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','第 '+s.day+' 天　<b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+'　'+status)
-  set('#satTxt',moodFace(s.satisfaction)+' '+s.satisfaction+'%　Lv.'+s.level+'　¥'+fmt(d.cash))
+  set('#satTxt','¥ '+fmt(d.cash))
   const curF=s.currentFloor??1,fmList=Object.values(s.floorMeta||{})
   const curLbl=s.floorMeta?.[String(curF)]?.label||(curF===0?'B1':curF+'F')
-  set('#flTxt',curLbl+' · '+Math.max(1,fmList.length)+'/8层')
+  set('#flTxt',window.singlePreview?'1F · 女装':curLbl)
   set('#brTxt',(d.at===0?'总店':'分店'+d.at)+' · '+d.count+'/3')
   set('#frTxt','🤝 好友'+(pendingSocial?' <em class="dot"></em>':''))
   set('#zoomTxt','🔍 '+(window.floor3d?.zoomPct?.()||100)+'%')
@@ -738,6 +742,10 @@ function paintInviteQr(){
  }
 }
 function openPage(a){
+ if(window.singlePreview&&['联机','showcaseConfirm','分店','floors','fashion_show'].includes(a)){
+  toast('当前为 1F 单店试玩，进度保存在本机浏览器')
+  return
+ }
  page=a
  frame={day:s.day,at:d.at,job:d.work?.id||null,n:g.n,value:s.price[g.i]}
  let html='',title=a
@@ -751,7 +759,7 @@ function openPage(a){
  }else if(a==='剧情'){
  title='花间物语 · 成长里程碑'
  const cleared=s.stories.includes(4)
- html=(cleared?'<div class="victoryBanner">🏆 恭喜通关！花间衣铺已荣登春日街百年名店 · 可继续自由经营</div>':'')+
+ html=(cleared?'<div class="victoryBanner">🏆 恭喜通关！人靠衣装已荣登春日街百年名店 · 可继续自由经营</div>':'')+
  '<div class="storyList">'+storiesData.map((ch,idx)=>{
  const done=s.stories.includes(idx),ready=storyReadyLocal(idx),steps=ch.steps()
  return '<div class="storyCard'+(done?' done':ready?' ready':'')+'"><div class="storyTop">'+npcPortrait(idx)+'<div><div class="row"><b>'+ch.title+'</b><span class="npcBadge">'+ch.npc+'</span></div><p class="quote">'+ch.quote+'</p></div></div><div class="checks">'+
@@ -784,7 +792,7 @@ function openPage(a){
  }else if(a==='photo'){
  title='📷 花间打卡花墙'
  const cd=Math.max(0,Math.ceil((s.photoAt||0)-d.now))
- html='<div class="photoFrame"><div class="viewfinder"><i class="vfTL"></i><i class="vfTR"></i><i class="vfBL"></i><i class="vfBR"></i>'+productIcon(15)+'<span class="vfTag">F L E U R · 玫瑰花墙打卡点</span></div>'+
+ html='<div class="photoFrame"><div class="viewfinder"><i class="vfTL"></i><i class="vfTR"></i><i class="vfBL"></i><i class="vfBR"></i>'+productIcon(15)+'<span class="vfTag">人 靠 衣 装 · 玫瑰花墙打卡点</span></div>'+
  '<div class="perkRow"><span>'+icon('coin')+'+¥20 打卡赏金</span><span>'+icon('star')+'+3 满意度</span><span>'+icon('sun')+'+4 客流预算</span></div>'+
  '<small>累计打卡留念 '+(s.photoCount||0)+' 次 · 闪光灯冷却 8 秒</small>'+
  btn(cd?'闪光灯充电中 ('+cd+'s)':'咔嚓留念 · 吸引打卡客流','snapPhoto','gold wide','camera')+'</div>'
@@ -827,7 +835,7 @@ function openPage(a){
   if(firstFree)floorStylePick=firstFree.id
  }
  const tplBar='<div class="ambLabel">📐 格局模板（T01–T05）</div><div class="deptTabs">'+tplList.map(t=>'<button type="button" data-a="pickFloorTpl:'+t.id+'" class="'+(floorTplPick===t.id?'picked':'')+'">'+t.id+' '+t.name+'('+t.shelfRatio+')</button>').join('')+'</div>'
- const adCard=adSkipFloor!==null?'<div class="adOverlay"><div class="adCard"><b>📺 装修施工加速通道</b><small>短片倒计时结束即可瞬间完成施工开放楼层！</small><div class="adTimer">'+(adSkipLeft>0?'⏳ 剩余 '+adSkipLeft+' 秒…':'✨ 加速就绪！')+'</div><div class="row">'+(adSkipLeft<=0?btn('⚡ 立即跳过等待并完工','finishAdSkip','gold','star'):'<button type="button" disabled>请稍候 ('+adSkipLeft+'s)</button>')+btn('取消','cancelAdSkip')+'</div></div></div>':''
+ const adCard=''
  const renderMiniGrid=g=>'<div class="bpMiniGrid">'+g.split('/').map(row=>row.split('').map(ch=>'<i class="mg_'+ch+'"></i>').join('')).join('')+'</div>'
  const builtHtml='<div class="elvPanel">'+fmList.map(m=>{
   const th=themes[(m.theme||0)%10]||themes[0]
@@ -836,7 +844,7 @@ function openPage(a){
   return '<div class="elvRow'+(here?' lit':building?' building':'')+'">'+
   '<button type="button" class="elvDial'+(here?' on':'')+'" '+(building||here?'disabled':'data-a="switchFloor:'+m.floor+'"')+'>'+m.label+'</button>'+
   '<div class="elvMeta"><b>'+(stSpec?((stSpec.zoneName?stSpec.zoneName+' · ':'B1 地下层 · ')+stSpec.name):(m.label+' 展厅'))+'</b><small><i class="miniSwatch" style="background:'+th.wall+';border-color:'+th.trim+'"></i>'+th.name+'（🔒不可逆 · '+(m.template||'T01')+'） · '+(m.area||'180㎡')+' · '+(m.luxury||'★★★★☆')+' · 货架上限 '+m.rackLimit+'</small></div>'+
-  (here?'<span class="claimed">📍 当前楼层</span>':building?'<div class="buildAct"><span class="waitBadge">🏗 '+rem+'s</span>'+btn('📺 加速跳过','openAdSkip:'+m.floor,'gold')+'</div>':btn('乘梯直达','switchFloor:'+m.floor,'green','door'))+'</div>'
+  (here?'<span class="claimed">📍 当前楼层</span>':building?'<div class="buildAct"><span class="waitBadge">🏗 '+rem+'s</span>'+(window.rewardedConstruction?.available()&&!d.activeInvite&&!s.ticket?btn('自愿观看视频加速','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('乘梯直达','switchFloor:'+m.floor,'green','door'))+'</div>'
  }).join('')+'</div>'
  let buildBox=''
  if(fmList.length<8){
@@ -1067,7 +1075,7 @@ async function sync(p){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=await fetch(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders})
+ let r=await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders})
  let data=await r.json()
  if(data.error){toast((data.code?'['+data.code+'] ':'')+data.error);return}
  const changed=d&&((data.work?.id!==d.work?.id)||(data.activeInvite?.id!==d.activeInvite?.id))
@@ -1129,14 +1137,14 @@ document.onclick=e=>{
  sync(p)
 }
 addEventListener('floorready',()=>{if(d)draw();void 0})
-const online=location.protocol==='https:'
+const online=!window.singlePreview&&location.protocol==='https:'
 const qs=new URLSearchParams(location.search)
-const wantShowcase=qs.get('showcase')==='1',wantStarter=qs.get('starter')==='1',wantInviteToken=qs.get('invite')||''
+const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
 if(!/^[0-9a-f]{32}$/.test(invite))invite=wantShowcase?'f1a90000000000000000000000000003':wantStarter?'57a00000000000000000000000000001':localStorage.getItem('fleur-demo')||crypto.getRandomValues(new Uint8Array(3)).reduce((s,n)=>s+n.toString(16).padStart(2,'0'),'').padEnd(32,'0')
 if(!wantShowcase&&!wantStarter)localStorage.setItem('fleur-demo',invite)
 if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'?starter=1':'')+'#'+invite)
 const demoHeaders={'X-Boutique':invite}
-sync();setInterval(()=>{if(!document.hidden)sync()},online?850:360)
+if(!window.singlePreview)sync();setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},online?850:360)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)

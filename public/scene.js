@@ -461,8 +461,8 @@ function parcel(parent){
  box(g,'#e3b678',0,.2,0,.698,.016,.49)
  box(g,'#97643a',0,.212,0,.694,.009,.051)
  for(let x of [-.23,.23])box(g,'#d8a365',x,0,0,.039,.434,.495)
- label(g,'F L E U R',0,.035,.243,.375,.11,'#ecd4aa','#523723')
- label(g,'F L E U R',0,.222,.11,.31,.088,'#efe3c9','#422d22').rotation.x=-pi/2
+ label(g,'人 靠 衣 装',0,.035,.243,.375,.11,'#ecd4aa','#523723')
+ label(g,'人 靠 衣 装',0,.222,.11,.31,.088,'#efe3c9','#422d22').rotation.x=-pi/2
  return g
 }
 const storefront=group(scene),extension=group(scene),extension2=group(scene),extraCeiling=group(scene),extraCeiling2=group(scene)
@@ -499,7 +499,7 @@ function addBay(){
  for(let x of [-5.96,5.96]){
  box(extension,wood,x,1.93,6.48,.12,3.86,3.1)
  for(let n=0;n<12;n++)box(extension,walnut,x*.985,1.8,5.14+n*.24,.08,3.6,.052)
- let badge=label(extension,'F L E U R',x*.97,2.26,6.52,2,.52,sage)
+ let badge=label(extension,'人 靠 衣 装',x*.97,2.26,6.52,2,.52,sage)
  badge.rotation.y=x<0?pi/2:-pi/2
  cyl(extraCeiling,lamp,x*.52,3.74,6.5,.31,.095)
  }
@@ -579,7 +579,7 @@ function room(){
  box(shelf,gold,a*1.22,1.78,.13,.019,1.32,.015)
  box(shelf,gold,0,1.78+a*.65,.13,2.44,.019,.015)
  }
- if(side!==1||j!==1)label(shelf,['A T E L I E R','F L E U R','M A I S O N'][j+1],0,1.82,.13,1.98,.29)
+ if(side!==1||j!==1)label(shelf,['A T E L I E R','人 靠 衣 装','M A I S O N'][j+1],0,1.82,.13,1.98,.29)
  for(let i=-2;i<=2;i++)box(shelf,gold,i*.08,1.52,.13,.034,.034,.015).rotation.z=pi/4
  }
  }
@@ -594,7 +594,7 @@ function room(){
  cyl(pc,gold,0,.151,0,.039,.26)
  box(pc,ink,0,.383,0,.82,.534,.067)
  box(pc,'#295752',0,.385,.036,.762,.481,.014)
- label(pc,'F L E U R   /   店务电脑',0,.517,.046,.654,.11,'#153833')
+ label(pc,'人 靠 衣 装   /   店务电脑',0,.517,.046,.654,.11,'#153833')
  label(pc,'选 款 订 货',0,.266,.047,.53,.096,'#eecb85','#42301f')
  for(let i=0;i<3;i++){
  const item=garment(pc,i,palettes[i][1],.442)
@@ -795,7 +795,7 @@ room()
  const sub=i!==undefined?'特惠热卖 · ¥'+s.price[i]:'悬挂海报 · 吸引街客'
  box(posterSheet,cream,0,-.52,0,.92,1.04,.025)
  box(posterSheet,col,0,-.34,.016,.84,.54,.012)
- label(posterSheet,'F L E U R  ·  春 日 推 荐',0,-.13,.026,.82,.12,sage,'#ffe6a6')
+ label(posterSheet,'人 靠 衣 装  ·  春 日 推 荐',0,-.13,.026,.82,.12,sage,'#ffe6a6')
  label(posterSheet,title,0,-.42,.028,.82,.19,'',white)
  label(posterSheet,sub,0,-.72,.028,.82,.14,'#fff4db','#4e3622')
  if(i!==undefined){
@@ -823,7 +823,7 @@ function street(){
  box(outer,new T.MeshBasicMaterial({color:0xb2d3d5,transparent:true,opacity:.095,depthWrite:false}),x,1.74,5,4.47,2.45,.02)
  }
  box(outer,sage,0,3.48,5,12,.94,.25)
- label(outer,'F L E U R    ·    花 间 衣 铺',0,3.51,5.148,5.8,.62,'','#ffdda0')
+ label(outer,'人 靠 衣 装    ·    人 靠 衣 装',0,3.51,5.148,5.8,.62,'','#ffdda0')
  for(let i=-15;i<=15;i++){
  const c=i%2?sage:'#eee2bf'
  box(outer,c,i*.385,2.962,5.46,.386,.057,1.05).rotation.x=.25
@@ -915,7 +915,7 @@ function street(){
  box(posterStand,walnut,0,.05,0,1.22,.1,.38)
  box(noticeBoard,'#163d35',0,.759,.058,.796,.911,.04)
  label(noticeBoard,'营业时间',0,1.073,.092,.75,.16)
- label(noticeBoard,'F L E U R',0,.401,.092,.6,.091)
+ label(noticeBoard,'人 靠 衣 装',0,.401,.092,.6,.091)
  const oppShops=[
   ['🌸 繁花花艺屋','#7a4b58','#e9b4c0'],
   ['☕ 街角手冲咖啡','#46372e','#c9a070'],
@@ -977,8 +977,8 @@ function backdrop(t){
  const zSpec=BD?.FLOOR_ZONES?.find(z=>z.key===fm?.zone)
  const flLabel=fm?.label||(fl===0?'B1':fl+'F')
  const bpName=fm&&BD?.FLOOR_BLUEPRINTS?.[fm.zone]?.[fm.blueprint]?.name||''
- const subTitle=fl===1?('花 间 衣 铺 · '+th.name):(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
- label(structure,fl===0?'F L E U R  ·  B1 SHOW':'F L E U R',0,2.52,-4.772,3.04,.66,'',th.accent||'#ffedc0')
+ const subTitle=fl===1?('1F 女装 · '+th.name):(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
+ label(structure,fl===0?'人 靠 衣 装  ·  B1 SHOW':'人 靠 衣 装',0,2.52,-4.772,3.04,.66,'',th.accent||'#ffedc0')
  label(structure,subTitle,0,1.98,-4.77,2.85,.32,fl===0?'#3a1926':th.wall,th.accent||'#ffedc0')
  for(let i=0;i<6;i++){
  let a=i*pi/3
@@ -1208,7 +1208,7 @@ function person(id,staff){
  const bag=group(elbows[1],.095,-.399,.045)
  box(bag,'#c89964',0,-.115,0,.16,.285,.32)
  for(let a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
- label(bag,'FLEUR',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
+ label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
  bag.visible=false
  if(typeof staff=='string')label(root,staff,0,1.99,0,.85,.26,'#19493f')
  root.scale.set(width,height,width)
@@ -1312,7 +1312,7 @@ function fixtureModel(g,k,id,count,price){
  const a=-pi*.05+n*pi*1.1/13
  oval(g,blooms[n%blooms.length],.38*cos(a),1.48+.42*sin(a),-.13,.095,.095,.065)
  }
- label(g,'F L E U R',0,1.25,-.145,.58,.16,'#8c3846','#ffe6b0')
+ label(g,'人 靠 衣 装',0,1.25,-.145,.58,.16,'#8c3846','#ffe6b0')
  label(g,'📷 打卡花墙',0,.48,-.145,.56,.14,sage,'#ffe6a6')
  cyl(g,gold,.34,.72,.26,.016,1.4)
  const ring=mesh(g,new T.TorusGeometry(.16,.018,12,36),lamp,.34,1.46,.26)
@@ -2494,7 +2494,7 @@ box(runwayGroup,gold,0,.022,1.5,1.65,.02,7.52)
 for(let n=-2;n<=2;n++)for(const s of [-.86,.86])cyl(runwayGroup,gold,s,.18,1.5+n*1.5,.035,.32)
 const runwayModels=[person(11,'✨ 高定模特'),person(14,'✨ 秀场主角')]
 runwayModels.forEach((m,i)=>{runwayGroup.add(m.root);m.root.position.set(i?.28:-.28,0,-1.5+i*3)})
-// 10 lively 3D street pedestrians strolling along Spring Street sidewalks (past 便利店, 花间衣铺, 面包房 & opposite shops)
+// 10 lively 3D street pedestrians strolling along Spring Street sidewalks (past 便利店, 人靠衣装, 面包房 & opposite shops)
 const streetWalkers=Array.from({length:10},(_,i)=>{
  const av=person(30+i)
  const lane=i<6?(6.05+(i%3)*.34):(10.25+(i%2)*.35)

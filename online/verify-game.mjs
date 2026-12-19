@@ -150,7 +150,8 @@ for(const [sid,fl] of [['jewelry_vault',5],['omni_minimal',6],['omni_guofeng',7]
  const b=full('build_floor',{styleId:sid,confirmLock:true}).shop
  assert.ok(b.floorMeta[fl].locked&&b.floorMeta[fl].readyAt>now)
  assert.throws(()=>full('switch_floor',{floor:fl}))
- full('skip_build',{floor:fl})
+ assert.throws(()=>full('skip_build',{floor:fl}),/未启用/)
+ now=b.floorMeta[fl].readyAt+1
  assert.equal(full('switch_floor',{floor:fl}).shop.currentFloor,fl)
 }
 assert.equal(Object.keys(play(world,'test',null,now,new Map()).shop.floorMeta).length,8)
