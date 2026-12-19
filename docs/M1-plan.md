@@ -59,9 +59,12 @@ Edge 横屏模拟验证开店、移动、缩放和读档。采购浏览器用例
   - 新增设备时钟回拨保护（`now < lastTick` 时平滑校正活动计时器且不倒扣 `clockElapsed`）、旧档未知设施/款式隔离清单（`pendingRecovery`）及损坏/不兼容版本存档原样保留保护。
 - **回归验证**：`node config/validate.mjs`、`node online/verify-game.mjs`、`python online/package_taptap.py`（[人靠衣装-M1B-TapTap-H5.zip](../../人靠衣装-M1B-TapTap-H5.zip)）及 Edge 915×412 触屏模拟 7 项脚本（新增 [verify_m1c.py](../verify_m1c.py) + 原 6 项）全部通过，0 页面报错。已更新至 Cloudflare 独立预览 `https://yizhuang-m1-preview.pig-ong.workers.dev/`。单人全流程已验证，待真机性能摸底后进入 M2 邀请制协作验收。
 
-## 04 · M2 邀请制协作
+## 04 · M2 邀请制协作（M2.1 规则层与权限加固已交付）
 
-只开放 ID 申请通过后邀请和专属链接。先验权限、过期、撤销、拒绝退薪，再做收银、推销、服务台、理货四岗。单人单岗，工资托管，至少完成一次有效工作才结算，补贴每日上限配置化。双端抢同一件货、重放结算、重连恢复、离店退款都要验账。没有陌生人大厅。按实测逐步增加房间人数，不承诺无限容量。
+- 新增带版本联机配置 [online_invite.json](../config/online_invite.json)（`schema_version: 2.0.0`）并纳入 [validate.mjs](../config/validate.mjs)：强制 `stranger_lobby_enabled: false`、4 类指定岗位（收银/推销宣传/服务台服务/理货）、单人单岗、单店协作上限 4 人、专属链接默认 30 分钟有效期、平台补贴每日上限 5 次及 7 条预设快捷短语。
+- 严格准入与房主治理（[game.mjs](../online/game.mjs)、[app.js](../public/app.js)）：支持专属链接到期自动退薪（`E_INVITE_EXPIRED`）与房主主动撤销退薪（`revoke_invite_link`）、一键锁定/解锁房间（`toggle_room_lock`）、拉黑与解除拉黑（`block_user` / `unblock_user`）、踢出在岗协作者（`kick_invite`，自动归还手持货箱并幂等退回托管工资）、同岗位单人独占互斥锁、协作人数上限（`E_ROOM_FULL`）与预设短语沟通（`send_phrase`，禁止自由文字聊天）。
+- `finishInvite` 结算/退薪增加 `settled` 幂等护栏与协作审计日志（`coopAudit`），防重放双倍发薪或退款；单店公开预览仍隔离联机入口，多人真实房间需联机权威服务（Durable Object）压测后开放。
+- 回归验证：`node config/validate.mjs`、`node online/verify-game.mjs`（新增 M2 过期/撤销/锁房/岗位互斥/踢人货箱回滚/拉黑/预设短语全覆盖）及 7 项浏览器回归通过。
 
 ## 05 · M3 垂直空间与连锁
 

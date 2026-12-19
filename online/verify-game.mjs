@@ -420,3 +420,64 @@ assert.equal(run().orders[0].arrived,true)
 const closedC=run('close')
 assert.ok(Array.isArray(closedC.bill.advice)&&closedC.bill.advice.length>=1)
 console.log('Config schema, clock rollback, pendingRecovery and daily advice checks OK')
+
+// M2 Invite-only co-op hardening: expiry, revoke, room lock, station lock, kick+cargo return, blocklist, preset phrases
+world={users:{},jobs:[]};now=12000
+const m2Live=new Map()
+const act=(uid,action,params={})=>{
+ const copy=structuredClone(world)
+ const res=play(copy,uid,action?{action,day:1,at:0,job:null,pos:[.05,-1.98],...params}:null,now,m2Live,null)
+ world=copy
+ return res
+}
+act('host','setup',{i:0,x:-3,z:1,r:0,theme:0})
+const guestA=act('guestA',null),guestB=act('guestB',null)
+act('guestA','setup',{i:0,x:-3,z:1,r:0,theme:0})
+act('guestB','setup',{i:0,x:-3,z:1,r:0,theme:0})
+// 1. Invite link creation, revocation & idempotent refund
+const cash0=act('host',null).cash
+const lk1=act('host','create_invite_link',{service:'收银',wage:40,duration:300,ttlSec:60}).inviteLinks[0]
+assert.equal(act('host',null).cash,cash0-40)
+act('host','revoke_invite_link',{token:lk1.token})
+assert.equal(act('host',null).cash,cash0)
+assert.throws(()=>act('host','revoke_invite_link',{token:lk1.token}),e=>e.code==='E_DUPLICATE')
+assert.throws(()=>act('guestA','join_invite_link',{token:lk1.token}),e=>e.code==='E_INVITE_INVALID')
+// 2. Invite link TTL expiry & automatic single-shot refund
+const lk2=act('host','create_invite_link',{service:'理货',wage:30,duration:300,ttlSec:30}).inviteLinks[0]
+assert.equal(act('host',null).cash,cash0-30)
+now+=35
+assert.throws(()=>act('guestA','join_invite_link',{token:lk2.token}),e=>e.code==='E_INVITE_EXPIRED')
+assert.equal(act('host',null).cash,cash0)
+// 3. Room lock blocks invite creation and link joining
+const lk3=act('host','create_invite_link',{service:'理货',wage:25,duration:300}).inviteLinks[0]
+act('host','toggle_room_lock',{locked:true})
+assert.throws(()=>act('guestA','join_invite_link',{token:lk3.token}),e=>e.code==='E_PERMISSION')
+assert.throws(()=>act('host','create_invite_link',{service:'收银',wage:25,duration:300}),e=>e.code==='E_PERMISSION')
+act('host','toggle_room_lock',{locked:false})
+// 4. Join link, single-occupancy station lock, permission isolation & preset phrase
+act('guestA','join_invite_link',{token:lk3.token})
+assert.throws(()=>act('guestA','buy',{i:0,qty:3,pos:[.68,-2.5],job:act('guestA',null).activeInvite.id}),e=>e.code==='E_PERMISSION')
+assert.throws(()=>act('guestA','toggle_room_lock',{}),e=>e.code==='E_PERMISSION')
+assert.throws(()=>act('guestA','send_phrase',{phrase:'随便聊两句'}),e=>e.code==='E_PERMISSION')
+assert.equal(act('guestA','send_phrase',{phrase:'补货'}).coopPhrases.at(-1).text,'补货')
+const lkSame=act('host','create_invite_link',{service:'理货',wage:25,duration:300}).inviteLinks[0]
+assert.throws(()=>act('guestB','join_invite_link',{token:lkSame.token}),e=>e.code==='E_PERMISSION')
+act('host','revoke_invite_link',{token:lkSame.token})
+// 5. Kick collaborator mid-cargo returns cargo safely & refunds escrowed wage once
+world.users.host.shops[0].stock[0]=3
+world.users.host.shops[0].ledgerIn[0]=6
+const invA=act('guestA',null).activeInvite
+act('guestA','pickup',{i:0,pos:[-1.07,3.56],job:invA.id})
+assert.equal(act('host',null).shop.cargo.left,3)
+act('host','kick_invite',{inviteId:invA.id})
+assert.equal(act('host',null).shop.cargo,null)
+assert.equal(act('host',null).shop.stock[0],3)
+assert.equal(act('host',null).cash,cash0)
+assert.equal(act('guestA',null).activeInvite,null)
+assert.equal(act('host',null).inventoryAudit.balanced,true)
+// 6. Block user terminates friendship & rejects friend requests, unblock restores
+act('host','block_user',{targetUid:'guestA'})
+assert.throws(()=>act('guestA','friend_request',{pid:act('host',null).pid}),e=>e.code==='E_PERMISSION')
+act('host','unblock_user',{targetUid:'guestA'})
+act('guestA','friend_request',{pid:act('host',null).pid})
+console.log('M2 invite-only co-op (expiry, revoke, room lock, station lock, kick cargo rollback, blocklist, preset phrases) OK')

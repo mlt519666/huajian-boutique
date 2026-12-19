@@ -1,6 +1,7 @@
 import '../public/catalog.js'
 import '../public/display.js'
 import balanceCfg from '../config/balance.json' with {type:'json'}
+import inviteCfg from '../config/online_invite.json' with {type:'json'}
 // Room state is committed atomically by the caller only when this function succeeds.
 // Schema-safe migration preserves all existing player progress across version upgrades.
 const BD=globalThis.BOUTIQUE_DATA
@@ -8,7 +9,7 @@ const base=[68,88,118,142,168,208],cost=[34,46,60,72,86,105],baseCount=6,fixture
 const supplierLvl=balanceCfg.supplierLevels,supplierCost=balanceCfg.supplierCosts
 const fixtureLvl=balanceCfg.fixtureLevels,fixtureCost=balanceCfg.fixtureCosts
 const roles=['收银','补货','裁剪','宣传','设计','整理','推销']
-const coopRoleNames=['收银','推销宣传','服务台服务','理货']
+const coopRoleNames=inviteCfg.allowed_jobs
 function simpleHashHex(str){
  let h=2166136261>>>0
  for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
@@ -35,6 +36,7 @@ function ensureUser(users,u){
  acc.speedLevel??=1
  acc.soldBranches??=[]
  acc.friends??={}
+ acc.blocked??={}
  acc.friendRequests??=[]
  acc.notices??=[]
  acc.subsidyDay??=''
@@ -117,6 +119,7 @@ function migrateShop(s,now){
  s.gachaCount??=0;s.lastGacha??=null;s.selfAt??=0;s.selfUsed??=0
  s.photoAt??=0;s.photoCount??=0;s.teaAt??=0;s.teaCount??=0
  s.stories??=[];s.totalSales??=s.sales||0;s.clockElapsed??=0;s.clockSpeed??=1;s.lastTick??=now
+ s.roomLocked??=false;s.coopPhrases??=[];s.coopAudit??=[]
  s.pendingRecovery??=[]
  if(Array.isArray(s.layout)){
   const maxSku=Math.max(baseCount,(s.price||base).length)-1
@@ -511,7 +514,26 @@ function applyCommand(world,u,p,now,live,pose){
  const place=x=>users[x.owner].shops[x.at],mine=()=>jobs.find(j=>j.worker===u)
  const activeFriendInvite=(uid=u)=>friendInvites.find(x=>x.to===uid&&x.status==='active')
  const local=()=>{const fi=activeFriendInvite(u);return fi?place(fi):mine()?place(mine()):me.shops[me.at]}
+ function auditCoop(shopObj,action,detail){
+  shopObj.coopAudit??=[]
+  shopObj.coopAudit.push({action,detail,by:u,at:now})
+  if(shopObj.coopAudit.length>32)shopObj.coopAudit=shopObj.coopAudit.slice(-32)
+ }
+ function expireInviteLink(token,lk){
+  if(lk.usedBy||lk.revoked||lk.expired)return
+  lk.expired=true
+  if(!lk.refunded){
+   lk.refunded=true
+   const ow=users[lk.owner]
+   if(ow){
+    ow.cash=money(ow.cash+lk.wage)
+    pushNotice(ow,'⌛ 专属邀请链接「'+lk.service+'」已过期，托管工资 ¥'+lk.wage+' 已退回',now)
+   }
+  }
+ }
  function finishInvite(inv,completed=false){
+  if(inv.settled)return
+  inv.settled=true
   const ownerAcc=users[inv.owner],t=place(inv)
   if(t.cargo?.job===inv.id){t.stock[t.cargo.i]+=t.cargo.left;t.cargo=null}
   if(t.repair?.job===inv.id)t.repair=null
@@ -520,20 +542,22 @@ function applyCommand(world,u,p,now,live,pose){
    const workerAcc=users[inv.to]
    const dk=dayKeyOf(now)
    if(workerAcc.subsidyDay!==dk){workerAcc.subsidyDay=dk;workerAcc.subsidyCountToday=0}
-   let sub=0,subNote=''
-   if(workerAcc.subsidyCountToday<5){sub=inv.subsidy;workerAcc.subsidyCountToday++;subNote='平台补贴 ¥'+sub+'（今日 '+workerAcc.subsidyCountToday+'/5）'}
-   else{sub=0;subNote='今日平台补贴已达 5 次上限（¥0）'}
+   let sub=0,subNote='',cap=inviteCfg.subsidy_daily_cap
+   if(workerAcc.subsidyCountToday<cap){sub=inv.subsidy;workerAcc.subsidyCountToday++;subNote='平台补贴 ¥'+sub+'（今日 '+workerAcc.subsidyCountToday+'/'+cap+'）'}
+   else{sub=0;subNote='今日平台补贴已达 '+cap+' 次上限（¥0）'}
    const totalEarn=money(inv.wage+sub)
    workerAcc.cash=money(workerAcc.cash+totalEarn);workerAcc.earned=money(workerAcc.earned+totalEarn)
    t.profit=money(t.profit-inv.wage);t.wage=money(t.wage+inv.wage)
    if(ownerAcc.friends[inv.to])ownerAcc.friends[inv.to].intimacy=(ownerAcc.friends[inv.to].intimacy||0)+10
    if(workerAcc.friends[inv.owner])workerAcc.friends[inv.owner].intimacy=(workerAcc.friends[inv.owner].intimacy||0)+10
    t.last='好友 '+workerAcc.name+' 完成「'+inv.service+'」· 支付工资 ¥'+inv.wage+' · 亲密度 +10'
+   auditCoop(t,'invite_complete',inv.service+' · '+workerAcc.name+' · ¥'+inv.wage)
    pushNotice(ownerAcc,'🤝 好友 '+workerAcc.name+' 已完成「'+inv.service+'」（工资 ¥'+inv.wage+' · 亲密度 +10）',now)
    pushNotice(workerAcc,'💰 完成好友「'+inv.service+'」获得 ¥'+totalEarn+'（工资 ¥'+inv.wage+' + '+subNote+' · 亲密度 +10）',now)
   }else{
    ownerAcc.cash=money(ownerAcc.cash+inv.wage)
    t.last='好友「'+inv.service+'」邀请已结束 · 退回托管工资 ¥'+inv.wage
+   auditCoop(t,'invite_refund',inv.service+' · 退回 ¥'+inv.wage)
   }
   const idx=friendInvites.indexOf(inv)
   if(idx>=0)friendInvites.splice(idx,1)
@@ -610,6 +634,7 @@ function applyCommand(world,u,p,now,live,pose){
  }}
  for(let j of [...jobs])if(j.until<=now)finish(j)
  for(let inv of [...friendInvites])if(inv.until<=now)finishInvite(inv,false)
+ for(const [tk,lk] of Object.entries(inviteLinks))if(!lk.usedBy&&!lk.revoked&&!lk.expired&&lk.expiresAt&&now>=lk.expiresAt)expireInviteLink(tk,lk)
  let s=local()
  tryOn(s,now)
  tickMood(s,now)
@@ -635,7 +660,8 @@ function applyCommand(world,u,p,now,live,pose){
  }))
  const incomingInvites=friendInvites.filter(x=>x.to===u&&x.status==='pending').map(visInvite)
  const outgoingInvites=friendInvites.filter(x=>x.owner===u).map(visInvite)
- const myLinks=Object.entries(inviteLinks).filter(([,lk])=>lk.owner===u&&!lk.usedBy).map(([token,lk])=>({token,service:lk.service,wage:lk.wage,duration:lk.duration,used:false}))
+ const myLinks=Object.entries(inviteLinks).filter(([,lk])=>lk.owner===u&&!lk.usedBy&&!lk.revoked&&!lk.expired).map(([token,lk])=>({token,service:lk.service,wage:lk.wage,duration:lk.duration,expiresAt:lk.expiresAt||null,used:false}))
+ const blockedList=Object.keys(me.blocked||{}).filter(uid=>users[uid]).map(uid=>({uid,pid:users[uid].pid,name:users[uid].name}))
  const branchesInfo=me.shops.map((sh,k)=>({
   idx:k,setup:sh.setup,level:sh.level,floors:Object.keys(sh.floorMeta||{'1':1}).length,
   custodian:sh.custodian||null,soldOut:!!sh.soldOutBranch||me.soldBranches.includes(k),
@@ -645,10 +671,11 @@ function applyCommand(world,u,p,now,live,pose){
  const subUsed=me.subsidyDay===dk?(me.subsidyCountToday||0):0
  const whUsed=t.stock.reduce((a,b)=>a+b,0)+Object.values(t.extStock||{}).reduce((a,b)=>a+b,0)+(t.orders||[]).reduce((a,q)=>a+q.qty,0)
  return {name:me.name,pid:me.pid,cash:me.cash,earned:me.earned,brandReviews:me.brandReviews||0,brandLevel:me.brandLevel||1,
-  subsidyLeftToday:Math.max(0,5-subUsed),warehouseCap:warehouseCapacity(t),warehouseUsed:whUsed,transfers:(me.transfers||[]).slice(-12),
+  subsidyLeftToday:Math.max(0,inviteCfg.subsidy_daily_cap-subUsed),warehouseCap:warehouseCapacity(t),warehouseUsed:whUsed,transfers:(me.transfers||[]).slice(-12),
   speedLevel:me.speedLevel,soldBranches:me.soldBranches,
   at:me.at,count:me.shops.length,branches:branchesInfo,
-  friends:friendsList,friendRequests:me.friendRequests,incomingInvites,outgoingInvites,
+  friends:friendsList,blocked:blockedList,roomLocked:!!t.roomLocked,coopPhrases:(t.coopPhrases||[]).slice(-8),presetPhrases:inviteCfg.preset_phrases,
+  friendRequests:me.friendRequests,incomingInvites,outgoingInvites,
   activeInvite:fi?visInvite(fi):null,inviteLinks:myLinks,notices:(me.notices||[]).slice(-6),
   queueStatus:Object.fromEntries(t.arrivals.slice(t.sold+t.lost).map((_,idx)=>{const k=t.sold+t.lost+idx;return [k,patience(t,k,now)]})),
   purchasing,shortage:unavailableRate(t),inventoryAudit:inventoryAudit(t),
@@ -695,8 +722,9 @@ function applyCommand(world,u,p,now,live,pose){
   const pid=String(p.pid||'').trim().toUpperCase()
   const targetUid=Object.keys(users).find(uid=>users[uid].pid===pid)
   check(targetUid&&targetUid!==u,'未找到该玩家 ID 或不能添加自己')
-  check(!me.friends[targetUid],'你们已经是好友了')
   const targetAcc=users[targetUid]
+  check(!me.blocked[targetUid]&&!targetAcc.blocked?.[u],'已被拉黑，无法添加好友或互动','E_PERMISSION')
+  check(!me.friends[targetUid],'你们已经是好友了')
   check(!targetAcc.friendRequests.some(r=>r.fromUid===u),'已发送过好友申请，请等待对方通过')
   targetAcc.friendRequests.push({fromUid:u,fromPid:me.pid,fromName:me.name,at:now})
   pushNotice(me,'已向 '+targetAcc.name+'（'+pid+'）发送好友申请',now)
@@ -705,6 +733,7 @@ function applyCommand(world,u,p,now,live,pose){
  if(a==='friend_accept'){
   const fuid=p.fromUid,idx=me.friendRequests.findIndex(r=>r.fromUid===fuid)
   check(idx>=0&&users[fuid],'好友申请已失效')
+  check(!me.blocked[fuid]&&!users[fuid].blocked?.[u],'拉黑状态下无法加好友','E_PERMISSION')
   me.friendRequests.splice(idx,1)
   me.friends[fuid]={intimacy:0,since:now};users[fuid].friends[u]={intimacy:0,since:now}
   pushNotice(me,'🎉 已与 '+users[fuid].name+' 成为好友，现在可以互相邀请协店！',now)
@@ -718,45 +747,109 @@ function applyCommand(world,u,p,now,live,pose){
   if(users[fuid])pushNotice(users[fuid],me.name+' 婉拒了你的好友申请',now)
   return view()
  }
+ if(a==='block_user'){
+  const tid=p.targetUid
+  check(tid&&tid!==u&&users[tid],'未找到目标玩家')
+  me.blocked[tid]={at:now}
+  delete me.friends[tid];delete users[tid].friends[u]
+  me.friendRequests=me.friendRequests.filter(r=>r.fromUid!==tid)
+  users[tid].friendRequests=users[tid].friendRequests.filter(r=>r.fromUid!==u)
+  for(const inv of [...friendInvites]){
+   if((inv.owner===u&&inv.to===tid)||(inv.owner===tid&&inv.to===u))finishInvite(inv,false)
+  }
+  auditCoop(me.shops[me.at],'block_user',users[tid].name)
+  pushNotice(me,'🚫 已拉黑 '+users[tid].name+'，对方无法再申请或进入你的店铺',now)
+  return view()
+ }
+ if(a==='unblock_user'){
+  const tid=p.targetUid
+  check(tid&&me.blocked[tid],'该玩家不在拉黑名单中')
+  delete me.blocked[tid]
+  pushNotice(me,'已解除对 '+(users[tid]?.name||tid)+' 的拉黑',now)
+  return view()
+ }
+ if(a==='toggle_room_lock'){
+  check(!w&&!fi,'仅房主可锁定或解锁店铺房间','E_PERMISSION')
+  const cur=me.shops[me.at]
+  cur.roomLocked=typeof p.locked==='boolean'?p.locked:!cur.roomLocked
+  auditCoop(cur,cur.roomLocked?'room_lock':'room_unlock',cur.roomLocked?'锁定房间':'解锁房间')
+  cur.last=cur.roomLocked?'🔒 已锁定房间：不再接受新协作者进入':'🔓 已解锁房间：允许受邀好友进入协作'
+  return view()
+ }
+ if(a==='send_phrase'){
+  check(inviteCfg.preset_phrases.includes(p.phrase),'仅支持预设快捷短语沟通','E_PERMISSION')
+  const cur=local()
+  cur.coopPhrases??=[]
+  cur.coopPhrases.push({from:me.name,role:fi?fi.service:'店长',text:p.phrase,at:now})
+  if(cur.coopPhrases.length>12)cur.coopPhrases=cur.coopPhrases.slice(-12)
+  cur.last='💬 '+me.name+'：'+p.phrase
+  return view()
+ }
  if(a==='create_invite_link'){
-  check(!w&&!fi,'当前正在好友店协助，无法发出邀请')
+  check(!w&&!fi,'当前正在好友店协助，无法发出邀请','E_PERMISSION')
+  check(!me.shops[me.at].roomLocked,'房间已锁定，请先解锁再生成邀请链接','E_PERMISSION')
   const svc=p.service,wage=p.wage??30,dur=p.duration??300
   check(coopRoleNames.includes(svc),'仅支持：收银、推销宣传、服务台服务、理货')
-  check(int(wage,10,120),'工资范围 ¥10–¥120')
-  check([180,300,600].includes(dur),'请选择有效服务时长')
+  check(int(wage,inviteCfg.wage_min,inviteCfg.wage_max),'工资范围 ¥'+inviteCfg.wage_min+'–¥'+inviteCfg.wage_max)
+  check(inviteCfg.durations.includes(dur),'请选择有效服务时长')
   check(me.cash>=wage,'可用资金不足以托管好友工资','E_INSUFFICIENT_FUNDS')
   me.cash=money(me.cash-wage)
+  const ttl=p.ttlSec?Math.min(inviteCfg.invite_link_ttl_sec,Math.max(10,Number(p.ttlSec))):inviteCfg.invite_link_ttl_sec
   const token=id().replace(/-/g,'').slice(0,12)
-  inviteLinks[token]={owner:u,at:me.at,service:svc,wage,duration:dur,created:now,usedBy:null}
-  pushNotice(me,'🔗 已生成「'+svc+'」专属邀请链接（托管工资 ¥'+wage+'）',now)
+  inviteLinks[token]={owner:u,at:me.at,service:svc,wage,duration:dur,created:now,expiresAt:now+ttl,usedBy:null,revoked:false,expired:false,refunded:false}
+  auditCoop(me.shops[me.at],'create_invite_link',svc+' · ¥'+wage)
+  pushNotice(me,'🔗 已生成「'+svc+'」专属邀请链接（托管工资 ¥'+wage+'，有效期 '+Math.round(ttl/60)+' 分钟）',now)
+  return view()
+ }
+ if(a==='revoke_invite_link'){
+  const token=String(p.token||'').trim(),lk=inviteLinks[token]
+  check(lk&&lk.owner===u,'无权撤销该邀请链接','E_PERMISSION')
+  check(!lk.usedBy&&!lk.revoked&&!lk.expired,'该邀请链接已使用或已失效','E_DUPLICATE')
+  lk.revoked=true
+  if(!lk.refunded){lk.refunded=true;me.cash=money(me.cash+lk.wage)}
+  auditCoop(me.shops[lk.at],'revoke_invite_link',lk.service+' · 退回 ¥'+lk.wage)
+  pushNotice(me,'↩ 已撤销「'+lk.service+'」专属邀请链接，退回托管工资 ¥'+lk.wage,now)
   return view()
  }
  if(a==='join_invite_link'){
   const token=String(p.token||'').trim(),lk=inviteLinks[token]
-  check(lk&&!lk.usedBy,'该邀请链接无效或已被使用')
-  check(lk.owner!==u,'不能加入自己发出的邀请链接')
-  check(!w&&!fi,'你当前已在执行其他服务，一人不可兼任多职')
-  check(!local().cargo,'请先上架或归还货箱')
-  const ow=users[lk.owner]
+  check(lk,'邀请链接无效','E_INVITE_INVALID')
+  if(!lk.usedBy&&!lk.revoked&&!lk.expired&&lk.expiresAt&&now>=lk.expiresAt)expireInviteLink(token,lk)
+  check(!lk.expired,'该邀请链接已过期','E_INVITE_EXPIRED')
+  check(!lk.usedBy&&!lk.revoked,'该邀请链接无效或已被使用','E_INVITE_INVALID')
+  check(lk.owner!==u,'不能加入自己发出的邀请链接','E_PERMISSION')
+  const ow=users[lk.owner],targetShop=ow.shops[lk.at]
+  check(!ow.blocked?.[u]&&!me.blocked[lk.owner],'对方已限制互动，无法进店','E_PERMISSION')
+  check(!targetShop.roomLocked,'房主已锁定店铺，暂不接受新成员进入','E_PERMISSION')
+  check(!w&&!fi,'你当前已在执行其他服务，一人不可兼任多职','E_PERMISSION')
+  check(!local().cargo,'请先上架或归还货箱','E_IN_TRANSIT')
+  const activeHere=friendInvites.filter(x=>x.owner===lk.owner&&x.at===lk.at&&x.status==='active')
+  check(activeHere.length<inviteCfg.max_collaborators,'该店协作人数已满','E_ROOM_FULL')
+  check(!activeHere.some(x=>x.service===lk.service),'该岗位已有好友值守，避免并发冲突','E_PERMISSION')
   ow.friends[u]??={intimacy:0,since:now};me.friends[lk.owner]??={intimacy:0,since:now}
   const iid=id()
   friendInvites.push({id:iid,owner:lk.owner,at:lk.at,to:u,service:lk.service,wage:lk.wage,duration:lk.duration,status:'active',subsidy:platformSubsidy(iid),created:now,until:now+lk.duration})
   lk.usedBy=u
+  auditCoop(targetShop,'join_invite_link',me.name+' · '+lk.service)
   pushNotice(ow,'🤝 好友 '+me.name+' 通过邀请链接进店执行「'+lk.service+'」',now)
   return view()
  }
  if(a==='invite_friend'){
-  check(!w&&!fi,'当前正在好友店协助，无法发出邀请')
+  check(!w&&!fi,'当前正在好友店协助，无法发出邀请','E_PERMISSION')
+  check(!me.shops[me.at].roomLocked,'房间已锁定，请先解锁再发起邀请','E_PERMISSION')
   const toUid=p.toUid,svc=p.service,wage=p.wage??30,dur=p.duration??300
   check(me.friends[toUid]&&users[toUid],'仅允许邀请已添加的好友（非好友拒绝）','E_PERMISSION')
+  check(!me.blocked[toUid]&&!users[toUid].blocked?.[u],'拉黑状态下无法邀请','E_PERMISSION')
   check(coopRoleNames.includes(svc),'仅支持：收银、推销宣传、服务台服务、理货')
-  check(int(wage,10,120),'工资范围 ¥10–¥120')
-  check([180,300,600].includes(dur),'请选择有效服务时长')
+  check(int(wage,inviteCfg.wage_min,inviteCfg.wage_max),'工资范围 ¥'+inviteCfg.wage_min+'–¥'+inviteCfg.wage_max)
+  check(inviteCfg.durations.includes(dur),'请选择有效服务时长')
   check(!friendInvites.some(x=>x.to===toUid&&(x.status==='pending'||x.status==='active')),'该好友已有进行中或待确认的服务邀请，一人不可兼任多职','E_PERMISSION')
+  check(!friendInvites.some(x=>x.owner===u&&x.at===me.at&&x.service===svc&&(x.status==='pending'||x.status==='active')),'该岗位已有进行中或待确认邀请，避免并发冲突','E_PERMISSION')
   check(me.cash>=wage,'可用资金不足以托管好友工资','E_INSUFFICIENT_FUNDS')
   me.cash=money(me.cash-wage)
   const iid=id(),sub=platformSubsidy(iid+friendInvites.length)
-  friendInvites.push({id:iid,owner:u,at:me.at,to:toUid,service:svc,wage,duration:dur,status:'pending',subsidy:sub,created:now,until:now+600})
+  friendInvites.push({id:iid,owner:u,at:me.at,to:toUid,service:svc,wage,duration:dur,status:'pending',subsidy:sub,created:now,until:now+inviteCfg.pending_timeout_sec})
+  auditCoop(me.shops[me.at],'invite_friend',users[toUid].name+' · '+svc+' · ¥'+wage)
   pushNotice(me,'📨 已向好友 '+users[toUid].name+' 发送「'+svc+'」邀请（托管 ¥'+wage+'）',now)
   pushNotice(users[toUid],'💌 收到好友 '+me.name+' 的「'+svc+'」协助邀请（工资 ¥'+wage+' + 平台补贴 ¥'+sub+'）',now)
   return view()
@@ -764,24 +857,38 @@ function applyCommand(world,u,p,now,live,pose){
  if(a==='accept_invite'){
   const inv=friendInvites.find(x=>x.id===p.inviteId)
   check(inv&&inv.to===u&&inv.status==='pending','仅限受邀本人接受有效邀请（非受邀拒绝）','E_PERMISSION')
-  check(me.friends[inv.owner],'非好友关系无法进入对方店铺','E_PERMISSION')
+  check(me.friends[inv.owner]&&!me.blocked[inv.owner]&&!users[inv.owner].blocked?.[u],'非好友或已拉黑，无法进入对方店铺','E_PERMISSION')
+  const targetShop=place(inv)
+  check(!targetShop.roomLocked,'房主已锁定店铺，暂不接受进入','E_PERMISSION')
   check(!w&&!fi,'你正在执行其他服务，一人不可兼任多职','E_PERMISSION')
-  check(!local().cargo,'请先放下手头货箱')
+  check(!local().cargo,'请先放下手头货箱','E_IN_TRANSIT')
+  const activeHere=friendInvites.filter(x=>place(x)===targetShop&&x.status==='active')
+  check(activeHere.length<inviteCfg.max_collaborators,'该店协作人数已满','E_ROOM_FULL')
+  check(!activeHere.some(x=>x.service===inv.service),'该岗位已有好友值守','E_PERMISSION')
   inv.status='active';inv.until=now+inv.duration
+  auditCoop(targetShop,'accept_invite',me.name+' · '+inv.service)
   pushNotice(users[inv.owner],'✅ 好友 '+me.name+' 已接受「'+inv.service+'」邀请并进店值守！',now)
   return view()
  }
  if(a==='reject_invite'){
   const inv=friendInvites.find(x=>x.id===p.inviteId)
   check(inv&&inv.to===u&&inv.status==='pending','邀请不存在或已处理')
-  const ow=users[inv.owner];ow.cash=money(ow.cash+inv.wage)
-  friendInvites.splice(friendInvites.indexOf(inv),1)
-  pushNotice(ow,'❌ 好友 '+me.name+' 拒绝了「'+inv.service+'」邀请，工资 ¥'+inv.wage+' 已退回',now)
+  finishInvite(inv,false)
+  pushNotice(users[inv.owner],'❌ 好友 '+me.name+' 拒绝了「'+inv.service+'」邀请，工资 ¥'+inv.wage+' 已退回',now)
   return view()
  }
  if(a==='cancel_invite'){
   const inv=friendInvites.find(x=>x.id===p.inviteId&&x.owner===u&&x.status==='pending')
   check(inv,'邀请已生效或不存在');finishInvite(inv,false);return view()
+ }
+ if(a==='kick_invite'){
+  const inv=friendInvites.find(x=>x.id===p.inviteId&&x.owner===u&&x.status==='active')
+  check(inv,'未找到正在值守的好友','E_PERMISSION')
+  const kicked=users[inv.to]
+  finishInvite(inv,false)
+  auditCoop(me.shops[inv.at],'kick_invite',kicked.name+' · '+inv.service)
+  pushNotice(kicked,'🚪 房主 '+me.name+' 已结束你的「'+inv.service+'」协店岗位',now)
+  return view()
  }
  if(a==='leave_invite'){
   const inv=friendInvites.find(x=>x.id===p.inviteId&&x.to===u&&x.status==='active')

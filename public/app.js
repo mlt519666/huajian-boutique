@@ -402,7 +402,13 @@ function deviceAction(a){
  if(a.startsWith('acceptFriendInvite:')){sync({...jobContext(),action:'accept_invite',inviteId:a.slice(19)});return true}
  if(a.startsWith('rejectFriendInvite:')){sync({...jobContext(),action:'reject_invite',inviteId:a.slice(19)});return true}
  if(a.startsWith('cancelFriendInvite:')){sync({...jobContext(),action:'cancel_invite',inviteId:a.slice(19)});return true}
- if(a.startsWith('leaveInvite:')){sync({...jobContext(),action:'leave_invite',inviteId:a.slice(12)});return true}
+ if(a.startsWith('kickFriendInvite:')){if(confirm('确认移出该协作好友？未完成委托的托管工资将退回。'))sync({...jobContext(),action:'kick_invite',inviteId:a.slice(17)});return true}
+ if(a.startsWith('leaveInvite:')){if(confirm('确认提前结束当前协店并返回本店？'))sync({...jobContext(),action:'leave_invite',inviteId:a.slice(12)});return true}
+ if(a.startsWith('blockUser:')){if(confirm('确认拉黑该玩家？将解除好友并终止当前协作。'))sync({...jobContext(),action:'block_user',targetUid:a.slice(10)});return true}
+ if(a.startsWith('unblockUser:')){sync({...jobContext(),action:'unblock_user',targetUid:a.slice(12)});return true}
+ if(a==='toggleRoomLock'){sync({...jobContext(),action:'toggle_room_lock'});return true}
+ if(a.startsWith('revokeInviteLink:')){sync({...jobContext(),action:'revoke_invite_link',token:a.slice(17)});return true}
+ if(a.startsWith('sendPhrase:')){sync({...jobContext(),action:'send_phrase',phrase:a.slice(11)});return true}
  if(a==='createInviteLink'){
   const svc=$('#linkSvc')?.value||'收银',wage=+($('#linkWage')?.value||30),duration=+($('#linkDur')?.value||300)
   sync({...jobContext(),action:'create_invite_link',service:svc,wage,duration});return true
@@ -1030,25 +1036,28 @@ function openPage(a){
  const svcs=(window.BOUTIQUE_DATA?.COOP_SERVICES||[]).map(x=>x.id)
  const svcOpts=svcs.map(v=>'<option value="'+v+'">'+v+'</option>').join('')
  const durOpts='<option value="180">3 分钟</option><option value="300" selected>5 分钟</option><option value="600">10 分钟</option>'
- const myCard='<div class="inviteHub"><div class="row"><b>我的玩家 ID <span class="codePill">'+(d.pid||'RK-000000')+'</span></b><span class="tierTag">🎁 今日补贴剩余 '+(d.subsidyLeftToday??5)+'/5</span>'+btn('复制我的 ID','copyMyPid','gold','sign')+'</div>'+
- '<small class="muted">仅允许已添加的好友或通过下方专属邀请链接进店协店（一人不可兼任多职，可同时邀请多名好友）。</small>'+
+ const myCard='<div class="inviteHub"><div class="row"><b>我的玩家 ID <span class="codePill">'+(d.pid||'RK-000000')+'</span></b><span class="tierTag">🎁 今日补贴剩余 '+(d.subsidyLeftToday??5)+'/5</span>'+btn('复制我的 ID','copyMyPid','gold','sign')+(!d.activeInvite?btn(d.roomLocked?'🔓 解锁房间':'🔒 锁定房间','toggleRoomLock',d.roomLocked?'coral':''):'')+'</div>'+
+ '<small class="muted">'+(d.roomLocked?'🔒 房间已锁定：暂不接受新好友进入或创建新邀请。':'仅允许已添加的好友或通过下方专属邀请链接进店协店（一人不可兼任多职，可同时邀请多名好友）。')+'</small>'+
  '<div class="row joinRow"><input id="friendPidInput" maxlength="12" placeholder="方法①：输入好友玩家 ID（如 RK-XXXXXX）" aria-label="好友玩家ID">'+btn('申请加好友','sendFriendReq','green','people')+'</div></div>'
  let activeBanner=''
  if(d.activeInvite){
   const ai=d.activeInvite
   activeBanner='<div class="victoryBanner">🤝 正在协助好友【'+ai.ownerName+'】执行「'+ai.service+'」 · 剩余 '+Math.max(0,Math.ceil(ai.until-d.now))+'s · 完成可得 ¥'+ai.wage+' + 平台补贴 ¥'+ai.subsidy+' + 亲密度 +10 '+btn('提前结束返回本店','leaveInvite:'+ai.id,'','door')+'</div>'
  }
+ const phrases=d.presetPhrases||['缺M码','请调价','准备下班','补货','求救','谢谢','稍等']
+ const phraseHtml=(d.activeInvite||d.outgoingInvites?.some(x=>x.status==='active'))?('<div class="ambLabel">💬 协作快捷短语（预设短语 · 无自由聊天）</div><div class="row">'+phrases.map(t=>btn(t,'sendPhrase:'+t)).join('')+'</div>'+(d.coopPhrases?.length?'<div class="noticeBox">'+d.coopPhrases.slice(-4).reverse().map(x=>'<small>['+x.role+'] '+x.from+'：'+x.text+'</small>').join('')+'</div>':'')):''
  const reqHtml=(d.friendRequests?.length?'<div class="ambLabel">📩 好友申请（'+d.friendRequests.length+'）</div>'+d.friendRequests.map(r=>'<div class="line"><div><b>'+r.fromName+'</b><small>ID: '+r.fromPid+'</small></div><div class="row">'+btn('同意加好友','acceptFriendReq:'+r.fromUid,'green')+btn('拒绝','rejectFriendReq:'+r.fromUid)+'</div></div>').join(''):'')
  const incHtml=(d.incomingInvites?.length?'<div class="ambLabel">💌 收到的好友协店邀请（'+d.incomingInvites.length+'）</div>'+d.incomingInvites.map(inv=>'<div class="storyCard ready"><div class="row"><b>好友【'+inv.ownerName+'】邀请你帮忙：「'+inv.service+'」</b><span class="npcBadge">时长 '+Math.round(inv.duration/60)+' 分钟</span></div><p class="quote">预计收益：邀请方工资 <b>¥'+inv.wage+'</b> + 平台随机补贴 <b>¥'+inv.subsidy+'</b> + 双方亲密度 <b>+'+inv.intimacyGain+'</b></p><div class="row">'+btn('接受并前往好友店铺','acceptFriendInvite:'+inv.id,'gold','door')+btn('拒绝邀请','rejectFriendInvite:'+inv.id)+'</div></div>').join(''):'')
- const outHtml=(d.outgoingInvites?.length?'<div class="ambLabel">📤 我发出的好友邀请（'+d.outgoingInvites.length+' · 支持多人并行）</div>'+d.outgoingInvites.map(inv=>'<div class="line"><div><b>'+inv.toName+' · 「'+inv.service+'」</b><small>托管工资 ¥'+inv.wage+' · '+(inv.status==='active'?'✅ 在岗协店中（剩余 '+Math.max(0,Math.ceil(inv.until-d.now))+'s）':'⏳ 等待好友确认')+'</small></div>'+(inv.status==='pending'?btn('撤回退款','cancelFriendInvite:'+inv.id):'<span class="claimed">协作中</span>')+'</div>').join(''):'')
+ const outHtml=(d.outgoingInvites?.length?'<div class="ambLabel">📤 我发出的好友邀请（'+d.outgoingInvites.length+' · 支持多人并行）</div>'+d.outgoingInvites.map(inv=>'<div class="line"><div><b>'+inv.toName+' · 「'+inv.service+'」</b><small>托管工资 ¥'+inv.wage+' · '+(inv.status==='active'?'✅ 在岗协店中（剩余 '+Math.max(0,Math.ceil(inv.until-d.now))+'s）':'⏳ 等待好友确认')+'</small></div>'+(inv.status==='pending'?btn('撤回退款','cancelFriendInvite:'+inv.id):btn('移出协店','kickFriendInvite:'+inv.id,'coral'))+'</div>').join(''):'')
  const frHtml='<div class="ambLabel">👥 我的好友列表（'+(d.friends?.length||0)+' 人 · 选择服务发起定向邀请）</div>'+
-  (d.friends?.length?d.friends.map(f=>'<div class="staffCard"><div class="row"><b>'+f.name+'（'+f.pid+'）</b><span class="lvPill">❤ 亲密度 '+f.intimacy+' · Lv.'+f.intimacyLv+'</span></div>'+
+  (d.friends?.length?d.friends.map(f=>'<div class="staffCard"><div class="row"><b>'+f.name+'（'+f.pid+'）</b><span class="lvPill">❤ 亲密度 '+f.intimacy+' · Lv.'+f.intimacyLv+'</span>'+btn('拉黑','blockUser:'+f.uid,'coral')+'</div>'+
   (!d.activeInvite?'<div class="row invCtrl"><select id="invSvc_'+f.uid+'">'+svcOpts+'</select><input id="invWage_'+f.uid+'" type="number" min="10" max="120" value="30" style="width:74px" title="工资"><select id="invDur_'+f.uid+'">'+durOpts+'</select>'+btn('邀请协助','sendFriendInvite:'+f.uid,'green','call')+'</div>':'')+'</div>').join(''):'<p class="muted">暂无好友，请先通过上方输入玩家 ID 添加好友，或使用下方方法②生成专属邀请链接。</p>')
+ const blockHtml=d.blocked?.length?('<div class="ambLabel">🚫 已拉黑名单（'+d.blocked.length+'）</div>'+d.blocked.map(b=>'<div class="line"><span>'+b.name+'（'+b.pid+'）</span>'+btn('解除拉黑','unblockUser:'+b.uid)+'</div>').join('')):''
  const linkHtml=!d.activeInvite?('<div class="ambLabel">🔗 方法②：生成专属邀请链接（好友打开自动加好友并入职）</div>'+
   '<div class="line invCtrl"><select id="linkSvc">'+svcOpts+'</select>工资 ¥<input id="linkWage" type="number" min="10" max="120" value="30" style="width:74px"><select id="linkDur">'+durOpts+'</select>'+btn('生成邀请链接','createInviteLink','gold','phone')+'</div>'+
-  (d.inviteLinks?.map(lk=>'<div class="line"><span>专属链接 · 「'+lk.service+'」 · 托管 ¥'+lk.wage+' · '+Math.round(lk.duration/60)+'分钟</span>'+btn('复制专属链接','copyInviteLink:'+lk.token,'green','sign')+'</div>').join('')||'')):''
+  (d.inviteLinks?.map(lk=>'<div class="line"><span>专属链接 · 「'+lk.service+'」 · 托管 ¥'+lk.wage+' · '+Math.round(lk.duration/60)+'分钟</span><div class="row">'+btn('复制专属链接','copyInviteLink:'+lk.token,'green','sign')+btn('撤销退薪','revokeInviteLink:'+lk.token,'coral')+'</div></div>').join('')||'')):''
  const noticeHtml=(d.notices?.length?'<div class="ambLabel">🔔 协作与好友动态</div><div class="noticeBox">'+d.notices.slice().reverse().map(n=>'<small>• '+n.text+'</small>').join('')+'</div>':'')
- html=myCard+activeBanner+reqHtml+incHtml+outHtml+frHtml+linkHtml+noticeHtml
+ html=myCard+activeBanner+phraseHtml+reqHtml+incHtml+outHtml+frHtml+linkHtml+blockHtml+noticeHtml
  }else if(a=='日报'){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'🧾 第 '+r.day+' 天 · 营业结算小票':'🧾 营业结算小票'

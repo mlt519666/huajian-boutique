@@ -17,8 +17,9 @@ export function validateConfigs() {
   const suppliers = load('suppliers.json')
   const fixtures = load('fixtures.json')
   const catalog = load('catalog.json')
+  const onlineInvite = load('online_invite.json')
 
-  for (const [name, doc] of [['balance', balance], ['suppliers', suppliers], ['fixtures', fixtures], ['catalog', catalog]]) {
+  for (const [name, doc] of [['balance', balance], ['suppliers', suppliers], ['fixtures', fixtures], ['catalog', catalog], ['online_invite', onlineInvite]]) {
     assert.match(String(doc.schema_version || ''), semver, `${name}.json missing valid schema_version`)
   }
 
@@ -70,11 +71,21 @@ export function validateConfigs() {
     }
   }
   assert.equal(catalog.items.filter(x => x.core).length, 6, 'must have 6 core items')
+
+  // Online invite (M2) invariants
+  assert.equal(onlineInvite.stranger_lobby_enabled, false, 'M2 must keep stranger lobby disabled')
+  assert.equal(onlineInvite.one_job_per_friend, true)
+  assert.ok(onlineInvite.invite_link_ttl_sec >= 60 && onlineInvite.pending_timeout_sec >= 60)
+  assert.ok(onlineInvite.max_collaborators >= 1 && onlineInvite.max_collaborators <= 8)
+  assert.equal(onlineInvite.subsidy_daily_cap, balance.subsidyDailyCap)
+  assert.ok(Array.isArray(onlineInvite.allowed_jobs) && onlineInvite.allowed_jobs.length === 4)
+  assert.ok(Array.isArray(onlineInvite.preset_phrases) && onlineInvite.preset_phrases.length >= 5)
   return {
     balance: balance.schema_version,
     suppliers: suppliers.suppliers.length,
     fixtures: fixtures.fixtures.length,
-    catalog: catalog.items.length
+    catalog: catalog.items.length,
+    online_invite: onlineInvite.schema_version
   }
 }
 
