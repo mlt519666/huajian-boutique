@@ -1,4 +1,16 @@
-# 人靠衣装 · M3.5 手持推销与员工跟看
+# 人靠衣装 · M3.6 员工服务与结账
+
+[旗舰店跟看员工](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=36) · [新店开局](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=36) · [单店](https://yizhuang-m1-preview.pig-ong.workers.dev/)
+
+在员工页点导购的「看服务」。完成推荐计一次服务，顾客接受后留货并显示待结件数。手动或自助结账才按推荐商品的价格计入员工累计销售额，普通商品不归导购。退回未付款商品不计销售。销售额已包含在门店营收里，不能再加到现金。业绩随员工记录保存，调店或解雇前的待结单不会跨店追记。
+
+礼宾和茶歇服务完成后分别提高 2 和 3 点满意度，接下来 25 秒内的推荐成功率加 8 个百分点，受原有上限约束。重复服务只刷新时长。员工互动由打开的场景触发，服务端核对岗位、楼层、库存和冷却，未做离线员工模拟。
+
+楼层页点击名称展开详情。账号由浏览器身份和房间标识共同决定，演示角色使用独立 Cookie。保留旧链接可继续旧进度。清除浏览器数据可能失去访问权，试玩版没有正式 TapTap 登录及跨设备恢复。
+
+验证入口包括 `python -m unittest`、`node online/verify-game.mjs`、`node online/verify-offer.mjs`、`python verify_offer.py`、`python verify_panels.py`。公网使用 `python verify_accounts.py` 建立随机测试房间，不重置共享演示存档。见[服务与结账案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/staff-sales.md)。
+
+## 人靠衣装 · M3.5 手持推销与员工跟看
 
 [旗舰店试玩](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=35) · [从第一章开店](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=35) · [单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/)
 

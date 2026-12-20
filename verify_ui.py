@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     assert not a.evaluate('floor3d.debug().deliveries.length')
     a.mouse.move(620,320)
     a.mouse.wheel(0,100)
-    assert a.evaluate('floor3d.fov()===75')
+    assert a.evaluate('floor3d.fov()===(innerHeight>innerWidth?86:70)')
     a.mouse.wheel(0,-100)
     a.wait_for_selector('#storyGuide .guideCard')
     click(a,'菜单')

@@ -2910,7 +2910,7 @@ function animatePeople(dt){
    }
   }
  }
- if(pitchRec&&!distance&&!inside&&!depart&&pitchRec.until-performance.now()<2300)reply='好呀，我试试！'
+ if(pitchRec&&!w.greeting&&!distance&&!inside&&!depart&&pitchRec.until-performance.now()<2300)reply='我看看款式'
  if(w.waiting&&q<2&&performance.now()<serviceUntil){
   reply='谢谢招待！';w.head.rotation.x=.18*sin(now*5)
  }
@@ -4026,12 +4026,12 @@ function pickPitchRack(seed,preferredSku=-1){
 function pickPitchCustomer(fromPos){
  const fl=data?.shop?.currentFloor??1
  if(fl===1){
-  const cands=[...walkers.entries()].filter(([,w])=>w.root.visible&&!w.inService&&w.root.position.z>-2.75&&w.root.position.z<4.6+depth&&!w.cabinZ&&!w.exiting)
+  const cands=[...walkers.entries()].filter(([n,w])=>!data.shop.offers?.[n]&&data.shop.ticket?.n!==n&&w.root.visible&&!w.inService&&w.root.position.z>-2.75&&w.root.position.z<4.6+depth&&!w.cabinZ&&!w.exiting)
   if(!cands.length)return null
   cands.sort((a,b)=>a[1].root.position.distanceTo(fromPos)-b[1].root.position.distanceTo(fromPos))
   return {kind:'walker',id:cands[0][0],av:cands[0][1]}
  }
- const cands=upperShoppers.filter(u=>u.av.root.visible&&!u.visit&&u.phase!=='leave'&&u.phase!=='wait')
+ const cands=upperShoppers.filter(u=>!u.bought&&u.av.root.visible&&!u.visit&&u.phase!=='leave'&&u.phase!=='wait')
  if(!cands.length)return null
  cands.sort((a,b)=>a.av.root.position.distanceTo(fromPos)-b.av.root.position.distanceTo(fromPos))
  return {kind:'upper',id:cands[0].idx,av:cands[0].av}
@@ -4055,6 +4055,26 @@ function showStaffPitchBubble(stObj,sku){
  const nm=window.itemName?window.itemName(sku):(shortNames[sku%6]||'新品')
  const txt=PITCH_LINES[(stObj.stepCount+sku)%PITCH_LINES.length].replace('{name}',nm)
  stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.25,.20,'#6e3b24','#ffedc0')
+}
+async function reportService(st,mode,tgt){
+ const s=data.shop,staff=s.staff?.find(e=>e.id===st.id)
+ if(!staff||staff.serviceAt>data.now||st.reporting||data.work||data.activeInvite||s.closed||document.hidden)return
+ const fields={mode,employee:st.id,floor:s.currentFloor??1,automatic:true}
+ if(tgt){
+  const rack=st.pitchRack,h=hit.find(a=>a.k===rack.sku&&a.x===rack.rx&&a.z===rack.rz)
+  if(!h||!s.shelf[h.k]||sample||offering||!offerCandidates().some(c=>c.av===tgt.av))return
+  Object.assign(fields,{i:h.k,slot:h.i,ext:false,target:tgt.kind==='walker'?tgt.id:-1-tgt.id})
+ }
+ st.reporting=true
+ try{
+  const r=await window.offerCommand(fields)
+  if(!r||!tgt||!pitchable(tgt))return
+  tgt.av.greeting=performance.now()+2200
+  tgt.av.declined=!r.accepted
+  tgt.av.offerLine=r.accepted?'这件也帮我结账':'我再考虑一下'
+  if(r.accepted&&tgt.kind==='upper')upperShoppers[tgt.id].bought=true
+  if(r.accepted)clearStaffGarment(st)
+ }finally{st.reporting=false}
 }
 function pitchable(t){
  return t?.av.root.visible&&!t.av.exiting&&!t.av.inService&&!t.av.cabinZ&&
@@ -4317,6 +4337,10 @@ function playVisit(v,dt){
  if(!ready){if((v.travel+=dt)>18)finishVisit(v);return}
  const t=v.age+=dt
  if(t>5.8){finishVisit(v);return}
+ if(!v.reported&&t>=3&&['tea','desk'].includes(v.shape)&&v.party[1]?.o.role===v.role){
+  v.reported=true
+  reportService(v.party[1].o,v.shape)
+ }
  const seated=v.shape==='bench'||v.shape==='sofa'
  const ease=clamp(Math.min(t,5.8-t)*2,0,1)
  for(const [i,m] of v.party.entries()){
@@ -4723,6 +4747,7 @@ function render(t){
      stObj.aim=Math.atan2(gp.x-p.x,gp.z-p.z)
      if(tgt.kind==='walker')staffPitchReact.set(tgt.id,{x:p.x,z:p.z,until:nowMs+Math.max(300,stObj.pitchTimer*1000)})
     }
+    if(stObj.pitchTimer>2.4&&stObj.pitchTimer-dt<=2.4)reportService(stObj,'guide',tgt)
     stObj.pitchTimer-=dt
     if(stObj.pitchTimer<=0){
      if(stObj.pitchBubble){stObj.pitchBubble.removeFromParent();stObj.pitchBubble=null}

@@ -163,6 +163,10 @@ def release_offer(s,n,paid):
         if o['ext']:s['extShelf'][str(i)]=s['extShelf'].get(str(i),0)+1
         else:restore(s,i)
         return 0,0
+    seller=next((st for st in s['staff'] if st['id']==o.get('seller')),None)
+    if seller:
+        seller['paidItems']=seller.get('paidItems',0)+1
+        seller['paidSales']=round(seller.get('paidSales',0)+o['price'],2)
     if o['ext']:
         sold=s.setdefault('extSold',{})
         sold[str(i)]=sold.get(str(i),0)+1
@@ -183,6 +187,19 @@ def physical_offer(s,me,p,now,job):
     i,slot,ext,target=(p.get(k) for k in ('i','slot','ext','target'))
     layout=atelier.service_layout(s)
     fl=s.get('currentFloor',1)
+    mode=p['mode']
+    st=None
+    if mode in ('guide','tea','desk'):
+        st=next((e for e in s['staff'] if e['id']==p.get('employee')),None)
+        check(not job and st and st.get('floor',1)==fl==p.get('floor') and st['role']==dict(guide='stylist',tea='barista',desk='promoter')[mode],'员工不在岗')
+        check(now>=st.get('serviceAt',0),'服务冷却中')
+        if mode!='guide':
+            check(any(row[0]==12 for row in layout) if mode=='tea' else fl==1,'缺少服务设施')
+            st['serviceAt']=now+24
+            st['services']=st.get('services',0)+1
+            s['satisfaction']=min(100,s['satisfaction']+(3 if mode=='tea' else 2))
+            s['careUntil']=now+25
+            return dict(served=True)
     check(type(slot)==int and slot in range(len(layout)) and type(i)==int and type(ext)==bool,'请重新选货')
     row=layout[slot]
     x,z=p['pos']
@@ -202,27 +219,32 @@ def physical_offer(s,me,p,now,job):
         check(hypot(x-row[1],z-row[2])<=2.85,'请走近货柜')
         me['sample']=dict(context=context,token=uuid.uuid4().hex,expires=now+300)
         return dict(token=me['sample']['token'])
-    sample=me.get('sample',{})
-    check(p['mode']=='offer' and sample.get('context')==context and sample['token']==p.get('sample') and now<sample['expires'],'样品已失效，请重新拿取')
-    px,pz=p['point']
-    check(hypot(x-px,z-pz)<=2.15 and abs(px)<=5.4 and -3<=pz<=5+(6 if s.get('scale',0)>=2 else 3 if s['expanded'] else 0),'请走近店内顾客')
+    if not st:
+        sample=me.get('sample',{})
+        check(p['mode']=='offer' and sample.get('context')==context and sample['token']==p.get('sample') and now<sample['expires'],'样品已失效，请重新拿取')
+        px,pz=p['point']
+        check(hypot(x-px,z-pz)<=2.15 and abs(px)<=5.4 and -3<=pz<=5+(6 if s.get('scale',0)>=2 else 3 if s['expanded'] else 0),'请走近店内顾客')
     check(type(target)==int)
     extra=-4<=target<0
     ticket=s.get('ticket') or {}
     check(extra or fl==1 and target in floor.manual_queue(s) and s['arrivals'][target]<=now and ticket.get('n')!=target and s['trials'].get(str(target),{}).get('state') not in ('trying','returning'),'顾客正在忙或已离开')
     offers=s.setdefault('offers',{})
     check(str(target) not in offers and (not extra or sum(o['extra'] for o in offers.values())<4),'请先完成已有推荐的结账')
-    check(now>=s.get('offerAt',0),'请稍候再推荐')
+    if not st:check(now>=s.get('offerAt',0),'请稍候再推荐')
     check(ext or stock[i]>sum(k==i for k,_ in ticket.get('lines',[])),'这件已锁定在收银单中')
     interested=not extra and not ext and i in visitor(s,now,target)['basket']
-    chance=max(.15,min(.88,.46+s['satisfaction']*.002+(.10 if interested else 0)-max(0,price/fair-1)*.4))
-    s['offerAt']=now+2.5
+    chance=max(.15,min(.88,.46+s['satisfaction']*.002+(.08 if s.get('careUntil',0)>now else 0)+(st['level']*.008 if st else 0)+(.10 if interested else 0)-max(0,price/fair-1)*.4))
+    if st:
+        st['serviceAt']=now+16
+        st['services']=st.get('services',0)+1
+    else:s['offerAt']=now+2.5
     if secrets.randbelow(10000)>=chance*10000:return dict(accepted=False)
     n=len(s['arrivals']) if extra else target
     if extra:s['arrivals'].append(max(now,s['arrivals'][-1]))
     stock[key]-=1
     offers[str(n)]=dict(i=i,ext=ext,price=price,cost=cost,extra=extra)
-    del me['sample']
+    if st:offers[str(n)]['seller']=st['id']
+    else:del me['sample']
     s['pitchCount']+=1
     s['satisfaction']=min(100,s['satisfaction']+2)
     return dict(accepted=True,n=n,price=price)
@@ -1415,7 +1437,7 @@ def run(world,u,p,now):
         s['last']='店外宣传海报已挂出 · 客流预算提升'
     elif a=='推销' and p.get('mode'):
         offer_result=physical_offer(s,me,p,now,job)
-        if not offer_result.get('accepted'):return dict(view(),offerResult=offer_result)
+        if p.get('employee') or not offer_result.get('accepted'):return dict(view(),offerResult=offer_result)
     elif a=='推销':
         j=p.get('i',i)
         check(floor.allowed(s,j) and s['shelf'][j]>0,'请挑选货架上有货的服装进行推销')

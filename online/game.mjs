@@ -375,6 +375,8 @@ function releaseOffer(s,n,paid){
   else restore(s,o.i)
   return {value:0,cost:0}
  }
+ const seller=o.seller&&s.staff.find(st=>st.id===o.seller)
+ if(seller){seller.paidItems=(seller.paidItems||0)+1;seller.paidSales=money((seller.paidSales||0)+o.price)}
  if(o.ext){s.extSold??={};s.extSold[o.i]=(s.extSold[o.i]||0)+1}
  else{s.ledgerSold[o.i]++;recordSale(s,[o.i])}
  return {value:o.price,cost:o.cost}
@@ -382,6 +384,19 @@ function releaseOffer(s,n,paid){
 function physicalOffer(s,me,p,now,layout,job){
  const {i,slot,ext,mode,target,point}=p
  const row=layout[slot],fl=s.currentFloor??1
+ const staffMode=['guide','tea','desk'].includes(mode)
+ const st=staffMode&&s.staff.find(e=>e.id===p.employee)
+ if(staffMode){
+  check(!job&&st&&(st.floor??1)===fl&&p.floor===fl&&st.role===({guide:'stylist',tea:'barista',desk:'promoter'})[mode],'员工不在岗')
+  check(now>=(st.serviceAt||0),'服务冷却中')
+  if(mode!=='guide'){
+   check(mode==='tea'?layout.some(x=>x[0]===12):fl===1,'缺少服务设施')
+   st.serviceAt=now+24;st.services=(st.services||0)+1
+   s.satisfaction=Math.min(100,s.satisfaction+(mode==='tea'?3:2))
+   s.careUntil=now+25
+   return {served:true}
+  }
+ }
  const validPoint=q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite)
  check(validPoint(p.pos)&&int(slot,0,layout.length-1)&&row&&typeof ext==='boolean'&&Number.isInteger(i),'请重新选货')
  const shape=BD.FIXTURES_60[row[0]-2]?.shape
@@ -395,26 +410,28 @@ function physicalOffer(s,me,p,now,layout,job){
   me.sample={context,token:id(),expires:now+300}
   return {token:me.sample.token}
  }
- check(mode==='offer'&&me.sample?.context===context&&me.sample.token===p.sample&&now<me.sample.expires,'样品已失效，请重新拿取')
- check(validPoint(point)&&Math.hypot(p.pos[0]-point[0],p.pos[1]-point[1])<=2.15&&Math.abs(point[0])<=5.4&&point[1]>=-3&&point[1]<=5+(s.scale>=2?6:s.expanded?3:0),'走近店内顾客再递出')
+ if(!st)check(mode==='offer'&&me.sample?.context===context&&me.sample.token===p.sample&&now<me.sample.expires,'样品已失效，请重新拿取')
+ if(!st)check(validPoint(point)&&Math.hypot(p.pos[0]-point[0],p.pos[1]-point[1])<=2.15&&Math.abs(point[0])<=5.4&&point[1]>=-3&&point[1]<=5+(s.scale>=2?6:s.expanded?3:0),'走近店内顾客再递出')
  const extra=int(target,-4,-1)
  check(extra||fl===1&&manualQueue(s).includes(target)&&s.arrivals[target]<=now&&s.ticket?.n!==target&&!['trying','returning'].includes(s.trials[target]?.state),'顾客正在忙或已离开')
  const offers=s.offers??={}
  check(!offers[target]&&(!extra||Object.values(offers).filter(o=>o.extra).length<4),'顾客已有推荐商品，请先完成结账')
- check(now>=(s.offerAt||0),'请稍候再推荐')
+ if(!st)check(now>=(s.offerAt||0),'请稍候再推荐')
  check(ext||stock[i]>(s.ticket?.lines||[]).filter(([k])=>k===i).length,'这件已锁定在收银单中')
  const price=ext?s.extPrice[i]??item.price:s.price[i]
  const fair=ext?item.price:base[s.designs[i]?.kind??i]
  const interested=!extra&&visitor(s,now,target).basket.includes(i)&&!ext
- const chance=Math.max(.15,Math.min(.88,.46+s.satisfaction*.002+(interested?.10:0)-Math.max(0,price/fair-1)*.4))
+ const chance=Math.max(.15,Math.min(.88,.46+s.satisfaction*.002+(s.careUntil>now?.08:0)+(st?st.level*.008:0)+(interested?.10:0)-Math.max(0,price/fair-1)*.4))
  const accepted=Math.random()<chance
- s.offerAt=now+2.5
+ if(st){st.serviceAt=now+16;st.services=(st.services||0)+1}
+ else s.offerAt=now+2.5
  if(!accepted)return {accepted:false}
  const n=extra?s.arrivals.length:target
  if(extra)s.arrivals.push(Math.max(now,s.arrivals.at(-1)??now))
  stock[i]--
  offers[n]={i,ext,price,cost:ext?item.cost:stockCost(s,i),extra}
- delete me.sample
+ if(st)offers[n].seller=st.id
+ else delete me.sample
  s.pitchCount++;s.satisfaction=Math.min(100,s.satisfaction+2)
  return {accepted:true,n,price}
 }
@@ -1131,7 +1148,7 @@ function applyCommand(world,u,p,now,live,pose){
  let offerResult
  if(a==='推销'&&p.mode){
   offerResult=physicalOffer(s,me,p,now,serviceLayout,job)
-  if(!offerResult.accepted)return {...view(),offerResult}
+  if(p.employee||!offerResult.accepted)return {...view(),offerResult}
  }else if(a==='整理'){
  const item=s.trials[p.id]
  check(int(p.id,0,s.arrivals.length-1)&&item?.state==='left'&&p.i===item.i&&p.gesture==='sort'&&near(2.12,-2.12),'请在试衣间旁整理待收衣物')

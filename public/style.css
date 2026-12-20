@@ -757,3 +757,38 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 #head #staffBtn{display:flex}
 .observing .play,.observing #thought,.observing #toast,.play:has(#offerPanel:not([hidden])) #service{display:none!important}
 @media(max-width:600px){#offerPanel{bottom:auto;top:calc(55px + env(safe-area-inset-top))}}
+
+/* Small screens keep the action beside the heading and expand floor details on demand. */
+#panel .panelTitle{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 10px;align-items:center}
+#panel .panelTitle h2{margin:0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+#panel .panelTitle button{width:38px;height:38px;padding:0}
+#panel :is(.deptTabs,.staffBtns,.staffTop,.scaleBar,.row){flex-wrap:wrap}
+#panel :is(.row,.deptTabs,.scaleBar,.staffTop,.staffBtns)>*{min-width:0;max-width:100%}
+#panel :is(.staffCard,.elvRow,.bpInfo,.buildAct,.bpCard,.staffList){min-width:0}
+#panel :is(.deptTabs,.elvRow,.staffBtns,.vipActions,.lockWarnBox) button{white-space:normal;overflow-wrap:anywhere;line-height:1.35;min-height:34px}
+#panel .deptTabs button{flex:1 1 86px;max-width:100%}
+#panel .scaleBar{font-size:13px;padding:10px 12px}
+#panel .elvPanel{grid-template-columns:minmax(0,1fr);padding:6px;gap:5px}
+#panel .elvRow{gap:8px;padding:7px}
+#panel .elvDial{width:37px;height:37px;font-size:13px}
+#panel .elvMeta summary{cursor:pointer;color:#ffeab5;font-size:13px;font-weight:650;padding:8px 0;line-height:1.4}
+#panel .elvMeta small{display:block;line-height:1.6;overflow-wrap:anywhere}
+#panel .elvRow.building{background:#493d28}
+#panel .elvRow .claimed{color:#96f2cb;font-size:12px}
+#panel .elvRow>button:last-child,#panel .elvRow .claimed{width:54px;text-align:center;padding:5px 2px;flex:none;font-size:13px}
+#panel .elvRow>button:last-child svg{display:none}
+#panel .bpGrid{grid-template-columns:minmax(0,1fr)}
+#panel .bpCard{grid-template-columns:56px minmax(0,1fr);white-space:normal;overflow-wrap:anywhere}
+#panel .staffResult{font-size:12px;color:#21604a;background:#e7f3e9;padding:6px 8px;border-radius:8px;margin:5px 0}
+#panel .staffBtns{gap:5px}
+@media(max-width:450px){
+ #panel .elvRow{gap:5px;padding:5px}
+ #panel .elvMeta summary{font-size:12px}
+ #panel .staffBtns button{flex:1 0 auto}
+ #panel .lockWarnBox .row button{font-size:12px;padding:7px}
+}
+
+#panel :is(.runwayCard,.storyList,.storyCard){grid-template-columns:minmax(0,1fr);min-width:0}
+#panel .storyCard button{white-space:normal;overflow-wrap:anywhere}
+#panel .storyCard .npcBadge{white-space:normal}
+#panel [data-a^="pickFloorTpl:"]{flex-basis:115px}

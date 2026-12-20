@@ -32,7 +32,7 @@ from unittest.mock import patch
 server.init()
 os.chdir(server.ROOT/'public')
 draws=iter([9999,0,0])
-with patch.object(server.secrets,'randbelow',lambda stop:next(draws) if stop==10000 else 0):
+with patch.object(server.secrets,'randbelow',lambda stop:next(draws,0) if stop==10000 else 0):
  server.ThreadingHTTPServer(('127.0.0.1',8796),server.Handler).serve_forever()
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +90,8 @@ with tempfile.TemporaryDirectory() as tmp:
    page.locator('#staffBtn').click()
    page.locator('[data-a="observe:st2"]').click()
    page.wait_for_function("offerTest.watch==='pitching'",timeout=45000)
-   page.wait_for_timeout(250)
+   page.wait_for_function("s.staff.some(e=>e.role==='stylist'&&e.services>0)",timeout=70000)
+   print('Staff reported',ev('s.staff.map(e=>[e.role,e.services])'))
    page.screenshot(path=str(root/'.local'/'staff35.png'))
    page.locator('#staffView').click()
    assert not errors,errors

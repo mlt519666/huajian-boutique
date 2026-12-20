@@ -41,6 +41,33 @@ try{
  assert.equal(sale.shop.ledgerSold[0],2)
  assert.ok(sale.inventoryAudit.balanced)
  assert.throws(()=>cmd('收银',payment))
+ world={users:{},jobs:[]}
+ const start=cmd('starter')
+ world.users.owner.shops[0].staff=[{id:'guide',role:'stylist',level:1,xp:0,floor:1},{id:'door',role:'promoter',level:1,xp:0,floor:1}]
+ const guide={...args,mode:'guide',employee:'guide',target:0,floor:1}
+ assert.throws(()=>cmd('推销',{...guide,employee:'door'}))
+ assert.throws(()=>cmd('推销',{...guide,floor:2}))
+ const desk=cmd('推销',{mode:'desk',employee:'door',floor:1})
+ assert.ok(desk.shop.careUntil>now)
+ assert.throws(()=>cmd('推销',{mode:'desk',employee:'door',floor:1}))
+ const held=cmd('推销',guide)
+ assert.equal(held.shop.offers[0].seller,'guide')
+ assert.equal(held.cash,start.cash)
+ assert.throws(()=>cmd('推销',guide))
+ const pending=structuredClone(world)
+ assert.equal(cmd('skip',{n:0}).shop.staff[0].paidSales,undefined)
+ world=pending
+ const bill=cmd('scan',{n:0,value:68,gesture:'barcode',slot:0,sku:0}).shop.ticket
+ const pay={...payment,token:bill.token,method:bill.method,amount:bill.value}
+ cmd('pay',pay)
+ cmd('pack',{...pay,gesture:'insert',slot:0,sku:0})
+ const settled=cmd('收银',pay)
+ assert.equal(settled.shop.staff[0].paidSales,68)
+ assert.equal(settled.cash,start.cash+136)
+ assert.equal(settled.shop.staff[0].paidItems,1)
+ assert.ok(settled.inventoryAudit.balanced)
+ assert.throws(()=>cmd('收银',pay))
+ console.log('Staff floor, role, cooldown, skip and sales attribution OK')
  const vip=cmd('showcase')
  const slot=vip.shop.layout.findIndex(a=>a[0]===39)
  const prop={i:262,slot,ext:true,pos:[4.5,8]}

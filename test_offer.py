@@ -67,3 +67,29 @@ class OfferTest(unittest.TestCase):
         token=self.cmd('推销',**self.item,mode='sample',pos=[4.5,8])['offerResult']['token']
         self.assertEqual(self.offer(token,0,-1)['shop']['extShelf']['262'],5)
         self.assertEqual(self.cmd('close')['shop']['extShelf']['262'],6)
+
+    def test_guided_checkout(self):
+        shop=self.world['users']['host']['shops'][0]
+        shop['staff']=[dict(id='guide',role='stylist',level=1,xp=0,floor=1)]
+        guide=dict(self.item,mode='guide',employee='guide',target=0,floor=1)
+        with self.assertRaises(ValueError):self.cmd('推销',**dict(guide,floor=2))
+        with patch.object(server.secrets,'randbelow',return_value=0):
+            held=self.cmd('推销',**guide)
+        self.assertEqual(held['shop']['offers']['0']['seller'],'guide')
+        ticket=self.cmd('scan',n=0,value=68,gesture='barcode',slot=0,sku=0)['shop']['ticket']
+        receipt=dict(n=0,value=68,token=ticket['token'],method=ticket['method'],amount=ticket['value'],change=0)
+        self.cmd('pack',**receipt,gesture='insert',slot=0,sku=0)
+        sale=self.cmd('收银',**receipt,gesture='bag')
+        self.assertEqual(sale['cash'],held['cash']+136)
+        self.assertEqual(sale['shop']['staff'][0]['paidSales'],68)
+        self.assertTrue(sale['inventoryAudit']['balanced'])
+
+    def test_care(self):
+        self.cmd('showcase')
+        s=self.world['users']['host']['shops'][0]
+        s['satisfaction']=72
+        a=dict(mode='tea',floor=1,employee='st6')
+        with self.assertRaises(ValueError):self.cmd('推销',**dict(a,employee='st2'))
+        self.assertEqual(self.cmd('推销',**a)['shop']['satisfaction'],75)
+        with self.assertRaises(ValueError):self.cmd('推销',**a)
+        self.assertEqual(self.cmd('推销',mode='desk',floor=1,employee='st5')['shop']['satisfaction'],77)

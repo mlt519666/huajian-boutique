@@ -74,7 +74,7 @@ export default {
    await stub.fetch(new Request(url.origin+'/__seed_vip',{method:'POST'}))
    return new Response(null,{status:302,headers:{
     'Location':'/#'+DEMO_ROOM,
-    'Set-Cookie':'boutique='+uid+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000',
+    'Set-Cookie':'boutique_demo='+uid+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000',
     'Cache-Control':'no-store'
    }})
   }
@@ -145,7 +145,9 @@ export class Boutique extends DurableObject{
   const url=new URL(req.url)
   if(url.pathname==='__seed_vip'||url.pathname==='/__seed_vip'){this.seedVip(false);return reply({ok:true})}
   if(url.pathname==='__reset_vip'||url.pathname==='/__reset_vip'){this.seedVip(true);return reply({ok:true})}
-  const match=(req.headers.get('Cookie')||'').match(/(?:^|; )boutique=([0-9a-f-]{36})(?:;|$)/)
+  const cookies=req.headers.get('Cookie')||''
+  const demo=req.headers.get('X-Boutique')===DEMO_ROOM
+  const match=demo?cookies.match(/(?:^|; )boutique_demo=([0-9a-f-]{36})(?:;|$)/):cookies.match(/(?:^|; )boutique=([0-9a-f-]{36})(?:;|$)/)
   const u=match?.[1]||crypto.randomUUID()
   const q=url.searchParams,now=Date.now()/1000
   if((this.limit.get(u)||0)>now)return reply({error:'操作太频繁'},429)
@@ -169,7 +171,7 @@ export class Boutique extends DurableObject{
     return reply(result)
    })
    this.limit.set(u,now+.025)
-   if(!match)res.headers.set('Set-Cookie','boutique='+u+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   if(!match)res.headers.set('Set-Cookie',(demo?'boutique_demo=':'boutique=')+u+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
    return res
   }catch(e){const out={error:/^[\\u3400-\\u9fff]/.test(e.message)?e.message:'操作已失效，请重试'};if(e.code)out.code=e.code;return reply(out,409)}
  }
