@@ -792,3 +792,110 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 #panel .storyCard button{white-space:normal;overflow-wrap:anywhere}
 #panel .storyCard .npcBadge{white-space:normal}
 #panel [data-a^="pickFloorTpl:"]{flex-basis:115px}
+
+/* M3.7 Editorial Wide-Modal System: calm luxury palette, balanced spacing, zero visual clutter */
+dialog{border:1px solid #dfd0b2;background:#fcf8ef;color:#1f352e;border-radius:20px;box-shadow:0 24px 64px #0b1f1a55}
+dialog.wideModal{width:min(960px,94vw);padding:22px 26px}
+dialog[data-screen="联机"]{background:#fcf8ef;border:1px solid #d5c3a0;border-radius:20px}
+dialog[data-screen="经营"]{background:#fcf8ef;border:1px solid #d5c3a0}
+dialog[data-screen="时间"]{border:1px solid #bfa06a;background:#163d34;color:#fff4da}
+#panel .panelTitle{padding-bottom:12px;margin:0 0 14px;border-bottom:1px solid #e7dcc7}
+dialog[data-screen="时间"] #panel .panelTitle{border-bottom-color:#ffffff24}
+#panel .panelTitle h2{font-size:19px;font-weight:700;letter-spacing:.5px;color:#183a31}
+dialog[data-screen="时间"] #panel .panelTitle h2{color:#ffe8b3}
+#panel .panelTitle button{width:34px;height:34px;border-radius:10px;background:#efe7d8;color:#3d4d46;font-size:18px;border:1px solid #ded1b8}
+dialog[data-screen="时间"] #panel .panelTitle button{background:#ffffff1a;color:#ffecc0;border-color:#ffffff2e}
+.split2{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:18px;align-items:start}
+.splitEqual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.splitCol{display:grid;gap:12px;min-width:0;align-content:start}
+.secHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.secHead b{font-size:14px;color:#1d4237;letter-spacing:.4px}
+.secHead small{margin:0;font-size:12px;color:#736654}
+.cleanCard{background:#fffdf9;border:1px solid #e2d5bc;border-radius:14px;padding:13px 15px;display:grid;gap:9px;min-width:0}
+.cleanCard.accent{background:#f3f9f5;border-color:#9fc5b3}
+.cleanCard.warn{background:#fff8eb;border-color:#dfba74}
+.cleanCard .row{gap:8px}
+.cleanCard small{margin:0;color:#6c604f;line-height:1.45}
+.pillTag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#edf3ef;color:#1c4f41;font-size:12px;font-weight:600;white-space:nowrap}
+.pillTag.gold{background:#f7e8c4;color:#5a3d10}
+.pillTag.warn{background:#fae5de;color:#8f3220}
+.pillTag.dark{background:#1a473c;color:#ffe6a4}
+.metaRow{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#64594a}
+.metaRow span{white-space:nowrap}
+.kpiStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpiStrip.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpiMini{background:#fffdf9;border:1px solid #e4d8c0;border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.kpiMini b{font-size:16px;color:#183e33;font-variant-numeric:tabular-nums}
+.kpiMini small{margin:0;font-size:11px;color:#756857}
+.formBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.formBar input,.formBar select{min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #cbbda2;background:#fff;color:#1e362e;font-size:13px}
+.formBar input[type="text"],.formBar input:not([type="number"]){flex:1 1 160px;min-width:0}
+.formBar select{flex:1 1 100px;min-width:0}
+.formBar input[type="number"]{width:76px;text-align:center}
+.formBar button{min-height:38px;padding:7px 14px}
+.actRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.actRow.left{justify-content:flex-start}
+.actRow button{min-height:34px;padding:6px 12px;font-size:12px;border-radius:10px}
+.btnSoft{background:#f1eadc;color:#274238;border:1px solid #dfd2b9}
+.btnDanger{background:#f7e2dc;color:#8c2f21;border:1px solid #e4bdb3}
+
+/* Staff cards & hiring portraits */
+.staffPortrait{width:54px;height:54px;border-radius:14px;flex:none;box-shadow:0 2px 8px #152b2318;border:1.5px solid #e2cfa9;background:#f7efe0}
+.staffPortrait.sm{width:46px;height:46px;border-radius:12px}
+.staffRoster{display:grid;gap:10px;max-height:58dvh;overflow-y:auto;padding-right:3px}
+.staffItem{background:#fffdf9;border:1px solid #e1d4ba;border-radius:14px;padding:12px 14px;display:grid;gap:10px;min-width:0}
+.staffHead{display:flex;align-items:center;gap:12px;min-width:0}
+.staffInfo{flex:1;min-width:0;display:grid;gap:4px}
+.staffNameRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.staffNameRow b{font-size:15px;color:#183a31}
+.staffMetrics{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:#1d5845;background:#eef6f1;border-radius:9px;padding:6px 10px}
+.staffFooter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid #efe6d6}
+.floorChips{display:flex;flex-wrap:wrap;gap:4px}
+.floorChips button{padding:4px 9px;min-height:28px;font-size:12px;border-radius:8px;background:#f2ebdd;color:#2e463d;border:1px solid #dfd2b9}
+.floorChips button.picked{background:#1b4d41;color:#fff3d4;border-color:#1b4d41}
+.hireGrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hireTile{display:grid;grid-template-columns:54px minmax(0,1fr);gap:11px;align-items:center;text-align:left;padding:12px;border-radius:14px;background:#fffdf9;border:1px solid #dfd1b5;color:#1e372f;white-space:normal;transition:border-color .15s ease,transform .12s ease}
+.hireTile:hover{border-color:#1e5648;transform:translateY(-1px)}
+.hireBody{display:grid;gap:4px;min-width:0}
+.hireBody .hireTop{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.hireBody b{font-size:14px;color:#183a31}
+.hireBody small{margin:0;font-size:11.5px;color:#6b5f4f;line-height:1.35}
+.hireCost{font-size:11.5px;font-weight:700;color:#1e5b48;display:flex;gap:6px;flex-wrap:wrap;white-space:nowrap}
+.hireCost span{color:#7a674d;font-weight:600}
+.decorCard{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.decorCard>div{min-width:0}
+.formBar.tfBar select{flex:1 1 160px}
+
+/* Size pills & outfit pairing badges */
+.sizePills{display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.sizePill{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:7px;font:600 11px ui-monospace,sans-serif;background:#eef5f0;color:#1f5242;border:1px solid #cbe0d3}
+.sizePill.out{background:#fceae5;color:#9b3523;border-color:#e5b8ae}
+.caseBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:12px;background:#f7f1e3;border:1px solid #d9c398;flex-wrap:wrap}
+.caseBar.open{background:#eef7f1;border-color:#8ec4aa}
+.caseBar b{font-size:13px;color:#1c4337}
+
+/* Wide grids for story/commissions/events/help/ambiance */
+.cards2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cards2 .storyCard{margin:0;align-content:space-between}
+.branchList{display:grid;gap:10px}
+.branchItem{background:#fffdf9;border:1px solid #e1d4ba;border-radius:14px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.branchItem.active{border-color:#205d4b;background:#f2faf5}
+.branchItem.soldCard{opacity:.62;background:#f4efed}
+.branchMeta{flex:1 1 200px;min-width:0;display:grid;gap:4px}
+.branchMeta b{font-size:15px;color:#183b32}
+
+@media(max-width:780px){
+ dialog.wideModal{width:min(620px,95vw);padding:16px}
+ .split2,.splitEqual,.cards2{grid-template-columns:minmax(0,1fr);gap:12px}
+ .hireGrid2{grid-template-columns:minmax(0,1fr)}
+ .kpiStrip.k4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staffRoster{max-height:none}
+}
+@media(max-width:460px){
+ dialog.wideModal{padding:13px}
+ .kpiStrip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hireTile{grid-template-columns:46px minmax(0,1fr);padding:10px}
+ .staffPortrait{width:46px;height:46px}
+ .branchItem{flex-direction:column;align-items:stretch}
+ .actRow{justify-content:flex-start}
+}

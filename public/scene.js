@@ -4071,9 +4071,26 @@ async function reportService(st,mode,tgt){
   if(!r||!tgt||!pitchable(tgt))return
   tgt.av.greeting=performance.now()+2200
   tgt.av.declined=!r.accepted
-  tgt.av.offerLine=r.accepted?'这件也帮我结账':'我再考虑一下'
+  tgt.av.offerLine=r.accepted?(r.paired?'这件正好配成一套！':'这件也帮我结账'):'我再考虑一下'
   if(r.accepted&&tgt.kind==='upper')upperShoppers[tgt.id].bought=true
   if(r.accepted)clearStaffGarment(st)
+ }finally{st.reporting=false}
+}
+async function reportDuty(st,kind){
+ const s=data?.shop,fl=s?.currentFloor??1
+ if(!s||s.closed||data.work||data.activeInvite||work.active()||edit||st.reporting||!window.dutyCommand||fl!==1)return
+ const record=s.staff?.find(e=>e.id===st.id)
+ if(!record||data.now<(record.serviceAt||0))return
+ st.reporting=true
+ try{
+  const ok=await window.dutyCommand({kind,employee:st.id,floor:fl,automatic:true})
+  if(ok){
+   const p=st.av.root.position
+   burst(p.x,1.55,p.z,'#ffe28a')
+   const lines={cashier:'已为客人结账',tidy:'试衣间已整理',restock:'已自动补架',tailor:'改衣完工交付'}
+   say(st.av,lines[kind]||'服务完成')
+   setTimeout(()=>{if(!st.visit)say(st.av,'')},2400)
+  }
  }finally{st.reporting=false}
 }
 function pitchable(t){
@@ -4766,14 +4783,22 @@ function render(t){
      if(role==='cashier'){
       const tx=stObj.stepCount%2?-.48:.48,tz=-4.28
       stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
+      if(curFl===1&&!data.shop.ticket&&data.guest?.ok&&data.now>=(data.shop.arrivals?.[data.guest.n]??Infinity)+34)reportDuty(stObj,'cashier')
      }else if(role==='tailor'||role==='barista'){
       const [hx,hz,ha]=staffHome(role,stObj.idx)
       stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
+      if(role==='tailor'&&curFl===1&&!data.shop.repair)reportDuty(stObj,'tailor')
      }else if(role==='stylist'&&triggerStaffPitch(stObj)){
       // Autonomous garment-pickup & customer pitch started!
      }else{
       const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
       stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=5.5+(stObj.stepCount%3)*1.6
+      if(role==='merchandiser'&&curFl===1){
+       const hasLeft=Object.values(data.shop.trials||{}).some(t=>t.state==='left')
+       const hasStock=(data.shop.stock||[]).some(v=>v>0)
+       if(hasLeft)reportDuty(stObj,'tidy')
+       else if(hasStock)reportDuty(stObj,'restock')
+      }
      }
     }
    }

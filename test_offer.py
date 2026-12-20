@@ -93,3 +93,43 @@ class OfferTest(unittest.TestCase):
         self.assertEqual(self.cmd('推销',**a)['shop']['satisfaction'],75)
         with self.assertRaises(ValueError):self.cmd('推销',**a)
         self.assertEqual(self.cmd('推销',mode='desk',floor=1,employee='st5')['shop']['satisfaction'],77)
+
+    def test_staff_duties_and_boutique_details(self):
+        self.cmd('showcase')
+        # Verify visitor S/M/L size and jewelry case unlock bonus
+        base_g=self.cmd('unlock_case')['guest']
+        self.assertIn(base_g['size'],('S','M','L'))
+        self.assertGreater(self.world['users']['host']['shops'][0]['caseUnlockedUntil'],self.now)
+        # Move merchandiser st4 to 1F via real action, then auto-tidy and auto-restock
+        self.cmd('assign_staff',id='st4',floor=1)
+        s=self.world['users']['host']['shops'][0]
+        s['shelf'][0]=2;s['stock'][0]=3;s['ledgerIn'][0]=6
+        tidied=self.cmd('staff_duty',kind='tidy',employee='st4',floor=1)
+        self.assertEqual(tidied['shop']['trials']['2']['state'],'tidied')
+        self.assertTrue(tidied['inventoryAudit']['balanced'])
+        self.now+=20
+        restocked=self.cmd('staff_duty',kind='restock',employee='st4',floor=1)
+        self.assertGreater(restocked['shop']['staff'][3]['restocked'],0)
+        self.assertTrue(restocked['inventoryAudit']['balanced'])
+        # Tailor autonomous alteration revenue
+        cash_before=restocked['cash']
+        tailored=self.cmd('staff_duty',kind='tailor',employee='st3',floor=1)
+        self.assertGreater(tailored['cash'],cash_before)
+        self.assertGreater(tailored['shop']['staff'][2]['paidSales'],0)
+        with self.assertRaises(ValueError):
+            self.cmd('staff_duty',kind='tailor',employee='st3',floor=1)
+        # Outfit pairing upsell (+¥12 pairBonus) + Cashier relief checkout
+        s=self.world['users']['host']['shops'][0]
+        head_n=tailored['guest']['n']
+        s['arrivals'][head_n]=self.now-40
+        slot_acc=next(j for j,x in enumerate(s['layout']) if x[0]==39)
+        with patch.object(server.secrets,'randbelow',return_value=0):
+            paired=self.cmd('推销',mode='guide',employee='st2',floor=1,i=262,slot=slot_acc,ext=True,target=head_n)
+        self.assertTrue(paired['offerResult']['paired'])
+        self.assertEqual(paired['shop']['offers'][str(head_n)]['pairBonus'],12)
+        cash_pre=paired['cash']
+        rung=self.cmd('staff_duty',kind='cashier',employee='st1',floor=1)
+        self.assertGreater(rung['cash'],cash_pre)
+        self.assertGreater(rung['shop']['staff'][0]['paidSales'],0)
+        self.assertGreater(rung['shop']['staff'][1]['paidSales'],0)
+        self.assertTrue(rung['inventoryAudit']['balanced'])

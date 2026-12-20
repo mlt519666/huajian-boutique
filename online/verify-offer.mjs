@@ -75,5 +75,32 @@ try{
  const accept=cmd('推销',{...prop,mode:'offer',target:-1,point:[4,7],sample})
  assert.equal(accept.shop.extShelf[262],5)
  assert.ok(accept.inventoryAudit.balanced)
+ // Jewelry unlock, S/M/L size, outfit pairing bonus, and full-role staff duties
+ const unlocked=cmd('unlock_case')
+ assert.ok(['S','M','L'].includes(unlocked.guest.size))
+ assert.ok(unlocked.shop.caseUnlockedUntil>now)
+ world.users.owner.shops[0].staff[3].floor=1
+ const tidied=cmd('staff_duty',{kind:'tidy',employee:'st4',floor:1})
+ assert.equal(tidied.shop.trials['2'].state,'tidied')
+ assert.ok(tidied.inventoryAudit.balanced)
+ now+=20
+ const sh0=world.users.owner.shops[0]
+ sh0.shelf[0]=Math.max(0,sh0.shelf[0]-2)
+ sh0.stock[0]+=2
+ const restocked=cmd('staff_duty',{kind:'restock',employee:'st4',floor:1})
+ assert.ok(restocked.shop.staff[3].restocked>0)
+ assert.ok(restocked.inventoryAudit.balanced)
+ const tailored=cmd('staff_duty',{kind:'tailor',employee:'st3',floor:1})
+ assert.ok(tailored.cash>restocked.cash && tailored.shop.staff[2].paidSales>0)
+ assert.throws(()=>cmd('staff_duty',{kind:'tailor',employee:'st3',floor:1}))
+ const headN=tailored.guest.n
+ world.users.owner.shops[0].arrivals[headN]=now-40
+ const paired=cmd('推销',{mode:'guide',employee:'st2',floor:1,i:262,slot,ext:true,target:headN})
+ assert.equal(paired.offerResult.paired,true)
+ assert.equal(paired.shop.offers[headN].pairBonus,12)
+ const rung=cmd('staff_duty',{kind:'cashier',employee:'st1',floor:1})
+ assert.ok(rung.cash>paired.cash && rung.shop.staff[0].paidSales>0 && rung.shop.staff[1].paidSales>0)
+ assert.ok(rung.inventoryAudit.balanced)
+ console.log('Full-role staff duties, jewelry unlock, S/M/L size and outfit pairing OK')
  console.log('Reject, cooldown, stock reservation, replay, skip, paid add-on and accessory OK')
 }finally{Math.random=save}

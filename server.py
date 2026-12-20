@@ -129,7 +129,8 @@ def visitor(s,now=None,n=None,shelf=None):
     tag_match=any(tg in (item_meta.get('style_tags') or []) for tg in seg['tags'])
     seg_bonus=8 if tag_match else 0
     base_val=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
-    budget=round((base_val*seg['budgetMul'])+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b+min(24,floor_bud)+seg_bonus,1)
+    case_bonus=20 if s.get('caseUnlockedUntil',0)>(now or 0) else 0
+    budget=round((base_val*seg['budgetMul'])+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b+min(24,floor_bud)+seg_bonus+case_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -146,8 +147,19 @@ def visitor(s,now=None,n=None,shelf=None):
     reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
     if reserved:i=offer['i'];basket=[i]
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
-                measure=[68,72,76][s['day']%3],n=n,mood=mood,
+                measure=[68,72,76][s['day']%3],size=['S','M','L'][(n+s['day'])%3],n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
+
+def is_outfit_pair(s,basket,i,ext):
+    if not basket:return False
+    if ext:
+        item=catalog.CATALOG_200[i] if 0<=i<len(catalog.CATALOG_200) else None
+        return bool(item and item['dept']>=3)
+    if i in basket:return False
+    def grp(k):
+        base_k=k if k<floor.BASE_COUNT else (s['designs'][k]['kind'] if k<len(s['designs']) and s['designs'][k] else 0)
+        return 'top' if base_k in (0,4,5) else 'bottom'
+    return any(grp(k)!=grp(i) for k in basket)
 
 def restore(s,i):
     c=s.get('cargo')
@@ -157,21 +169,24 @@ def restore(s,i):
 
 def release_offer(s,n,paid):
     o=s.get('offers',{}).pop(str(n),None)
-    if not o:return 0,0
+    if not o:return 0,0,0
     i=o['i']
     if not paid:
         if o['ext']:s['extShelf'][str(i)]=s['extShelf'].get(str(i),0)+1
         else:restore(s,i)
-        return 0,0
+        return 0,0,0
+    pair_bonus=o.get('pairBonus',0)
     seller=next((st for st in s['staff'] if st['id']==o.get('seller')),None)
     if seller:
         seller['paidItems']=seller.get('paidItems',0)+1
-        seller['paidSales']=round(seller.get('paidSales',0)+o['price'],2)
+        seller['paidSales']=round(seller.get('paidSales',0)+o['price']+pair_bonus,2)
+    if pair_bonus:
+        s['satisfaction']=min(100,s['satisfaction']+2)
     if o['ext']:
         sold=s.setdefault('extSold',{})
         sold[str(i)]=sold.get(str(i),0)+1
     else:s['ledgerSold'][i]+=1
-    return o['price'],o['cost']
+    return o['price'],o['cost'],pair_bonus
 
 def offer_match(shape,item):
     if item.get('high_value') and shape not in ('glass_case','jewelry_case'):return False
@@ -232,8 +247,11 @@ def physical_offer(s,me,p,now,job):
     check(str(target) not in offers and (not extra or sum(o['extra'] for o in offers.values())<4),'请先完成已有推荐的结账')
     if not st:check(now>=s.get('offerAt',0),'请稍候再推荐')
     check(ext or stock[i]>sum(k==i for k,_ in ticket.get('lines',[])),'这件已锁定在收银单中')
-    interested=not extra and not ext and i in visitor(s,now,target)['basket']
-    chance=max(.15,min(.88,.46+s['satisfaction']*.002+(.08 if s.get('careUntil',0)>now else 0)+(st['level']*.008 if st else 0)+(.10 if interested else 0)-max(0,price/fair-1)*.4))
+    tgt_basket=[] if extra else visitor(s,now,target)['basket']
+    interested=not extra and not ext and i in tgt_basket
+    paired=not extra and is_outfit_pair(s,tgt_basket,i,ext)
+    case_open=ext and item['dept']==4 and s.get('caseUnlockedUntil',0)>now
+    chance=max(.15,min(.92,.46+s['satisfaction']*.002+(.08 if s.get('careUntil',0)>now else 0)+(st['level']*.008 if st else 0)+(.10 if interested else 0)+(.10 if paired else 0)+(.15 if case_open else 0)-max(0,price/fair-1)*.4))
     if st:
         st['serviceAt']=now+16
         st['services']=st.get('services',0)+1
@@ -243,11 +261,14 @@ def physical_offer(s,me,p,now,job):
     if extra:s['arrivals'].append(max(now,s['arrivals'][-1]))
     stock[key]-=1
     offers[str(n)]=dict(i=i,ext=ext,price=price,cost=cost,extra=extra)
+    if paired:
+        offers[str(n)]['paired']=True
+        offers[str(n)]['pairBonus']=12
     if st:offers[str(n)]['seller']=st['id']
     else:del me['sample']
     s['pitchCount']+=1
     s['satisfaction']=min(100,s['satisfaction']+2)
-    return dict(accepted=True,n=n,price=price)
+    return dict(accepted=True,n=n,price=price,paired=paired)
 
 def try_on(s,now,closing=False):
     if not s['setup'] or s['closed']:return
@@ -323,13 +344,13 @@ def finish_kiosks(account,s,now,closing=False):
         delta=(4 if s['peak'] else 2) if lane['mood']=='happy' else 1 if lane['mood']=='neutral' else -3
         s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
         floor.depart(s,now,True,lane)
-        extra,fee=release_offer(s,lane['n'],True)
-        v+=extra;expense+=fee
+        extra,fee,pair_bonus=release_offer(s,lane['n'],True)
+        v=round(v+extra+pair_bonus,1);expense+=fee
         for field in ('sales','totalSales','selfRevenue'):s[field]=round(s[field]+v,1)
         s['profit']=round(s['profit']+v-expense,1)
         s['selfUsed']+=1
         account['cash']=round(account['cash']+v,1)
-        s['last']=f'自助收银完成 {len(lane["lines"])+bool(extra)} 件 +¥{v}'
+        s['last']=f'自助收银完成 {len(lane["lines"])+bool(extra)} 件 +¥{v}'+(f'（含搭配 +¥{pair_bonus}）' if pair_bonus else '')
 
 def commission_ready(s,cid):
     if cid==0:return s['sold']>=1 and any(k<51 for k in s.get('extUnlocked',[]))
@@ -1393,13 +1414,13 @@ def run(world,u,p,now):
         else:
             available(a)
             v=atelier.checkout(s,g,p,job,now)
-            _,fee=release_offer(s,g['n'],True)
+            _,fee,pair_bonus=release_offer(s,g['n'],True)
             sold_now=[] if g['reservedOnly'] else g['basket']
             for j in sold_now:
                 s['shelf'][j]-=1
                 s['ledgerSold'][j]+=1
             unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
-            bonus=15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0
+            bonus=(15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0)+pair_bonus
             s['sales']=round(s['sales']+v+bonus,1)
             s['totalSales']=round(s['totalSales']+v+bonus,1)
             s['profit']=round(s['profit']+v-unit+bonus,1)
@@ -1407,7 +1428,7 @@ def run(world,u,p,now):
             delta=(4 if s['peak'] else 2) if mood=='happy' else 1 if mood=='neutral' else -3
             s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
             users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']=round(users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']+v+bonus,1)
-            s['last']=f'成交 +{v} · 毛利 {round(v-unit,1)}'+(f' · 额外 +{bonus}' if bonus else '')
+            s['last']=f'成交 +{round(v+pair_bonus,1)} · 毛利 {round(v+pair_bonus-unit,1)}'+(f' · 成套搭配 +¥{pair_bonus}' if pair_bonus else '')+(f' · 额外 +{bonus-pair_bonus}' if bonus-pair_bonus else '')
     elif role=='裁剪':
         atelier.near(s,p)
         if not atelier.repair(s,p,job,now):return view()
@@ -1435,6 +1456,99 @@ def run(world,u,p,now):
             s['boost']=min(24,s['boost']+6)
             s['satisfaction']=min(100,s['satisfaction']+2)
         s['last']='店外宣传海报已挂出 · 客流预算提升'
+    elif a=='unlock_case':
+        fl=s.get('currentFloor',1)
+        layout_fl=atelier.service_layout(s)
+        has_case=fl==5 or any(row[0]>=2 and catalog.FIXTURES_60[row[0]-2]['shape'] in ('jewelry_case','glass_case') for row in layout_fl if row[0]-2<len(catalog.FIXTURES_60))
+        check(has_case,'当前楼层没有玻璃珍宝专柜')
+        first_open=now>=s.get('caseUnlockedUntil',0)
+        s['caseUnlockedUntil']=now+90
+        if first_open:
+            s['satisfaction']=min(100,s['satisfaction']+1)
+        s['last']='已持钥匙开启珍宝玻璃专柜（90 秒陪同鉴赏，珠宝成交率 +15%）'
+    elif a=='staff_duty':
+        kind=p.get('kind')
+        fl=s.get('currentFloor',1)
+        role_map=dict(cashier='cashier',tidy='merchandiser',restock='merchandiser',tailor='tailor')
+        check(kind in role_map,'无效员工服务类型')
+        st=next((e for e in s['staff'] if e['id']==p.get('employee')),None)
+        check(not job and st and st.get('floor',1)==fl==p.get('floor') and st['role']==role_map[kind],'员工不在岗')
+        check(now>=st.get('serviceAt',0),'员工服务冷却中')
+        if kind=='cashier':
+            check(fl==1 and not s.get('ticket'),'收银台已有进行中订单')
+            check(not any(inv['service']=='收银' for inv in active_invs) and (not own or own['role']!='收银'),'当前由人工负责收银')
+            check(g['ok'] and s['arrivals'][g['n']]+34<=now,'暂无等候替补结账的顾客')
+            sold_now=[] if g['reservedOnly'] else g['basket']
+            base_v=round(sum(s['price'][j] for j in sold_now),1)
+            extra_v,fee,pair_bonus=release_offer(s,g['n'],True)
+            lv_bonus=min(15.0,round((base_v+extra_v)*st['level']*0.03,1))
+            total_v=round(base_v+extra_v+pair_bonus+lv_bonus,1)
+            for j in sold_now:
+                s['shelf'][j]-=1
+                s['ledgerSold'][j]+=1
+            unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
+            floor.depart(s,now,True)
+            s['sales']=round(s['sales']+total_v,1)
+            s['totalSales']=round(s['totalSales']+total_v,1)
+            s['profit']=round(s['profit']+total_v-unit,1)
+            me['cash']=round(me['cash']+total_v,1)
+            delta=2 if g['mood']=='happy' else 1 if g['mood']=='neutral' else -2
+            s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
+            st['services']=st.get('services',0)+1
+            st['paidItems']=st.get('paidItems',0)+len(sold_now)+(1 if extra_v else 0)
+            st['paidSales']=round(st.get('paidSales',0)+total_v,1)
+            st['xp']=st.get('xp',0)+12
+            while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
+            st['serviceAt']=now+18
+            s['last']=f'收银员 {st["name"]} 替补结账 +¥{total_v}'+(f'（含搭配 +¥{pair_bonus}）' if pair_bonus else '')
+        elif kind=='tidy':
+            check(fl==1,'试衣间在一楼')
+            entry=next((t for t in s.get('trials',{}).values() if t.get('state')=='left'),None)
+            check(entry,'暂无试衣间留件')
+            entry['state']='tidied'
+            restore(s,entry['i'])
+            s['satisfaction']=min(100,s['satisfaction']+2)
+            st['services']=st.get('services',0)+1
+            st['xp']=st.get('xp',0)+8
+            while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
+            st['serviceAt']=now+16
+            s['last']=f'理货员 {st["name"]} 整理试衣间留件（满意度 +2）'
+        elif kind=='restock':
+            check(fl==1 and not any(inv['service']=='理货' for inv in active_invs),'当前由好友负责理货')
+            c=s.get('cargo')
+            picked=None
+            for idx_k in range(len(s['stock'])):
+                if s['stock'][idx_k]>0:
+                    res=c['left'] if c and c['i']==idx_k else 0
+                    space=floor.capacity(s,idx_k)-s['shelf'][idx_k]-res
+                    if space>0:
+                        picked=(idx_k,min(2,s['stock'][idx_k],space))
+                        break
+            check(picked,'暂无可自动补架的仓库存货')
+            idx_k,qty_k=picked
+            s['stock'][idx_k]-=qty_k
+            s['shelf'][idx_k]+=qty_k
+            st['services']=st.get('services',0)+1
+            st['restocked']=st.get('restocked',0)+qty_k
+            st['xp']=st.get('xp',0)+8
+            while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
+            st['serviceAt']=now+18
+            s['last']=f'理货员 {st["name"]} 自动补架 ×{qty_k}'
+        elif kind=='tailor':
+            check(fl==1 and not s.get('repair'),'改衣台正在使用中')
+            fee=round(min(95.0,42.0+st['level']*5.0),1)
+            s['sales']=round(s['sales']+fee,1)
+            s['totalSales']=round(s['totalSales']+fee,1)
+            s['profit']=round(s['profit']+fee,1)
+            me['cash']=round(me['cash']+fee,1)
+            st['services']=st.get('services',0)+1
+            st['paidSales']=round(st.get('paidSales',0)+fee,1)
+            if st['services']%2==0:
+                s['satisfaction']=min(100,s['satisfaction']+1)
+            st['xp']=st.get('xp',0)+10
+            while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
+            st['serviceAt']=now+28
+            s['last']=f'裁缝师 {st["name"]} 完成改衣单 +¥{fee}'
     elif a=='推销' and p.get('mode'):
         offer_result=physical_offer(s,me,p,now,job)
         if p.get('employee') or not offer_result.get('accepted'):return dict(view(),offerResult=offer_result)
