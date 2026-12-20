@@ -1404,6 +1404,15 @@ function backdrop(t){
 }
 
 const MALE_STAFF_NAMES=['陆景明','周屿白','程慕远','江砚辞']
+const EXPR_UV={happy:[0,0],excited:[.5,0],curious:[0,.5],annoyed:[.5,.5]}
+function setExpression(av,expr){
+ if(!av||!av.faceMat||!av.faceMat.map)return
+ const key=EXPR_UV[expr]?expr:'happy'
+ if(av.expr===key)return
+ av.expr=key
+ const [ox,oy]=EXPR_UV[key]
+ av.faceMat.map.offset.set(ox,oy)
+}
 function buildGLBPerson(id,staff,demoType){
  const tmpl=charGLBs[demoType]
  if(!tmpl)return null
@@ -1419,8 +1428,10 @@ function buildGLBPerson(id,staff,demoType){
  const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
  const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
  const accCol=accPalette[Math.abs(id)%accPalette.length]
+ let faceMat=null
  for(const m of matList){
-  if(m.name==='Mat_Hair')m.color.set(hairCol)
+  if(m.name==='Mat_Face')faceMat=m
+  else if(m.name==='Mat_Hair')m.color.set(hairCol)
   else if(m.name==='Mat_Top')m.color.set(topCol)
   else if(m.name==='Mat_Bottom')m.color.set(botCol)
   else if(m.name==='Mat_Accent')m.color.set(accCol)
@@ -1456,7 +1467,12 @@ function buildGLBPerson(id,staff,demoType){
   root.add(moodSprite)
  }
  shadows(root)
- return {root,glbRoot,lids,moodSprite,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,demoType,isGLB:true,step:0}
+ const avObj={root,glbRoot,faceMat,expr:'happy',lids,moodSprite,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,demoType,isGLB:true,step:0}
+ if(!staff){
+  const initExpr=['happy','curious','excited','happy'][Math.abs(id)%4]
+  setExpression(avObj,initExpr)
+ }
+ return avObj
 }
 function person(id,staff,forcedType){
  let demoType=forcedType
@@ -2744,8 +2760,15 @@ function animatePeople(dt){
   w.head.rotation.y=.10*sin(now*2.4)
  }
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
+ const curMood=pitchRec?'happy':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now))
+ // Dynamic live facial expressions synced to shopper emotions, browsing, try-on & staff pitches
+ const liveExpr=(pitchRec||phase==='展示'||(depart&&w.bag?.visible))?'excited'
+  :curMood==='angry'?'annoyed'
+  :(phase==='挑选'||curMood==='neutral')?((Math.floor(now/5+id)%2===0)?'curious':'happy')
+  :(depart&&!w.bag?.visible)?'curious':'happy'
+ setExpression(w,liveExpr)
  if(w.moodSprite){
- const mood=pitchRec?'happy':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now))
+ const mood=curMood
  const showMood=!!pitchRec||(!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy'))
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
@@ -2758,6 +2781,7 @@ function animatePeople(dt){
  const promoOn=s.setup&&!s.closed&&s.promoUntil>now
  streetPromoter.root.visible=promoOn&&(s.currentFloor??1)===1
  if(promoOn){
+ setExpression(streetPromoter,'excited')
  const pt=performance.now()*.001
  streetPromoter.root.position.set(-1.35+.85*sin(pt*.75),0,6.18+depth)
  avatar(streetPromoter,Math.abs(cos(pt*.75))*.75*dt,dt,.45*sin(pt*.9))
@@ -2773,6 +2797,7 @@ function animatePeople(dt){
  const pitchOn=s.setup&&!s.closed&&s.pitchUntil>now
  pitchStaff.root.visible=pitchOn&&!work.active()&&(s.currentFloor??1)===1
  if(pitchStaff.root.visible){
+ setExpression(pitchStaff,'excited')
  const pt=performance.now()*.001
  const targetGuest=[...walkers.values()].find(v=>v.root.visible&&v.root.position.z<3.8)
  const gx=targetGuest?clamp(targetGuest.root.position.x+.72,-4.2,4.2):1.2
@@ -3925,6 +3950,7 @@ function render(t){
   const moved=walk(p,ts.path,1.38*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):ts.aim
   avatar(ts.av,moved,dt,heading)
+  setExpression(ts.av,ts.av.bag.visible?'excited':ts.phase==='pause_browse'?'curious':(idx%2?'happy':'curious'))
   ts.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
   if(!ts.path.length){
    if(ts.phase==='enter_browse'){
@@ -3965,6 +3991,7 @@ function render(t){
   const moved=walk(p,us.path,1.32*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):us.aim
   avatar(us.av,moved,dt,heading)
+  setExpression(us.av,us.phase==='browse'?(idx%2?'curious':'excited'):us.av.bag.visible?'excited':'happy')
   us.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
   if(!us.path.length){
    if(us.phase==='walk'){us.phase='browse';us.timer=4.2+(idx%3)*1.4}
@@ -4086,6 +4113,7 @@ function render(t){
     }
    }
   }
+  setExpression(av,stObj.pitchPhase==='pitching'?'excited':(stObj.pitchPhase==='pick_garment'||stObj.pitchPhase==='to_rack')?'curious':'happy')
  }
  // Sync upper-floor customer demographics with current floor zone (men/kids/women/jewelry/accessories)
  const curZone=data?.shop?.floorMeta?.[String(curFl)]?.zone
@@ -4155,6 +4183,7 @@ function render(t){
    m.root.position.set(x,0,z)
    const moved=Math.hypot(x-prevX,z-prevZ)
    avatar(m,posing?0:moved,dt,ang)
+   setExpression(m,posing?'excited':'happy')
    if(posing){
     // Confident fashion-week hip pose & smiling head turn
     m.arms[0].rotation.z=-.38;m.elbows[0].rotation.x=-.82
@@ -4278,18 +4307,24 @@ const actions={
  debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
- outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
+ outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
+ expressions:{
+  street:streetWalkers.map(sw=>({type:sw.av.demoType,expr:sw.av.expr,uv:sw.av.faceMat?.map?.offset?.toArray()||null})),
+  staff:[...staffAvatars.values()].map(st=>({id:st.id,phase:st.pitchPhase,expr:st.av.expr,uv:st.av.faceMat?.map?.offset?.toArray()||null})),
+  runway:runwayModels.map(m=>({type:m.demoType,expr:m.expr,uv:m.faceMat?.map?.offset?.toArray()||null}))
+ },
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
 window.floor3d=actions
 function swapAvatarGLB(oldAv,id,staff,forcedType){
  if(!oldAv||oldAv.isGLB||!charGLBs[forcedType||oldAv.demoType])return oldAv
  const parent=oldAv.root.parent||scene
- const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible
+ const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible,prevExpr=oldAv.expr
  const next=person(id,staff,forcedType||oldAv.demoType)
  if(parent!==scene)parent.add(next.root)
  next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
  if(next.bag)next.bag.visible=bagVis
+ if(prevExpr)setExpression(next,prevExpr)
  parent.remove(oldAv.root);clear(oldAv.root)
  return next
 }

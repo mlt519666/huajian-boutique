@@ -34,7 +34,19 @@ window.__fbProbe = () => ({
   demos: [...walkers.values(), ...streetWalkers.map(x=>x.av), ...transitShoppers.map(x=>x.av)].map(w => w.demoType),
   glbLoaded: Object.keys(charGLBs).sort(),
   glbWalkers: [...walkers.values(), ...streetWalkers.map(x=>x.av)].every(w => !!w.isGLB),
-  staffPitch: [...staffAvatars.values()].map(s => ({name: s.name, role: s.role, phase: s.pitchPhase, heldSku: s.heldSku, bubble: !!s.pitchBubble, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
+  staffPitch: [...staffAvatars.values()].map(s => ({name: s.name, role: s.role, phase: s.pitchPhase, heldSku: s.heldSku, bubble: !!s.pitchBubble, expr: s.av.expr, uv: s.av.faceMat?.map?.offset?.toArray()||null, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
+  exprCheck: (() => {
+    const dbg = window.floor3d.debug().expressions;
+    const allStreet = dbg.street.map(x => x.expr);
+    const uvs = dbg.street.map(x => JSON.stringify(x.uv));
+    // Verify per-instance texture isolation: setting annoyed on streetWalkers[0] only changes [0], not [1]!
+    const prev0 = streetWalkers[0].av.expr;
+    setExpression(streetWalkers[0].av, 'annoyed');
+    const uv0 = streetWalkers[0].av.faceMat?.map?.offset?.toArray() || null;
+    const uv1 = streetWalkers[1].av.faceMat?.map?.offset?.toArray() || null;
+    setExpression(streetWalkers[0].av, prev0);
+    return {streetExprs: [...new Set(allStreet)], uniqueUvs: new Set(uvs).size, annoyedUv0: uv0, isolatedUv1: uv1};
+  })(),
   staffPos: [...staffAvatars.values()].map(s => ({role: s.role, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
   pickables: displayItems.filter(a => a.label).map(a => a.label),
   visibleWalkers: [...walkers.values()].filter(w => w.root.visible).map(w => ({demo: w.demoType, z: Number(w.root.position.z.toFixed(2))}))
@@ -79,6 +91,10 @@ try:
         assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
         assert p1['glbLoaded'] == ['boy', 'girl', 'man', 'woman'], f"Not all 4 Blender GLBs loaded! {p1['glbLoaded']}"
         assert p1['glbWalkers'] is True, "Some avatars fell back from Blender GLB!"
+        ec = p1['exprCheck']
+        print('Dynamic expressions check:', ec)
+        assert len(ec['streetExprs']) >= 3 and ec['uniqueUvs'] >= 3, f"Expressions not varied across characters! {ec}"
+        assert ec['annoyedUv0'] == [0.5, 0.5] and ec['isolatedUv1'] != [0.5, 0.5], f"Per-character expression UV isolation failed! {ec}"
         cashier_st = [s for s in p1['staffPos'] if s['role'] == 'cashier']
         assert cashier_st and cashier_st[0]['z'] < -3.8, f"Cashier staff should stand behind counter: {cashier_st}"
         demo_set = set(p1['demos'])
@@ -103,6 +119,7 @@ try:
                 break
         print('Staff pitch state:', pitched_state)
         assert pitched_state is not None, f"Staff did not reach pitching state with garment & bubble! {st}"
+        assert pitched_state['expr'] == 'excited' and pitched_state['uv'] == [0.5, 0], f"Pitching staff should display excited expression! {pitched_state}"
         # Frame camera cleanly on the pitching staff & customer
         sx, sz = pitched_state['x'], pitched_state['z']
         page.evaluate(f'window.__fbLookAt({sx + 0.1}, {sz + 2.1}, 0.0, -0.08)')

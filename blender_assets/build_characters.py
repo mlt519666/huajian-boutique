@@ -40,7 +40,7 @@ def hex_rgba(h, a=1.0):
     return (r, g, b, a)
 
 
-def make_mat(name, color_hex, roughness=0.60, metallic=0.0, image_path=None):
+def make_mat(name, color_hex, roughness=0.60, metallic=0.0, image_path=None, multiply_tint=False, spec=0.38):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -48,14 +48,25 @@ def make_mat(name, color_hex, roughness=0.60, metallic=0.0, image_path=None):
     bsdf.inputs['Roughness'].default_value = roughness
     bsdf.inputs['Metallic'].default_value = metallic
     if 'Specular IOR Level' in bsdf.inputs:
-        bsdf.inputs['Specular IOR Level'].default_value = 0.32
+        bsdf.inputs['Specular IOR Level'].default_value = spec
     if image_path:
         tex_node = nt.nodes.new('ShaderNodeTexImage')
         img = bpy.data.images.load(str(image_path), check_existing=True)
         img.pack()
         tex_node.image = img
-        tex_node.extension = 'EXTEND'
-        nt.links.new(tex_node.outputs['Color'], bsdf.inputs['Base Color'])
+        tex_node.extension = 'REPEAT'
+        if multiply_tint:
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            mix.inputs[0].default_value = 1.0
+            rgba_ins = [inp for inp in mix.inputs if inp.type == 'RGBA']
+            rgba_outs = [out for out in mix.outputs if out.type == 'RGBA']
+            nt.links.new(tex_node.outputs['Color'], rgba_ins[0])
+            rgba_ins[1].default_value = hex_rgba(color_hex)
+            nt.links.new(rgba_outs[0], bsdf.inputs['Base Color'])
+        else:
+            nt.links.new(tex_node.outputs['Color'], bsdf.inputs['Base Color'])
     else:
         bsdf.inputs['Base Color'].default_value = hex_rgba(color_hex)
     return mat
@@ -126,11 +137,19 @@ def create_loft_mesh(name, rings, segments=18, cap_bottom=True, cap_top=True, ma
             verts.append(bm.verts.new((vx, vy, z)))
         ring_verts.append(verts)
 
+    uv_layer = bm.loops.layers.uv.new('UVMap')
+    num_r = max(1, len(ring_verts) - 1)
     for r in range(len(ring_verts) - 1):
         a, b = ring_verts[r], ring_verts[r + 1]
+        v0, v1 = r / num_r, (r + 1) / num_r
         for s in range(segments):
             sn = (s + 1) % segments
-            bm.faces.new((a[s], a[sn], b[sn], b[s]))
+            u0, u1 = s / segments, (s + 1) / segments
+            f = bm.faces.new((a[s], a[sn], b[sn], b[s]))
+            f.loops[0][uv_layer].uv = (u0, v0)
+            f.loops[1][uv_layer].uv = (u1, v0)
+            f.loops[2][uv_layer].uv = (u1, v1)
+            f.loops[3][uv_layer].uv = (u0, v1)
 
     if cap_bottom:
         center = bm.verts.new((rings[0][4] if len(rings[0]) > 4 else 0.0,
@@ -139,7 +158,9 @@ def create_loft_mesh(name, rings, segments=18, cap_bottom=True, cap_top=True, ma
         a = ring_verts[0]
         for s in range(segments):
             sn = (s + 1) % segments
-            bm.faces.new((a[sn], a[s], center))
+            f = bm.faces.new((a[sn], a[s], center))
+            for lp in f.loops:
+                lp[uv_layer].uv = (0.5, 0.02)
 
     if cap_top:
         center = bm.verts.new((rings[-1][4] if len(rings[-1]) > 4 else 0.0,
@@ -148,7 +169,9 @@ def create_loft_mesh(name, rings, segments=18, cap_bottom=True, cap_top=True, ma
         b = ring_verts[-1]
         for s in range(segments):
             sn = (s + 1) % segments
-            bm.faces.new((b[s], b[sn], center))
+            f = bm.faces.new((b[s], b[sn], center))
+            for lp in f.loops:
+                lp[uv_layer].uv = (0.5, 0.98)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
@@ -212,13 +235,14 @@ def create_sculpted_head(name, head_scale, face_mat, skin_mat, parent, is_man=Fa
             co = loop.vert.co
             nx, ny, nz = co.x / rx, co.y / ry, co.z / rz
             if ny < -0.22:
-                # Tighter UV mapping -> larger, clearer, more expressive eyes & smile!
-                u = 0.5 + nx * 0.315
-                v_coord = 0.50 + nz * 0.325
-                u = max(0.04, min(0.96, u))
-                v_coord = max(0.04, min(0.96, v_coord))
+                # Map front face into Top-Left Quadrant [0,0.5]x[0.5,1.0] of 2x2 expression atlas
+                u_local = max(0.04, min(0.96, 0.5 + nx * 0.315))
+                v_local = max(0.04, min(0.96, 0.50 + nz * 0.325))
+                u = u_local * 0.5
+                v_coord = 0.5 + v_local * 0.5
             else:
-                u, v_coord = 0.05, 0.95
+                # Pure skin corner that stays pure skin under all 4 quadrant UV offsets
+                u, v_coord = 0.02, 0.98
             loop[uv_layer].uv = (u, v_coord)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -270,6 +294,19 @@ def create_hair_strand(name, pts, radii, mat, parent, resolution=3):
     obj.select_set(True)
     bpy.ops.object.convert(target='MESH')
     obj.select_set(False)
+    # Assign clean vertical hair UVs so hair_sheen.png renders silky strands & angel-ring sheen
+    me = obj.data
+    if me.vertices:
+        zs = [v.co.z for v in me.vertices]
+        zmin, zmax = min(zs), max(zs)
+        zspan = max(1e-4, zmax - zmin)
+        uv_lay = me.uv_layers.new(name='UVMap') if not me.uv_layers else me.uv_layers.active
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                vco = me.vertices[me.loops[li].vertex_index].co
+                u = (math.atan2(vco.x, vco.y) / (2.0 * math.pi)) % 1.0
+                v = max(0.02, min(0.98, (vco.z - zmin) / zspan))
+                uv_lay.data[li].uv = (u, v)
     shade_smooth_obj(obj)
     return obj
 
@@ -293,6 +330,13 @@ def build_hair(style, head_empty, hdim, hair_mat, accent_mat):
             x = x * (1.0 - 0.35 * t)
         vol = 1.09 if style in ('woman', 'girl') else 1.07
         v.co = Vector((x * rx * vol, y * ry * vol + 0.010, z * rz * vol + 0.012))
+    cap_uv = bm.loops.layers.uv.new('UVMap')
+    for f in bm.faces:
+        for lp in f.loops:
+            co = lp.vert.co
+            u = (math.atan2(co.x, co.y) / (2.0 * math.pi)) % 1.0
+            v = max(0.02, min(0.98, (co.z / max(1e-4, rz * 1.15) + 0.65) / 1.65))
+            lp[cap_uv].uv = (u, v)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(cap_mesh)
     bm.free()
@@ -430,17 +474,17 @@ def build_arm(side, tag, parent, top_mat, skin_mat, accent_mat, arm_pos, upper_l
     arm_empty = make_empty(f'Arm_{tag}', arm_pos, rotation=(0.0, -side * 0.09, 0.0), parent=parent)
     r = 0.041 * radius_scale
 
-    # Rounded shoulder cap tucked cleanly inside torso shoulder slope
-    create_sphere(f'Shoulder_{tag}', r * 1.08, r * 1.08, r * 1.05, top_mat, arm_empty, (-side * r * 0.15, 0.0, -0.005 * radius_scale), 14, 10)
+    # Rounded shoulder cap tucked cleanly inside torso shoulder slope & flush with sleeve
+    create_sphere(f'Shoulder_{tag}', r * 1.13, r * 1.12, r * 1.10, top_mat, arm_empty, (-side * r * 0.12, 0.0, -0.008 * radius_scale), 14, 10)
 
     # Sleeve with control rings near cuff (zero sausage pinch!)
-    s_len = upper_len * (1.02 if long_sleeve else sleeve_ratio)
+    s_len = upper_len * (1.00 if long_sleeve else sleeve_ratio)
     create_loft_mesh(
         f'Sleeve_{tag}',
-        [(-s_len, r * 1.06, r * 1.06),
-         (-s_len + 0.015 * radius_scale, r * 1.12, r * 1.12),
-         (-s_len * 0.50, r * 1.16, r * 1.15),
-         (-0.01 * radius_scale, r * 1.14, r * 1.12)],
+        [(-s_len, r * (1.01 if long_sleeve else 1.06), r * (1.01 if long_sleeve else 1.06)),
+         (-s_len + 0.015 * radius_scale, r * (1.04 if long_sleeve else 1.12), r * (1.04 if long_sleeve else 1.12)),
+         (-s_len * 0.50, r * 1.12, r * 1.11),
+         (-0.008 * radius_scale, r * 1.13, r * 1.12)],
         segments=14, cap_bottom=not long_sleeve, cap_top=True, mat=top_mat, parent=arm_empty, subsurf=0
     )
 
@@ -448,25 +492,25 @@ def build_arm(side, tag, parent, top_mat, skin_mat, accent_mat, arm_pos, upper_l
         # Smooth continuous upper arm extending cleanly INTO the elbow joint sphere
         create_loft_mesh(
             f'UpperArm_{tag}',
-            [(-upper_len - 0.012 * radius_scale, r * 0.80, r * 0.80),
-             (-upper_len * 0.55, r * 0.86, r * 0.86),
-             (-s_len + 0.025 * radius_scale, r * 0.90, r * 0.90)],
+            [(-upper_len - 0.012 * radius_scale, r * 0.78, r * 0.78),
+             (-upper_len * 0.55, r * 0.84, r * 0.84),
+             (-s_len + 0.025 * radius_scale, r * 0.88, r * 0.88)],
             segments=14, cap_bottom=True, cap_top=True, mat=skin_mat, parent=arm_empty, subsurf=0
         )
 
-    elbow_empty = make_empty(f'Elbow_{tag}', (side * 0.008 * radius_scale, -0.008 * radius_scale, -upper_len), parent=arm_empty)
+    elbow_empty = make_empty(f'Elbow_{tag}', (side * 0.004 * radius_scale, -0.004 * radius_scale, -upper_len), parent=arm_empty)
     fore_mat = top_mat if long_sleeve else skin_mat
 
     # Seamless rounded elbow joint sphere (eliminates ALL elbow gap/pinch!)
-    create_sphere(f'ElbowJoint_{tag}', r * (1.04 if long_sleeve else 0.80), r * (1.04 if long_sleeve else 0.80), r * (1.04 if long_sleeve else 0.80), fore_mat, elbow_empty, (0, 0, 0), 12, 10)
+    create_sphere(f'ElbowJoint_{tag}', r * (1.02 if long_sleeve else 0.79), r * (1.02 if long_sleeve else 0.79), r * (1.02 if long_sleeve else 0.79), fore_mat, elbow_empty, (0, 0, 0), 12, 10)
 
     # Smooth tapered forearm extending cleanly into wrist
     fore_end = -fore_len * (0.86 if long_sleeve else 1.02)
     create_loft_mesh(
         f'Forearm_{tag}',
         [(fore_end, r * (0.84 if long_sleeve else 0.62), r * (0.84 if long_sleeve else 0.62)),
-         (-fore_len * 0.52, r * (0.94 if long_sleeve else 0.74), r * (0.94 if long_sleeve else 0.74)),
-         (0.008 * radius_scale, r * (1.02 if long_sleeve else 0.80), r * (1.02 if long_sleeve else 0.80))],
+         (-fore_len * 0.52, r * (0.93 if long_sleeve else 0.72), r * (0.93 if long_sleeve else 0.72)),
+         (0.002 * radius_scale, r * (0.98 if long_sleeve else 0.77), r * (0.98 if long_sleeve else 0.77))],
         segments=14, cap_bottom=True, cap_top=True, mat=fore_mat, parent=elbow_empty, subsurf=0
     )
     if long_sleeve:
@@ -556,14 +600,14 @@ def build_character(style):
     acc_hex = {'woman': '#d9b566', 'man': '#9c323b', 'boy': '#f2c852', 'girl': '#f07c98'}[style]
     shoe_hex = {'woman': '#3b2b26', 'man': '#221d1b', 'boy': '#f4f1eb', 'girl': '#3f282c'}[style]
 
-    mat_skin = make_mat('Mat_Skin', skin_hex, roughness=0.58)
-    mat_face = make_mat('Mat_Face', skin_hex, roughness=0.56, image_path=TEX_DIR / f'face_{style}.png')
-    mat_hair = make_mat('Mat_Hair', hair_hex, roughness=0.44)
-    mat_top = make_mat('Mat_Top', top_hex, roughness=0.66)
-    mat_bottom = make_mat('Mat_Bottom', bot_hex, roughness=0.72)
-    mat_accent = make_mat('Mat_Accent', acc_hex, roughness=0.34, metallic=0.35 if style == 'woman' else 0.05)
-    mat_white = make_mat('Mat_White', '#f7f2ea', roughness=0.64)
-    mat_shoe = make_mat('Mat_Shoe', shoe_hex, roughness=0.40)
+    mat_skin = make_mat('Mat_Skin', skin_hex, roughness=0.52, spec=0.36)
+    mat_face = make_mat('Mat_Face', skin_hex, roughness=0.50, image_path=TEX_DIR / f'face_{style}.png', multiply_tint=False, spec=0.34)
+    mat_hair = make_mat('Mat_Hair', hair_hex, roughness=0.34, image_path=TEX_DIR / 'hair_sheen.png', multiply_tint=True, spec=0.62)
+    mat_top = make_mat('Mat_Top', top_hex, roughness=0.60, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.35)
+    mat_bottom = make_mat('Mat_Bottom', bot_hex, roughness=0.66, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.32)
+    mat_accent = make_mat('Mat_Accent', acc_hex, roughness=0.28, metallic=0.40 if style == 'woman' else 0.08, spec=0.65)
+    mat_white = make_mat('Mat_White', '#f7f2ea', roughness=0.58, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.34)
+    mat_shoe = make_mat('Mat_Shoe', shoe_hex, roughness=0.32, spec=0.55)
 
     root = make_empty('Root', (0, 0, 0))
     torso = make_empty('Torso', (0, 0, 0), parent=root)
@@ -609,8 +653,8 @@ def build_character(style):
         # Clean belt with generous radial clearance (ZERO z-fighting!)
         create_loft_mesh('Belt', [(0.99, 0.138, 0.106), (1.032, 0.134, 0.103)], segments=20, mat=mat_shoe, parent=torso, subsurf=0)
         create_sphere('Buckle', 0.022, 0.010, 0.016, mat_accent, torso, (0, -0.106, 1.011), 10, 8)
-        # Chic crisp ivory blouse collar sitting cleanly around neck
-        create_loft_mesh('BlouseCollar', [(1.355, 0.118, 0.100, -0.008), (1.398, 0.068, 0.064, 0.0)], segments=18, mat=mat_white, parent=torso, subsurf=0)
+        # Chic crisp ivory blouse collar sitting cleanly around neck (zero body intersection)
+        create_loft_mesh('BlouseCollar', [(1.362, 0.130, 0.106, -0.004), (1.398, 0.072, 0.066, 0.002)], segments=18, mat=mat_white, parent=torso, subsurf=0)
 
     elif style == 'man':
         # Athletic V-tapered blazer with tailored lower hem overhanging hips cleanly!
@@ -662,8 +706,8 @@ def build_character(style):
             (0.68, 0.120, 0.094, 0.000),
         ]
         create_loft_mesh('Skirt', skirt_rings, segments=26, cap_bottom=False, mat=mat_bottom, parent=torso, subsurf=0, pleat_amp=0.042, pleat_freq=14)
-        create_loft_mesh('PeterCollar', [(0.885, 0.086, 0.082), (0.930, 0.066, 0.062)], segments=16, mat=mat_white, parent=torso, subsurf=0)
-        create_loft_mesh('WaistSash', [(0.655, 0.124, 0.098), (0.688, 0.122, 0.096)], segments=18, mat=mat_accent, parent=torso, subsurf=0)
+        create_loft_mesh('PeterCollar', [(0.892, 0.098, 0.088), (0.934, 0.068, 0.064)], segments=16, mat=mat_white, parent=torso, subsurf=0)
+        create_loft_mesh('WaistSash', [(0.652, 0.138, 0.114), (0.692, 0.130, 0.104)], segments=20, mat=mat_accent, parent=torso, subsurf=0)
         create_loft_mesh('Backpack', [(0.63, 0.072, 0.040), (0.74, 0.084, 0.048), (0.84, 0.072, 0.042)], segments=14, mat=mat_accent, parent=torso, location=(0, 0.120, 0), subsurf=0)
 
     # 2. Smooth Neck
@@ -722,6 +766,7 @@ def export_scene_to_glb(filepath, root_obj):
     bin_chunks = bytearray()
     buffer_views, accessors, images, textures, materials, meshes, nodes = [], [], [], [], [], [], []
     mat_map = {}
+    tex_map = {}
 
     def pad4(buf):
         rem = len(buf) % 4
@@ -763,16 +808,33 @@ def export_scene_to_glb(filepath, root_obj):
             bc_in = bsdf.inputs['Base Color']
             if bc_in.is_linked:
                 src = bc_in.links[0].from_node
+                tex_node = None
+                tint_col = [1.0, 1.0, 1.0, 1.0]
                 if src.type == 'TEX_IMAGE' and src.image:
-                    img_path = Path(bpy.path.abspath(src.image.filepath))
-                    png_bytes = img_path.read_bytes()
-                    bv_idx = add_view(png_bytes)
-                    img_idx = len(images)
-                    images.append({'bufferView': bv_idx, 'mimeType': 'image/png'})
-                    tex_idx = len(textures)
-                    textures.append({'source': img_idx})
+                    tex_node = src
+                elif src.type == 'MIX':
+                    for inp in src.inputs:
+                        if inp.type != 'RGBA':
+                            continue
+                        if inp.is_linked and inp.links[0].from_node.type == 'TEX_IMAGE':
+                            tex_node = inp.links[0].from_node
+                        elif not inp.is_linked:
+                            col = inp.default_value
+                            tint_col = [float(col[0]), float(col[1]), float(col[2]), float(col[3])]
+                if tex_node and tex_node.image:
+                    img_path = Path(bpy.path.abspath(tex_node.image.filepath))
+                    key = str(img_path)
+                    tex_idx = tex_map.get(key)
+                    if tex_idx is None:
+                        png_bytes = img_path.read_bytes()
+                        bv_idx = add_view(png_bytes)
+                        img_idx = len(images)
+                        images.append({'bufferView': bv_idx, 'mimeType': 'image/png'})
+                        tex_idx = len(textures)
+                        textures.append({'source': img_idx})
+                        tex_map[key] = tex_idx
                     pbr['baseColorTexture'] = {'index': tex_idx}
-                    pbr['baseColorFactor'] = [1.0, 1.0, 1.0, 1.0]
+                    pbr['baseColorFactor'] = tint_col
             else:
                 col = bc_in.default_value
                 pbr['baseColorFactor'] = [float(col[0]), float(col[1]), float(col[2]), float(col[3])]
@@ -903,65 +965,94 @@ def export_scene_to_glb(filepath, root_obj):
 
 
 def render_studio_lineup():
-    """Render full head-to-toe studio lineup of all 4 Blender characters."""
+    """Render AgX studio showcase of all 4 Blender characters (full-body + expression close-up) with 4 distinct expressions."""
     clear_scene()
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE_NEXT'
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 640
     scene.render.film_transparent = False
-    scene.view_settings.view_transform = 'Standard'
+    scene.view_settings.view_transform = 'AgX'
+    try:
+        scene.view_settings.look = 'AgX - Punchy'
+    except Exception:
+        pass
+    scene.view_settings.exposure = 0.42
 
     world = bpy.data.worlds.new('StudioWorld')
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get('Background')
-    bg.inputs['Color'].default_value = hex_rgba('#f1e8db')
-    bg.inputs['Strength'].default_value = 0.85
+    bg.inputs['Color'].default_value = hex_rgba('#faf2e6')
+    bg.inputs['Strength'].default_value = 1.05
 
-    bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0))
+    # Warm boutique cyclorama studio floor & subtle backdrop
+    bpy.ops.mesh.primitive_plane_add(size=18, location=(0, 0, 0))
     fl = bpy.context.active_object
-    fl.data.materials.append(make_mat('Floor', '#e5d8c5', roughness=0.75))
+    fl.data.materials.append(make_mat('Floor', '#eee2d1', roughness=0.42, spec=0.45))
 
-    for name, loc, energy, size in [
-        ('KeyLight', (-2.6, -4.4, 3.6), 240.0, 2.6),
-        ('FillLight', (2.8, -3.6, 2.6), 120.0, 3.0),
-        ('RimLight', (0.0, 2.8, 3.2), 140.0, 2.4),
+    for name, loc, energy, size, col in [
+        ('KeyLight', (-2.4, -4.0, 3.4), 340.0, 2.4, '#fff8ed'),
+        ('FillLight', (2.8, -3.4, 2.4), 175.0, 3.2, '#f0f5ff'),
+        ('RimLight', (0.0, 2.6, 3.0), 230.0, 2.2, '#ffebd4'),
     ]:
         ld = bpy.data.lights.new(name=name, type='AREA')
         ld.energy = energy
         ld.size = size
+        ld.color = hex_rgba(col)[:3]
         lo = bpy.data.objects.new(name, ld)
         lo.location = Vector(loc)
-        lo.rotation_euler = (Vector((0, 0, 0.95)) - lo.location).to_track_quat('-Z', 'Y').to_euler()
+        lo.rotation_euler = (Vector((0, 0, 1.05)) - lo.location).to_track_quat('-Z', 'Y').to_euler()
         bpy.context.collection.objects.link(lo)
 
-    positions = [('woman', -1.05), ('man', -0.32), ('boy', 0.36), ('girl', 0.95)]
+    # Showcase 4 distinct expressions across the 4 characters:
+    # woman = excited (starry eyes), man = happy (warm smile), boy = curious (raised brow), girl = annoyed (cute pout)
+    expr_uv = {
+        'woman': (0.5, 0.0),    # Top-Right: excited
+        'man':   (0.0, 0.0),    # Top-Left: happy
+        'boy':   (0.0, -0.5),   # Bottom-Left: curious
+        'girl':  (0.5, -0.5),   # Bottom-Right: annoyed
+    }
+    positions = [('woman', -1.02), ('man', -0.32), ('boy', 0.36), ('girl', 0.96)]
     for style, xpos in positions:
         bp = str(BLEND_OUT / f'char_{style}.blend')
         with bpy.data.libraries.load(bp, link=False) as (data_from, data_to):
             data_to.objects = list(data_from.objects)
+        du, dv = expr_uv[style]
         for obj in data_to.objects:
             if obj is None:
                 continue
             bpy.context.collection.objects.link(obj)
             if obj.name.startswith('Lid_'):
                 obj.hide_render = True
+            if obj.name.startswith('HeadMesh') and obj.type == 'MESH' and obj.data.uv_layers.active and (du != 0.0 or dv != 0.0):
+                for lp in obj.data.uv_layers.active.data:
+                    lp.uv.x += du
+                    lp.uv.y += dv
             if obj.parent is None:
                 obj.location.x += xpos
 
-    # Full-body framed studio camera
+    # 1. Full-body framed studio camera (head-to-toe for all 4 characters)
     cam_d = bpy.data.cameras.new('StudioCam')
-    cam_d.lens = 50
+    cam_d.lens = 46
     cam_o = bpy.data.objects.new('StudioCam', cam_d)
-    cam_o.location = Vector((0.0, -4.75, 1.02))
-    cam_o.rotation_euler = (Vector((0.0, 0.0, 0.94)) - cam_o.location).to_track_quat('-Z', 'Y').to_euler()
+    cam_o.location = Vector((-0.02, -5.25, 1.02))
+    cam_o.rotation_euler = (Vector((-0.02, 0.0, 0.96)) - cam_o.location).to_track_quat('-Z', 'Y').to_euler()
     bpy.context.collection.objects.link(cam_o)
     scene.camera = cam_o
 
     scene.render.filepath = str(PREVIEW_OUT)
     bpy.ops.render.render(write_still=True)
     print('Rendered studio lineup preview:', PREVIEW_OUT)
+
+    # 2. Close-up portrait showcase highlighting rendered hair sheen & all 4 distinct expressions
+    closeup_out = ROOT / '.local' / 'blender_expressions_closeup.png'
+    cam_d.lens = 56
+    cam_o.location = Vector((-0.02, -3.55, 1.38))
+    cam_o.rotation_euler = (Vector((-0.02, 0.0, 1.32)) - cam_o.location).to_track_quat('-Z', 'Y').to_euler()
+    scene.render.filepath = str(closeup_out)
+    bpy.ops.render.render(write_still=True)
+    print('Rendered expression close-up preview:', closeup_out)
 
 
 if __name__ == '__main__':

@@ -80,32 +80,32 @@ export async function loadGLB(url) {
   const textures = (json.textures || []).map((t) => {
     const tex = images[t.source]
     if (tex) {
-      tex.wrapS = T.ClampToEdgeWrapping
-      tex.wrapT = T.ClampToEdgeWrapping
+      tex.wrapS = T.RepeatWrapping
+      tex.wrapT = T.RepeatWrapping
       tex.anisotropy = 4
     }
     return tex
   })
 
-  // Build PBR materials
+  // Build PBR materials (preserve baseColorFactor tint multiplied over rendered hair/fabric textures!)
   const materials = (json.materials || []).map((m) => {
     const pbr = m.pbrMetallicRoughness || {}
     const bc = pbr.baseColorFactor || [1, 1, 1, 1]
     const mat = new T.MeshStandardMaterial({
       name: m.name || '',
       color: new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace),
-      roughness: pbr.roughnessFactor ?? 0.65,
+      roughness: pbr.roughnessFactor ?? 0.62,
       metalness: pbr.metallicFactor ?? 0.0,
       transparent: m.alphaMode === 'BLEND' || bc[3] < 0.99,
       opacity: bc[3],
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: 0.72,
+      envMapIntensity: m.name === 'Mat_Hair' ? 1.05 : m.name === 'Mat_Accent' ? 1.35 : 0.78,
     })
     if (pbr.baseColorTexture) {
       const tex = textures[pbr.baseColorTexture.index]
       if (tex) {
         mat.map = tex
-        mat.color.setHex(0xffffff)
+        if (m.name === 'Mat_Face') mat.color.setHex(0xffffff)
       }
     }
     return mat
@@ -180,6 +180,11 @@ export function cloneCharacterGLB(template) {
       let mat = matCache.get(src.material)
       if (!mat) {
         mat = src.material.clone()
+        // Clone Mat_Face texture wrapper so each shopper switches live facial expression independently on GPU!
+        if (mat.name === 'Mat_Face' && mat.map) {
+          mat.map = mat.map.clone()
+          mat.map.needsUpdate = true
+        }
         matCache.set(src.material, mat)
       }
       dst = new T.Mesh(src.geometry, mat)
