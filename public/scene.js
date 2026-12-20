@@ -2373,6 +2373,7 @@ function rebuild(items,t){
  extend(data.shop.expanded,data.shop.scale||0);clear(decor);displayItems.length=priceTags.length=allPriceTags.length=0;backdrop(t);layout=activeItems;hit=[]
  const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
  activeItems.forEach(([k,x,z,r],i)=>{
+ const startIndex=displayItems.length
  const g=group(decor,x,0,z);g.rotation.y=r*pi/2
  const id=product(activeItems[i])
  const small=smallKinds.includes(k)
@@ -2404,6 +2405,7 @@ function rebuild(items,t){
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
+ for(let j=startIndex;j<displayItems.length;j++){displayItems[j].slot=i;displayItems[j].piece=j-startIndex}
  hit.push({i,k:id,fixture:k,turn:r*pi/2,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk})
  if(edit&&i===sel){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
@@ -2630,7 +2632,7 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  if((age>=17&&w.entered||w.modeling)&&w.selected)w.changed=true
  if(phase==='自助结账'||phase==='离店')w.changed=false
  if(!w.selected)w.changed=false
- o.held.visible=w.selected&&!w.changed&&phase!=='离店'
+ o.held.visible=(w.selected||!!s.offers?.[id]&&!s.offers[id].ext)&&!w.changed&&phase!=='离店'
  if(o.held.visible){
  let blend=phase==='挑选'?clamp((reached-.44)*1.9,0,1):1
  o.held.position.set(.247,1.208+Math.sin(w.step)*.023,.266)
@@ -2771,6 +2773,7 @@ function animatePeople(dt){
  const trial=s.trials[id]
  const carryingTrial=trial&&['trying','returning'].includes(trial.state)
  if(carryingTrial)basket.push(trial.i)
+ if(s.offers?.[id]&&!s.offers[id].ext&&!lane&&!carryingTrial){i=s.offers[id].i;basket[0]=i}
  const pick=basket[Math.min(basket.length-1,age<4?0:age<6.8?1:2)]
  if(!s.setup||s.closed||age<0||!lane&&(depart?out>15:diverted.has(id)||id<g.n)){
  if(w){scene.remove(w.root);clear(w.root);walkers.delete(id)}
@@ -2850,6 +2853,13 @@ function animatePeople(dt){
  const trying=inside&&basket.length>1&&age>12&&age<16.32
  const shown=trying?basket.at(-1):i
  dressGuest(w,shown,s,id,age,phase,dt,lane?[]:trying?basket.slice(0,-1):basket.slice(1))
+ const accessory=s.offers?.[id]?.ext?s.offers[id]:null
+ if(accessory&&!w.accessory){
+  w.accessory=group(w.root,-.265,1.08,.26)
+  accessoryModel(w.accessory,BD.CATALOG_200[accessory.i].dept===4?13:12,'#e7be74',0,BD.CATALOG_200[accessory.i])
+  w.accessory.scale.setScalar(.7)
+ }
+ if(w.accessory)w.accessory.visible=!!accessory&&!inside&&handoff?.av!==w&&!depart
  if(lane){
   const machine=hit.find(h=>h.kiosk&&h.x===lane.x&&h.z===lane.z)
   operateTerminal(w,lane,machine?.kiosk.stage||1,now,s)
@@ -3343,6 +3353,140 @@ const hands=[-1,1].map(side=>{
  h.rotation.set(-.29,side*.52,-side*.59);batch(h)
  return h
 })
+// A display copy stays in hand across shelf rebuilds. Only an accepted offer reserves stock.
+let sample=null,offering=false,handoff=null
+const offerPanel=document.createElement('div')
+offerPanel.id='offerPanel';offerPanel.hidden=true
+offerPanel.innerHTML='<span></span><button type="button">递给顾客</button><button type="button">放回</button>'
+document.querySelector('.play').append(offerPanel)
+const [offerButton,returnButton]=offerPanel.querySelectorAll('button')
+offerButton.onclick=()=>sendOffer(nearbyShopper())
+returnButton.onclick=()=>{if(!offering)dropSample()}
+function sampleInfo(a){
+ const s=data.shop,fixture=hit[a.slot],ext=a.k<0
+ if(!fixture)return null
+ if(!ext)return (s.currentFloor??1)===1&&s.shelf[a.k]>0?{i:a.k,ext,slot:a.slot,name:window.itemName(a.k)}:null
+ const shape=BD.FIXTURES_60[fixture.fixture-2]?.shape
+ const choices=BD.CATALOG_200.filter(it=>s.extShelf?.[it.id]>0&&ShopDisplay.offerMatch(shape,it))
+ const item=choices[a.piece%choices.length]
+ return item?{i:item.id,ext,slot:a.slot,name:item.name}:null
+}
+function disposeSample(m){
+ if(!m)return
+ m.removeFromParent();clear(m)
+}
+function dropSample(){
+ disposeSample(sample?.model)
+ sample=null;offerPanel.hidden=true
+}
+function sampleContext(){
+ return [data.room,data.at,data.shop.day,data.shop.currentFloor,data.activeInvite?.id,data.work?.id].join('/')
+}
+async function takeSample(a){
+ if(sample||offering||!a||heldCargo()||a.claim||!displayItems.includes(a))return
+ const info=sampleInfo(a)
+ if(!info){window.feedback('这件是陈列样品，暂无对应现货');return}
+ const ctx=sampleContext(),model=group(camera),copy=a.node.clone(true)
+ model.visible=false;copy.visible=true;copy.position.set(0,0,0);copy.rotation.set(0,0,0)
+ const bounds=new T.Box3().setFromObject(copy)
+ copy.position.sub(bounds.getCenter(new V()));model.add(copy)
+ const size=bounds.getSize(new V()),scale=(info.ext?.158:.243)/Math.max(.01,size.x,size.y,size.z)
+ model.scale.setScalar(scale)
+ offering=true
+ try{
+  const result=await window.offerCommand({...info,mode:'sample'})
+  if(!result?.token||ctx!==sampleContext()||data.shop.closed){disposeSample(model);return}
+  sample={...info,token:result.token,model,scale,ctx,piece:a.piece,started:performance.now()}
+  offerPanel.firstChild.textContent=info.name
+  offerPanel.hidden=false
+  window.sfx?.play('pickup')
+  window.feedback('用轮盘走近顾客，点顾客递出商品')
+ }finally{offering=false}
+}
+function offerCandidates(){
+ const list=[]
+ for(const [id,av] of walkers){
+  if(!av.root.visible||av.inService||av.cabinZ||data.shop.offers?.[id]||data.shop.ticket?.n===id||['trying','returning'].includes(data.shop.trials[id]?.state))continue
+  list.push({id,av})
+ }
+ for(const o of (data.shop.currentFloor===1?transitShoppers:upperShoppers)){
+  if(!o.av.root.visible||o.phase.startsWith('ride')||o.phase==='leave'||o.phase==='exit'||o.bought)continue
+  list.push({id:-1-o.idx,av:o.av,ambient:o})
+ }
+ return list
+}
+function closeEnough(av){
+ const p=av.root.position
+ if(Math.abs(p.x)>5.4||p.z>5+depth||p.z< -3||Math.hypot(player.x-p.x,player.z-p.z)>2.05)return false
+ for(let j=1;j<5;j++){
+  const x=player.x+(p.x-player.x)*j/5,z=player.z+(p.z-player.z)*j/5
+  if(hit.some(h=>Math.abs(x-h.x)<h.w&&Math.abs(z-h.z)<h.d))return false
+ }
+ return true
+}
+function nearbyShopper(){
+ let best=null,score=Infinity
+ for(const c of offerCandidates()){
+  if(!closeEnough(c.av))continue
+  const p=c.av.root.position.clone();p.y+=1.05;p.project(camera)
+  if(p.z<0||p.z>1||Math.abs(p.x)>.92)continue
+  const rank=Math.abs(p.x)+c.av.root.position.distanceTo(player)*.12
+  if(rank<score){score=rank;best=c}
+ }
+ return best
+}
+async function sendOffer(target){
+ if(!sample||offering)return
+ if(!target||!closeEnough(target.av)){window.feedback('靠近正在选购的顾客，面对面递出');return}
+ const current=sample,{id,av,ambient}=target,p=av.root.position
+ offering=true
+ try{
+  const result=await window.offerCommand({mode:'offer',i:current.i,slot:current.slot,ext:current.ext,sample:current.token,target:id,point:[p.x,p.z]})
+  if(!result||current!==sample)return
+  const accepted=result.accepted
+  av.greeting=performance.now()+2400
+  av.declined=!accepted
+  av.offerLine=accepted?'谢谢，帮我一起结账！':'我再看看，谢谢'
+  if(!accepted){window.feedback('顾客婉拒了，可以推荐给另一位');return}
+  if(ambient)ambient.bought=true
+  disposeSample(handoff?.model)
+  scene.attach(current.model)
+  handoff={av,model:current.model,start:performance.now(),origin:current.model.position.clone(),scale:current.scale}
+  sample=null;offerPanel.hidden=true
+  window.sfx?.play('story')
+  window.feedback('顾客接过了'+current.name+' · ¥'+result.price+' 待结账')
+ }finally{offering=false}
+}
+function updateOffer(t){
+ if(handoff){
+  const {model,av,start,origin,scale}=handoff,u=clamp((t-start)/520,0,1)
+  if(!av.root.visible||!av.root.parent||t-start>4700||edit||work.active()){
+   disposeSample(model);handoff=null
+  }else{
+   const end=av.root.localToWorld(new V(-.23,av.demoType==='girl'||av.demoType==='boy'?.81:1.09,.38))
+   model.position.lerpVectors(origin,end,u);model.position.y+=.15*sin(u*pi)
+   model.scale.setScalar(scale*(1+u*.8));model.rotation.y=av.root.rotation.y
+   av.arms[0].rotation.x=-1.05;av.elbows[0].rotation.x=-.55
+   if(av.outfit)av.outfit.held.visible=false
+  }
+ }
+ if(!sample)return
+ const {model,ctx,slot,piece,started}=sample
+ if(ctx!==sampleContext()||edit||work.active()||heldCargo()||data.shop.closed||t-started>295000){dropSample();return}
+ if(!offering&&!(sample.ext?data.shop.extShelf[sample.i]:data.shop.shelf[sample.i])){
+  dropSample();window.feedback('该款已售罄，请换一件');return
+ }
+ const source=displayItems.find(o=>o.slot===slot&&o.piece===piece)
+ if(source){source.node.visible=false;source.claim=true}
+ const hand=hands[1],x=Math.min(.215,camera.aspect*.156)
+ const u=clamp((t-started)/300,0,1)
+ model.visible=true;model.position.set(x,-.159+.008*sin(t*.005)-.2*(1-u),-.51)
+ model.rotation.set(-.1,-.38,.03*sin(t*.004))
+ hand.position.set(x+.016,sample.ext?-.187:-.231,-.407);hand.rotation.x=-.68
+ offerButton.disabled=offering||!nearbyShopper()
+ returnButton.disabled=offering
+}
+
 let grip=null,twist=null
 const forearm=cyl(camera,sage,0,0,0,.039,1)
 const rising=[]
@@ -3370,7 +3514,7 @@ const byRack=i=>hit.some(a=>a.k===i&&Math.hypot(player.x-a.x,player.z-a.z)<1.4)
 function garmentAt(){
  let nearest=2.15,match=null
  for(const a of displayItems){
- if(a.claim||rising.some(r=>r.m===a))continue
+ if(!a.node.visible||a.claim||rising.some(r=>r.m===a))continue
  const h=ray.intersectObject(a.node,true)[0]
  if(h&&h.distance<nearest){nearest=h.distance;match=a}
  }
@@ -3388,7 +3532,7 @@ function lift(a,e){
  grip={a,obj,parts,x:e.clientX,y:e.clientY,angle:0,swing:0,v:0}
  goal=[]
  window.sfx?.play('pickup')
- if(a.label)window.feedback?.('✋ 已拿起「'+a.label+'」端详（滚轮/Q·R 旋转，松手放回）')
+ window.feedback?.(sampleInfo(a)?'拖至屏幕下方拿在手上 · 可走近顾客推荐':'松手放回展品')
 }
 function putDown(e){
  if(!grip)return
@@ -3473,6 +3617,7 @@ addEventListener('wheel',e=>{
 },{passive:false})
 const multiTouch=new Set()
 canvas.onpointerdown=e=>{
+ if(watching){watchEmployee(null);return}
  if(!grip&&e.pointerType==='touch'&&(multiTouch.size||pointer&&pointer.id!==e.pointerId)){
   canvas.setPointerCapture(e.pointerId)
   if(pointer)multiTouch.add(pointer.id)
@@ -3494,7 +3639,7 @@ canvas.onpointerdown=e=>{
  if(Math.hypot(player.x+1.07,player.z-3.56-depth)<1.41){
  pointer.crate=deliveries.find(m=>m.visible&&ray.intersectObject(m,true).length)?.userData.sku
  }
- pointer.garment=garmentAt()
+ if(!sample&&!offering)pointer.garment=garmentAt()
  }
  if(!edit&&heldCargo()&&byRack(heldCargo().i)&&e.clientY>innerHeight*.52)pointer.stockY=e.clientY
  if(edit&&i>=0){sel=i;updateEdit()}
@@ -3579,8 +3724,12 @@ canvas.onpointerup=e=>{
  if(twist?.id===e.pointerId){twist=null;return}
  if(work.active()&&!pointer)return work.up(e)
  if(!pointer||pointer.id!==e.pointerId)return
- let {drag,i,crate,stockY}=pointer;pointer=null
- if(grip)return putDown(e)
+ let {drag,i,crate,stockY,garment:picked}=pointer;pointer=null
+ if(grip){
+  const piece=grip.a
+  if(sampleInfo(piece)&&e.clientY>innerHeight*.64){putDown();takeSample(piece);return}
+  return putDown(e)
+ }
  if(work.active())return
  if(stockY-e.clientY>Math.min(61,innerHeight*.12))return window.stockUp('swipe')
  if(!drag&&crate>=0)return window.takeBox(crate)
@@ -3624,12 +3773,14 @@ canvas.onpointerup=e=>{
   let obj=npcHit.object
   while(obj.parent&&obj.parent!==scene)obj=obj.parent
   const guest=people.find(a=>a.root===obj)
+  if(sample)return sendOffer(offerCandidates().find(c=>c.av===guest))
   if(guest?.waiting&&guest===walkers.get(data.guest.n)){window.station('收银');return}
   if(guest){guest.greeting=performance.now()+2400;window.feedback('欢迎光临！')}
 
   return
  }
  const tag=ray.intersectObjects(allPriceTags,false)[0]
+ if(picked&&!sample&&!heldCargo()&&(!tag||tag.distance>1.85)&&sampleInfo(picked))return takeSample(picked)
  if(tag&&!heldCargo()){
  if(tag.distance<=1.85)return window.editLabel(tag.object.userData.sku)
  window.feedback('请用移动轮盘走近价签后再点击调价')
@@ -3678,6 +3829,7 @@ canvas.onpointerup=e=>{
  // V2.0 PRD: Click-to-move on floor is strictly disabled! Movement uses wheel only.
 }
 addEventListener('keydown',e=>{
+ if(watching){watchEmployee(null);return}
  if(editingControls||document.querySelector('dialog[open]')||work.active())return
  if(grip&&['KeyQ','KeyR'].includes(e.code)){roll(e.code==='KeyQ'?-.22:.22);return}
  if(e.code=='KeyR'&&edit&&!e.repeat)actions.rotate()
@@ -3863,6 +4015,7 @@ const staffPitchReact=new Map() // guestId -> {x,z,until}
 function pickPitchRack(seed,preferredSku=-1){
  const racks=hit.filter(h=>h.k>=0&&(!data?.shop?.shelf||data.shop.shelf[h.k]>0))
  const pool=preferredSku>=0?racks.filter(r=>r.k===preferredSku):racks
+ if(preferredSku>=0&&!pool.length)return null
  const chosen=(pool.length?pool:racks)[Math.abs(seed)%Math.max(1,(pool.length?pool:racks).length)]
  if(!chosen)return null
  for(const [ox,oz] of [[0,.82],[0,-.82],[.82,0],[-.82,0]]){
@@ -3873,12 +4026,12 @@ function pickPitchRack(seed,preferredSku=-1){
 function pickPitchCustomer(fromPos){
  const fl=data?.shop?.currentFloor??1
  if(fl===1){
-  const cands=[...walkers.entries()].filter(([,w])=>w.root.visible&&w.root.position.z>-2.2&&w.root.position.z<4.6+depth&&!w.cabinZ&&!w.exiting)
+  const cands=[...walkers.entries()].filter(([,w])=>w.root.visible&&!w.inService&&w.root.position.z>-2.75&&w.root.position.z<4.6+depth&&!w.cabinZ&&!w.exiting)
   if(!cands.length)return null
   cands.sort((a,b)=>a[1].root.position.distanceTo(fromPos)-b[1].root.position.distanceTo(fromPos))
   return {kind:'walker',id:cands[0][0],av:cands[0][1]}
  }
- const cands=upperShoppers.filter(u=>u.av.root.visible&&u.phase!=='leave'&&u.phase!=='wait')
+ const cands=upperShoppers.filter(u=>u.av.root.visible&&!u.visit&&u.phase!=='leave'&&u.phase!=='wait')
  if(!cands.length)return null
  cands.sort((a,b)=>a.av.root.position.distanceTo(fromPos)-b.av.root.position.distanceTo(fromPos))
  return {kind:'upper',id:cands[0].idx,av:cands[0].av}
@@ -3903,8 +4056,28 @@ function showStaffPitchBubble(stObj,sku){
  const txt=PITCH_LINES[(stObj.stepCount+sku)%PITCH_LINES.length].replace('{name}',nm)
  stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.25,.20,'#6e3b24','#ffedc0')
 }
+function pitchable(t){
+ return t?.av.root.visible&&!t.av.exiting&&!t.av.inService&&!t.av.cabinZ&&
+  (t.kind==='walker'?walkers.get(t.id)===t.av:!upperShoppers[t.id]?.visit)
+}
+function followShopper(st){
+ const p=st.av.root.position
+ const target=pitchable(st.pitchTarget)?st.pitchTarget:pickPitchCustomer(p)
+ if(!target||st.replans++>=5)return false
+ const gp=target.av.root.position
+ for(const [dx,dz] of [[.9,.32],[-.9,.32],[0,.95],[0,-.95],[.68,.68],[-.68,.68]]){
+  const x=gp.x+dx,z=gp.z+dz
+  if(!free(x,z))continue
+  const path=route(p.x,p.z,x,z),end=path.at(-1)||p
+  if(Math.hypot(end.x-x,end.z-z)>.24)continue
+  st.path=path;st.pitchTarget=target;st.aim=Math.atan2(-dx,-dz)
+  st.pitchPhase='to_customer'
+  return true
+ }
+ return false
+}
 function triggerStaffPitch(stObj,preferredSku=-1){
- if(stObj.visit||!['stylist','promoter'].includes(stObj.role))return false
+ if(stObj.visit||stObj.role!=='stylist')return false
  if(!data?.shop?.setup||data.shop.closed)return false
  const target=pickPitchCustomer(stObj.av.root.position)
  const rackSpot=pickPitchRack(stObj.idx+stObj.stepCount,preferredSku)
@@ -3919,6 +4092,65 @@ function triggerStaffPitch(stObj,preferredSku=-1){
  return true
 }
 // One shared atlas for up to twelve employee badges, including level changes.
+// Staff view never moves the player or bypasses reach checks.
+const staffEye=new T.PerspectiveCamera(54,1,.045,60)
+let watching=null
+const watchButton=document.createElement('button')
+watchButton.id='staffView';watchButton.hidden=true;watchButton.onclick=()=>watchEmployee(null)
+document.body.append(watchButton)
+function watchEmployee(id){
+ const st=staffAvatars.get(id)
+ watching=st||null;watchButton.hidden=!watching
+ document.body.classList.toggle('observing',!!watching)
+ if(!st)return
+ stopMotion()
+ if(st.role==='stylist'&&st.pitchPhase==='idle')triggerStaffPitch(st)
+ if(!st.visit&&['barista','promoter','merchandiser'].includes(st.role)){
+  const h=visitTargets().find(o=>o.role===st.role)
+  if(h)requestVisit(h)
+  else window.feedback('本层没有对应设施，可在员工管理中调层')
+ }
+}
+function serviceCamera(dt){
+ const st=watching
+ if(!st)return camera
+ if(staffAvatars.get(st.id)!==st||work.active()||edit||ride||data.shop.closed||sample||document.querySelector('dialog[open]')){
+  watchEmployee(null);return camera
+ }
+ const av=st.av,p=av.root.position
+ av.root.visible=true
+ const partner=st.visit?.party.find(m=>m.o!==st)?.o.av||((st.pitchPhase==='pitching')?st.pitchTarget?.av:null)
+ const center=p.clone()
+ if(partner&&p.distanceTo(partner.root.position)<3){
+  center.lerp(partner.root.position,.5);partner.root.visible=true
+ }
+ center.y=1.23
+ const activity=st.visit?.kind||({to_rack:'前往货架',pick_garment:'取衣',to_customer:'走向顾客',pitching:'搭配推荐',return_rack:'归还样品'})[st.pitchPhase]||'值守'
+ const title=st.name+' · '+activity+'  ×'
+ if(watchButton.textContent!==title)watchButton.textContent=title
+ // Prefer a side view of both faces. Reject sightlines that pass through racks.
+ let eye=null,best=Infinity
+ const axis=partner?partner.root.position.clone().sub(p).normalize():null
+ for(let i=0;i<16;i++){
+  const a=i*pi/8,dx=sin(a),dz=cos(a)
+  const candidate=new V(center.x+2.75*dx,2.47,center.z+2.75*dz)
+  if(Math.abs(candidate.x)>5.1||candidate.z< -4.25||candidate.z>4.9+depth)continue
+  let score=axis?Math.abs(axis.x*dx+axis.z*dz)*3:1-cos(a-av.root.rotation.y)
+  for(const dest of partner?[p,partner.root.position]:[p]){
+   for(let k=1;k<10;k++){
+    const u=k/10,x=dest.x+(candidate.x-dest.x)*u,z=dest.z+(candidate.z-dest.z)*u
+    if(hit.some(h=>h.h>1.05+u*1.4&&Math.abs(x-h.x)<h.w+.12&&Math.abs(z-h.z)<h.d+.12)){score+=10;break}
+   }
+  }
+  if(i===st.viewAngle)score-=1.3
+  if(score<best){best=score;eye=candidate;st.nextViewAngle=i}
+ }
+ st.viewAngle=st.nextViewAngle
+ if(!eye)eye=new V(center.x,3.1,center.z+1.8)
+ staffEye.position.lerp(eye,staffEye.position.distanceTo(eye)>3?1:1-Math.exp(-dt*7))
+ staffEye.aspect=camera.aspect;staffEye.updateProjectionMatrix();staffEye.lookAt(center);staffEye.updateMatrixWorld()
+ return staffEye
+}
 const badges=texture(512,12*96,()=>{})
 badges.generateMipmaps=false;badges.minFilter=T.LinearFilter
 const badgeMat=new T.MeshBasicMaterial({map:badges})
@@ -4158,7 +4390,14 @@ function updateVisits(dt,floor){
  }
  for(let n=0;n<list.length;n++){
   const h=list[rotationIndex++%list.length]
-  if(![...visits].some(v=>v.i===h.i)&&startVisit(h,guests,floor))break
+  if(![...visits].some(v=>v.i===h.i)&&startVisit(h,guests,floor)){
+   // Revisit staffed counters between the display stops, even in a long layout.
+   if(rotationIndex>=7&&rotationIndex%3===1){
+    const staffed=list.filter(t=>['tea','desk'].includes(t.shape)&&[...staffAvatars.values()].some(st=>st.role===t.role&&!st.visit)&&![...visits].some(v=>v.i===t.i))
+    if(staffed.length){requestedStop=staffed[Math.floor(rotationIndex/3)%staffed.length].i;requestExpiry=performance.now()+12000}
+   }
+   break
+  }
  }
 }
 
@@ -4297,6 +4536,7 @@ function render(t){
   ts.mode=useEsc?'escalator':'elevator'
   const p=ts.av.root.position
   if(ts.phase==='idle'){
+   ts.bought=false
    ts.av.root.visible=false;ts.timer-=dt
    if(ts.timer<=0){
     if(multiFloor&&ts.dir==='down'){
@@ -4378,6 +4618,7 @@ function render(t){
   if(!vis){us.av.root.visible=false;us.phase='wait';us.timer=idx*.9;return}
   const p=us.av.root.position
   if(us.phase==='wait'){
+   us.bought=false
    us.timer-=dt
    if(us.timer<=0){
     const sx=idx%2===0&&tr.escalator?ESC_X:ELV_X,sz=idx%2===0&&tr.escalator?escTz-1.35:elvTz-.85
@@ -4439,6 +4680,9 @@ function render(t){
   }
   if(!stObj.path.length){
    if(stObj.pitchPhase==='to_rack'){
+    if(Math.hypot(p.x-stObj.pitchRack.x,p.z-stObj.pitchRack.z)>.32){
+     stObj.pitchPhase='idle';stObj.wait=1;continue
+    }
     // Reached rack: pick up real 3D garment into hand, then walk to nearby customer!
     stObj.pitchPhase='pick_garment';stObj.pitchTimer=.75
     stObj.aim=stObj.pitchRack.aim
@@ -4447,25 +4691,16 @@ function render(t){
     stObj.pitchTimer-=dt
     if(stObj.pitchTimer<=0){
      mountStaffGarment(stObj,stObj.pitchRack.sku)
-     const tgt=stObj.pitchTarget?.av?.root?.visible?stObj.pitchTarget:pickPitchCustomer(p)
-     if(tgt){
-      stObj.pitchTarget=tgt
-      const gp=tgt.av.root.position
-      let tx=gp.x+.86,tz=gp.z+.32
-      for(const [dx,dz] of [[.86,.28],[-.86,.28],[0,.92],[0,-.92],[.68,.68],[-.68,.68]]){
-       if(free(gp.x+dx,gp.z+dz)){tx=gp.x+dx;tz=gp.z+dz;break}
-      }
-      stObj.path=route(p.x,p.z,tx,tz)
-      stObj.aim=Math.atan2(gp.x-tx,gp.z-tz)
-      stObj.pitchPhase='to_customer'
-     }else{
-      clearStaffGarment(stObj);stObj.pitchPhase='idle';stObj.wait=4
+     stObj.replans=0
+     if(!followShopper(stObj)){
+      clearStaffGarment(stObj);stObj.pitchPhase='idle';stObj.wait=2
      }
     }
    }else if(stObj.pitchPhase==='to_customer'){
     // Arrived beside customer: face them, present garment & display pitch speech bubble!
     const tgt=stObj.pitchTarget
-    if(tgt?.av?.root?.visible){
+    if(pitchable(tgt)&&(p.distanceTo(tgt.av.root.position)>1.48||p.distanceTo(tgt.av.root.position)<.48)&&followShopper(stObj))continue
+    if(pitchable(tgt)&&p.distanceTo(tgt.av.root.position)<=1.48){
      const gp=tgt.av.root.position
      stObj.aim=Math.atan2(gp.x-p.x,gp.z-p.z)
      stObj.pitchPhase='pitching';stObj.pitchTimer=4.6
@@ -4479,10 +4714,14 @@ function render(t){
     }
    }else if(stObj.pitchPhase==='pitching'){
     const tgt=stObj.pitchTarget
-    if(tgt?.av?.root?.visible){
+    if(!pitchable(tgt)||p.distanceTo(tgt.av.root.position)>1.7){
+     stObj.pitchBubble?.removeFromParent();stObj.pitchBubble=null
+     if(followShopper(stObj))continue
+     stObj.pitchTimer=0
+    }else{
      const gp=tgt.av.root.position
      stObj.aim=Math.atan2(gp.x-p.x,gp.z-p.z)
-     if(tgt.kind==='walker')staffPitchReact.set(tgt.id,{x:p.x,z:p.z,until:nowMs+600})
+     if(tgt.kind==='walker')staffPitchReact.set(tgt.id,{x:p.x,z:p.z,until:nowMs+Math.max(300,stObj.pitchTimer*1000)})
     }
     stObj.pitchTimer-=dt
     if(stObj.pitchTimer<=0){
@@ -4494,7 +4733,7 @@ function render(t){
    }else if(stObj.pitchPhase==='return_rack'){
     clearStaffGarment(stObj)
     stObj.pitchPhase='idle';stObj.pitchTarget=null;stObj.pitchRack=null
-    stObj.wait=6.5+(stObj.idx%3)*1.8;stObj.stepCount++
+    stObj.wait=3.8+(stObj.idx%3)*1.2;stObj.stepCount++
    }else{
     stObj.wait-=dt
     if(stObj.wait<=0){
@@ -4505,7 +4744,7 @@ function render(t){
      }else if(role==='tailor'||role==='barista'){
       const [hx,hz,ha]=staffHome(role,stObj.idx)
       stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
-     }else if((role==='stylist'||role==='promoter'&&curFl!==1)&&triggerStaffPitch(stObj)){
+     }else if(role==='stylist'&&triggerStaffPitch(stObj)){
       // Autonomous garment-pickup & customer pitch started!
      }else{
       const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
@@ -4617,8 +4856,14 @@ function render(t){
  animatePeople(dt)
  for(const a of [...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]){
   if(!a.greeting)continue
-  if(performance.now()<a.greeting){say(a,'您好，想看看新款');a.head.rotation.x=.16*sin(t*.009)}
-  else{say(a,'');a.greeting=0}
+  if(performance.now()<a.greeting){
+   say(a,a.offerLine||'您好，想看看新款')
+   const facing=Math.atan2(player.x-a.root.position.x,player.z-a.root.position.z)
+   a.root.rotation.y+=Math.atan2(sin(facing-a.root.rotation.y),cos(facing-a.root.rotation.y))*Math.min(1,dt*12)
+   if(a.declined)a.head.rotation.y=.4*sin(t*.012)
+   else a.head.rotation.x=.16*sin(t*.009)
+  }
+  else{say(a,'');a.greeting=0;a.offerLine='';a.declined=false}
  }
  senseEntrance(dt)
  if(work.active()){
@@ -4630,16 +4875,20 @@ function render(t){
  work.frame(t,dt)
  if(grip)document.querySelector('#thought').hidden=true
  updateHands(t,dt,held)
+ updateOffer(t)
  // Keep only one nearby exchange readable. Hide plaques while people speak.
  let speaker=null,best=5.5
+ const view=serviceCamera(dt)
  const visibleLine=av=>{
   const line=av.speech||av.pitchLine
   if(!line)return
   line.visible=false
   if(!av.root.visible||work.active()||edit)return
-  const dist=player.distanceTo(av.root.position)
-  if(dist>=best||dist<1.35)return
-  const ndc=av.root.position.clone();ndc.y+=line.position.y;ndc.project(camera)
+  if(watching&&watching.av!==av&&watching.pitchTarget?.av!==av&&!watching.visit?.party.some(m=>m.o.av===av))return
+  if(watching?.av===av&&av.pitchLine&&watching.pitchTimer<2.25)return
+  const dist=view.position.distanceTo(av.root.position)
+  if(dist>=best||dist<1.1)return
+  const ndc=av.root.position.clone();ndc.y+=line.position.y;ndc.project(view)
   if(ndc.z<0||ndc.z>1||Math.abs(ndc.x)>.82||Math.abs(ndc.y)>.73)return
   best=dist;speaker=line
  }
@@ -4655,9 +4904,12 @@ function render(t){
   // Cap angular size as the camera approaches the speaker.
   const height=Math.min(.21,26*best/(innerHeight*camera.projectionMatrix.elements[5]))
   speaker.scale.set(height*6,height,1)
+  speaker.quaternion.copy(speaker.parent.quaternion).invert().multiply(view.quaternion)
   speaker.visible=true
  }
- R.render(scene,camera)
+ camera.visible=!watching
+ R.render(scene,view)
+ camera.visible=true
  requestAnimationFrame(render)
 }
 requestAnimationFrame(render)
@@ -4666,9 +4918,18 @@ function exitEdit(){
  rebuild(data.shop.layout,data.shop.theme)
 }
 const actions={
- canTellStory(){return !edit&&!ride&&!grip&&!work.active()&&(data?.shop?.currentFloor??1)===1},
+ watchEmployee,
+ takeFromRack(i){
+  const nearby=displayItems.find(a=>a.k===i&&!a.claim&&a.node.visible&&a.node.getWorldPosition(new V()).distanceTo(player)<=2.4)
+  if(nearby)return takeSample(nearby)
+  const rack=hit.find(a=>a.k===i)
+  if(rack)faceTarget('推销',rack.x,1.25,rack.z,true)
+  window.feedback('请走近该款货架，点衣服拿取')
+ },
+ canTellStory(){return !watching&&!sample&&!offering&&!edit&&!ride&&!grip&&!work.active()&&(data?.shop?.currentFloor??1)===1},
  update(d){
- if(data&&(data.room!=d.room||data.shop.day!=d.shop.day)){
+ if(data&&(data.room!=d.room||data.shop.day!=d.shop.day||data.at!==d.at)){
+ watchEmployee(null);dropSample()
  stopMotion()
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
@@ -4733,7 +4994,7 @@ const actions={
  burst,
  triggerPitch(sku=-1){
   const list=[...staffAvatars.values()]
-  const chosen=list.find(st=>st.role==='stylist'||st.role==='promoter')||list.find(st=>st.role!=='cashier')||list[0]
+  const chosen=list.find(st=>st.role==='stylist')
   return chosen?triggerStaffPitch(chosen,sku):false
  },
  revert:exitEdit,

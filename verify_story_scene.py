@@ -29,7 +29,7 @@ try:
     }
     """
     pg.route('**/scene.js*',lambda r:r.fulfill(content_type='text/javascript; charset=utf-8',body=(root/'public'/'scene.js').read_text('utf8')+hook))
-   pg.goto(base+'?'+mode+'=1&v=34',wait_until='domcontentloaded')
+   pg.goto(base+'?'+mode+'=1&v=35',wait_until='domcontentloaded')
    pg.wait_for_function("window.floor3d&&s?.setup&&document.querySelector('#storyGuide:not([hidden])')")
    print(mode,pg.evaluate("[s.stories,document.querySelector('#storyGuide').innerText,document.querySelectorAll('#head button').length]"))
    pg.screenshot(path=str(root/'.local'/(mode+'34.png')))

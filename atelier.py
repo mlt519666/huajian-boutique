@@ -109,12 +109,13 @@ def checkout(s,g,p,job,now):
     n=g['n']
     i=g['i']
     require(n==p['n'] and s['arrivals'][n]+24<=now,'队首已变化，请重新扫码')
-    lines=[[j,s['price'][j]] for j in g['basket']]
+    reserved=g.get('reservedOnly',False)
+    lines=[[j,s['offers'][str(n)]['price'] if reserved else s['price'][j]] for j in g['basket']]
     t=s['ticket']
     if t and (t['token'],t['n'],t['job'],t['day'])==(p.get('token'),n,job,s['day']) and t['lines']!=lines:
         s['ticket']=None
         raise floor.GameError('商品售价已变动，当前结账票据已失效，请重新扫码','E_PRICE_EXPIRED')
-    if s['shelf'][i]<=0:
+    if not reserved and s['shelf'][i]<=0:
         raise floor.GameError('货架缺货，请先补货','E_OUT_OF_STOCK')
     require(g['ok'] and p['value']==s['price'][i],'请核对售价、库存与顾客预算')
     def current():
@@ -124,7 +125,8 @@ def checkout(s,g,p,job,now):
         require(type(slot)==int and 0<=slot<len(lines) and p.get('gesture')=='barcode' and p.get('sku')==lines[slot][0],'条码与清单不符')
         if slot==0:
             require(not p.get('token'),'请从首件开始')
-            t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,packed=0,value=0,day=s['day'],method=['qr','cash','pos'][n%3])
+            add_on=0 if reserved else s.get('offers',{}).get(str(n),{}).get('price',0)
+            t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,packed=0,reservedOnly=reserved,addOn=add_on,value=add_on,day=s['day'],method=['qr','cash','pos'][n%3])
         else:require(current() and t['scanned']==slot,'扫码顺序错误')
         t.update(scanned=slot+1,expires=now+150,value=round(t['value']+lines[slot][1],1))
         t['tender']=(int(t['value']//100)+1)*100 if t['method']=='cash' else 0

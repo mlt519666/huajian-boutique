@@ -98,7 +98,7 @@ export function inventoryAudit(s){
   const transit=s.orders.filter(q=>q.i===i).reduce((sum,q)=>sum+q.qty,0)
   const warehouse=s.stock[i]+(s.cargo?.i===i?s.cargo.left:0)
   const self=(s.selfLanes||[]).reduce((n,l)=>n+l.lines.filter(([j])=>j===i).length,0)
-  const shelf=s.shelf[i]+fitting, reserved=(s.tailorReserved?.[i]??0)+self
+  const shelf=s.shelf[i]+fitting, reserved=(s.tailorReserved?.[i]??0)+self+Object.values(s.offers||{}).filter(o=>!o.ext&&o.i===i).length
   const sold=s.ledgerSold[i], purchased=s.ledgerIn[i]
   const balanced=[warehouse,shelf,transit,reserved,sold,purchased].every(v=>Number.isSafeInteger(v)&&v>=0)&&purchased===warehouse+shelf+transit+reserved+sold
   return {i,purchased,warehouse,shelf,fitting,transit,reserved,self,sold,balanced}
@@ -205,7 +205,7 @@ function flagshipShop(now){
  const totalSkus=BD.CATALOG_200.length
  const extUnlocked=Array.from({length:totalSkus-6},(_,k)=>k+6)
  const extShelf={},extStock={},extPrice={},extOwned={}
- for(const k of [6,7,16,30,80,85,104,120,151,165,183,211,237,249,262,269,270,279]){extShelf[k]=6;extStock[k]=10}
+ for(const k of [6,7,16,30,80,85,104,120,151,165,183,211,237,249,250,262,269,270,279]){extShelf[k]=6;extStock[k]=10}
  for(const x of BD.CATALOG_200.slice(6))extPrice[x.id]=x.price
  for(let k=11;k<60;k++)extOwned[k]=2
  const stB1=BD.B1_STYLES[0],st1=BD.UPPER_STYLES[0],st2=BD.UPPER_STYLES[1],st3=BD.UPPER_STYLES[2],st4=BD.UPPER_STYLES[4]
@@ -364,6 +364,60 @@ function guestMood(s,k,now){
 }
 // Self-service can finish out of order. A customer ID remains stable until exit
 // even while customers behind them pay and leave.
+// A sample is only a display model until the shopper accepts it.
+// Accepted merchandise is reserved at the quoted price until handover or cancellation.
+function releaseOffer(s,n,paid){
+ const o=s.offers?.[n]
+ if(!o)return {value:0,cost:0}
+ delete s.offers[n]
+ if(!paid){
+  if(o.ext)s.extShelf[o.i]=(s.extShelf[o.i]||0)+1
+  else restore(s,o.i)
+  return {value:0,cost:0}
+ }
+ if(o.ext){s.extSold??={};s.extSold[o.i]=(s.extSold[o.i]||0)+1}
+ else{s.ledgerSold[o.i]++;recordSale(s,[o.i])}
+ return {value:o.price,cost:o.cost}
+}
+function physicalOffer(s,me,p,now,layout,job){
+ const {i,slot,ext,mode,target,point}=p
+ const row=layout[slot],fl=s.currentFloor??1
+ const validPoint=q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite)
+ check(validPoint(p.pos)&&int(slot,0,layout.length-1)&&row&&typeof ext==='boolean'&&Number.isInteger(i),'请重新选货')
+ const shape=BD.FIXTURES_60[row[0]-2]?.shape
+ const item=ext?BD.CATALOG_200[i]:null
+ check(ext?i>=6&&item&&s.extUnlocked.includes(i)&&ShopDisplay.offerMatch(shape,item):sku(row)===i&&allowed(s,i),'此货柜没有该款')
+ const stock=ext?s.extShelf:s.shelf
+ check(stock[i]>0,'该款已售罄，请换一件')
+ const context=JSON.stringify([p.at,s.day,job,fl,row,i,ext])
+ if(mode==='sample'){
+  check(Math.hypot(p.pos[0]-row[1],p.pos[1]-row[2])<=2.85,'请走近货柜')
+  me.sample={context,token:id(),expires:now+300}
+  return {token:me.sample.token}
+ }
+ check(mode==='offer'&&me.sample?.context===context&&me.sample.token===p.sample&&now<me.sample.expires,'样品已失效，请重新拿取')
+ check(validPoint(point)&&Math.hypot(p.pos[0]-point[0],p.pos[1]-point[1])<=2.15&&Math.abs(point[0])<=5.4&&point[1]>=-3&&point[1]<=5+(s.scale>=2?6:s.expanded?3:0),'走近店内顾客再递出')
+ const extra=int(target,-4,-1)
+ check(extra||fl===1&&manualQueue(s).includes(target)&&s.arrivals[target]<=now&&s.ticket?.n!==target&&!['trying','returning'].includes(s.trials[target]?.state),'顾客正在忙或已离开')
+ const offers=s.offers??={}
+ check(!offers[target]&&(!extra||Object.values(offers).filter(o=>o.extra).length<4),'顾客已有推荐商品，请先完成结账')
+ check(now>=(s.offerAt||0),'请稍候再推荐')
+ check(ext||stock[i]>(s.ticket?.lines||[]).filter(([k])=>k===i).length,'这件已锁定在收银单中')
+ const price=ext?s.extPrice[i]??item.price:s.price[i]
+ const fair=ext?item.price:base[s.designs[i]?.kind??i]
+ const interested=!extra&&visitor(s,now,target).basket.includes(i)&&!ext
+ const chance=Math.max(.15,Math.min(.88,.46+s.satisfaction*.002+(interested?.10:0)-Math.max(0,price/fair-1)*.4))
+ const accepted=Math.random()<chance
+ s.offerAt=now+2.5
+ if(!accepted)return {accepted:false}
+ const n=extra?s.arrivals.length:target
+ if(extra)s.arrivals.push(Math.max(now,s.arrivals.at(-1)??now))
+ stock[i]--
+ offers[n]={i,ext,price,cost:ext?item.cost:stockCost(s,i),extra}
+ delete me.sample
+ s.pitchCount++;s.satisfaction=Math.min(100,s.satisfaction+2)
+ return {accepted:true,n,price}
+}
 function manualQueue(s){
  const absent=new Set([...s.selfDone,...s.selfLanes.map(l=>l.n)])
  const waiting=[]
@@ -462,7 +516,10 @@ function visitor(s,now=null,n=manualQueue(s)[0],shelf=s.shelf){
   i=locked[0][0]
   basket.splice(0,basket.length,...locked.map(([sku])=>sku))
  }
- return {i,n,budget,basket,ok:locked?basket.every(k=>shelf[k]>=basket.filter(v=>v===k).length):s.price[i]<=budget&&shelf[i]>0,measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
+ const offer=s.offers?.[n]
+ const reservedOnly=!!(offer&&!offer.ext&&(locked?s.ticket.reservedOnly:!shelf[i]||s.price[i]>budget))
+ if(reservedOnly){i=offer.i;basket.splice(0,basket.length,i)}
+ return {i,n,budget,basket,reservedOnly,ok:reservedOnly|| (locked?basket.every(k=>shelf[k]>=basket.filter(v=>v===k).length):s.price[i]<=budget&&shelf[i]>0),measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
 }
 function storyReady(me,s,ch){
  if(ch===0)return s.setup&&s.sold>=1&&(s.cut>=1||s.reviews>=1)
@@ -546,7 +603,7 @@ function dispatchKiosks(s,now,protectHead){
   const head=visitor(s,now,queue[0])
   if(now<s.arrivals[head.n]+24)break
   const free=[...s.shelf]
-  if(head.ok)for(const sku of head.basket)free[sku]--
+  if(head.ok&&!head.reservedOnly)for(const sku of head.basket)free[sku]--
   // Keep all items for the first cashier customer, including unscanned lines.
   // If no other basket qualifies, an unattended customer can switch lines.
   let g,q=1
@@ -554,10 +611,10 @@ function dispatchKiosks(s,now,protectHead){
    const n=queue[q]
    if(s.arrivals[n]+24>now)break
    const next=visitor(s,now,n,free)
-   if(next.ok){g=next;break}
+   if(next.ok&&!next.reservedOnly){g=next;break}
   }
   // An idle manual till cannot strand the same head customer all day.
-  if(!protectHead&&!s.ticket&&head.ok&&now>=s.arrivals[head.n]+24+(g?24:10)){g=head;q=0}
+  if(!protectHead&&!s.ticket&&head.ok&&!head.reservedOnly&&now>=s.arrivals[head.n]+24+(g?24:10)){g=head;q=0}
   if(!g)break
   access??=kioskAccess(s)
   const spot=access(x,z,rot)
@@ -658,7 +715,7 @@ function applyCommand(world,u,p,now,live,pose){
  function depart(s,paid,lane=null){
  const n=lane?.n??manualQueue(s)[0]
  const gap=s.peak?2:7
- s.arrivals.push(Math.max(now,s.arrivals.at(-1)+gap))
+ if(!s.offers?.[n]?.extra)s.arrivals.push(Math.max(now,s.arrivals.at(-1)+gap))
  if(!lane)s.ticket=null
  s.depart=s.depart.filter(e=>e[1]>now-12)
  s.depart.push(lane?[n,now,paid,lane.x,lane.z,lane.rot,lane.tx,lane.tz]:[n,now,paid])
@@ -673,18 +730,19 @@ function applyCommand(world,u,p,now,live,pose){
    if(now<(closing?lane.payAt:lane.finishAt))continue
    t.selfLanes.splice(t.selfLanes.indexOf(lane),1)
    const basket=lane.lines.map(([i])=>i)
-   const value=money(lane.lines.reduce((sum,[,price])=>sum+price,0))
-   const expense=basket.reduce((sum,i)=>sum+stockCost(t,i),0)
+   let value=money(lane.lines.reduce((sum,[,price])=>sum+price,0))
+   let expense=basket.reduce((sum,i)=>sum+stockCost(t,i),0)
    recordSale(t,basket)
    for(const i of basket)t.ledgerSold[i]++
    const delta=lane.mood==='happy'?(t.peak?4:2):lane.mood==='neutral'?1:-3
    t.satisfaction=Math.max(0,Math.min(100,t.satisfaction+delta))
    depart(t,true,lane)
+   const add=releaseOffer(t,lane.n,true);value+=add.value;expense+=add.cost
    t.sales=money(t.sales+value);t.totalSales=money(t.totalSales+value)
    t.profit=money(t.profit+value-expense);account.cash=money(account.cash+value)
    t.selfUsed++;t.selfRevenue=money(t.selfRevenue+value)
    journal(t,'self_checkout',value,account.cash)
-   t.last='自助收银完成 '+basket.length+' 件 +¥'+value
+   t.last='自助收银完成 '+(basket.length+(add.value?1:0))+' 件 +¥'+value
   }
   if(closing)releaseKiosks(t)
  }
@@ -692,6 +750,7 @@ function applyCommand(world,u,p,now,live,pose){
  if(t.closed||t.ticket)return
  finishKiosks(account,t,true)
  tryOn(t,now,true)
+ for(const n of Object.keys(t.offers||{}))releaseOffer(t,n,false)
  for(let j of [...jobs])if(place(j)===t)finish(j)
  for(let inv of [...friendInvites])if(place(inv)===t)finishInvite(inv,false)
  if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
@@ -1064,12 +1123,16 @@ function applyCommand(world,u,p,now,live,pose){
  const serviceLayout=(s.currentFloor??1)===1?s.layout:(s.floorLayouts?.[s.currentFloor]||[])
  if(a==='serve_tea')check(serviceLayout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请靠近香氛茶歇吧台')
  if(a==='service_desk')check(near(.68,-2.5,2.2)||s.layout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请走到服务台或前台附近操作')
- if(a==='推销')check(near(0,0,3.6)||s.layout.some(x=>sku(x)>=0&&near(x[1],x[2],3.6)),'请在店内货架区推销')
+ if(a==='推销'&&!p.mode)check(near(0,0,3.6)||s.layout.some(x=>sku(x)>=0&&near(x[1],x[2],3.6)),'请在店内货架区推销')
  const debit=v=>{check(me.cash>=v,'可用金币不足（负债状态下禁止进货/扩建/雇佣，请先售货或清仓回笼）','E_INSUFFICIENT_FUNDS');me.cash=money(me.cash-v)}
  const owner=users[fi?.owner||w?.owner||u]
  check(s.setup||a==='setup','请先布置新店')
  const cashier=active.find(v=>v.role==='收银')
- if(a==='整理'){
+ let offerResult
+ if(a==='推销'&&p.mode){
+  offerResult=physicalOffer(s,me,p,now,serviceLayout,job)
+  if(!offerResult.accepted)return {...view(),offerResult}
+ }else if(a==='整理'){
  const item=s.trials[p.id]
  check(int(p.id,0,s.arrivals.length-1)&&item?.state==='left'&&p.i===item.i&&p.gesture==='sort'&&near(2.12,-2.12),'请在试衣间旁整理待收衣物')
  restore(s,item.i);item.state='tidied';s.satisfaction=Math.min(100,s.satisfaction+2);s.last='试衣间整理完成 · 衣物已归位（满意度 +2）'
@@ -1520,22 +1583,22 @@ function applyCommand(world,u,p,now,live,pose){
  check(false,'自助收银机已自动分流，无需手动启动')
  }else if(['scan','pay','pack','收银','skip'].includes(a)){
  check(p.n===n&&s.arrivals[n]+24<=now,'顾客还未到达或已离开')
- if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false);s.satisfaction=Math.max(0,s.satisfaction-4);s.last='客人去了邻店（满意度 −4）'}
+ if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false);releaseOffer(s,n,false);s.satisfaction=Math.max(0,s.satisfaction-4);s.last='客人去了邻店（满意度 −4）'}
  else{
- const lines=g.basket.map(k=>[k,s.price[k]])
+ const lines=g.basket.map(k=>[k,g.reservedOnly?s.offers[n].price:s.price[k]])
  let t=s.ticket
  if(t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.job===job&&JSON.stringify(t.lines)!==JSON.stringify(lines)){
   s.ticket=null
   check(false,'商品售价已变动，当前结账票据已失效，请重新扫码','E_PRICE_EXPIRED')
  }
- check(s.shelf[i]>0,'货架缺货，请先补货','E_OUT_OF_STOCK')
+ check(g.reservedOnly||s.shelf[i]>0,'货架缺货，请先补货','E_OUT_OF_STOCK')
  check(g.ok&&p.value===s.price[i],'价格或库存发生变化')
  const current=()=>t&&t.n===n&&t.day===s.day&&t.token===p.token&&t.job===job&&(t.paid||now<=t.expires)&&JSON.stringify(t.lines)===JSON.stringify(lines)
  if(a==='scan'){
  check(p.gesture==='barcode'&&int(p.slot,0,lines.length-1)&&p.sku===lines[p.slot][0],'条码与清单不符')
  if(p.slot===0){
  check(!p.token&&!t,'已有进行中的收银单，请继续处理')
- t=s.ticket={token:id(),n,job,lines,scanned:0,packed:0,value:0,day:s.day,method:['qr','cash','pos'][n%3]}
+ t=s.ticket={token:id(),n,job,lines,scanned:0,packed:0,reservedOnly:g.reservedOnly,addOn:g.reservedOnly?0:s.offers?.[n]?.price||0,value:g.reservedOnly?0:s.offers?.[n]?.price||0,day:s.day,method:['qr','cash','pos'][n%3]}
  }else check(current()&&t.scanned===p.slot,'请重新核对扫码顺序')
  t.scanned++;t.value=money(t.value+lines[p.slot][1]);t.expires=now+150
  t.tender=t.method==='cash'?(Math.floor(t.value/100)+1)*100:0
@@ -1554,13 +1617,14 @@ function applyCommand(world,u,p,now,live,pose){
  t.packed++;t.expires=now+150;return view()
  }
  check(p.gesture==='bag'&&t.packed===lines.length,'全部装袋后才能交给顾客')
- const expense=g.basket.reduce((v,j)=>v+stockCost(s,j),0)
+ const soldNow=g.reservedOnly?[]:g.basket
+ const expense=soldNow.reduce((v,j)=>v+stockCost(s,j),0)
  const bonus=s.layout.some(x=>x[0]===9)&&n%3===2?15:0
- recordSale(s,g.basket)
- for(const j of g.basket){s.shelf[j]--;s.ledgerSold[j]++}
+ recordSale(s,soldNow)
+ for(const j of soldNow){s.shelf[j]--;s.ledgerSold[j]++}
  const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
  s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
- depart(s,true);s.sales=money(s.sales+t.value+bonus);s.totalSales=money(s.totalSales+t.value+bonus);s.profit=money(s.profit+t.value-expense+bonus);owner.cash=money(owner.cash+t.value+bonus);s.last='成交 '+lines.length+' 件 +'+t.value+(bonus?' · 扭蛋 +'+bonus:'')
+ depart(s,true);const add=releaseOffer(s,n,true);s.profit=money(s.profit-add.cost);s.sales=money(s.sales+t.value+bonus);s.totalSales=money(s.totalSales+t.value+bonus);s.profit=money(s.profit+t.value-expense+bonus);owner.cash=money(owner.cash+t.value+bonus);s.last='成交 '+(soldNow.length+(add.value?1:0))+' 件 +'+t.value+(bonus?' · 扭蛋 +'+bonus:'')
  }
  }else if(role==='裁剪'){
  check(now>=s.clientAt,'顾客还没到或已完成')
@@ -1710,5 +1774,5 @@ function applyCommand(world,u,p,now,live,pose){
  if(fi)finishInvite(fi,true)
  else if(w?.shift){w.left-=w.pay;me.cash=money(me.cash+w.pay);me.earned=money(me.earned+w.pay);s.profit=money(s.profit-w.pay);s.wage=money(s.wage+w.pay);if(!w.left)finish(w)}
  else if(w)finish(w,true)
- return view()
+ return offerResult?{...view(),offerResult}:view()
 }

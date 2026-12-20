@@ -1,0 +1,52 @@
+﻿import assert from 'node:assert/strict'
+import {play} from './game.mjs'
+let world={users:{},jobs:[]},now=1000
+function cmd(action,p={}){
+ const w=structuredClone(world)
+ const result=play(w,'owner',{action,at:0,day:1,job:null,pos:[.05,-1.98],...p},now,new Map(),null)
+ world=w
+ return result
+}
+const save=Math.random
+try{
+ const initial=cmd('starter'),args={i:0,slot:0,ext:false}
+ assert.throws(()=>cmd('推销',{...args,mode:'sample'}))
+ const take=cmd('推销',{...args,mode:'sample',pos:[-3,1.8]})
+ const offer={...args,mode:'offer',target:0,point:[0,-2],sample:take.offerResult.token}
+ assert.throws(()=>cmd('推销',{...offer,point:[4,3]}))
+ Math.random=()=>.99
+ const no=cmd('推销',offer)
+ assert.equal(no.offerResult.accepted,false)
+ assert.equal(no.shop.shelf[0],take.shop.shelf[0])
+ assert.throws(()=>cmd('推销',offer))
+ Math.random=()=>0
+ now+=3
+ const yes=cmd('推销',offer)
+ assert.equal(yes.offerResult.accepted,true)
+ assert.equal(yes.cash,initial.cash)
+ assert.equal(yes.inventoryAudit.balanced,true)
+ assert.throws(()=>cmd('推销',offer))
+ const w=structuredClone(world)
+ const skipped=cmd('skip',{n:0})
+ assert.equal(skipped.shop.shelf[0],take.shop.shelf[0])
+ assert.equal(skipped.inventoryAudit.balanced,true)
+ world=w
+ const {ticket}=cmd('scan',{n:0,value:68,gesture:'barcode',slot:0,sku:0}).shop
+ assert.equal(ticket.value,136)
+ const payment={n:0,value:68,gesture:'bag',token:ticket.token,method:ticket.method,amount:ticket.value,change:0}
+ cmd('pay',payment)
+ cmd('pack',{...payment,gesture:'insert',slot:0,sku:0})
+ const sale=cmd('收银',payment)
+ assert.equal(sale.cash,initial.cash+136)
+ assert.equal(sale.shop.ledgerSold[0],2)
+ assert.ok(sale.inventoryAudit.balanced)
+ assert.throws(()=>cmd('收银',payment))
+ const vip=cmd('showcase')
+ const slot=vip.shop.layout.findIndex(a=>a[0]===39)
+ const prop={i:262,slot,ext:true,pos:[4.5,8]}
+ const sample=cmd('推销',{...prop,mode:'sample'}).offerResult.token
+ const accept=cmd('推销',{...prop,mode:'offer',target:-1,point:[4,7],sample})
+ assert.equal(accept.shop.extShelf[262],5)
+ assert.ok(accept.inventoryAudit.balanced)
+ console.log('Reject, cooldown, stock reservation, replay, skip, paid add-on and accessory OK')
+}finally{Math.random=save}

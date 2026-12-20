@@ -356,7 +356,8 @@ def queue_status(s,now):
 
 def depart(s,now,sold,lane=None):
     n=lane['n'] if lane else manual_queue(s)[0]
-    s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else 7)))
+    if not s.get('offers',{}).get(str(n),{}).get('extra'):
+        s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else 7)))
     origin=[lane[k] for k in ('x','z','rot','tx','tz')] if lane else []
     s['depart']=[e for e in s['depart'] if e[1]>now-12]+[[n,now,sold,*origin]]
     s['sold' if sold else 'lost']+=1
@@ -390,6 +391,7 @@ def inventory_audit(s):
     sh_sum=sum(s['shelf'])
     fit_sum=sum(fitting)
     sold_sum=sum(s.get('ledgerSold',[]))
-    reserved=sum(len(lane['lines']) for lane in s.get('selfLanes',[]))
+    lanes=sum(len(lane['lines']) for lane in s.get('selfLanes',[]))
+    reserved=lanes+sum(not o['ext'] for o in s.get('offers',{}).values())
     return dict(purchased=in_sum,warehouse=wh_sum,shelf=sh_sum,fitting=fit_sum,sold=sold_sum,
-                reserved=reserved,self=reserved,balanced=(in_sum==wh_sum+sh_sum+fit_sum+sold_sum+reserved))
+                reserved=reserved,self=lanes,balanced=(in_sum==wh_sum+sh_sum+fit_sum+sold_sum+reserved))

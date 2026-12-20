@@ -1,4 +1,14 @@
-# 人靠衣装 · M3.4 场景互动与自动剧情
+# 人靠衣装 · M3.5 手持推销与员工跟看
+
+[旗舰店试玩](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=35) · [从第一章开店](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=35) · [单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/)
+
+1. 靠近有货的陈列柜，点衣服或配饰，也可以把商品拖到屏幕下方拿起。用轮盘走近顾客，点本人或「递给顾客」。点「放回」结束推荐。
+2. 拿样时不扣库存。顾客接受后锁价留货，收银时计入小票，放弃购买或清场时释放未付款商品。顾客拒绝后手里的商品保留，可以换人推荐。换层或切换工作前建议先放回样品。
+3. 从员工菜单点本层在岗员工的「看服务」，跟随观察接待。退出后回到原位置。新店需先雇人，想直接看服务可选旗舰店。新版直达链接与上一版分别保存体验进度。
+
+本地运行 `python -m unittest`、`node online/verify-offer.mjs` 和 `python verify_offer.py`。浏览器用例固定随机结果并辅助定位顾客，检查手持模型在画面内、轮盘、拒绝、接受、项链和跟看。顾客行走在客户端模拟，服务端检查上报距离、货源和交易状态，未做服务端移动轨迹复算。见[拿样与成交案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/accepted-offer.md)。
+
+## 人靠衣装 · M3.4 场景互动与自动剧情
 
 [旗舰店直达](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=34) · [第一章开店](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=34) · [单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/)
 

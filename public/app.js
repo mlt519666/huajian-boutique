@@ -670,7 +670,13 @@ function deviceAction(a){
  return true
  }
  if(a.startsWith('hangPoster')){sync({...jobContext(),action:'poster',i:+a.slice(10)});return true}
- if(a.startsWith('pitchSku')){sync({...jobContext(),action:'推销',i:+a.slice(8)});return true}
+ if(a.startsWith('pitchSku')){
+  const i=+a.slice(8)
+  if(!(s.staff||[]).some(st=>st.role==='stylist'&&(st.floor??1)===(s.currentFloor??1))){
+   modal.close();floor3d.takeFromRack(i)
+  }else sync({...jobContext(),action:'推销',i})
+  return true
+ }
  if(a==='spinGacha'){sync({...jobContext(),action:'gacha'});return true}
  if(a==='snapPhoto'){sync({...jobContext(),action:'photo'});return true}
  if(a==='serveTea'){sync({...jobContext(),action:'serve_tea'});return true}
@@ -1140,7 +1146,7 @@ function draw(){
  if(!editingControls){
   if(!$('#head').dataset.built){
    $('#head').dataset.built='1'
-   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('people')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="B1 地下层活动" aria-label="地下层活动">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="B1 地下层活动" aria-label="地下层活动">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
   }
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
@@ -1239,9 +1245,9 @@ function openPage(a){
  html='<p class="muted">选择一款主打服装挂在店外海报架上，海报会随风轻摆并吸引路人提高进店预算（+6）。</p><div class="cardGrid">'+
  catalog().map(i=>'<button data-a="hangPoster'+i+'" class="itemCard'+(s.poster?.i===i?' picked':'')+'">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>¥'+s.price[i]+(s.poster?.i===i?' · 悬挂中':'')+'</small></button>').join('')+'</div>'
  }else if(a==='推销'){
- title='店员持衣推销'
+ title=(s.staff||[]).some(st=>st.role==='stylist'&&(st.floor??1)===(s.currentFloor??1))?'委派导购推荐':'亲自持货推荐'
  const items=catalog().filter(i=>s.shelf[i]>0)
- html='<p class="muted">挑选货架上有现货的服装，派店内顾问拿着实物走到顾客身旁贴心推荐，提升顾客满意度（+3）与消费预算（+6）。</p>'+
+ html='<p class="muted">亲自推荐：点选货架现货或拖至屏幕下方，走近顾客后点对方递出。有导购在本层时，下方可委派推荐；无人时点选款式寻找货架。</p>'+
  (items.length?'<div class="cardGrid">'+items.map(i=>'<button data-a="pitchSku'+i+'" class="itemCard">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>在架 '+s.shelf[i]+' · ¥'+s.price[i]+'</small></button>').join('')+'</div>':'<p>货架上暂无现货，请先补货上架。</p>')
  }else if(a==='fixture_detail'&&inspectedFixture){
   const {fx}=inspectedFixture,sh=fx.shape,BD=window.BOUTIQUE_DATA
@@ -1403,7 +1409,7 @@ function openPage(a){
   '<div class="row"><small>'+spec.perk+'</small><div class="staffBtns">'+(fmList.length>1?fmList.map(m=>'<button type="button" class="'+((st.floor??1)===m.floor?'picked':'')+'" data-a="assignStaff:'+st.id+':'+m.floor+'">'+m.label+'</button>').join(''):'')+
   (otherBranches.map(b=>'<button type="button" data-a="transferStaff:'+st.id+':'+b.idx+'">→'+(b.idx===0?'总店':'分店'+b.idx)+'</button>').join(''))+
   (st.level<10?btn('🎓 特训 ¥90','trainStaff:'+st.id,'gold'):'<span class="claimed">满级</span>')+
-  btn('解雇','fireStaff:'+st.id,'coral')+'</div></div></div>'
+  ((st.floor??1)===curF?btn('看服务','observe:'+st.id,'green'):'')+btn('解雇','fireStaff:'+st.id,'coral')+'</div></div></div>'
  }).join('')+'</div>':'<p class="muted">暂无在岗员工，在下方招募 6 大专业岗位（打烊结算日薪，支持跨店调派与解雇）！</p>')+
  '<div class="ambLabel">📋 招募 6 大细分岗位（直接派驻当前 '+curLbl+'）</div><div class="hireGrid">'+
  (BD?.STAFF_ROLES||[]).map(r=>'<button type="button" class="hireCard" data-a="hireStaff:'+r.id+'"><span class="staffBadge" style="background:'+r.color+'">'+icon(r.icon)+' '+r.name+'</span><small>'+r.perk+'</small><b>招募 ¥'+r.hireCost+' · 日薪¥'+r.dailyWage+'</b></button>').join('')+'</div>'
@@ -1563,6 +1569,7 @@ function openPage(a){
  calc()
  }
 }
+window.offerCommand=fields=>sync({...jobContext(),action:'推销',...fields})
 async function sync(p){
  if(busy){if(!p)return;await new Promise(resolve=>setTimeout(resolve,70));return sync(p)}
  busy=true
@@ -1598,9 +1605,9 @@ async function sync(p){
    }
  }
  seen=sig
- if(p)taskResult(p)
+ if(p&&!(p.action==='推销'&&p.mode))taskResult(p)
  if(changed&&!d.work&&!d.activeInvite)toast('已返回自己的店 · 累计协作收益 ¥'+d.earned)
- return true
+ return p?.action==='推销'&&p.mode?data.offerResult:true
  }catch(e){toast('连接中断，等待恢复…');console.error(e)}finally{busy=false}
 }
 let awaitDelivery=false,placingOrder=false
@@ -1609,6 +1616,7 @@ document.onclick=e=>{
  if(!a||!d)return
  window.sfx?.unlock()
  if(!['exit','toggleBgm','toggleSfx'].includes(a))window.sfx?.play('click')
+ if(a.startsWith('observe:')){modal.close();floor3d.watchEmployee(a.slice(8));return}
  if(a==='backDesk')return openPage('电脑')
  if(a==='orderLog')return orderLog()
  if(a.startsWith('askVoid:'))return orderLog(a.slice(8))
@@ -1658,8 +1666,8 @@ const qs=new URLSearchParams(location.search)
 const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
 // New direct previews keep their own room, leaving prior demo links intact.
-if(!invite&&qs.get('v')==='34'&&(wantShowcase||wantStarter)){
- const slot=wantShowcase?'flagship34':'starter34'
+if(!invite&&['34','35'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
+ const slot=(wantShowcase?'flagship':'starter')+qs.get('v')
  invite=localStorage.getItem(slot)||crypto.randomUUID().replaceAll('-','')
  localStorage.setItem(slot,invite)
 }

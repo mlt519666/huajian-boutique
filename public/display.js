@@ -31,5 +31,14 @@
    if(!added)return slots
   }
  }
- root.ShopDisplay={capacity,reason,allocation}
+ function offerMatch(shape,it){
+  if(it.high_value&&!['jewelry_case','glass_case'].includes(shape))return false
+  if(shape==='jewelry_case')return it.dept===4
+  if(shape==='glass_case')return [3,4].includes(it.dept)
+  if(shape==='shoe_rack')return it.dept===3&&it.name.includes('鞋')
+  if(shape==='bag_rack')return it.dept===3&&it.name.includes('包')
+  if(['screen','tower','step_stand'].includes(shape))return it.dept===3
+  return ['arch_rack','round_rack','double_rack','pants_rack','kids_rack','grid_shelf','clearance_bin','duo_mannequin'].includes(shape)&&it.dept<=2
+ }
+ root.ShopDisplay={capacity,reason,allocation,offerMatch}
 })(globalThis)

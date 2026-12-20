@@ -135,7 +135,7 @@ function taskResult(p){
   storyLine(storiesData[p.chapter].npc,p.chapter===4?'百年衣阁达成！金匾归你了。':'第'+(p.chapter+1)+'章完成 · 获得 ¥'+storiesData[p.chapter].rewardCash+' · 店铺 Lv.'+s.level)
  }
  if(a==='poster'){window.sfx?.play('promo');toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')}
- if(a==='推销'){window.sfx?.play('promo');window.floor3d?.triggerPitch?.(p.i??-1);toast('👔 店内员工已去货架拿衣，正走向顾客持衣推销！')}
+ if(a==='推销'){window.sfx?.play('promo');toast(window.floor3d?.triggerPitch?.(p.i??-1)?'导购已出发，打开员工页可查看服务':'暂时没有可接待的顾客或匹配货架')}
  if(a==='宣传'){window.sfx?.play('promo')}
  if(a==='open'||a==='setup'||a==='showcase'||a==='starter'){window.sfx?.play('open');if(a==='showcase'){modal.close();toast('👑 已载入 3 层高配旗舰殿堂 · 200款全品类与60种设施已就绪！')}if(a==='starter'){modal.close();toast('🌱 初心小店开张 · 开启从零经营之旅！')}}
  if(a==='ambiance'||a==='clock'){window.sfx?.play('click')}

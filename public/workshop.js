@@ -621,7 +621,7 @@ export function createWorkshop(lib){
  let paymentKey=null
  function payment(t,k,done){
  document.querySelector('#toast').textContent=''
- cue('共 '+t.lines.length+' 件 · 合计 ¥'+t.value.toFixed(2))
+ cue('共 '+(t.lines.length+(t.addOn?1:0))+' 件'+(t.addOn?' · 含已递出商品 ¥'+t.addOn:'')+' · 合计 ¥'+t.value.toFixed(2))
  const cash=t.method==='cash',qr=t.method==='qr',change=cash?Math.round((t.tender-t.value)*10)/10:0
  const title=cash?'现金找零':qr?'扫码收款':'信用卡 · POS'
  const amount=cash?change:t.value

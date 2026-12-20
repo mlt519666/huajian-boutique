@@ -748,3 +748,12 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
  #head #audioBtn,#head #friendBtn,#head .spdPill{display:none}
  #storyGuide{max-width:86vw;bottom:auto;top:calc(56px + env(safe-area-inset-top))}
 }
+
+#offerPanel,#staffView{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:6px;padding:5px 8px;color:#fff6e4;background:#13342ff0;border:1px solid #ddb96e66;border-radius:17px;font-size:12px;pointer-events:auto}
+#offerPanel span{max-width:19vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#offerPanel button,#staffView{min-height:40px}
+#offerPanel button:first-of-type{background:#efcd89;color:#173a30}
+#offerPanel button:disabled{opacity:.6}
+#head #staffBtn{display:flex}
+.observing .play,.observing #thought,.observing #toast,.play:has(#offerPanel:not([hidden])) #service{display:none!important}
+@media(max-width:600px){#offerPanel{bottom:auto;top:calc(55px + env(safe-area-inset-top))}}

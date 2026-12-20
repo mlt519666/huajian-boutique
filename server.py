@@ -46,8 +46,8 @@ def flagship_store(now):
     atelier.init(s)
     total_skus=len(catalog.CATALOG_200)
     ext_unlocked=list(range(6,total_skus))
-    ext_shelf={str(k):6 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,262,269,270,279]}
-    ext_stock={str(k):10 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,262,269,270,279]}
+    ext_shelf={str(k):6 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,250,262,269,270,279]}
+    ext_stock={str(k):10 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,250,262,269,270,279]}
     ext_price={str(x['id']):x['price'] for x in catalog.CATALOG_200[6:]}
     ext_owned={str(k):2 for k in range(11,60)}
     st_b1=catalog.B1_STYLES[0]
@@ -142,7 +142,10 @@ def visitor(s,now=None,n=None,shelf=None):
         basket=[k for k,_ in ticket['lines']]
         i=basket[0]
     mood=floor.guest_mood(s,n,now) if now is not None else 'happy'
-    return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
+    offer=s.get('offers',{}).get(str(n))
+    reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
+    if reserved:i=offer['i'];basket=[i]
+    return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
                 measure=[68,72,76][s['day']%3],n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
@@ -151,6 +154,78 @@ def restore(s,i):
     reserved=c['left'] if c and c['i']==i else 0
     key='shelf' if s['shelf'][i]+reserved<floor.capacity(s,i) else 'stock'
     s[key][i]+=1
+
+def release_offer(s,n,paid):
+    o=s.get('offers',{}).pop(str(n),None)
+    if not o:return 0,0
+    i=o['i']
+    if not paid:
+        if o['ext']:s['extShelf'][str(i)]=s['extShelf'].get(str(i),0)+1
+        else:restore(s,i)
+        return 0,0
+    if o['ext']:
+        sold=s.setdefault('extSold',{})
+        sold[str(i)]=sold.get(str(i),0)+1
+    else:s['ledgerSold'][i]+=1
+    return o['price'],o['cost']
+
+def offer_match(shape,item):
+    if item.get('high_value') and shape not in ('glass_case','jewelry_case'):return False
+    dept=item['dept']
+    if shape=='jewelry_case':return dept==4
+    if shape=='glass_case':return dept in (3,4)
+    if shape=='shoe_rack':return dept==3 and '鞋' in item['name']
+    if shape=='bag_rack':return dept==3 and '包' in item['name']
+    if shape in ('screen','tower','step_stand'):return dept==3
+    return shape in ('arch_rack','round_rack','double_rack','pants_rack','kids_rack','grid_shelf','clearance_bin','duo_mannequin') and dept<=2
+
+def physical_offer(s,me,p,now,job):
+    i,slot,ext,target=(p.get(k) for k in ('i','slot','ext','target'))
+    layout=atelier.service_layout(s)
+    fl=s.get('currentFloor',1)
+    check(type(slot)==int and slot in range(len(layout)) and type(i)==int and type(ext)==bool,'请重新选货')
+    row=layout[slot]
+    x,z=p['pos']
+    if ext:
+        check(6<=i<len(catalog.CATALOG_200) and i in s['extUnlocked'] and row[0]>=2)
+        item=catalog.CATALOG_200[i]
+        check(offer_match(catalog.FIXTURES_60[row[0]-2]['shape'],item),'柜台不匹配')
+        stock,key=s['extShelf'],str(i)
+        check(stock.get(key,0)>0,'该款已售罄')
+        price,fair,cost=s['extPrice'].get(key,item['price']),item['price'],item['cost']
+    else:
+        check(floor.sku(row)==i and floor.allowed(s,i) and s['shelf'][i]>0,'没有该款现货')
+        stock,key=s['shelf'],i
+        price,fair,cost=s['price'][i],BASE[i if i<6 else s['designs'][i]['kind']],COST[i] if i<6 else 0
+    context=[p['at'],s['day'],job,fl,row,i,ext]
+    if p['mode']=='sample':
+        check(hypot(x-row[1],z-row[2])<=2.85,'请走近货柜')
+        me['sample']=dict(context=context,token=uuid.uuid4().hex,expires=now+300)
+        return dict(token=me['sample']['token'])
+    sample=me.get('sample',{})
+    check(p['mode']=='offer' and sample.get('context')==context and sample['token']==p.get('sample') and now<sample['expires'],'样品已失效，请重新拿取')
+    px,pz=p['point']
+    check(hypot(x-px,z-pz)<=2.15 and abs(px)<=5.4 and -3<=pz<=5+(6 if s.get('scale',0)>=2 else 3 if s['expanded'] else 0),'请走近店内顾客')
+    check(type(target)==int)
+    extra=-4<=target<0
+    ticket=s.get('ticket') or {}
+    check(extra or fl==1 and target in floor.manual_queue(s) and s['arrivals'][target]<=now and ticket.get('n')!=target and s['trials'].get(str(target),{}).get('state') not in ('trying','returning'),'顾客正在忙或已离开')
+    offers=s.setdefault('offers',{})
+    check(str(target) not in offers and (not extra or sum(o['extra'] for o in offers.values())<4),'请先完成已有推荐的结账')
+    check(now>=s.get('offerAt',0),'请稍候再推荐')
+    check(ext or stock[i]>sum(k==i for k,_ in ticket.get('lines',[])),'这件已锁定在收银单中')
+    interested=not extra and not ext and i in visitor(s,now,target)['basket']
+    chance=max(.15,min(.88,.46+s['satisfaction']*.002+(.10 if interested else 0)-max(0,price/fair-1)*.4))
+    s['offerAt']=now+2.5
+    if secrets.randbelow(10000)>=chance*10000:return dict(accepted=False)
+    n=len(s['arrivals']) if extra else target
+    if extra:s['arrivals'].append(max(now,s['arrivals'][-1]))
+    stock[key]-=1
+    offers[str(n)]=dict(i=i,ext=ext,price=price,cost=cost,extra=extra)
+    del me['sample']
+    s['pitchCount']+=1
+    s['satisfaction']=min(100,s['satisfaction']+2)
+    return dict(accepted=True,n=n,price=price)
 
 def try_on(s,now,closing=False):
     if not s['setup'] or s['closed']:return
@@ -188,16 +263,16 @@ def dispatch_kiosks(s,now,protect_head=False):
         wait=now-s['arrivals'][head['n']]-24
         if wait<0:break
         free=s['shelf'].copy()
-        if head['ok']:
+        if head['ok'] and not head['reservedOnly']:
             for i in head['basket']:free[i]-=1
         guest=None
         for q,n in enumerate(queue[1:],1):
             if now<s['arrivals'][n]+24:break
             candidate=visitor(s,now,n,free)
-            if candidate['ok']:
+            if candidate['ok'] and not candidate['reservedOnly']:
                 guest=candidate
                 break
-        if not protect_head and not s.get('ticket') and head['ok'] and wait>=(24 if guest else 10):
+        if not protect_head and not s.get('ticket') and head['ok'] and not head['reservedOnly'] and wait>=(24 if guest else 10):
             guest,q=head,0
         if not guest:break
         if cells is None:cells=floor.kiosk_cells(s)
@@ -226,11 +301,13 @@ def finish_kiosks(account,s,now,closing=False):
         delta=(4 if s['peak'] else 2) if lane['mood']=='happy' else 1 if lane['mood']=='neutral' else -3
         s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
         floor.depart(s,now,True,lane)
+        extra,fee=release_offer(s,lane['n'],True)
+        v+=extra;expense+=fee
         for field in ('sales','totalSales','selfRevenue'):s[field]=round(s[field]+v,1)
         s['profit']=round(s['profit']+v-expense,1)
         s['selfUsed']+=1
         account['cash']=round(account['cash']+v,1)
-        s['last']=f'自助收银完成 {len(lane["lines"])} 件 +¥{v}'
+        s['last']=f'自助收银完成 {len(lane["lines"])+bool(extra)} 件 +¥{v}'
 
 def commission_ready(s,cid):
     if cid==0:return s['sold']>=1 and any(k<51 for k in s.get('extUnlocked',[]))
@@ -391,6 +468,7 @@ def run(world,u,p,now):
         if t['closed']:return
         finish_kiosks(account,t,now,closing=True)
         try_on(t,now,True)
+        for n in list(t.get('offers',{})):release_offer(t,n,False)
         for j in jobs[:]:
             if place(j) is t:finish(j,False)
         for inv in friend_invites[:]:
@@ -718,10 +796,11 @@ def run(world,u,p,now):
         if active_invs and coop_role:
             check(all(coop_role!=x['service'] for x in active_invs),f'好友正在值守「{coop_role}」工位，避免并发冲突','E_PERMISSION')
     job=active_job_id
+    offer_result=None
     if s['cargo'] and s['cargo']['job']==job:
         check(a in ('unseal','return','补货','close'),'双手正搬着货箱，先上架或送回门口')
     if a in ('pickup','unseal','return','补货','scan','pack','整理','收银','skip','宣传','poster','推销','裁剪','design','reproduce','label','expand','buy','price','self_checkout','gacha','photo','serve_tea','service_desk'):
-        atelier.near(s,p)
+        if not (a=='推销' and p.get('mode')):atelier.near(s,p)
     def debit(cost):
         check(me['cash']>=cost,'可用金币不足（负债状态下禁止进货/扩建/雇佣，请先售货或清仓回笼）','E_INSUFFICIENT_FUNDS')
         me['cash']=round(me['cash']-cost,1)
@@ -1284,6 +1363,7 @@ def run(world,u,p,now):
         check(p['n']==g['n'])
         check(s['arrivals'][g['n']]+24<=now,'顾客还在挑选或试穿')
         floor.depart(s,now,a=='收银')
+        if a=='skip':release_offer(s,g['n'],False)
         if a=='skip':
             check(not own or own['role']!='收银' or (own['shift'] and own['worker'] and not g['ok']),'收银委托中，请先处理委托')
             s['satisfaction']=max(0,s['satisfaction']-4)
@@ -1291,10 +1371,12 @@ def run(world,u,p,now):
         else:
             available(a)
             v=atelier.checkout(s,g,p,job,now)
-            for j in g['basket']:
+            _,fee=release_offer(s,g['n'],True)
+            sold_now=[] if g['reservedOnly'] else g['basket']
+            for j in sold_now:
                 s['shelf'][j]-=1
                 s['ledgerSold'][j]+=1
-            unit=sum(COST[j] for j in g['basket'] if j<floor.BASE_COUNT)
+            unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
             bonus=15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0
             s['sales']=round(s['sales']+v+bonus,1)
             s['totalSales']=round(s['totalSales']+v+bonus,1)
@@ -1331,6 +1413,9 @@ def run(world,u,p,now):
             s['boost']=min(24,s['boost']+6)
             s['satisfaction']=min(100,s['satisfaction']+2)
         s['last']='店外宣传海报已挂出 · 客流预算提升'
+    elif a=='推销' and p.get('mode'):
+        offer_result=physical_offer(s,me,p,now,job)
+        if not offer_result.get('accepted'):return dict(view(),offerResult=offer_result)
     elif a=='推销':
         j=p.get('i',i)
         check(floor.allowed(s,j) and s['shelf'][j]>0,'请挑选货架上有货的服装进行推销')
@@ -1521,7 +1606,7 @@ def run(world,u,p,now):
             finish(w,True)
     elif w:
         finish(w,True)
-    return view()
+    return dict(view(),offerResult=offer_result) if offer_result else view()
 
 def request(u,p,pose=None):
     db=sqlite3.connect(DB,timeout=8)
