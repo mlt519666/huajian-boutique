@@ -907,3 +907,65 @@ dialog[data-screen="时间"] #panel .panelTitle button{background:#ffffff1a;colo
  .branchItem{flex-direction:column;align-items:stretch}
  .actRow{justify-content:flex-start}
 }
+
+/* M4.0: Account Login/Register, New-User Onboarding Popup & 4-Tab Gameplay Manual */
+#authBtn.logged{background:#184a3e;border-color:#d8b56c;color:#ffebb8}
+.authTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#f2eadb;padding:4px;border-radius:12px;border:1px solid #e2d5bc}
+.authTabs button{min-height:36px;border-radius:9px;background:transparent;color:#5a4f40;font-size:13px;font-weight:700;border:0}
+.authTabs button.picked{background:#1b4d41;color:#fff4d8}
+.authForm{display:grid;gap:10px}
+.authField{display:grid;gap:4px;min-width:0}
+.authField span{font-size:12px;font-weight:600;color:#4a3f32}
+.authField input{width:100%;box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:10px;border:1.5px solid #d4c5a8;background:#fff;color:#1b352d;font-size:14px}
+.authField input:focus{outline:none;border-color:#1c5244;box-shadow:0 0 0 3px #1c524422}
+.authCheck{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#3d4f46;cursor:pointer;user-select:none}
+.authCheck input{width:16px;height:16px;accent-color:#1b4d41;flex:none}
+.authMsg{font-size:12.5px;padding:8px 11px;border-radius:10px;background:#edf6f0;color:#1a5540;border:1px solid #b8d9c8}
+.authMsg.err{background:#fcebe6;color:#9b2f21;border-color:#e8b9ae}
+.authBanner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#18443a,#245c4e);color:#fff5dc;border:1.5px solid #d8b56e;flex-wrap:wrap}
+.authBanner b{font-size:15px;letter-spacing:.3px}
+.authBanner small{margin:0;color:#d6e7de;font-size:12px}
+.openLayout{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.openSetupCol{display:grid;gap:10px;min-width:0}
+.openSetupCol .setupCards{margin:0}
+.openActions{display:grid;gap:8px;margin-top:4px}
+
+/* Floating New-User Onboarding Popup (centered, non-blocking to top HUD) */
+#onboardPopup{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);width:min(680px,92vw);max-height:80dvh;overflow-y:auto;z-index:40;background:#fffdf8;border:2px solid #d5bc8d;border-radius:20px;box-shadow:0 22px 58px #0f241d55;padding:0;pointer-events:auto;color:#1d372f}
+.onboardHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#163e35,#23584b);color:#fff5dc;border-bottom:1.5px solid #d8b772}
+.onboardHead h3{margin:0;font-size:17px;letter-spacing:.6px}
+.onboardHead small{margin:2px 0 0;display:block;color:#d5e6dd;font-size:12px}
+.onboardClose{width:32px;height:32px;padding:0;border-radius:50%;background:#ffffff1e;color:#fff4d4;border:1px solid #f0d39466;font-size:16px;flex:none}
+.onboardBody{padding:16px 18px;display:grid;gap:12px}
+.onboardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.onboardTile{background:#faf5ea;border:1px solid #e4d6bb;border-radius:13px;padding:11px 13px;display:grid;gap:5px;min-width:0}
+.onboardTile .obTitle{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;color:#194438}
+.onboardTile .obBadge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#1b4d41;color:#ffebb5;font-size:12px;font-weight:700;flex:none}
+.onboardTile small{margin:0;font-size:12px;color:#5a5042;line-height:1.48}
+.onboardFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #eee4d2}
+.onboardFoot small{margin:0;color:#6f6250;font-size:12px}
+#onboardPopup .green{background:#1b4d41;color:#fff6dc;border:1px solid #163e35;font-weight:700}
+#onboardPopup .green:hover{background:#235e4f}
+#onboardPopup .btnSoft{background:#f1eadc;color:#223c33;border:1px solid #dfd2b9;font-weight:600}
+
+/* 4-Tab In-Game Gameplay Manual */
+.guideTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.guideTabs button{min-height:34px;padding:6px 13px;border-radius:10px;background:#f3ecde;color:#2b443b;border:1px solid #dfd2b8;font-size:12.5px;font-weight:600}
+.guideTabs button.picked{background:#1b4d41;color:#fff4d6;border-color:#1b4d41}
+.guideSection{display:grid;gap:12px}
+.keyCap{display:inline-block;padding:1px 6px;border-radius:6px;background:#eef2ee;border:1px solid #c9d5cd;color:#1b4438;font:700 11px ui-monospace,monospace;margin:0 2px}
+.stepFlow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.stepNode{background:#faf4e7;border:1px solid #e2d4b8;border-radius:12px;padding:10px 8px;display:grid;gap:4px;text-align:center}
+.stepNode b{font-size:12.5px;color:#194438}
+.stepNode small{margin:0;font-size:11px;color:#695d4c;line-height:1.35}
+.stepNum{display:inline-grid;place-items:center;width:22px;height:22px;margin:0 auto 2px;border-radius:50%;background:#1b4d41;color:#ffe6a5;font-size:11px;font-weight:700}
+
+@media(max-width:780px){
+ .openLayout,.onboardGrid{grid-template-columns:minmax(0,1fr)}
+ .stepFlow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:460px){
+ #onboardPopup{top:54%;max-height:76dvh}
+ .onboardHead{padding:12px 14px}
+ .onboardBody{padding:12px 14px}
+}

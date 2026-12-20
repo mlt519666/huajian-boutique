@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     page.set_viewport_size(dict(width=width,height=height))
     checks=page.evaluate('''()=>{
       const issues=[]
-      for(const a of 'floors staff commissions fashion_show ambiance 时间 经营 audio self_checkout poster 推销 gacha photo serve_tea service_desk 剧情 关店 帮助 联机 分店 showcaseConfirm 商城 电脑'.split(' ')){
+      for(const a of 'floors staff commissions fashion_show ambiance 时间 经营 audio self_checkout poster 推销 gacha photo serve_tea service_desk 剧情 关店 帮助 guide account 联机 分店 showcaseConfirm 商城 电脑'.split(' ')){
        openPage(a)
        const box=document.querySelector('#panel')
        if(!modal.open||box.dataset.view!==a)issues.push([a,'missing'])

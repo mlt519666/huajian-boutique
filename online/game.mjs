@@ -30,11 +30,12 @@ function check(ok,msg='操作已失效，请重新操作',code=null){
 function ensureUser(users,u){
  if(!users[u]){
   const n=Object.keys(users).length
-  check(n<32,'本试玩房间已满，请另开房间')
+  check(n<256,'本试玩房间已满，请另开房间')
   users[u]={name:n?'时尚分号 '+(n+1):'人靠衣装',cash:880,shops:[],at:0,earned:0}
  }
  const acc=users[u]
  acc.pid??=makePid(u)
+ acc.guideSeen??=false
  acc.speedLevel??=1
  acc.soldBranches??=[]
  acc.friends??={}
@@ -942,6 +943,7 @@ function applyCommand(world,u,p,now,live,pose){
   subsidyLeftToday:Math.max(0,inviteCfg.subsidy_daily_cap-subUsed),adReliefLeftToday:Math.max(0,3-adReliefUsed),
   adBonusLeftToday:Math.max(0,1-adBonusUsed),adGachaLeftToday:Math.max(0,2-adGachaUsed),adRushLeftToday:Math.max(0,2-adRushUsed),
   coopDecorAllowed:!!t.coopDecorAllowed,rateableCoops:(me.rateableCoops||[]).filter(x=>!x.rated).slice(-4),
+  guideSeen:!!me.guideSeen,
   warehouseCap:warehouseCapacity(t),warehouseUsed:whUsed,transfers:(me.transfers||[]).slice(-12),
   speedLevel:me.speedLevel,soldBranches:me.soldBranches,
   at:me.at,count:me.shops.length,branches:branchesInfo,
@@ -1164,6 +1166,10 @@ function applyCommand(world,u,p,now,live,pose){
  if(a==='leave_invite'){
   const inv=friendInvites.find(x=>x.id===p.inviteId&&x.to===u&&x.status==='active')
   check(inv,'未找到正在进行的服务');finishInvite(inv,false);return view()
+ }
+ if(a==='mark_guide_seen'){
+  me.guideSeen=true
+  return view()
  }
  if(a==='upgrade_speed'){
   const curLv=me.speedLevel

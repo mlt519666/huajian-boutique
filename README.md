@@ -1,14 +1,22 @@
-# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M3.9）
+# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.0）
 
-> 第一人称 3D 硬核开店体验 · 全岗位员工自主创收 · 8 层立体扩建 & 3 店连锁 · 严格邀请制好友协作 · TapTap H5 小游戏无打扰激励广告架构
+> 第一人称 3D 硬核开店体验 · 账号注册/登录自动存档 · 新用户操作引导弹窗 & 玩法说明书 · 全岗位员工自主创收 · 8 层立体扩建 & 3 店连锁 · 严格邀请制好友协作 · TapTap H5 小游戏无打扰激励广告架构
 
-### 在线试玩入口
+### 试玩入口与玩法说明书
+
+本分支的账号版可用 `python server.py --port 18797` 启动，浏览器打开 http://127.0.0.1:18797/ 。本机默认数据库为 `boutique-save.sqlite`，可通过 `SHOP_DB` 指定独立文件。不同服务的账号和进度互不相通。请使用测试密码。
+
+本次临时预览用 `SHOP_DB=.local/preview-m40.sqlite` 隔离旧存档。重启时需沿用这个路径。参见[账号切换与重启恢复案例](https://github.com/mlt519666/engineering-playbook/blob/dab6660c89273010f47b9b7df519e5fddd5e1bd9/cases/save-session.md)。
+
+本地验收运行 `python verify_auth_guide.py`。在线逻辑先执行 `node online/build-online.mjs`，再执行 `python verify_auth_guide.py --worker-local`。后者在 Node 26 的内存 SQLite 中模拟 Durable Object，使用本机 HTTP，未覆盖公网 HTTPS、真实设备或故障恢复。两套测试均需要 Playwright 与 Edge。
 
 | 入口 | 说明 | 链接 |
 | --- | --- | --- |
-| **旗舰店直达（推荐）** | 5 层满配展厅（B1 + 1F–4F）、3 间连锁、6 大岗位全员在岗、280 款全品类与售后/尺码演示 | https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=39 |
-| **第一章新店开局（联机版）** | 从 1F 初心小店 ¥880 起步，体验完整选址、采购、收银、改衣、设计与扩层成长 | https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=39 |
+| **旧版在线试玩** | 仅体验经营玩法，尚未部署本分支的账号与引导功能 | https://yizhuang-m23-online.pig-ong.workers.dev/ |
+| **旗舰店直达（满配演示）** | 5 层满配展厅（B1 + 1F–4F）、3 间连锁、6 大岗位全员在岗、280 款全品类与售后/尺码演示 | https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=40 |
+| **第一章新店开局（联机版）** | 从 1F 初心小店 ¥880 起步，自动触发新手操作弹窗，体验完整成长链路 | https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=40 |
 | **单店 H5 试玩版** | 纯本机存储轻量单店版，适合快速体验核心进销存与收银手感 | https://yizhuang-m1-preview.pig-ong.workers.dev/ |
+| **官方完整玩法说明书** | 账号存档、键鼠/触屏操作、5 步经营闭环、6 员工、8 层扩建、3 店连锁与好友协店全攻略 | [docs/PLAY_GUIDE.md](docs/PLAY_GUIDE.md) |
 | **GitHub 源码仓库** | 完整前端 3D 引擎、Blender GLB 模型、权威服务端规则与自动化验收脚本 | https://github.com/mlt519666/huajian-boutique |
 
 ![3D 旗舰店实景大厅](docs/screenshots/01-flagship-3d.png)
@@ -16,6 +24,16 @@
 ---
 
 ## 核心特色与实机画廊
+
+### 0. 账号注册/登录云端存档 & 新用户玩法弹窗
+- **账号自动存档**：支持在开店大厅或游戏内顶部「登录」注册/登录个人账号（PBKDF2-SHA256 加盐哈希 + HttpOnly 会话 Cookie + Cloudflare Durable Object 全局账号库），**游客试玩期间的进度可一键勾选绑定继承**，换浏览器、清缓存或换设备重新登录即可读取同一服务保存的进度。
+- **新用户玩法弹窗 & 局内 4 分页说明书**：新账号或首次开店自动弹出简洁直观的「新手玩法与操作指南」卡片（点击「我知道了，开始营业」后云端记录 `guideSeen`，不再重复打扰），并可随时点击右上角「玩法」查阅完整说明书或阅读 [《人靠衣装》官方玩法说明书](docs/PLAY_GUIDE.md)。
+
+| 登录 / 注册 & 开店大厅 | 新用户首次开店引导弹窗 | 局内 4 分页玩法说明书 |
+| :---: | :---: | :---: |
+| ![登录与开店大厅](docs/screenshots/12-login-welcome.png) | ![新用户玩法弹窗](docs/screenshots/13-onboard-popup.png) | ![局内玩法说明书](docs/screenshots/14-play-guide.png) |
+
+---
 
 ### 1. 全岗位员工自主增收 & 定制职业插画
 - **6 大细分岗位真实创收**：
@@ -105,7 +123,9 @@ python -m unittest
 node online/verify-game.mjs
 node online/verify-offer.mjs
 
-# 3. 联机并发竞态压测（本地 SQLite WAL + 远程 Durable Object）
+# 3. 账号注册/登录云端存档、新手弹窗与联机并发压测（本地 + 远程）
+python verify_auth_guide.py
+python verify_auth_guide.py --remote
 python verify_concurrency.py
 python verify_concurrency.py --remote
 

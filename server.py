@@ -5,7 +5,7 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
-import floor, atelier, catalog, hashlib, threading
+import floor, atelier, catalog, hashlib, hmac, re, threading
 from math import ceil, hypot
 positions={}
 position_lock=threading.Lock()
@@ -434,6 +434,7 @@ def ensure_user(users, u):
         users[u]=dict(name='人靠衣装' if not users else f'时尚分号 {len(users)+1:02}',cash=880,shops=[store()],at=0,earned=0)
     acc=users[u]
     acc.setdefault('pid', make_pid(u))
+    acc.setdefault('guideSeen', False)
     acc.setdefault('speedLevel', 1)
     acc.setdefault('soldBranches', [])
     acc.setdefault('friends', {})
@@ -685,6 +686,7 @@ def run(world,u,p,now):
                     adRushLeftToday=max(0,2-ad_rush_used),
                     coopDecorAllowed=bool(s.get('coopDecorAllowed')),
                     rateableCoops=[x for x in me.get('rateableCoops',[]) if not x.get('rated')][-4:],
+                    guideSeen=bool(me.get('guideSeen')),
                     warehouseCap=floor.warehouse_capacity(s),warehouseUsed=wh_used,
                     transfers=me.get('transfers',[])[-12:],
                     speedLevel=me['speedLevel'],soldBranches=me['soldBranches'],
@@ -852,6 +854,9 @@ def run(world,u,p,now):
         inv=next((x for x in friend_invites if x['id']==iid and x['to']==u and x['status']=='active'),None)
         check(inv,'未找到正在进行的服务')
         finish_invite(inv, False)
+        return view()
+    if a=='mark_guide_seen':
+        me['guideSeen']=True
         return view()
     if a=='upgrade_speed':
         cur_lv=me['speedLevel']
@@ -1980,11 +1985,14 @@ def run(world,u,p,now):
         finish(w,True)
     return dict(view(),offerResult=offer_result) if offer_result else view()
 
-def request(u,p,pose=None):
+def request(u,p,pose=None,session_token=None):
     db=sqlite3.connect(DB,timeout=10)
     try:
         db.execute('PRAGMA busy_timeout=10000')
         db.execute('BEGIN IMMEDIATE')
+        if session_token is not None and db.execute('SELECT 1 FROM accounts WHERE uid=?',(u,)).fetchone():
+            if not db.execute('SELECT 1 FROM sessions WHERE uid=? AND token=?',(u,session_token)).fetchone():
+                raise PermissionError
         world=json.loads(db.execute('select data from state').fetchone()[0])
         raw=json.dumps(p,sort_keys=True)
         if p:
@@ -2012,16 +2020,140 @@ def request(u,p,pose=None):
     finally:
         db.close()
 
+def _hash_password(password, salt_hex):
+    return hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), bytes.fromhex(salt_hex), 100000).hex()
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
+    def _send_json(self, data, status=200, cookies=None):
+        self.send_response(status)
+        for ck in (cookies or []):
+            self.send_header('Set-Cookie', ck)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+        self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+    def _auth_me(self):
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
+        if not tok:
+            return self._send_json({'loggedIn': False})
+        with closing(sqlite3.connect(DB, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
+            row=db.execute('SELECT s.username, s.uid, a.display_name FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
+        if not row:
+            return self._send_json({'loggedIn': False})
+        return self._send_json({'loggedIn': True, 'user': {'username': row[0], 'uid': row[1], 'displayName': row[2], 'room': 'local'}})
+    def _auth_register(self, body):
+        username=str(body.get('username','')).strip().lower()
+        password=str(body.get('password',''))
+        display_name=(str(body.get('displayName') or username).strip()[:12]) or username
+        if not re.match(r'^[a-z0-9_-]{3,20}$', username):
+            return self._send_json({'error':'账号需为 3–20 位字母、数字、下划线或短横线'}, 400)
+        if len(password)<6 or len(password)>64:
+            return self._send_json({'error':'密码长度需为 6–64 位'}, 400)
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        guest_u=cookie['shop'].value if 'shop' in cookie else ''
+        bind_cur=bool(body.get('bindCurrent', True))
+        salt=secrets.token_hex(16)
+        ph=_hash_password(password, salt)
+        tok=secrets.token_hex(32)
+        now=time.time()
+        db=sqlite3.connect(DB, timeout=10)
+        try:
+            db.execute('PRAGMA busy_timeout=10000')
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM accounts WHERE username=?', (username,)).fetchone():
+                db.rollback()
+                return self._send_json({'error':'该账号已被注册，请直接登录或更换账号'}, 409)
+            uid=secrets.token_hex(24)
+            migrated=False
+            world=json.loads(db.execute('SELECT data FROM state').fetchone()[0])
+            if bind_cur and guest_u and guest_u in world.get('users', {}):
+                if not db.execute('SELECT 1 FROM accounts WHERE uid=?', (guest_u,)).fetchone():
+                    uid=guest_u
+                    migrated=True
+            if uid in world.get('users', {}):
+                world['users'][uid]['name']=display_name
+                data=json.dumps(world, ensure_ascii=False)
+                db.execute('UPDATE state SET data=?', (data,))
+            db.execute('INSERT INTO accounts VALUES(?,?,?,?,?,?)', (username, salt, ph, uid, display_name, now))
+            db.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, uid, now))
+            db.commit()
+        finally:
+            db.close()
+        return self._send_json(
+            {'ok': True, 'migrated': migrated, 'user': {'username': username, 'displayName': display_name, 'uid': uid, 'room': 'local'}},
+            200,
+            [
+                f'shop={uid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+                f'shop_sess={tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+            ]
+        )
+    def _auth_login(self, body):
+        username=str(body.get('username','')).strip().lower()
+        password=str(body.get('password',''))
+        if not username or not password:
+            return self._send_json({'error':'请输入账号和密码'}, 400)
+        db=sqlite3.connect(DB, timeout=10)
+        try:
+            db.execute('PRAGMA busy_timeout=10000')
+            row=db.execute('SELECT salt, passhash, uid, display_name FROM accounts WHERE username=?', (username,)).fetchone()
+            if not row or not hmac.compare_digest(_hash_password(password, row[0]), row[1]):
+                return self._send_json({'error':'账号或密码错误'}, 401)
+            tok=secrets.token_hex(32)
+            db.execute('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
+            db.commit()
+        finally:
+            db.close()
+        return self._send_json(
+            {'ok': True, 'user': {'username': username, 'displayName': row[3], 'uid': row[2], 'room': 'local'}},
+            200,
+            [
+                f'shop={row[2]}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+                f'shop_sess={tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+            ]
+        )
+    def _auth_logout(self):
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
+        if tok:
+            with closing(sqlite3.connect(DB, timeout=10)) as db, db:
+                db.execute('PRAGMA busy_timeout=10000')
+                db.execute('DELETE FROM sessions WHERE token=?', (tok,))
+        fresh_u=secrets.token_hex(24)
+        return self._send_json(
+            {'ok': True},
+            200,
+            [
+                'shop_sess=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0',
+                f'shop={fresh_u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+            ]
+        )
     def do_GET(self):
-        if urlsplit(self.path).path=='/api':
-            return self.api(None)
         req_path=urlsplit(self.path).path
+        if req_path=='/api':
+            return self.api(None)
+        if req_path=='/auth/me':
+            return self._auth_me()
         if req_path not in ['/','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):
+        req_path=urlsplit(self.path).path
+        if req_path=='/auth/logout':
+            return self._auth_logout()
+        if req_path in ('/auth/register','/auth/login'):
+            if self.headers.get('Content-Type')!='application/json':
+                return self.send_error(400)
+            try:
+                n=int(self.headers['Content-Length'])
+                check(0<n<4096)
+                body=json.loads(self.rfile.read(n))
+                check(isinstance(body,dict))
+            except Exception:
+                return self.send_error(400)
+            return self._auth_register(body) if req_path=='/auth/register' else self._auth_login(body)
         if self.path!='/api' or self.headers.get('Content-Type')!='application/json':
             return self.send_error(400)
         try:
@@ -2034,7 +2166,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.api(p)
     def api(self,p):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
-        u=cookie['shop'].value if 'shop' in cookie else secrets.token_hex(24)
+        has_cookie='shop' in cookie
+        u=cookie['shop'].value if has_cookie else secrets.token_hex(24)
         try:
             q=parse_qs(urlsplit(self.path).query)
             pose=None
@@ -2042,13 +2175,16 @@ class Handler(SimpleHTTPRequestHandler):
                 coords=[float(q[k][0]) for k in ('x','z','yaw')]
                 check(all(abs(v)<=100 for v in coords))
                 pose=[q['room'][0],*coords]
-            data=request(u,p,pose)
+            data=request(u,p,pose,cookie['shop_sess'].value if 'shop_sess' in cookie else '')
             self.send_response(200)
+        except PermissionError:
+            return self._send_json({'error':'登录已失效，请重新登录'},401)
         except (KeyError,ValueError,TypeError,IndexError) as e:
             data={'error':str(e)}
             if getattr(e,'code',None):data['code']=e.code
             self.send_response(409)
-        self.send_header('Set-Cookie',f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
+        if not has_cookie:
+            self.send_header('Set-Cookie',f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
         self.send_header('Cache-Control','no-store')
         self.end_headers()
@@ -2065,6 +2201,8 @@ def init():
         db.execute('PRAGMA journal_mode=WAL')
         db.execute('create table if not exists state(data text)')
         db.execute('create table if not exists receipts(actor text,id text,body text,primary key(actor,id))')
+        db.execute('create table if not exists accounts(username text primary key,salt text not null,passhash text not null,uid text not null,display_name text not null,created_at real not null)')
+        db.execute('create table if not exists sessions(token text primary key,username text not null,uid text not null,created_at real not null)')
         if not db.execute('select count(*) from state').fetchone()[0]:
             db.execute('insert into state values(?)',(json.dumps(dict(users={},jobs=[])),))
 if __name__=='__main__':

@@ -58,15 +58,100 @@ import {play} from './game.js'
 import {assets,binAssets} from './assets.js'
 
 const DEMO_ROOM='a2300000000000000000000000000001'
+const AUTH_ROOM='00000000000000000000000000000a07'
+const CLOUD_WORLD='c100d000000000000000000000000001'
 const VIP_HOST='11111111-1111-4111-8111-111111111111'
 const VIP_FRIEND='22222222-2222-4222-8222-222222222222'
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 const mime=key=>key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':key.endsWith('.html')?'text/html':'text/plain'
+const toHex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
+const fromHex=h=>new Uint8Array((h.match(/.{2}/g)||[]).map(x=>parseInt(x,16)))
+const randHex=n=>toHex(crypto.getRandomValues(new Uint8Array(n)))
+async function hashPassword(password,saltHex){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits'])
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:fromHex(saltHex),iterations:100000,hash:'SHA-256'},key,256)
+ return toHex(bits)
+}
+function safeEq(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false
+ let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i)
+ return d===0
+}
+const getCookie=(req,name)=>{
+ const c=req.headers.get('Cookie')||''
+ const m=c.match(new RegExp('(?:^|; )'+name+'=([^;]+)'))
+ return m?m[1]:''
+}
+const authCall=(env,origin,path,body)=>env.SHOP.get(env.SHOP.idFromName(AUTH_ROOM)).fetch(new Request(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}))
+const worldCall=(env,origin,room,path,body)=>env.SHOP.get(env.SHOP.idFromName(room)).fetch(new Request(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}))
 
 export default {
  async fetch(req,env){
   const url=new URL(req.url)
+  if(url.pathname==='/auth/me'&&req.method==='GET'){
+   const token=getCookie(req,'boutique_sess')
+   if(!/^[0-9a-f]{48,64}$/.test(token))return reply({loggedIn:false})
+   const r=await authCall(env,url.origin,'/__auth_me',{token})
+   return reply(await r.json())
+  }
+  if(url.pathname==='/auth/register'&&req.method==='POST'){
+   if(req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return reply({error:'请求不合法'},400)
+   const body=await req.json().catch(()=>null)
+   if(!body)return reply({error:'参数格式错误'},400)
+   const username=String(body.username||'').trim().toLowerCase()
+   const password=String(body.password||'')
+   const displayName=String(body.displayName||username).trim().slice(0,12)||username
+   if(!/^[a-z0-9_-]{3,20}$/.test(username))return reply({error:'账号需为 3–20 位字母、数字、下划线或短横线'},400)
+   if(password.length<6||password.length>64)return reply({error:'密码长度需为 6–64 位'},400)
+   const guestUid=getCookie(req,'boutique')
+   const reqRoom=String(body.room||'').trim()
+   const canBind=!!body.bindCurrent&&/^[0-9a-f-]{36}$/.test(guestUid)&&/^[0-9a-f]{32}$/.test(reqRoom)&&reqRoom!==DEMO_ROOM&&reqRoom!==AUTH_ROOM
+   // Keep guest saves in place, including pending jobs and receipts.
+   if(body.bindCurrent&&!canBind)return reply({error:'当前店铺无法绑定，请返回普通试玩房间'},409)
+   const migrated=canBind
+   const uid=migrated?guestUid:crypto.randomUUID(),targetRoom=migrated?reqRoom:CLOUD_WORLD
+   if(migrated){
+    const chk=await worldCall(env,url.origin,targetRoom,'/__has_user',{uid})
+    if(!chk.ok||!(await chk.json()).found)return reply({error:'未找到游客存档，请刷新后再试'},409)
+   }
+   const salt=randHex(16),passhash=await hashPassword(password,salt),token=randHex(32)
+   const reg=await authCall(env,url.origin,'/__auth_register',{username,salt,passhash,uid,room:targetRoom,displayName,token})
+   const regData=await reg.json()
+   if(!reg.ok)return reply(regData,reg.status)
+   const res=reply({ok:true,migrated,user:{username,displayName,uid,room:targetRoom}})
+   res.headers.append('Set-Cookie','boutique='+uid+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   res.headers.append('Set-Cookie','boutique_sess='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   return res
+  }
+  if(url.pathname==='/auth/login'&&req.method==='POST'){
+   if(req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return reply({error:'请求不合法'},400)
+   const body=await req.json().catch(()=>null)
+   if(!body)return reply({error:'参数格式错误'},400)
+   const username=String(body.username||'').trim().toLowerCase()
+   const password=String(body.password||'')
+   if(!username||!password)return reply({error:'请输入账号和密码'},400)
+   const lk=await (await authCall(env,url.origin,'/__auth_lookup',{username})).json()
+   if(!lk.found)return reply({error:'账号或密码错误'},401)
+   const calc=await hashPassword(password,lk.salt)
+   if(!safeEq(calc,lk.passhash))return reply({error:'账号或密码错误'},401)
+   const token=randHex(32)
+   await authCall(env,url.origin,'/__auth_session',{token,username,uid:lk.uid,room:lk.room})
+   const res=reply({ok:true,user:{username,displayName:lk.displayName,uid:lk.uid,room:lk.room}})
+   res.headers.append('Set-Cookie','boutique='+lk.uid+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   res.headers.append('Set-Cookie','boutique_sess='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   return res
+  }
+  if(url.pathname==='/auth/logout'&&req.method==='POST'){
+   if(req.headers.get('Origin')!==url.origin)return reply({error:'请求不合法'},400)
+   const token=getCookie(req,'boutique_sess')
+   if(token)await authCall(env,url.origin,'/__auth_logout',{token})
+   const freshGuest=crypto.randomUUID()
+   const res=reply({ok:true})
+   res.headers.append('Set-Cookie','boutique_sess=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0')
+   res.headers.append('Set-Cookie','boutique='+freshGuest+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000')
+   return res
+  }
   // Dedicated full-spec VIP & friend demo login routes (isolated to DEMO_ROOM)
   if(url.pathname==='/demo/vip-host'||url.pathname==='/demo/vip-friend'){
    const uid=url.pathname==='/demo/vip-host'?VIP_HOST:VIP_FRIEND
@@ -87,7 +172,13 @@ export default {
   if(url.pathname==='/api'){
    if(!['GET','POST'].includes(req.method)||req.method==='POST'&&(req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json'||!(+req.headers.get('Content-Length')<=4096)))return reply({error:'请求不合法'},400)
    const key=req.headers.get('X-Boutique')
-   if(!/^[0-9a-f]{32}$/.test(key||''))return reply({error:'请从试玩入口进入'},400)
+   if(!/^[0-9a-f]{32}$/.test(key||'')||key===AUTH_ROOM)return reply({error:'请从试玩入口进入'},400)
+   const uid=getCookie(req,'boutique')
+   if(key!==DEMO_ROOM&&uid){
+    const token=getCookie(req,'boutique_sess')
+    const check=await authCall(env,url.origin,'/__authorize',{uid,token})
+    if(!check.ok||!(await check.json()).allowed)return reply({error:'登录已失效，请重新登录'},401)
+   }
    return env.SHOP.get(env.SHOP.idFromName(key)).fetch(req)
   }
   const assetKey=url.pathname==='/'?'/index.html':url.pathname
@@ -111,6 +202,9 @@ export class Boutique extends DurableObject{
   this.sql=ctx.storage.sql
   this.sql.exec('CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY,data TEXT)')
   this.sql.exec('CREATE TABLE IF NOT EXISTS receipt(actor TEXT, nonce TEXT, body TEXT, PRIMARY KEY(actor,nonce))')
+  this.sql.exec('CREATE TABLE IF NOT EXISTS accounts(username TEXT PRIMARY KEY, salt TEXT NOT NULL, passhash TEXT NOT NULL, uid TEXT NOT NULL, room TEXT NOT NULL, display_name TEXT NOT NULL, created_at REAL NOT NULL)')
+  this.sql.exec('CREATE INDEX IF NOT EXISTS accounts_uid ON accounts(uid)')
+  this.sql.exec('CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, username TEXT NOT NULL, uid TEXT NOT NULL, room TEXT NOT NULL, created_at REAL NOT NULL)')
  }
  seedVip(force=false){
   const now=Date.now()/1000
@@ -145,9 +239,51 @@ export class Boutique extends DurableObject{
   const url=new URL(req.url)
   if(url.pathname==='__seed_vip'||url.pathname==='/__seed_vip'){this.seedVip(false);return reply({ok:true})}
   if(url.pathname==='__reset_vip'||url.pathname==='/__reset_vip'){this.seedVip(true);return reply({ok:true})}
+  if(url.pathname==='/__auth_me'){
+   const {token}=await req.json()
+   const row=this.sql.exec('SELECT s.username,s.uid,s.room,a.display_name FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?',token).toArray()[0]
+   return reply(row?{loggedIn:true,user:{username:row.username,displayName:row.display_name,uid:row.uid,room:row.room}}:{loggedIn:false})
+  }
+  if(url.pathname==='/__authorize'){
+   const {uid,token}=await req.json()
+   const bound=this.sql.exec('SELECT 1 FROM accounts WHERE uid=?',uid).toArray().length
+   const allowed=!bound||!!this.sql.exec('SELECT 1 FROM sessions WHERE token=? AND uid=?',token,uid).toArray().length
+   return reply({allowed})
+  }
+  if(url.pathname==='/__auth_register'){
+   const b=await req.json(),now=Date.now()/1000
+   return this.ctx.storage.transactionSync(()=>{
+    if(this.sql.exec('SELECT 1 FROM accounts WHERE uid=?',b.uid).toArray().length)return reply({error:'店铺已绑定，请登录原账号'},409)
+    const exists=this.sql.exec('SELECT username FROM accounts WHERE username=?',b.username).toArray()[0]
+    if(exists)return reply({error:'该账号已被注册，请直接登录或更换账号'},409)
+    this.sql.exec('INSERT INTO accounts VALUES(?,?,?,?,?,?,?)',b.username,b.salt,b.passhash,b.uid,b.room,b.displayName,now)
+    this.sql.exec('INSERT INTO sessions VALUES(?,?,?,?,?)',b.token,b.username,b.uid,b.room,now)
+    return reply({ok:true})
+   })
+  }
+  if(url.pathname==='/__auth_lookup'){
+   const {username}=await req.json()
+   const row=this.sql.exec('SELECT username,salt,passhash,uid,room,display_name FROM accounts WHERE username=?',username).toArray()[0]
+   return reply(row?{found:true,username:row.username,salt:row.salt,passhash:row.passhash,uid:row.uid,room:row.room,displayName:row.display_name}:{found:false})
+  }
+  if(url.pathname==='/__auth_session'){
+   const b=await req.json(),now=Date.now()/1000
+   this.sql.exec('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?,?)',b.token,b.username,b.uid,b.room,now)
+   return reply({ok:true})
+  }
+  if(url.pathname==='/__auth_logout'){
+   const {token}=await req.json()
+   this.sql.exec('DELETE FROM sessions WHERE token=?',token)
+   return reply({ok:true})
+  }
+  if(url.pathname==='/__has_user'){
+   const {uid}=await req.json()
+   const before=this.sql.exec('SELECT data FROM state WHERE id=1').toArray()[0]?.data
+   return reply({found:!!(before&&JSON.parse(before).users?.[uid])})
+  }
   const cookies=req.headers.get('Cookie')||''
   const demo=req.headers.get('X-Boutique')===DEMO_ROOM
-  const match=demo?cookies.match(/(?:^|; )boutique_demo=([0-9a-f-]{36})(?:;|$)/):cookies.match(/(?:^|; )boutique=([0-9a-f-]{36})(?:;|$)/)
+  const match=/^([0-9a-f-]{36})$/.exec(getCookie(req,demo?'boutique_demo':'boutique'))
   const u=match?.[1]||crypto.randomUUID()
   const q=url.searchParams,now=Date.now()/1000
   if((this.limit.get(u)||0)>now)return reply({error:'操作太频繁'},429)
