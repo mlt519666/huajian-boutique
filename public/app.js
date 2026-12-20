@@ -1017,75 +1017,113 @@ async function doLogout(){
 }
 
 function dismissOnboard(openGuide=false){
- onboardDismissed=true
+ endCoach();onboardDismissed=true
  const el=$('#onboardPopup');if(el)el.hidden=true
  if(d?.pid)try{localStorage.setItem('rk_guide_seen_'+d.pid,'1')}catch{}
  if(d&&!d.guideSeen)sync({...jobContext(),action:'mark_guide_seen'})
  if(openGuide)openPage('guide')
 }
 
+let coach=null
+function tourKey(){return 'practice41:'+d.pid+':'+d.at}
+function clearPulse(){document.querySelectorAll('.practiceFocus').forEach(n=>n.classList.remove('practiceFocus'));$('#coachLine')?.remove()}
+function coachSave(){try{localStorage.setItem(tourKey(),JSON.stringify(coach))}catch{}}
+function startPractice(){
+ if(!s?.setup||s.closed||activeJob()){toast('请先开门并结束协作，再开始练习');return}
+ if(modal.open)modal.close()
+ onboardDismissed=false
+ coach={key:tourKey(),step:0,start:floor3d.pose().map(Number)}
+ coachSave();renderOnboardPopup()
+}
+function coachMove(a){
+ if(a==='route'){
+  const destName=coach.step<5?'电脑':coach.step<7?'补货':'rack'
+  if(destName==='rack'&&!carrying())return
+  target=destName;floor3d.goto(...dest(destName))
+ }else if(a==='finish'){dismissOnboard(false)}
+ else if(a==='book'){fieldBook.choose(coach.step<2?'walk':coach.step<5?'pc':coach.step<9?'cargo':'checkout');openPage('guide')}
+ else if(a==='fold'){coach.fold=!coach.fold;coachSave()}
+ else if(a==='next'){coach.step=Math.min(9,coach.step+1);coachSave()}
+ renderOnboardPopup()
+}
+function endCoach(){
+ clearPulse()
+ try{localStorage.removeItem(tourKey())}catch{}
+ coach=null
+}
 function renderOnboardPopup(){
  const el=$('#onboardPopup')
- if(!el)return
- const localSeen=d?.pid&&(()=>{try{return localStorage.getItem('rk_guide_seen_'+d.pid)==='1'}catch{return false}})()
- const eligible=!window.singlePreview&&!editingControls&&s?.setup&&!d?.guideSeen&&!localSeen&&!onboardDismissed&&!modal.open&&!d?.activeInvite&&(!!authUser||userCompletedSetup||qs.get('v')==='40'||qs.get('guide')==='1')
- if(!eligible){el.hidden=true;return}
- const sig=authUser?authUser.username:'guest'
- if(el.dataset.rendered!==sig){
-  el.dataset.rendered=sig
-  el.innerHTML='<div class="onboardHead"><div><h3>欢迎开店 · 新手玩法与操作指南</h3><small>30 秒掌握第一人称 3D 开店核心操作（随时可在右上角「玩法」重看）</small></div><button type="button" class="onboardClose" data-a="dismissOnboard" aria-label="关闭">×</button></div>'+
-  '<div class="onboardBody">'+
-   '<div class="onboardGrid">'+
-    '<div class="onboardTile"><div class="obTitle"><i class="obBadge">1</i>移动与视角</div><small>左下角<b>移动轮盘</b>或键盘 <span class="keyCap">W</span><span class="keyCap">A</span><span class="keyCap">S</span><span class="keyCap">D</span> 行走；滑动屏幕或按方向键环顾四周。</small></div>'+
-    '<div class="onboardTile"><div class="obTitle"><i class="obBadge">2</i>进货、拆箱与尺码</div><small>走近<b>店务电脑</b>订货 → 门口<b>收货区</b>拆箱搬货 → 靠近衣架补齐 <b>S/M/L</b> 尺码。</small></div>'+
-    '<div class="onboardTile"><div class="obTitle"><i class="obBadge">3</i>拿样推销与收银</div><small>直接点击 3D 商品拿起向顾客推荐（互补品可触发套装加价）；走近<b>收银台</b>扫码找零并处理售后。</small></div>'+
-    '<div class="onboardTile"><div class="obTitle"><i class="obBadge">4</i>员工、扩建与存档</div><small>招募 <b>6 大员工</b>自动替补创收，扩建 <b>8 层</b>展厅与 3 店连锁；点顶部<b>「账号」</b>注册/登录，自动保存进度。</small></div>'+
-   '</div>'+
-   '<div class="onboardFoot"><small>'+(authUser?'已登录 @'+escHtml(authUser.username)+' · 存档已开启':'提示：点击顶部「登录」注册账号，换设备也能继续经营')+'</small><div class="actRow">'+btn('查看完整玩法说明书','openGuideFromOnboard','btnSoft','sign')+btn('我知道了，开始营业','dismissOnboard','green')+'</div></div>'+
-  '</div>'
+ if(!el||!d||!window.floor3d)return
+ const key=tourKey()
+ if(coach&&coach.key!==key){coach=null;clearPulse()}
+ if(!coach&&s?.setup)try{const old=JSON.parse(localStorage.getItem(key));if(old?.key===key)coach=old}catch{}
+ let seen=false
+ try{seen=localStorage.getItem('rk_guide_seen_'+d.pid)==='1'}catch{}
+ const eligible=!window.singlePreview&&!editingControls&&s?.setup&&!s.closed&&!activeJob()&&!floor3d.work.active()&&
+ (coach||(!d.guideSeen&&!seen&&!onboardDismissed&&(authUser||userCompletedSetup||qs.get('v')==='40'||qs.has('guide'))))
+ if(!eligible){el.hidden=true;clearPulse();return}
+ if(!coach){if(modal.open)return;coach={key,step:0,start:floor3d.pose().map(Number)};coachSave()}
+ const pose=floor3d.pose().map(Number),prior=coach.step
+ const order=s.orders.find(q=>!q.next)
+ const stock=s.stock.findIndex((n,i)=>n>0&&capacity(i)>s.shelf[i])
+ if(coach.step===0&&Math.hypot(pose[0]-coach.start[0],pose[1]-coach.start[1])>.22)coach.step=1
+ if(coach.step===1&&Math.abs(pose[2]-coach.start[2])>.09)coach.step=2
+ if(coach.step<=2&&target==='电脑')coach.step=3
+ if(coach.step<4&&modal.open&&page==='电脑')coach.step=4
+ if(coach.step<=5&&order)coach.step=5
+ if(coach.step===5&&!order&&stock<0)coach.step=4
+ if(coach.step<=6&&stock>=0&&!order)coach.step=6
+ if(carrying()){coach.step=7;coach.sku=carrying().i;coach.qty=s.shelf[coach.sku]}
+ if(coach.step===7&&!carrying())coach.step=s.shelf[coach.sku]>coach.qty?8:stock>=0?6:4
+ if(coach.step===8&&modal.open&&page==='经营')coach.step=9
+ if(prior!==coach.step){coach.fold=false;coachSave()}
+ let step=coach.step
+ const lines=[
+ ['向前走两步','推左下轮盘，或按住 W。走动后自动进入下一步。','walk','#pad'],
+ ['转头看柜台','在空白处左右拖动，或按方向键，找到柜台电脑。','walk','#world'],
+ ['打开店铺地图','点右上角发光的地图键，再点上沿的「电脑」。','map','#head .round'],
+ ['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
+ ['订首批货','选已配架的首发款，核对 3 件的金额，点确认订货。会扣游戏金币。','pc','#service button'],
+ ['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
+ ['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
+ ['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
+ ['看看补货结果','点顶部「经营」，核对在架数量、缺码和顾客预算。','finance','#head [data-a="经营"]'],
+ ['准备第一笔成交','等顾客到收银台，打开地图选收银。按住扫码枪对准条码到变绿，再付款装袋。','checkout','#head .round']]
+ let [title,hint,pic,selector]=lines[step]
+ const route=[3,4,5,6,7].includes(step)
+ if(route&&!modal.open&&step!==7){target=step<5?'电脑':'补货';taskHud()}
+ if(modal.open){
+  el.hidden=true
+  if(page==='guide'||page==='帮助'||page==='account'){clearPulse();return}
+  let focus=step<=3&&page==='菜单'?'.mapPin[data-a="电脑"]':step===4&&page==='电脑'?'.orderBtn':step===5&&page==='task'?'[data-a^="accept:"]':step===6&&page==='task'?'[data-a="crate'+stock+'"]':null
+  if(page==='菜单'&&step<=3)hint='点地图上沿的「电脑」，按距离提示走到柜台。'
+  else if(page==='电脑'&&step===4)hint='选「核心 6」中已有货架的款，核对数量和价格后确认订货。'
+  else if(step===5&&page==='电脑')hint='订单已提交。点 × 退出电脑，去门口收货。'
+  else if(step===5&&page==='task')hint=order?.arrived?'点「验收并入库」。':'货还在途中，先等到货。'
+  else if(step===6&&page==='task')hint='点「扛箱」，接下来去对应衣架。'
+  else if(step===9&&page==='经营')hint='看在架数和尺码。点 × 返回卖场，准备收银。'
+  else hint='点 × 回到卖场，继续「'+title+'」。'
+  const node=focus&&$(focus)||$('#panel [data-a="exit"]')
+  if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
+  if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
+  const line=$('#coachLine')
+  if(line.textContent!==hint)line.textContent=hint
+  return
  }
+ if($('#coachLine'))clearPulse()
+ const node=selector==='#world'?null:$(selector)
+ if(!node?.classList.contains('practiceFocus')){clearPulse();node?.classList.add('practiceFocus')}
+ const sig=[key,step,coach.fold].join('/')
  el.hidden=false
+ if(el.dataset.rendered===sig)return
+ el.dataset.rendered=sig
+ const action=(name,label)=>'<button data-a="practice:'+name+'">'+label+'</button>'
+ el.innerHTML='<div class="coachTop"><b>开店实操　'+(step+1)+' / 10　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
+ (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)*10)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
+ '<div class="coachActions"><button data-a="dismissOnboard">'+(step===9?'完成练习':'跳过教学')+'</button>'+action('book',step===9?'收银图解':'看图解')+(route?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
 }
 
-function guideManualHtml(){
- const tabs=['操作速查','开店循环','员工·扩建·连锁','联机·活动·存档']
- const tabBar='<div class="guideTabs">'+tabs.map((t,i)=>'<button type="button" data-a="guideTab:'+i+'" class="'+(guideTab===i?'picked':'')+'">'+t+'</button>').join('')+'</div>'
- let body=''
- if(guideTab===0){
-  body='<div class="guideSection"><div class="cards2">'+
-   '<div class="cleanCard"><b>移动与第一人称视角</b><small>电脑端用 <span class="keyCap">W</span><span class="keyCap">A</span><span class="keyCap">S</span><span class="keyCap">D</span> 移动、鼠标拖拽或方向键转向；手机端用左下<b>单移动轮盘</b>行走、单指滑动画面调整视角。右上角地图图标可自定义轮盘大小与位置。</small></div>'+
-   '<div class="cleanCard"><b>3D 实体直点与工位互动</b><small>走近收银台、电脑、收货区、改衣台、设计台或试衣间后，按 <span class="keyCap">E</span> 或点屏幕互动按钮即可进入工位；直接点击衣架/鞋架/珠宝柜上的 3D 商品可拿在手中向顾客当面推荐，点击吊牌可直接改价。</small></div>'+
-   '<div class="cleanCard"><b>顶部状态栏速览</b><small>从左到右依次为：营业时钟与倍速、资金与经营总览、楼层电梯切换、连锁分店地图、好友协作、员工管理、主题活动、音乐音效、<b>账号存档</b>、<b>玩法说明</b>与店铺全景地图。</small></div>'+
-   '<div class="cleanCard"><b>常用快捷键与小技巧</b><small><span class="keyCap">E</span> 互动当前工位 · <span class="keyCap">Esc</span> 退出工位或弹窗；切后台或切换分店时，原店营业时钟会自动暂停，不会在你不在时悄悄扣损满意度。</small></div>'+
-  '</div></div>'
- }else if(guideTab===1){
-  body='<div class="guideSection"><div class="stepFlow">'+
-   '<div class="stepNode"><i class="stepNum">1</i><b>电脑进货</b><small>核心6款8秒急送或9折次日整箱；280款全品类与15家批发商自由签约</small></div>'+
-   '<div class="stepNode"><i class="stepNum">2</i><b>收货理货</b><small>到货后在门口验收拆箱，补齐衣架 S/M/L 三码，避免队首顾客缺码流失</small></div>'+
-   '<div class="stepNode"><i class="stepNum">3</i><b>拿样搭配</b><small>点击货架拿起样衣推荐给顾客，互补单品触发成套搭配溢价 +¥12</small></div>'+
-   '<div class="stepNode"><i class="stepNum">4</i><b>收银与售后</b><small>扫码打包、按面额找零或收款码结账；及时处理换码/修边/退货攒 VIP 积点</small></div>'+
-   '<div class="stepNode"><i class="stepNum">5</i><b>打烊日结</b><small>拉下卷帘门结算利润表与五账守恒核对，开启次日新客流</small></div>'+
-  '</div><div class="cards2">'+
-   '<div class="cleanCard"><b>高价值珠宝柜开柜鉴赏</b><small>5F 或专柜的丝绒珠宝玻璃柜含防盗锁，点击后选择「持钥匙开柜」开启 90 秒陪同鉴赏，珠宝成交率 +15%、顾客预算 +¥20。</small></div>'+
-   '<div class="cleanCard"><b>原创设计与面料卷</b><small>在进门右侧设计台可自由调色、选版型并手绘印花制作原创款；签约 W12 批发商购入面料卷，每次复产额外多出 4 件高毛利成衣。</small></div>'+
-  '</div></div>'
- }else if(guideTab===2){
-  body='<div class="guideSection"><div class="cards2">'+
-   '<div class="cleanCard"><b>6 大细分岗位自动增收</b><small><b>收银专员</b>：你空闲时自动替补收银结账并享等级收益加成；<b>导购造型师</b>：主动取样推销与成套加价并记个人实收；<b>高级裁缝师</b>：自动承接改衣小单创收；<b>陈列理货员</b>：自动整理试衣留件并补齐缺码；<b>迎宾宣传员 / 茶歇咖啡师</b>：接待奉茶稳住满意度并提升推荐成功率。</small></div>'+
-   '<div class="cleanCard"><b>8 层立体扩建（B1 + 1F–7F）</b><small>支持 1 层 B1 地下活动层（3 选 1 不可逆）与 7 层地上展厅（7 种专属风格不可重复，配饰与珠宝各限 1 层）。扩建后自动开通 3D 扶梯与观光电梯，随时切换楼层与派驻员工。</small></div>'+
-   '<div class="cleanCard"><b>3 间连锁分店 & 跨店调货</b><small>总店 + 2 间分店共享资金、品牌声望与货源库，单店独立时钟。跨店或新开分店前需为当前店指派托管人；支持发出跨店调货单（在途签收/取消退仓），资金危急时可出售分店回笼现金。</small></div>'+
-   '<div class="cleanCard"><b>五账守恒与防卡死保护</b><small>入库 = 仓存 + 在架 + 试衣留件 + 已售，实时可查；资金吃紧时可在经营总览清仓回款或通过自愿周转补贴稳住现金流。</small></div>'+
-  '</div></div>'
- }else{
-  body='<div class="guideSection"><div class="cards2">'+
-   '<div class="cleanCard"><b>严格邀请制好友协作</b><small>拒绝陌生人闯入！仅支持通过玩家 ID（如 RK-XXXXXX）互加好友，或生成限时专属邀请链接进店协店。一人一岗并行互助，完成后自动结算托管工资、平台补贴（每日 5 次）与双方亲密度，并可互送好评（+5 亲密度）。</small></div>'+
-   '<div class="cleanCard"><b>好友货架授权与房间保护</b><small>房主可随时在「好友协作」里锁定房间、拉黑或按需开启/关闭「好友货架摆放授权」（默认关闭，且好友无法修改已锁定楼层装修风格）。协店期间自动阻止误打烊。</small></div>'+
-   '<div class="cleanCard"><b>4 档实时光影与 5 大主题活动</b><small>随时切换晨光暖阳 / 暮色鎏金 / 霓虹夜场 / 樱花柔光；在 B1 举办霓裳 T 台走秀、原创发布会、名人星光接待、楼层促销或联机快闪，拉高预算与 VIP 会员。</small></div>'+
-   '<div class="cleanCard accent"><b>账号登录与自动存档</b><small>点击顶部「账号」注册或登录，游客期间的店铺进度可一键绑定继承。所有资金、楼层、员工、原创版型与好友关系实时保存在服务端，刷新页面、切换浏览器或更换设备重新登录即可无缝续玩。</small></div>'+
-  '</div></div>'
- }
- return tabBar+body
-}
+function guideManualHtml(){return fieldBook.render()}
 
 function accountPanelHtml(){
  if(window.singlePreview){
@@ -1806,6 +1844,7 @@ function openPage(a){
  modal.classList.toggle('showMarket',a==='商城')
  modal.classList.toggle('mapMode',a==='菜单')
  modal.classList.toggle('pcMode',a==='电脑')
+ renderOnboardPopup()
  if(a==='菜单')floor3d.preview(-1,$('#miniStore'))
  if(a==='电脑'){
   if(pcDept===-1){floor3d.preview(pcSku,$('#turntable'));$('#qty'+pcSku).oninput=priceOrder;priceOrder()}
@@ -1892,10 +1931,11 @@ document.onclick=e=>{
  if(!a||!d)return
  window.sfx?.unlock()
  if(!['exit','toggleBgm','toggleSfx'].includes(a))window.sfx?.play('click')
+ if(a.startsWith('practice:')){coachMove(a.slice(9));return}
  if(a==='dismissOnboard'){dismissOnboard(false);return}
  if(a==='openGuideFromOnboard'){dismissOnboard(true);return}
  if(a==='account'||a==='guide'){openPage(a);return}
- if(a.startsWith('guideTab:')){guideTab=+a.slice(9);openPage('guide');return}
+
  if(a==='authTab:login'||a==='authTab:register'){authMode=a.slice(8);authMsg='';authErr=false;refreshAuthUi();return}
  if(a==='authSubmit:login'||a==='authSubmit:register'){submitAuth(a.slice(11));return}
  if(a==='authLogout'){doLogout();return}

@@ -1,8 +1,14 @@
-# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.0）
+# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.1）
 
 > 第一人称 3D 硬核开店体验 · 账号注册/登录自动存档 · 新用户操作引导弹窗 & 玩法说明书 · 全岗位员工自主创收 · 8 层立体扩建 & 3 店连锁 · 严格邀请制好友协作 · TapTap H5 小游戏无打扰激励广告架构
 
 ### 试玩入口与玩法说明书
+
+[新版公网试玩](https://yizhuang-m41-play.pig-ong.workers.dev/) · [42 页动态图解](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html) · [收银练习](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html#checkout) · [GitHub 图文版](docs/ILLUSTRATED_GUIDE.md)
+
+公网账号与旧版、本地版相互独立。先注册测试账号，再点绿色开门按钮。首箱实操会改变游戏库存与余额。教学期间可以收起、跳过或查图。收银模拟不写入进度。参见[实操教学与工位校验记录](https://github.com/mlt519666/engineering-playbook/blob/d426f9ab25b4a4cc09ef75c1e060c02f7637ec29/cases/guided-store.md)。
+
+`node online/build-fieldbook.mjs` 从手册生成图文版和独立图片 Worker，产物为 `.local/fieldbook/index.js`。静态图片由 yizhuang-m41-images 提供，主服务 yizhuang-m41-play 使用单独的存档空间。公网验证用 `python verify_fieldbook.py`、`python verify_practice.py --remote` 与 `python verify_auth_guide.py --remote`，后两项会创建试玩数据。
 
 本分支的账号版可用 `python server.py --port 18797` 启动，浏览器打开 http://127.0.0.1:18797/ 。本机默认数据库为 `boutique-save.sqlite`，可通过 `SHOP_DB` 指定独立文件。不同服务的账号和进度互不相通。请使用测试密码。
 
@@ -27,7 +33,7 @@
 
 ### 0. 账号注册/登录云端存档 & 新用户玩法弹窗
 - **账号自动存档**：支持在开店大厅或游戏内顶部「登录」注册/登录个人账号（PBKDF2-SHA256 加盐哈希 + HttpOnly 会话 Cookie + Cloudflare Durable Object 全局账号库），**游客试玩期间的进度可一键勾选绑定继承**，换浏览器、清缓存或换设备重新登录即可读取同一服务保存的进度。
-- **新用户玩法弹窗 & 局内 4 分页说明书**：新账号或首次开店自动弹出简洁直观的「新手玩法与操作指南」卡片（点击「我知道了，开始营业」后云端记录 `guideSeen`，不再重复打扰），并可随时点击右上角「玩法」查阅完整说明书或阅读 [《人靠衣装》官方玩法说明书](docs/PLAY_GUIDE.md)。
+- **交互引导与图解**　跟着高亮操作完成 10 步开店练习。顶部书本图标可随时查阅 4 类图解、放大实机图和重新练习。
 
 | 登录 / 注册 & 开店大厅 | 新用户首次开店引导弹窗 | 局内 4 分页玩法说明书 |
 | :---: | :---: | :---: |

@@ -969,3 +969,23 @@ dialog[data-screen="时间"] #panel .panelTitle button{background:#ffffff1a;colo
  .onboardHead{padding:12px 14px}
  .onboardBody{padding:12px 14px}
 }
+
+#onboardPopup{left:14px;top:84px;transform:none;width:min(346px,calc(100vw - 28px));max-height:calc(100dvh - 165px);padding:12px;border:1px solid #d7bc87;border-radius:16px;box-shadow:0 8px 25px #122f2944;font:13px/1.45 system-ui}
+#onboardPopup button{background:#efe7d7;color:#23483d;font-size:12px;min-height:31px;padding:6px 9px;border-radius:9px;box-shadow:none}
+.coachTop,.coachBody,.coachActions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coachTop b{font-size:14px}
+.coachTrack{height:4px;border-radius:3px;background:#ece4d2;margin-top:6px}
+.coachTrack i{display:block;height:100%;background:#2c896e}
+.coachBody{margin:10px 0}
+#onboardPopup .coachBody button{position:relative;flex:none;width:34%;padding:0;overflow:hidden;height:69px}
+.coachBody img{width:100%;height:100%;object-fit:cover}
+.coachHand{position:absolute;left:46%;top:48%;color:#ffe7aa;font-size:22px;filter:drop-shadow(0 1px 2px #111);animation:practiceTap 1.6s ease-in-out infinite}
+.coachHand.h0{left:8%;top:65%}.coachHand.h2{left:51%;top:20%}.coachHand.h4{left:63%;top:65%}
+#onboardPopup .coachActions button:last-child{background:#21594b;color:white}
+.practiceFocus{outline:3px solid #ffba48!important;outline-offset:2px;animation:practiceGlow 1.5s infinite!important}
+#coachLine{background:#214f42;color:#fff4d2;padding:7px 10px;border-radius:9px;margin:0 0 7px;line-height:1.45;font-size:13px}
+@keyframes practiceTap{50%{transform:translateY(-11px) scale(.86)}}
+@keyframes practiceGlow{50%{outline-offset:5px;box-shadow:0 0 15px #f8ac39!important}}
+@media(max-height:540px){#onboardPopup{top:55px;left:8px;width:min(300px,45vw);padding:7px;max-height:calc(100dvh - 165px)}#onboardPopup .coachBody button{height:42px;width:26%}.coachBody{margin:5px 0;font-size:12px}.coachActions{gap:3px}#onboardPopup button{min-height:27px;padding:4px 6px}}
+@media(max-width:500px) and (min-height:541px){#onboardPopup{top:104px;left:10px;width:calc(100vw - 20px)}}
+@media(prefers-reduced-motion:reduce){.practiceFocus,.coachHand{animation:none!important}}

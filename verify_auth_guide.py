@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 REMOTE = '--remote' in sys.argv
 WORKER = '--worker-local' in sys.argv
 SHOTS = '--screenshots' in sys.argv
-BASE = 'https://yizhuang-m23-online.pig-ong.workers.dev' if REMOTE else 'http://127.0.0.1:18792'
+BASE = 'https://yizhuang-m41-play.pig-ong.workers.dev' if REMOTE else 'http://127.0.0.1:18792'
 
 
 if WORKER: BASE = 'http://127.0.0.1:18796'
@@ -19,8 +19,8 @@ def run_suite(restart=None):
     tag = uuid.uuid4().hex[:6]
     user_a = f'shopa_{tag}'
     user_b = f'shopb_{tag}'
-    pw_a = 'Boutique2026!'
-    pw_b = 'Flagship2026!'
+    pw_a = uuid.uuid4().hex
+    pw_b = uuid.uuid4().hex
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='msedge', args=['--enable-unsafe-swiftshader'])
@@ -72,7 +72,7 @@ def run_suite(restart=None):
             after_cash = p1.evaluate("d.cash")
             assert after_cash < before_cash, (before_cash, after_cash)
             if p1.evaluate("modal.open"):
-                p1.locator('[data-a="exit"]').click()
+                p1.locator('.panelTitle [data-a="exit"]').click()
 
             # Open 4-tab Gameplay Manual & verify all tabs
             p1.locator('#guideBtn').click()
@@ -83,7 +83,7 @@ def run_suite(restart=None):
             for tab_idx in (1, 2, 3, 0):
                 p1.locator(f'[data-a="guideTab:{tab_idx}"]').click()
                 assert p1.evaluate(f"guideTab === {tab_idx}")
-            p1.locator('[data-a="exit"]').click()
+            p1.locator('.panelTitle [data-a="exit"]').click()
             print('4. In-game 4-tab gameplay manual OK', flush=True)
 
             # Logout Account A via Account Panel -> browser switches to isolated guest

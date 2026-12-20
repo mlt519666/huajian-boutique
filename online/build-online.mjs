@@ -31,7 +31,7 @@ write('game.js', gameJs)
 
 // Bundle static client files + binary Blender GLB character models
 const staticNames = [
-  'index.html', 'catalog.js', 'display.js', 'audio.js', 'app.js',
+  'index.html', 'manual.html', 'field.js', 'catalog.js', 'display.js', 'audio.js', 'app.js',
   'tasks.js', 'scene.js', 'style.css', 'samples.js', 'glb.js', 'workshop.js',
   'three.core.min.js', 'three.module.min.js'
 ]
@@ -40,9 +40,10 @@ for (const name of staticNames) {
   let body = read('public/' + name)
   if (name === 'index.html') {
     body = body
-      .replace('V2.0', 'M2/M3 线上联机预览')
+      .replace('V2.0', 'M4.1 店长实操版')
       .replace('width=device-width', 'viewport-fit=cover,width=device-width')
   }
+  if(name==='field.js')body=body.replace("const base='/lessons/'","const base='https://yizhuang-m41-images.pig-ong.workers.dev/lessons/'")
   assets['/' + name] = body
 }
 assets['/THREE-LICENSE.txt'] = read('THREE-LICENSE.txt')
@@ -281,7 +282,7 @@ export class Boutique extends DurableObject{
    const before=this.sql.exec('SELECT data FROM state WHERE id=1').toArray()[0]?.data
    return reply({found:!!(before&&JSON.parse(before).users?.[uid])})
   }
-  const cookies=req.headers.get('Cookie')||''
+
   const demo=req.headers.get('X-Boutique')===DEMO_ROOM
   const match=/^([0-9a-f-]{36})$/.exec(getCookie(req,demo?'boutique_demo':'boutique'))
   const u=match?.[1]||crypto.randomUUID()

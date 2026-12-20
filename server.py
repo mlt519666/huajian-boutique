@@ -2136,7 +2136,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.api(None)
         if req_path=='/auth/me':
             return self._auth_me()
-        if req_path not in ['/','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
+        if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
+            return super().do_GET()
+        if req_path not in ['/','/field.js','/manual.html','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

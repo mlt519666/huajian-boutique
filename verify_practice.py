@@ -1,0 +1,50 @@
+﻿"""Test the actual guided route without teleporting the player."""
+from playwright.sync_api import sync_playwright
+import sys, os, tempfile, subprocess, time
+remote='--remote' in sys.argv
+base='https://yizhuang-m41-play.pig-ong.workers.dev' if remote else 'http://127.0.0.1:18819'
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+ srv=None if remote else subprocess.Popen([sys.executable,'server.py','--port','18819'],env=dict(os.environ,SHOP_DB=tmp+'/test.sqlite'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ try:
+  browser=pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
+  p=browser.new_page(viewport={'width':1280,'height':800})
+  p.set_default_timeout(27000)
+  errors=[]
+  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.on('response',lambda r:print(r.status,r.url.split('?')[0],flush=True) if r.status>=400 else None)
+  p.goto(base+'/',wait_until='domcontentloaded',timeout=60000)
+  wait=p.wait_for_function
+  def click(a):
+   p.locator('[data-a="'+a+'"]:visible').first.click()
+  def step(n):
+   wait('coach?.step==='+str(n))
+   print('step',n+1,flush=True)
+  click('setup')
+  step(0)
+  for key in ['w','ArrowRight']:
+   p.keyboard.down(key);p.wait_for_timeout(680);p.keyboard.up(key);p.wait_for_timeout(1100)
+  step(2)
+  click('菜单');p.locator('.mapPin[data-a="电脑"]').click()
+  step(3)
+  click('practice:route');wait("nearTask('电脑')<.55")
+  click('task');step(4)
+  click('buy0');step(5)
+  if p.evaluate('modal.open'):click('exit')
+  click('practice:route')
+  wait("nearTask('补货')<.45")
+  wait("s.stock[0]>0||s.orders.some(q=>q.arrived)")
+  click('task')
+  if p.evaluate('s.orders.some(q=>q.arrived)'):p.locator('[data-a^="accept:"]').first.click()
+  step(6)
+  click('crate0');step(7)
+  click('practice:route');wait("floor3d.byRack(0)")
+  click('bulk');step(8)
+  click('经营');step(9)
+  click('exit');click('dismissOnboard');wait("d.guideSeen")
+  assert not errors,errors
+  print('Guided first order OK',flush=True)
+ finally:
+  if 'p' in globals() and not p.is_closed():
+   print(p.evaluate("()=>[typeof coach!=='undefined'&&coach?.step,window.floor3d?.pose(),document.body.innerText.slice(-300)]"))
+   p.screenshot(path='.local/practice41.png')
+  if srv:srv.terminate();srv.wait()

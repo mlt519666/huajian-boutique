@@ -8,7 +8,7 @@ function dest(a){
  if(a==='进货'||a==='电脑')return [.68,-1.96]
  if(a==='设计')return [3.15,3.32]
  if(a==='裁剪')return [-3.65,-2.03]
- if(a==='补货'||a==='理货')return [0,door()-.15]
+ if(a==='补货'||a==='理货')return [-.48,door()-.36]
  if(['扩建','宣传','推销宣传','退箱','poster'].includes(a))return [0,door()]
  if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
  if(a==='service_desk'||a==='服务台服务')return [.68,-2.1]
@@ -77,12 +77,12 @@ function visit(a){
  if(d.work&&a!==d.work.role&&!(d.work.role==='补货'&&['退箱','rack'].includes(a)))return toast('当前岗位是'+d.work.role)
  if(a==='rack'&&!cargo)return toast('请先到门口领货')
  const [x,z]=floor3d.pose()
- const outOfReach=(a==='补货'||a==='理货')?Math.hypot(+x+1.07,+z-door()+.69)>1.65:
+ const outOfReach=(a==='补货'||a==='理货')?Math.hypot(+x+1.07,+z-door()+.69)>1.42:
    a==='rack'?!floor3d.byRack(cargo.i):
    (a==='推销'||a==='推销宣传')?nearTask(a)>3.4:
    ['poster','self_checkout','serve_tea','service_desk','服务台服务'].includes(a)?nearTask(a)>2.15:
-   a==='收银'||a==='定价'||a==='skip'?Math.hypot(x-.68,+z+2.5)>1.55||nearTask(a)>1.35:
-   a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.55||nearTask(a)>1.35:nearTask(a)>1.35
+   ['电脑','进货','收银','定价','skip'].includes(a)?Math.hypot(x-.68,+z+2.5)>1.42||nearTask(a)>1.35:
+   a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.42||nearTask(a)>1.35:nearTask(a)>1.35
  if(outOfReach){
    target=a
    toast('请使用移动轮盘走近「'+(captions[a]||a)+'」（还差 '+nearTask(a).toFixed(1)+'m）')
