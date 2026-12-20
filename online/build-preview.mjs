@@ -5,7 +5,7 @@ const root=new URL('../',import.meta.url)
 const out=new URL('.local/m1/',root)
 for(const dir of ['dist/public/models/','dist/online/','.openai/'])mkdirSync(new URL(dir,out),{recursive:true})
 const write=(path,body)=>writeFileSync(new URL(path,out),body)
-for(const path of ['THREE-LICENSE.txt','online/game.mjs','online/preview.mjs',...['catalog.js','display.js','app.js','tasks.js','style.css','scene.js','audio.js','samples.js','glb.js','workshop.js','three.module.min.js','three.core.min.js','models/char_woman.glb','models/char_man.glb','models/char_boy.glb','models/char_girl.glb'].map(f=>'public/'+f)])
+for(const path of ['THREE-LICENSE.txt','online/game.mjs','online/preview.mjs',...['catalog.js','display.js','app.js','tasks.js','style.css','scene.js','audio.js','samples.js','glb.js','workshop.js','three.module.min.js','three.core.min.js','models/char_woman.glb','models/char_man.glb','models/char_boy.glb','models/char_girl.glb','models/prop_facade.glb','models/prop_counter.glb','models/prop_chandelier.glb','models/prop_rack.glb','models/prop_jewelry_case.glb','models/prop_fitting_room.glb'].map(f=>'public/'+f)])
  if(path.endsWith('.mjs'))write('dist/'+path.replace('.mjs','.js'),readFileSync(new URL(path,root),'utf8').replace('./game.mjs','./game.js').replace("import purchasing from '../config/suppliers.json' with {type:'json'}",()=> 'const purchasing='+readFileSync(new URL('config/suppliers.json',root),'utf8')).replace("import balanceCfg from '../config/balance.json' with {type:'json'}",()=> 'const balanceCfg='+readFileSync(new URL('config/balance.json',root),'utf8')).replace("import inviteCfg from '../config/online_invite.json' with {type:'json'}",()=> 'const inviteCfg='+readFileSync(new URL('config/online_invite.json',root),'utf8')).replace("import floorsCfg from '../config/floors_styles.json' with {type:'json'}",()=> 'const floorsCfg='+readFileSync(new URL('config/floors_styles.json',root),'utf8')).replace("import branchesCfg from '../config/branches.json' with {type:'json'}",()=> 'const branchesCfg='+readFileSync(new URL('config/branches.json',root),'utf8')))
  else copyFileSync(new URL(path,root),new URL('dist/'+path,out))
 const html=readFileSync(new URL('public/index.html',root),'utf8')
@@ -27,7 +27,7 @@ export default {fetch(req){
  if(Object.hasOwn(bins,key)){
   const raw=atob(bins[key]),bytes=new Uint8Array(raw.length)
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-  return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary','Cache-Control':'public, max-age=3600'}})
+  return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary','Cache-Control':'no-cache'}})
  }
  if(!Object.hasOwn(files,key))return new Response('Missing',{status:404})
  const type=key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':key.endsWith('.html')?'text/html':'text/plain'

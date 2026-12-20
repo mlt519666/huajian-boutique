@@ -47,7 +47,7 @@ for (const name of staticNames) {
 }
 assets['/THREE-LICENSE.txt'] = read('THREE-LICENSE.txt')
 const binAssets = {}
-for (const m of ['char_woman.glb', 'char_man.glb', 'char_boy.glb', 'char_girl.glb']) {
+for (const m of ['char_woman.glb', 'char_man.glb', 'char_boy.glb', 'char_girl.glb', 'prop_facade.glb', 'prop_counter.glb', 'prop_chandelier.glb', 'prop_rack.glb', 'prop_jewelry_case.glb', 'prop_fitting_room.glb']) {
   binAssets['/models/' + m] = readFileSync(new URL('public/models/' + m, root)).toString('base64')
 }
 write('assets.js', `export const assets=${JSON.stringify(assets)}\nexport const binAssets=${JSON.stringify(binAssets)}\n`)
@@ -97,7 +97,7 @@ export default {
   if(Object.hasOwn(binAssets,assetKey)){
    const raw=atob(binAssets[assetKey]),bytes=new Uint8Array(raw.length)
    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-   return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary','Cache-Control':'public, max-age=3600'}})
+   return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary','Cache-Control':'no-cache'}})
   }
   return new Response('Not found',{status:404})
  }

@@ -87,20 +87,28 @@ export async function loadGLB(url) {
     return tex
   })
 
-  // Build PBR materials (preserve baseColorFactor tint multiplied over rendered hair/fabric textures!)
+  // Build PBR materials (preserve baseColorFactor tint, emissive glow, crystal glass & IBL sheen!)
   const materials = (json.materials || []).map((m) => {
     const pbr = m.pbrMetallicRoughness || {}
     const bc = pbr.baseColorFactor || [1, 1, 1, 1]
+    const isTrans = m.alphaMode === 'BLEND' || bc[3] < 0.99
+    const isMetal = (pbr.metallicFactor ?? 0) > 0.5 || m.name === 'Mat_Brass' || m.name === 'Mat_Mirror'
+    const isGlass = m.name === 'Mat_Glass' || m.name === 'Mat_Crystal'
     const mat = new T.MeshStandardMaterial({
       name: m.name || '',
       color: new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace),
       roughness: pbr.roughnessFactor ?? 0.62,
       metalness: pbr.metallicFactor ?? 0.0,
-      transparent: m.alphaMode === 'BLEND' || bc[3] < 0.99,
+      transparent: isTrans,
       opacity: bc[3],
+      depthWrite: m.name === 'Mat_Glass' ? false : true,
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: m.name === 'Mat_Hair' ? 1.05 : m.name === 'Mat_Accent' ? 1.35 : 0.78,
+      envMapIntensity: isGlass ? 1.85 : isMetal ? 1.55 : m.name === 'Mat_Hair' ? 1.05 : m.name === 'Mat_Accent' ? 1.35 : m.name === 'Mat_Marble' ? 1.10 : 0.80,
     })
+    if (m.emissiveFactor && (m.emissiveFactor[0] > 0 || m.emissiveFactor[1] > 0 || m.emissiveFactor[2] > 0)) {
+      mat.emissive = new T.Color().setRGB(m.emissiveFactor[0], m.emissiveFactor[1], m.emissiveFactor[2], T.LinearSRGBColorSpace)
+      mat.emissiveIntensity = 1.15
+    }
     if (pbr.baseColorTexture) {
       const tex = textures[pbr.baseColorTexture.index]
       if (tex) {
@@ -200,4 +208,9 @@ export function cloneCharacterGLB(template) {
   }
   const cloned = cloneNode(template)
   return { root: cloned, materials: [...matCache.values()] }
+}
+
+// Fast shared-material clone for Blender architectural & interior boutique props.
+export function clonePropGLB(template) {
+  return template.clone(true)
 }

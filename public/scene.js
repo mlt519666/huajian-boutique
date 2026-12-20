@@ -1,14 +1,21 @@
-import {loadGLB,cloneCharacterGLB} from './glb.js'
+import {loadGLB,cloneCharacterGLB,clonePropGLB} from './glb.js'
 import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
-// Non-blocking preload of Blender 4.2 stylized character GLB archetypes (upgrades live avatars cleanly once ready)
-const charGLBs={}
-let upgradeReadyCB=null
-Promise.all(['woman','man','boy','girl'].map(async k=>{
- try{charGLBs[k]=await loadGLB(new URL('./models/char_'+k+'.glb',import.meta.url).href)}
- catch(e){console.warn('GLB character load fallback:',k,e)}
-})).then(()=>{upgradeReadyCB?.()})
+// Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
+const GLB_VER='4'
+const charGLBs={},propGLBs={}
+let upgradeReadyCB=null,upgradePropCB=null
+for(const k of ['woman','man','boy','girl']){
+ loadGLB(new URL('./models/char_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
+  .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
+  .catch(e=>console.warn('GLB character load fallback:',k,e))
+}
+for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room']){
+ loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
+  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
+  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
+}
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 R.toneMapping=T.ACESFilmicToneMapping
 R.toneMappingExposure=1.0
@@ -659,11 +666,15 @@ function addBay(){
 const displayItems=[],priceTags=[],allPriceTags=[]
 function rack(p,k,count,price,live=true){
  shade(p,0,0,3.35,1.58)
- box(p,wood,0,.085,0,2,.15,.79);box(p,gold,0,.17,0,1.96,.028,.76)
- for(let a of [-.91,.91]){
- cyl(p,gold,a,.935,0,.026,1.56);oval(p,gold,a,1.73,0,.044,.044,.044)
+ if(propGLBs.rack){
+  p.add(clonePropGLB(propGLBs.rack))
+ }else{
+  box(p,wood,0,.085,0,2,.15,.79);box(p,gold,0,.17,0,1.96,.028,.76)
+  for(let a of [-.91,.91]){
+  cyl(p,gold,a,.935,0,.026,1.56);oval(p,gold,a,1.73,0,.044,.044,.044)
+  }
+  link(p,gold,[-.92,1.71,0],[.92,1.71,0],.027)
  }
- link(p,gold,[-.92,1.71,0],[.92,1.71,0],.027)
  for(let i=0;i<count;i++){
  let g=group(p,-.69+i*.276,1.53,0);g.rotation.y=-.61
  let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)
@@ -686,6 +697,7 @@ function prop(place,x,y,z,turn=0){
  furnishings.push(p);return p
 }
 const main=group(scene), ceiling=group(scene), decor=group(scene), structure=group(scene)
+const archCounter=group(scene), archChandelier=group(scene), archFitting=group(scene), archFacade=group(storefront)
 // One finish per architectural surface. A theme change recolours the existing
 // instances, including the extended bays, without rebuilding their geometry.
 const panelFinish=new T.MeshStandardMaterial({color:sage,roughness:.48})
@@ -849,14 +861,14 @@ function room(){
  stockAlcove(shelf,j+(side===1?4:1))
  }
  }
- // Counter and terminal
+ // Counter and terminal (Blender fluted-oak & marble GLB swaps cleanly into archCounter)
  shade(main,0,-3.46,4.9,2.35)
- box(main,walnut,0,.49,-3.48,3.12,.98,.87)
- for(let i=-25;i<=25;i++)box(main,wood,i*.06,.51,-3.022,.043,.88,.07)
- box(main,gold,0,.09,-3.47,3.18,.07,.99)
- box(main,lamp,0,.952,-3,3.1,.018,.039)
- box(main,trimFinish,0,.989,-3.48,3.345,.017,1.05)
- box(main,cream,0,1.02,-3.48,3.31,.11,1.04)
+ box(archCounter,walnut,0,.49,-3.48,3.12,.98,.87)
+ for(let i=-25;i<=25;i++)box(archCounter,wood,i*.06,.51,-3.022,.043,.88,.07)
+ box(archCounter,gold,0,.09,-3.47,3.18,.07,.99)
+ box(archCounter,lamp,0,.952,-3,3.1,.018,.039)
+ box(archCounter,trimFinish,0,.989,-3.48,3.345,.017,1.05)
+ box(archCounter,cream,0,1.02,-3.48,3.31,.11,1.04)
  const pc=prop('电脑',.84,1.08,-3.42)
  box(pc,ink,0,.022,0,.42,.04,.25)
  cyl(pc,gold,0,.151,0,.039,.26)
@@ -977,17 +989,16 @@ function room(){
  const pitchSample=garment(pitchStand,0,'#d77d68',.64)
  pitchSample.scale.setScalar(.42)
  label(pitchStand,'📣 推销',0,.86,0,.46,.14,'#6a3d24','#ffebb4')
- label(main,'收 银 台',0,.61,-2.975,1.2,.32,'#26493e')
+ label(main,'收 银 台',0,.61,-2.956,1.18,.30,'#1e4d42','#ffe4a8')
  const vase=group(main,-1.39,1.07,-3.53);plant(vase,0,0,.27)
  for(let i=0;i<2;i++){
- let g=group(main,3.05+i*1.45,0,-4.14)
+ let g=group(archFitting,3.05+i*1.45,0,-4.14)
  box(g,wood,0,1.37,-.72,1.43,2.74,.12)
  for(let x of [-.71,.71])box(g,wood,x,1.34,0,.06,2.68,1.54)
  box(g,wood,0,2.68,0,1.46,.14,1.54)
  box(g,panelFinish,0,2.54,.778,1.427,.41,.091)
  box(g,trimFinish,0,2.756,.796,1.448,.027,.135)
  box(g,trimFinish,0,2.327,.801,1.433,.02,.126)
- label(g,'试 衣 间  0'+(i+1),0,2.53,.831,1.13,.229,'#253a34')
  box(g,trimFinish,0,1.325,-.635,.86,2.2,.029)
  box(g,fittingMirror,0,1.325,-.61,.81,2.12,.023)
  box(g,walnut,0,.04,0,1.39,.08,1.5)
@@ -999,8 +1010,10 @@ function room(){
   link(g,trimFinish,[side*.544,1.423,-.59],[side*.544,1.496,-.502],.024)
  }
  link(g,gold,[-.65,2.29,.69],[.65,2.29,.69],.021)
+ const fLabelHost=group(main,3.05+i*1.45,0,-4.14)
+ label(fLabelHost,'试 衣 间  0'+(i+1),0,2.54,.834,1.13,.229,'#1e4d42','#ffe4a8')
  shade(main,3.05+i*1.45,-3.36,2.1,.94)
- fitting.push(label(g,'试 穿 中',0,1.7,.814,.88,.24,'#254d40'))
+ fitting.push(label(fLabelHost,'试 穿 中',0,1.7,.814,.88,.24,'#254d40'))
  const halves=[]
  for(const sign of [-1,1]){
  const curtain=group(scene,3.05+i*1.45+sign*.65,0,-3.445)
@@ -1061,20 +1074,20 @@ function room(){
  box(main,panelFinish,side*5.63,3.51,0,.23,.53,9.95)
  for(let n=0;n<26;n++)box(main,gold,side*5.49,3.51,n*.39-4.88,.032,.33,.015)
  }
- // Opaque pearlescent pendants share one instance buffer across both fixtures.
+ // Opaque pearlescent pendants (replaced cleanly by sculpted Blender chandelier GLB in archChandelier)
  const crystalMat=new T.MeshStandardMaterial({color:'#fffaf0',roughness:.08,metalness:.35,envMapIntensity:2})
  for(const z of [-1.19,1.58]){
- cyl(ceiling,gold,0,3.8,z,.22,.06)
- cyl(ceiling,gold,0,3.55,z,.024,.52)
+ cyl(archChandelier,gold,0,3.8,z,.22,.06)
+ cyl(archChandelier,gold,0,3.55,z,.024,.52)
  for(const radius of [.78,.42]){
  const y=radius>.6?3.34:3.11
- mesh(ceiling,new T.TorusGeometry(radius,.024,14,64),gold,0,y,z).rotation.x=pi/2
+ mesh(archChandelier,new T.TorusGeometry(radius,.024,14,64),gold,0,y,z).rotation.x=pi/2
  for(let j=0;j<12;j++){
  const a=j*pi/6,x=radius*cos(a),v=z+radius*sin(a)
- if(j%3===0)link(ceiling,gold,[0,3.75,z],[x,y,v],.008)
- cyl(ceiling,gold,x,y-.068,v,.012,.14)
- oval(ceiling,lamp,x,y-.156,v,.046,.095,.046)
- oval(ceiling,crystalMat,x,y-.26,v,.022,.058,.022)
+ if(j%3===0)link(archChandelier,gold,[0,3.75,z],[x,y,v],.008)
+ cyl(archChandelier,gold,x,y-.068,v,.012,.14)
+ oval(archChandelier,lamp,x,y-.156,v,.046,.095,.046)
+ oval(archChandelier,crystalMat,x,y-.26,v,.022,.058,.022)
  }
  }
  }
@@ -1114,31 +1127,31 @@ function street(){
  for(const cz of [7.35,10.05])box(outer,'#cfc5b2',0,.03,cz,34,.09,.16)
  for(let lx=-14;lx<=14;lx+=2.4)box(outer,'#f4eedc',lx,-.002,8.7,1.2,.01,.12)
  for(let cz=7.65;cz<=9.75;cz+=.35)box(outer,'#fff9eb',0,-.001,cz,1.8,.01,.18)
- // Our store facade
+ // Our store facade (sculpted Parisian Blender facade GLB swaps cleanly into archFacade)
  for(let x of [-5.65,-3.1,-1.07,1.07,3.1,5.65]){
- box(outer,sage,x,1.55,5,.119,3.1,.16)
+ box(archFacade,sage,x,1.55,5,.119,3.1,.16)
  }
  for(let x of [-3.41,3.41]){
- box(outer,sage,x,.26,5,4.78,.51,.16)
- box(outer,gold,x,.514,5.09,4.77,.024,.06)
+ box(archFacade,sage,x,.26,5,4.78,.51,.16)
+ box(archFacade,gold,x,.514,5.09,4.77,.024,.06)
  box(outer,new T.MeshBasicMaterial({color:0xb2d3d5,transparent:true,opacity:.095,depthWrite:false}),x,1.74,5,4.47,2.45,.02)
  }
- box(outer,sage,0,3.48,5,12,.94,.25)
- label(outer,'人  靠  衣  装',0,3.594,5.148,3.04,.485,'','#ffdda0')
- label(outer,'M A I S O N    ·    A T E L I E R',0,3.238,5.148,2.43,.177,'','#ffdda0')
+ box(archFacade,sage,0,3.48,5,12,.94,.25)
+ label(outer,'人  靠  衣  装',0,3.60,5.158,3.10,.50,'','#ffe0a3')
+ label(outer,'M A I S O N    ·    A T E L I E R',0,3.24,5.158,2.48,.18,'','#ffe0a3')
  for(const side of [-1,1]){
-  for(const y of [3.48,3.544])box(outer,gold,side*3.625,y,5.147,3.859,.017,.03)
-  box(outer,gold,side*1.603,3.512,5.147,.114,.114,.023).rotation.z=pi/4
+  for(const y of [3.48,3.544])box(outer,gold,side*3.625,y,5.155,3.859,.017,.03)
+  box(outer,gold,side*1.603,3.512,5.155,.114,.114,.023).rotation.z=pi/4
  }
  for(let i=-15;i<=15;i++){
  const c=i%2?sage:'#eee2bf'
- box(outer,c,i*.385,2.962,5.46,.386,.057,1.05).rotation.x=.25
- box(outer,c,i*.385,2.76,5.96,.386,.19,.04)
+ box(archFacade,c,i*.385,2.962,5.46,.386,.057,1.05).rotation.x=.25
+ box(archFacade,c,i*.385,2.76,5.96,.386,.19,.04)
  }
  for(let x of [-4.7,4.7]){
  plant(outer,x,5.67,1.36)
- box(outer,ink,x,2.21,5.21,.21,.46,.25)
- box(outer,lamp,x,2.21,5.36,.162,.318,.078)
+ box(archFacade,ink,x,2.21,5.21,.21,.46,.25)
+ box(archFacade,lamp,x,2.21,5.36,.162,.318,.078)
  }
  // LEFT NEIGHBOR: 24H 晴空便利店 (Convenience Store)
  const conv=group(outer,-9.4,0,4.95)
@@ -1943,9 +1956,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
   label(g,'清 洁 用 具',0,1.329,.385,.67,.148,'#253a34')
  }else if(sh==='arch_rack'){
-  box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
-  for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
-  mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
+  if(propGLBs.rack){
+   g.add(clonePropGLB(propGLBs.rack))
+  }else{
+   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
+   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
+   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
+  }
   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
  }else if(sh==='double_rack'){
   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
@@ -1981,14 +1998,18 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    markPick(stackG,fx.name+' · 叠装服饰')
   }
  }else if(sh==='jewelry_case'){
-  box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.045,.74)
-  box(g,'#122b25',0,1.02,0,.76,.03,.64)
-  const gl=new T.MeshStandardMaterial({color:'#e8f8fb',transparent:true,opacity:.24,roughness:.04,metalness:.16,envMapIntensity:1.95,depthWrite:false})
-  box(g,gl,0,1.36,0,.8,.66,.68)
-  for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.36,sz,.014,.66)
-  box(g,lamp,0,1.66,0,.64,.02,.04)
-  const j1=group(g,-.06,1.24,0);accessoryModel(j1,13,'#e6c05a',0).scale.setScalar(.86);markPick(j1,'💎 珍珠项链首饰')
-  const j2=group(g,.22,1.12,.14);accessoryModel(j2,14,'#d4a644',0);markPick(j2,'💎 鎏金耳饰戒指盒')
+  if(propGLBs.jewelry_case){
+   g.add(clonePropGLB(propGLBs.jewelry_case))
+  }else{
+   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.045,.74)
+   box(g,'#122b25',0,1.02,0,.76,.03,.64)
+   const gl=new T.MeshStandardMaterial({color:'#e8f8fb',transparent:true,opacity:.24,roughness:.04,metalness:.16,envMapIntensity:1.95,depthWrite:false})
+   box(g,gl,0,1.36,0,.8,.66,.68)
+   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.36,sz,.014,.66)
+   box(g,lamp,0,1.66,0,.64,.02,.04)
+  }
+  const j1=group(g,-.06,1.25,0);accessoryModel(j1,13,'#e6c05a',0).scale.setScalar(.86);markPick(j1,'💎 珍珠项链首饰')
+  const j2=group(g,.21,1.14,.11);accessoryModel(j2,14,'#d4a644',0);markPick(j2,'💎 鎏金耳饰戒指盒')
  }else if(sh==='shoe_rack'){
   box(g,walnut,0,.07,0,1.9,.14,.72);box(g,gold,0,.15,0,1.86,.024,.68)
   for(const sx of [-.86,.86])box(g,c,sx,.85,0,.06,1.56,.64)
@@ -2229,10 +2250,14 @@ function storeDisplay(g,k,id,count,price){
   for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.62+n*span:0,y,0,-.5,sc,false,n)
   priceTag(g,id,price,sh==='kids_rack'?1.48:1.84,.03)
  }else if(sh==='glass_case'||sh==='jewelry_case'){
-  box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
-  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.26,roughness:.05,metalness:.15,envMapIntensity:1.9,depthWrite:false})
-  box(g,gl,0,1.38,0,.8,.76,.68)
-  for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
+  if(propGLBs.jewelry_case){
+   g.add(clonePropGLB(propGLBs.jewelry_case))
+  }else{
+   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
+   const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.26,roughness:.05,metalness:.15,envMapIntensity:1.9,depthWrite:false})
+   box(g,gl,0,1.38,0,.8,.76,.68)
+   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
+  }
   const cols=Math.min(2,count)
   for(let n=0;n<count;n++){
    const col=cols>1?(n%2-.5)*.32:0,row=Math.floor(n/2)
@@ -4313,6 +4338,7 @@ const actions={
   staff:[...staffAvatars.values()].map(st=>({id:st.id,phase:st.pitchPhase,expr:st.av.expr,uv:st.av.faceMat?.map?.offset?.toArray()||null})),
   runway:runwayModels.map(m=>({type:m.demoType,expr:m.expr,uv:m.faceMat?.map?.offset?.toArray()||null}))
  },
+ propsLoaded:Object.keys(propGLBs).sort(),
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
 window.floor3d=actions
@@ -4366,5 +4392,24 @@ upgradeReadyCB=()=>{
   }
  }
 }
-if(Object.keys(charGLBs).length===4)upgradeReadyCB()
+if(Object.keys(charGLBs).length>0)upgradeReadyCB()
+upgradePropCB=(k)=>{
+ if(k==='counter'&&propGLBs.counter){
+  clear(archCounter)
+  const m=clonePropGLB(propGLBs.counter);m.position.set(0,0,-3.48);archCounter.add(m);shadows(archCounter)
+ }else if(k==='chandelier'&&propGLBs.chandelier){
+  clear(archChandelier)
+  for(const z of [-1.19,1.58]){const m=clonePropGLB(propGLBs.chandelier);m.position.set(0,3.8,z);archChandelier.add(m)}
+ }else if(k==='fitting_room'&&propGLBs.fitting_room){
+  clear(archFitting)
+  for(let i=0;i<2;i++){const m=clonePropGLB(propGLBs.fitting_room);m.position.set(3.05+i*1.45,0,-4.14);archFitting.add(m)}
+  shadows(archFitting)
+ }else if(k==='facade'&&propGLBs.facade){
+  clear(archFacade)
+  const m=clonePropGLB(propGLBs.facade);m.position.set(0,0,5);archFacade.add(m);shadows(archFacade)
+ }else if((k==='rack'||k==='jewelry_case')&&data&&!edit&&!grip){
+  signature='';rebuild(layout,theme)
+ }
+}
+for(const k of Object.keys(propGLBs))upgradePropCB(k)
 window.dispatchEvent(new Event('floorready'))

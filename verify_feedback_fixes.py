@@ -33,6 +33,7 @@ window.__fbProbe = () => ({
   runwayModelsZ: runwayModels.map(m => Number(m.root.position.z.toFixed(3))),
   demos: [...walkers.values(), ...streetWalkers.map(x=>x.av), ...transitShoppers.map(x=>x.av)].map(w => w.demoType),
   glbLoaded: Object.keys(charGLBs).sort(),
+  propsLoaded: Object.keys(propGLBs).sort(),
   glbWalkers: [...walkers.values(), ...streetWalkers.map(x=>x.av)].every(w => !!w.isGLB),
   staffPitch: [...staffAvatars.values()].map(s => ({name: s.name, role: s.role, phase: s.pitchPhase, heldSku: s.heldSku, bubble: !!s.pitchBubble, expr: s.av.expr, uv: s.av.faceMat?.map?.offset?.toArray()||null, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
   exprCheck: (() => {
@@ -86,10 +87,11 @@ try:
 
         # 1. Check 1F flagship: NO red carpet blocking cashier, Blender GLBs active, diverse demographics
         p1 = page.evaluate('window.__fbProbe()')
-        print('1F flagship probe:', {k: p1[k] for k in ('floor', 'runwayVisible', 'glbLoaded', 'glbWalkers', 'staffPos')})
+        print('1F flagship probe:', {k: p1[k] for k in ('floor', 'runwayVisible', 'glbLoaded', 'propsLoaded', 'glbWalkers', 'staffPos')})
         assert p1['floor'] == 1, p1
         assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
         assert p1['glbLoaded'] == ['boy', 'girl', 'man', 'woman'], f"Not all 4 Blender GLBs loaded! {p1['glbLoaded']}"
+        assert p1['propsLoaded'] == ['chandelier', 'counter', 'facade', 'fitting_room', 'jewelry_case', 'rack'], f"Not all 6 boutique GLBs loaded! {p1['propsLoaded']}"
         assert p1['glbWalkers'] is True, "Some avatars fell back from Blender GLB!"
         ec = p1['exprCheck']
         print('Dynamic expressions check:', ec)
@@ -126,10 +128,14 @@ try:
         page.wait_for_timeout(300)
         page.screenshot(path=str(ROOT / '.local' / 'verify_staff_pitch.png'))
 
-        # Screenshot street view showing men, women, boys & girls
+        # Screenshot street view showing men, women, boys & girls + exterior Parisian storefront facade!
         page.evaluate('window.__fbLookAt(0.0, 11.4, 3.14, -0.06)')
         page.wait_for_timeout(450)
         page.screenshot(path=str(ROOT / '.local' / 'verify_diverse_crowd.png'))
+        # Turn around on Spring Street (z=16.5 on expanded flagship) to face our sculpted Parisian storefront facade!
+        page.evaluate('window.__fbLookAt(-0.4, 15.8, 0.0, 0.04)')
+        page.wait_for_timeout(450)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_facade_live.png'))
 
         # 2. Check Jewelry & Bag/Shoe 3D pickup + click interaction modal on 1F & warehouse on layout
         print('Pickable count on 1F:', len(p1['pickables']), 'sample:', p1['pickables'][:6])

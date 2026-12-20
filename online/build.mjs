@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync} from 'node:fs'
 const out=new URL('../.local/dist11/',import.meta.url)
 mkdirSync(new URL('models/',out),{recursive:true})
-for(let name of ['index.html','catalog.js','display.js','app.js','audio.js','scene.js','tasks.js','style.css','three.core.min.js','three.module.min.js','samples.js','glb.js','workshop.js','models/char_woman.glb','models/char_man.glb','models/char_boy.glb','models/char_girl.glb'])
+for(let name of ['index.html','catalog.js','display.js','app.js','audio.js','scene.js','tasks.js','style.css','three.core.min.js','three.module.min.js','samples.js','glb.js','workshop.js','models/char_woman.glb','models/char_man.glb','models/char_boy.glb','models/char_girl.glb','models/prop_facade.glb','models/prop_counter.glb','models/prop_chandelier.glb','models/prop_rack.glb','models/prop_jewelry_case.glb','models/prop_fitting_room.glb'])
  copyFileSync(new URL('../public/'+name,import.meta.url),new URL(name,out))
 copyFileSync(new URL('../THREE-LICENSE.txt',import.meta.url),new URL('THREE-LICENSE.txt',out))
