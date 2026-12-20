@@ -47,6 +47,12 @@ function ensureUser(users,u){
  acc.adSkipCountToday??=0
  acc.adReliefDay??=''
  acc.adReliefCountToday??=0
+ acc.adBonusDay??=''
+ acc.adBonusCountToday??=0
+ acc.adGachaDay??=''
+ acc.adGachaCountToday??=0
+ acc.adRushDay??=''
+ acc.adRushCountToday??=0
  acc.usedAdReceipts??=[]
  acc.rateableCoops??=[]
  acc.transfers??=[]
@@ -929,8 +935,12 @@ function applyCommand(world,u,p,now,live,pose){
  const whUsed=t.stock.reduce((a,b)=>a+b,0)+Object.values(t.extStock||{}).reduce((a,b)=>a+b,0)+(t.orders||[]).reduce((a,q)=>a+q.qty,0)
  syncSizes(t)
  const adReliefUsed=me.adReliefDay===dk?(me.adReliefCountToday||0):0
+ const adBonusUsed=me.adBonusDay===dk?(me.adBonusCountToday||0):0
+ const adGachaUsed=me.adGachaDay===dk?(me.adGachaCountToday||0):0
+ const adRushUsed=me.adRushDay===dk?(me.adRushCountToday||0):0
  return {name:me.name,pid:me.pid,cash:me.cash,earned:me.earned,brandReviews:me.brandReviews||0,brandLevel:me.brandLevel||1,
   subsidyLeftToday:Math.max(0,inviteCfg.subsidy_daily_cap-subUsed),adReliefLeftToday:Math.max(0,3-adReliefUsed),
+  adBonusLeftToday:Math.max(0,1-adBonusUsed),adGachaLeftToday:Math.max(0,2-adGachaUsed),adRushLeftToday:Math.max(0,2-adRushUsed),
   coopDecorAllowed:!!t.coopDecorAllowed,rateableCoops:(me.rateableCoops||[]).filter(x=>!x.rated).slice(-4),
   warehouseCap:warehouseCapacity(t),warehouseUsed:whUsed,transfers:(me.transfers||[]).slice(-12),
   speedLevel:me.speedLevel,soldBranches:me.soldBranches,
@@ -1176,7 +1186,7 @@ function applyCommand(world,u,p,now,live,pose){
  }
  s=local()
  let job=fi?.id||w?.id||null
- check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'].includes(a),'已打烊，请先开门')
+ check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','rate_coop','toggle_coop_decor'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  if(a==='cancel_order'||a==='accept_delivery'){
   check(!fi&&!w&&s===me.shops[me.at],'仅店主可操作采购单','E_PERMISSION')
@@ -1237,22 +1247,22 @@ function applyCommand(world,u,p,now,live,pose){
    syncSizes(s)
    const curSz=s.sizes[skuA]
    if(curSz&&(curSz[req.swapTo]||0)>0){curSz[req.swapTo]--;curSz[req.size]=(curSz[req.size]||0)+1}
-   me.cash=money(me.cash+15);s.sales=money(s.sales+15);s.totalSales=money(s.totalSales+15);s.profit=money(s.profit+15)
-   journal(s,'after_sales',15,me.cash)
+   owner.cash=money(owner.cash+15);s.sales=money(s.sales+15);s.totalSales=money(s.totalSales+15);s.profit=money(s.profit+15)
+   journal(s,'after_sales',15,owner.cash)
    s.satisfaction=Math.min(100,s.satisfaction+4);addVipPoints(s,25);s.afterSales=null
    s.last='已为 '+req.guest+' 免费换码（'+req.size+'→'+req.swapTo+'），顺手加购 +¥15 · 满意度 +4'
   }else if(mode==='repair'){
    const tailorSt=(s.staff||[]).find(e=>e.role==='tailor')
    const tip=tailorSt?20:10
-   me.cash=money(me.cash+tip);s.sales=money(s.sales+tip);s.totalSales=money(s.totalSales+tip);s.profit=money(s.profit+tip)
-   journal(s,'after_sales',tip,me.cash)
+   owner.cash=money(owner.cash+tip);s.sales=money(s.sales+tip);s.totalSales=money(s.totalSales+tip);s.profit=money(s.profit+tip)
+   journal(s,'after_sales',tip,owner.cash)
    if(tailorSt){tailorSt.services=(tailorSt.services||0)+1;tailorSt.paidSales=money((tailorSt.paidSales||0)+tip)}
    s.satisfaction=Math.min(100,s.satisfaction+5);addVipPoints(s,30);s.afterSales=null
    s.last='已为 '+req.guest+' 完成售后熨烫修边 +¥'+tip+' · 满意度 +5'
   }else{
    const ref=money(req.price*0.8)
-   me.cash=money(me.cash-ref);s.profit=money(s.profit-ref)
-   journal(s,'after_sales',-ref,me.cash)
+   owner.cash=money(owner.cash-ref);s.profit=money(s.profit-ref)
+   journal(s,'after_sales',-ref,owner.cash)
    s.stock[skuA]++
    if(s.ledgerSold[skuA]>0)s.ledgerSold[skuA]--
    else s.ledgerIn[skuA]++
@@ -1288,6 +1298,55 @@ function applyCommand(world,u,p,now,live,pose){
   me.cash=money(me.cash+180)
   journal(s,'ad_relief',180,me.cash)
   s.last='应急周转补贴已到账 +¥180（今日 '+me.adReliefCountToday+'/3）'
+ }else if(a==='ad_daily_bonus'){
+  check(!fi&&!w,'仅店主本人可领取日结补贴','E_PERMISSION')
+  check(s.closed&&s.bill,'请先打烊生成营业日报后再领取')
+  check(!s.bill.adBonusClaimed,'本日营业补贴已领取','E_DUPLICATE')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adBonusDay!==dk){me.adBonusDay=dk;me.adBonusCountToday=0}
+  check(me.adBonusCountToday<1,'今日日结经营补贴已达 1 次上限')
+  const bonus=money(Math.min(240,Math.max(60,(s.bill.sales||0)*0.2)))
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adBonusCountToday++;s.bill.adBonusClaimed=true;s.bill.adBonus=bonus
+  me.cash=money(me.cash+bonus);journal(s,'ad_daily_bonus',bonus,me.cash)
+  s.last='日结经营补贴已到账 +¥'+bonus
+ }else if(a==='ad_gacha'){
+  check(!fi&&!w,'仅店主本人可使用激励扭蛋','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check(s.layout.some(x=>x[0]===9),'请先购买并摆放花间扭蛋机')
+  check(s.gachaCount<8,'今日扭蛋次数已用完')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adGachaDay!==dk){me.adGachaDay=dk;me.adGachaCountToday=0}
+  check(me.adGachaCountToday<2,'今日免费激励扭蛋已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adGachaCountToday++
+  const roll=(s.day*13+s.gachaCount*7+s.sold+1)%4
+  s.gachaCount++
+  let prize
+  if(roll===0){me.cash=money(me.cash+55);s.profit=money(s.profit+55);prize={tier:0,title:'金币福袋',desc:'获得 ¥55 营业彩金',color:'#e8b85b',at:now}}
+  else if(roll===1){addBrandReviews(me,1);prize={tier:1,title:'好评徽章',desc:'全连锁好评 +1（当前 Lv.'+s.level+'）',color:'#5fa382',at:now}}
+  else if(roll===2){s.boost=Math.min(24,s.boost+8);s.satisfaction=Math.min(100,s.satisfaction+5);prize={tier:2,title:'人气礼券',desc:'顾客预算 +8 · 满意度 +5',color:'#d97a63',at:now}}
+  else{me.cash=money(me.cash+80);s.profit=money(s.profit+80);s.satisfaction=Math.min(100,s.satisfaction+4);prize={tier:3,title:'限定金蛋',desc:'惊喜大奖 ¥80 · 满意度 +4',color:'#f4c95d',at:now}}
+  s.lastGacha=prize;s.last='激励扭蛋开出「'+prize.title+'」· '+prize.desc
+ }else if(a==='ad_rush_promo'){
+  check(!fi&&!w,'仅店主本人可开启热潮宣传','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adRushDay!==dk){me.adRushDay=dk;me.adRushCountToday=0}
+  check(me.adRushCountToday<2,'今日热潮宣传激励已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adRushCountToday++
+  s.boost=Math.min(30,s.boost+12);s.promoUntil=now+45;s.satisfaction=Math.min(100,s.satisfaction+5)
+  s.last='限时热潮宣传已开启（顾客预算 +12 · 满意度 +5 · 45 秒）'
  }else if(a==='staff_duty'){
   const kind=p.kind,fl=s.currentFloor??1
   const roleMap={cashier:'cashier',tidy:'merchandiser',restock:'merchandiser',tailor:'tailor'}
@@ -1688,6 +1747,7 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='layout'){
  check(!c,'搬货时不能移动货架','E_IN_TRANSIT')
  check(int(p.theme,0,9)&&s.revision===p.revision)
+ if(fi&&p.theme!==s.theme)check(false,'仅房主可更换店铺主题','E_PERMISSION')
  if(s.floorMeta['1']?.locked&&p.theme!==s.theme)check(false,'1F 装修风格已锁定不可更改','E_IRREVERSIBLE')
  layout(p.items,extra,s)
  finishKiosks(owner,s,true)
@@ -1913,7 +1973,7 @@ function applyCommand(world,u,p,now,live,pose){
  settle(me,s)
  }else if(a==='open'){
  check(s.closed)
- const nd=s.day+1,nextS=shop(now,nd,{...s,last:'新一天开始'})
+ const nd=s.day+1,nextS=shop(now,nd,{...s,afterSales:null,caseUnlockedUntil:0,last:'新一天开始'})
  for(const order of nextS.orders)if(order.dueDay<=nd&&order.dueDay)order.arrived=true
  let delivered=0
  nextS.extOrders=(s.extOrders||[]).filter(eo=>{
@@ -2003,7 +2063,7 @@ function applyCommand(world,u,p,now,live,pose){
  if(me.at===idx)me.at=0
  me.shops[0].last='💸 已出售「'+spec.name+'」回笼资金 +¥'+salvage+'（永久售出，不可赎回）'
  }else throw Error('未知操作')
- if(fi)finishInvite(fi,true)
+ if(fi&&!['layout','rate_coop'].includes(a))finishInvite(fi,true)
  else if(w?.shift){w.left-=w.pay;me.cash=money(me.cash+w.pay);me.earned=money(me.earned+w.pay);s.profit=money(s.profit-w.pay);s.wage=money(s.wage+w.pay);if(!w.left)finish(w)}
  else if(w)finish(w,true)
  return offerResult?{...view(),offerResult}:view()

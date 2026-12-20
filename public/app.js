@@ -881,17 +881,23 @@ function deviceAction(a){
  if(a.startsWith('afterSales:')){sync({...jobContext(),action:'resolve_after_sales',mode:a.slice(11)});return true}
  if(a==='toggleCoopDecor'){sync({...jobContext(),action:'toggle_coop_decor'});return true}
  if(a.startsWith('rateCoop:')){sync({...jobContext(),action:'rate_coop',inviteId:a.slice(9)});return true}
- if(a==='openAdRelief'){
+ if(a==='openAdRelief'||a==='openAdBonus'||a==='openAdGacha'||a==='openAdRush'){
   const provider=window.rewardedConstruction
-  if(provider?.available()&&d.cash<100&&!d.activeInvite&&!s.ticket&&!s.closed){
+  const map={
+   openAdRelief:{action:'ad_relief',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??3)>0,fallback:'视频暂不可用，可通过清仓或改衣回笼资金'},
+   openAdBonus:{action:'ad_daily_bonus',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,fallback:'视频暂不可用，可直接开门进入下一天'},
+   openAdGacha:{action:'ad_gacha',ok:!s.closed&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,fallback:'视频暂不可用，可选择金币抽取'},
+   openAdRush:{action:'ad_rush_promo',ok:!s.closed&&(d.adRushLeftToday??2)>0,fallback:'视频暂不可用，稍后再试'}
+  }[a]
+  if(provider?.available()&&map.ok&&!d.activeInvite&&!s.ticket){
    window.sfx?.setPaused?.(true)
    Promise.resolve()
-    .then(()=>provider.request({kind:'ad_relief',branch:d.at}))
+    .then(()=>provider.request({kind:map.action,branch:d.at}))
     .then(res=>{
-     if(res&&res.rewarded&&res.receiptId)return sync({...jobContext(),action:'ad_relief',receiptId:res.receiptId})
+     if(res&&res.rewarded&&res.receiptId)return sync({...jobContext(),action:map.action,receiptId:res.receiptId})
      if(res&&res.cancelled)toast('已取消观看，不影响当前经营')
     })
-    .catch(()=>toast('视频暂不可用，可通过清仓或改衣回笼资金'))
+    .catch(()=>toast(map.fallback))
     .finally(()=>{window.sfx?.setPaused?.(false)})
   }
   return true
@@ -955,8 +961,9 @@ function manage(){
  const spdLv=d.speedLevel||1,spdList=BD?.SPEED_LEVELS||[],curSpd=spdList[spdLv-1]||{level:1,name:'中速',speed:3.0},nxtSpd=spdList[spdLv]
  const speedBox='<div class="cleanCard"><div class="row"><div><b>店长移速 · Lv.'+curSpd.level+'（'+curSpd.speed+' m/s）</b><small>'+(nxtSpd?'升至 Lv.'+nxtSpd.level+'（'+nxtSpd.speed+' m/s）加快理货与跨区巡店':'已达最高移动速度')+'</small></div>'+(nxtSpd?btn('升级 ¥'+nxtSpd.cost,'upgradeSpeed','gold'):'<span class="pillTag">满级</span>')+'</div></div>'
  const aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
- const adReliefBtn=window.rewardedConstruction?.available()&&d.cash<100&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adReliefLeftToday??3)>0?btn('看激励视频领 ¥180 周转补贴（今日余 '+(d.adReliefLeftToday??3)+' 次）','openAdRelief','gold wide'):''
- const whLine='<div class="cleanCard"><div class="row"><b>仓储与品牌</b><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+' · 好评 '+(d.brandReviews??s.reviews)+'</span></div>'+(d.cash<0?'<small>当前现金为负，可在右侧对仓库存货折价清仓回款。</small>':'')+adReliefBtn+'</div>'
+ const adReliefBtn=window.rewardedConstruction?.available()&&d.cash<100&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adReliefLeftToday??3)>0?btn('广告 · 领 ¥180 周转补贴（余 '+(d.adReliefLeftToday??3)+'）','openAdRelief','gold wide'):''
+ const adRushBtn=window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adRushLeftToday??2)>0?btn('广告 · 开启 45 秒限时热潮（余 '+(d.adRushLeftToday??2)+'）','openAdRush','btnSoft wide'):''
+ const whLine='<div class="cleanCard"><div class="row"><b>仓储与品牌</b><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+' · 好评 '+(d.brandReviews??s.reviews)+'</span></div>'+(d.cash<0?'<small>当前现金为负，可在右侧对仓库存货折价清仓回款。</small>':'')+adReliefBtn+adRushBtn+'</div>'
  const auditBox='<div class="cleanCard accent"><div class="row"><b>库存五账核对</b><span class="pillTag">'+(aud.balanced?'账实平衡':'待核对')+'</span></div>'+auditDetails(aud)+'</div>'
  const recBox=s.pendingRecovery?.length?'<div class="cleanCard"><b>旧档隔离清单 · '+s.pendingRecovery.length+' 项</b><small>未映射旧项已安全保留，不影响当前营业。</small></div>':''
  const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客：'+lineName(g.i)+(g.size?' · '+g.size+' 码':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div></div>'+btn('送客','skip','btnSoft')+'</div></div>':''
@@ -966,7 +973,7 @@ function manage(){
  return '<div class="split2">'+leftCol+rightCol+'</div>'
 }
 function cashLog(entries){
- const labels={buy:'进货付款',cancel_order:'撤单退款',accept_delivery:'少发退差',rent:'房租',staff_daily:'员工日薪',staff_duty:'员工服务收益',after_sales:'售后处理',ad_relief:'应急周转补贴',收银:'收银成交',self_checkout:'自助结账',clearance_liquidate:'清仓回款',supplier:'签约货源',fixture:'添置设施',service_desk:'服务台',hire_staff:'招聘',train_staff:'培训',design:'原创制样',reproduce:'复产',upgrade_speed:'提升移速',裁剪:'改衣'}
+ const labels={buy:'进货付款',cancel_order:'撤单退款',accept_delivery:'少发退差',rent:'房租',staff_daily:'员工日薪',staff_duty:'员工服务收益',after_sales:'售后处理',ad_relief:'应急周转补贴',ad_daily_bonus:'日结经营补贴',收银:'收银成交',self_checkout:'自助结账',clearance_liquidate:'清仓回款',supplier:'签约货源',fixture:'添置设施',service_desk:'服务台',hire_staff:'招聘',train_staff:'培训',design:'原创制样',reproduce:'复产',upgrade_speed:'提升移速',裁剪:'改衣'}
  if(!entries?.length)return ''
  return '<details class="v2Audit cashLog"><summary>资金流水 · '+entries.length+' 笔</summary>'+entries.slice().reverse().map(e=>'<div class="cashEntry"><span>'+e.seq+' · '+(labels[e.kind]||'其他收支')+(e.ref?'<small>'+lineName(e.sku)+' × '+e.qty+' · #'+e.ref+'</small>':'')+'</span><b class="'+(e.delta>0?'income':'expense')+'">'+(e.delta>0?'+':'')+fmt(e.delta)+'</b><small>余额 ¥'+fmt(e.balance)+'</small></div>').join('')+'</details>'
 }
@@ -1330,7 +1337,8 @@ function openPage(a){
  html='<div class="gachaStage"><div class="gachaDome"><i style="background:#e66c5c"></i><i style="background:#f4c85b"></i><i style="background:#5ea98a"></i><i style="background:#6d8ec7"></i><i style="background:#d48ab8"></i></div>'+
  (last?'<div class="prizePop" style="border-color:'+last.color+'"><b>'+last.title+'</b><small>'+last.desc+'</small></div>':'<p class="muted">抽取金币福袋、好评徽章、人气礼券或限定金蛋。</p>')+
  '<div class="row"><span>今日剩余 '+left+' / 8 次</span><b>'+(free?'今日首抽免费':'每次 ¥25')+'</b></div>'+
- btn(left?(free?'免费抽取':'花费 ¥25 抽取'):'今日已抽完','spinGacha','gold wide','gift')+'</div>'
+ btn(left?(free?'免费抽取':'花费 ¥25 抽取'):'今日已抽完','spinGacha','gold wide','gift')+
+ (!free&&left>0&&window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adGachaLeftToday??2)>0?btn('广告 · 免费再抽 1 次（余 '+(d.adGachaLeftToday??2)+'）','openAdGacha','btnSoft wide'):'')+'</div>'
  }else if(a==='photo'){
  title='花间打卡花墙'
  const cd=Math.max(0,Math.ceil((s.photoAt||0)-d.now))
@@ -1556,6 +1564,7 @@ function openPage(a){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'第 '+r.day+' 天营业日报':'营业日报'
  const leftRec=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
+ (r&&s.closed&&!r.adBonusClaimed&&window.rewardedConstruction?.available()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?btn('广告 · 领 20% 日结经营补贴（上限 ¥240）','openAdBonus','gold wide'):'')+
  (s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
  const rightRec='<div class="splitCol">'+reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div></div>'
  html='<div class="split2"><div class="splitCol">'+leftRec+'</div>'+rightRec+'</div>'
@@ -1643,7 +1652,7 @@ async function sync(p){
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
- const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief']
+ const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo']
  if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
@@ -1722,7 +1731,7 @@ const qs=new URLSearchParams(location.search)
 const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
 // New direct previews keep their own room, leaving prior demo links intact.
-if(!invite&&['34','35','36','37','38'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
+if(!invite&&['34','35','36','37','38','39'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
  const slot=(wantShowcase?'flagship':'starter')+qs.get('v')
  invite=localStorage.getItem(slot)||crypto.randomUUID().replaceAll('-','')
  localStorage.setItem(slot,invite)
@@ -1738,9 +1747,34 @@ document.addEventListener('visibilitychange',()=>{
 })
 addEventListener('pagehide',()=>{window.sfx?.setPaused?.(true)})
 addEventListener('pageshow',()=>{if(!document.hidden){window.sfx?.setPaused?.(false);sync()}})
-// TapTap H5 Host Bridge (default-off rewarded ad registration + safe-area + perf telemetry)
+// TapTap H5 Host Bridge (privacy-gated rewarded ad registration + iOS error normalization + perf telemetry)
+let tapPrivacyConsented=false
 window.taptapBridge={
  isTapHost:()=>!!window.tap||document.documentElement.classList.contains('tap'),
+ slots:['skip_build','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo'],
+ setPrivacyConsent(ok){
+  tapPrivacyConsented=!!ok
+  if(tapPrivacyConsented&&window.tap?.createRewardedVideoAd&&!window.rewardedConstruction){
+   window.taptapBridge.registerRewardedAd(window.taptapBridge.createTapRewardedProvider())
+  }
+  return tapPrivacyConsented
+ },
+ createTapRewardedProvider(){
+  let ad=null
+  const ensure=()=>ad||(tapPrivacyConsented&&window.tap?.createRewardedVideoAd?ad=window.tap.createRewardedVideoAd():null)
+  return {
+   available:()=>!!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd),
+   request:(ctx)=>new Promise(resolve=>{
+    const inst=ensure()
+    if(!inst)return resolve({rewarded:false,cancelled:true})
+    const done=(res)=>{inst.offClose?.(onClose);inst.offError?.(onErr);resolve(res)}
+    const onClose=r=>done(r&&r.isEnded?{rewarded:true,receiptId:'tap_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),kind:ctx?.kind}:{rewarded:false,cancelled:true})
+    const onErr=e=>done({rewarded:false,errorCode:Number(e?.errCode??e?.errno??-1)})
+    inst.onClose?.(onClose);inst.onError?.(onErr)
+    Promise.resolve(inst.load?.()).then(()=>inst.show?.()).catch(onErr)
+   })
+  }
+ },
  registerRewardedAd(provider){
   if(provider&&typeof provider.available==='function'&&typeof provider.request==='function'){
    window.rewardedConstruction=provider

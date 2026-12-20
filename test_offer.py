@@ -103,7 +103,7 @@ class OfferTest(unittest.TestCase):
         # Move merchandiser st4 to 1F via real action, then auto-tidy and auto-restock
         self.cmd('assign_staff',id='st4',floor=1)
         s=self.world['users']['host']['shops'][0]
-        s['shelf'][0]=2;s['stock'][0]=3;s['ledgerIn'][0]=6
+        s['shelf'][0]-=2;s['stock'][0]+=2
         tidied=self.cmd('staff_duty',kind='tidy',employee='st4',floor=1)
         self.assertEqual(tidied['shop']['trials']['2']['state'],'tidied')
         self.assertTrue(tidied['inventoryAudit']['balanced'])
