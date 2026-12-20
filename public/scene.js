@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='5'
+const GLB_VER='6'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -11,7 +11,7 @@ for(const k of ['woman','man','boy','girl']){
   .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
   .catch(e=>console.warn('GLB character load fallback:',k,e))
 }
-for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench']){
+for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter']){
  loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
   .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
   .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
@@ -44,8 +44,31 @@ function makeStudioEnv(renderer){
  pmrem.dispose()
  return rt.texture
 }
-const studioEnv=makeStudioEnv(R)
+let studioEnv=makeStudioEnv(R)
 scene.environment=studioEnv
+const sceneBootAt=performance.now()
+let contextLost=false,contextRestores=0
+const frameTimes=[]
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();contextLost=true
+ window.feedback?.('⏳ 正在恢复 3D 画面…')
+},false)
+canvas.addEventListener('webglcontextrestored',()=>{
+ contextLost=false;contextRestores++
+ try{studioEnv?.dispose?.();studioEnv=makeStudioEnv(R);scene.environment=studioEnv}catch{}
+ scene.traverse(o=>{
+  const ms=Array.isArray(o.material)?o.material:[o.material]
+  for(const m of ms){
+   if(!m)continue
+   if(m.map)m.map.needsUpdate=true
+   if(m.bumpMap)m.bumpMap.needsUpdate=true
+   m.needsUpdate=true
+  }
+ })
+ last=performance.now()
+ requestAnimationFrame(render)
+ window.feedback?.('✨ 3D 画面已恢复')
+},false)
 const eyeMat=new T.MeshStandardMaterial({color:'#2c1c14',roughness:.12,metalness:.15,envMapIntensity:1.6})
 const skinSet=new Set(['#ca906f','#e7b994','#ad7151','#e9b490','#dc9e78','#dfa881','#e5ad86','#f2c6a0'])
 const hairSet=new Set(['#382720','#1f1818','#674032','#291d18','#48342b','#302423'])
@@ -266,7 +289,30 @@ function batch(root,staticDecor=false){
  root.add(batch)
  }
 }
-function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose()});p.clear()}
+function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.material?.name==='Mat_Face'){o.material.map?.dispose?.();o.material.dispose?.()}});p.clear()}
+// Per-floor GPU VRAM hygiene: prune unreferenced floor-local label/cloth CanvasTextures on floor rebuilds!
+function pruneFloorVRAM(){
+ const liveMats=new Set()
+ scene.traverse(o=>{
+  if(!o.material)return
+  if(Array.isArray(o.material))o.material.forEach(m=>liveMats.add(m))
+  else liveMats.add(o.material)
+ })
+ if(labels.size>96){
+  for(const [k,m] of labels){
+   if(liveMats.has(m))continue
+   m.map?.dispose?.();m.dispose();labels.delete(k)
+   if(labels.size<=72)break
+  }
+ }
+ if(clothMaps.size>36){
+  for(const [k,m] of clothMaps){
+   if(liveMats.has(m))continue
+   m.map?.dispose?.();m.dispose();clothMaps.delete(k)
+   if(clothMaps.size<=28)break
+  }
+ }
+}
 function plant(p,x,z,size=1){
  const g=group(p,x,0,z);g.scale.setScalar(size)
  shade(g,0,0,1.4,1.15)
@@ -1874,18 +1920,22 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===8)return selfTerminal(g)
  if(k===9){
  shade(g,0,0,1.4,1.4)
- box(g,sage,0,.44,0,.62,.88,.58);box(g,gold,0,.05,0,.66,.09,.62)
- label(g,'花 间 扭 蛋',0,.68,.3,.54,.15,'#153a33','#ffe49e')
- cyl(g,gold,0,.44,.3,.095,.05).rotation.x=pi/2
- box(g,ink,0,.22,.28,.22,.18,.08)
- const dome=mesh(g,ball,new T.MeshStandardMaterial({color:'#e7f7f4',roughness:.06,metalness:.14,transparent:true,opacity:.32,envMapIntensity:1.9}),0,1.24,0,.35,.35,.35)
- dome.userData.racked=true
- const caps=['#e66c5c','#f4c85b','#67b495','#6b8cc7','#d48bb8','#f5e4b8']
- for(let n=0;n<14;n++){
- const a=n*2.39,r=.14+(n%3)*.06,y=1.05+(n%4)*.11
- oval(g,caps[n%caps.length],r*sin(a),y,r*cos(a),.078,.078,.078)
+ if(propGLBs.gacha){
+  g.add(clonePropGLB(propGLBs.gacha))
+ }else{
+  box(g,sage,0,.44,0,.62,.88,.58);box(g,gold,0,.05,0,.66,.09,.62)
+  cyl(g,gold,0,.44,.3,.095,.05).rotation.x=pi/2
+  box(g,ink,0,.22,.28,.22,.18,.08)
+  const dome=mesh(g,ball,new T.MeshStandardMaterial({color:'#e7f7f4',roughness:.06,metalness:.14,transparent:true,opacity:.32,envMapIntensity:1.9}),0,1.24,0,.35,.35,.35)
+  dome.userData.racked=true
+  const caps=['#e66c5c','#f4c85b','#67b495','#6b8cc7','#d48bb8','#f5e4b8']
+  for(let n=0;n<14;n++){
+  const a=n*2.39,r=.14+(n%3)*.06,y=1.05+(n%4)*.11
+  oval(g,caps[n%caps.length],r*sin(a),y,r*cos(a),.078,.078,.078)
+  }
+  cyl(g,gold,0,1.59,0,.15,.07);oval(g,gold,0,1.65,0,.06,.06,.06)
  }
- cyl(g,gold,0,1.59,0,.15,.07);oval(g,gold,0,1.65,0,.06,.06,.06)
+ label(g,'花 间 扭 蛋',0,.82,.29,.52,.13,'#153a33','#ffe49e')
  return
  }
  if(k===10){
@@ -1905,19 +1955,23 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  }
  if(k===11){
  shade(g,0,0,1.6,1.6)
- box(g,'#8c3846',0,.02,0,.9,.04,.9)
- box(g,cream,0,1.02,-.24,.84,1.96,.1)
- box(g,'#e9cbd2',0,1.02,-.18,.74,1.82,.04)
- const blooms=['#e27b8f','#f6bfd0','#fff0e0','#d45873','#f2a5b6']
- for(let n=0;n<14;n++){
- const a=-pi*.05+n*pi*1.1/13
- oval(g,blooms[n%blooms.length],.38*cos(a),1.48+.42*sin(a),-.13,.095,.095,.065)
+ if(propGLBs.photo_wall){
+  g.add(clonePropGLB(propGLBs.photo_wall))
+ }else{
+  box(g,'#8c3846',0,.02,0,.9,.04,.9)
+  box(g,cream,0,1.02,-.24,.84,1.96,.1)
+  box(g,'#e9cbd2',0,1.02,-.18,.74,1.82,.04)
+  const blooms=['#e27b8f','#f6bfd0','#fff0e0','#d45873','#f2a5b6']
+  for(let n=0;n<14;n++){
+  const a=-pi*.05+n*pi*1.1/13
+  oval(g,blooms[n%blooms.length],.38*cos(a),1.48+.42*sin(a),-.13,.095,.095,.065)
+  }
+  cyl(g,gold,.34,.72,.26,.016,1.4)
+  const ring=mesh(g,new T.TorusGeometry(.16,.018,12,36),lamp,.34,1.46,.26)
+  ring.userData.racked=true
  }
- label(g,'人 靠 衣 装',0,1.25,-.145,.58,.16,'#8c3846','#ffe6b0')
- label(g,'📷 打卡花墙',0,.48,-.145,.56,.14,sage,'#ffe6a6')
- cyl(g,gold,.34,.72,.26,.016,1.4)
- const ring=mesh(g,new T.TorusGeometry(.16,.018,12,36),lamp,.34,1.46,.26)
- ring.userData.racked=true
+ label(g,'人 靠 衣 装',0,1.25,-.175,.58,.16,'#8c3846','#ffe6b0')
+ label(g,'📷 打卡花墙',0,.48,-.175,.56,.14,sage,'#ffe6a6')
  return
  }
  if(k>=13&&BD?.FIXTURES_60?.[k-2]){
@@ -2128,13 +2182,17 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    const d=group(g,s,1.55,0);garment(d,s<0?2:4,s<0?c:'#2f495e',0,null,true);d.scale.setScalar(.92);markPick(d,'👗 双人橱窗高定款')
   }
  }else if(sh==='sofa'){
-  box(g,walnut,0,.203,0,1.908,.134,.71)
-  box(g,gold,0,.281,0,1.922,.026,.739)
-  for(const side of [-1,1]){
-   for(const z of [-.289,.289])cyl(g,gold,.796*side,.081,z,.033,.157)
-   box(g,c,.476*side,.383,0,.933,.18,.737)
-   cyl(g,c,.476*side,.379,.348,.088,.932).rotation.z=pi/2
-   for(let j=-1;j<=1;j++)cyl(g,gold,side*.476+j*.207,.477,0,.014,.01)
+  if(propGLBs.sofa){
+   g.add(clonePropGLB(propGLBs.sofa))
+  }else{
+   box(g,walnut,0,.203,0,1.908,.134,.71)
+   box(g,gold,0,.281,0,1.922,.026,.739)
+   for(const side of [-1,1]){
+    for(const z of [-.289,.289])cyl(g,gold,.796*side,.081,z,.033,.157)
+    box(g,c,.476*side,.383,0,.933,.18,.737)
+    cyl(g,c,.476*side,.379,.348,.088,.932).rotation.z=pi/2
+    for(let j=-1;j<=1;j++)cyl(g,gold,side*.476+j*.207,.477,0,.014,.01)
+   }
   }
  }else if(sh==='table'){
   cyl(g,gold,0,.28,0,.14,.52);cyl(g,c,0,.56,0,.48,.06);cyl(g,gold,0,.54,0,.49,.02)
@@ -2327,10 +2385,14 @@ function rebuild(items,t){
  }else if(k===3){
  box(g,wood,0,.75,0,2,.085,.8)
  for(let side of [-1,1])box(g,walnut,side*.84,.36,0,.11,.73,.7)
- }else if(k===4)plant(g,0,0)
+ }else if(k===4){
+  if(propGLBs.planter){shade(g,0,0,1.4,1.15);g.add(clonePropGLB(propGLBs.planter))}
+  else plant(g,0,0)
+ }
  else{
- shade(g,0,0,2.9,1.5)
- box(g,walnut,0,.19,0,1.94,.3,.69);box(g,'#b5825c',0,.405,0,2,.17,.78)
+  shade(g,0,0,2.9,1.5)
+  if(propGLBs.sofa)g.add(clonePropGLB(propGLBs.sofa))
+  else{box(g,walnut,0,.19,0,1.94,.3,.69);box(g,'#b5825c',0,.405,0,2,.17,.78)}
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
@@ -2339,7 +2401,7 @@ function rebuild(items,t){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
  })
- batch(decor);shadows(decor)
+ batch(decor);shadows(decor);pruneFloorVRAM()
  if(!free(player.x,player.z)){player.x=0;player.z=4}
  if(goal.length){
  const end=goal.at(-1)
@@ -3816,6 +3878,9 @@ function burst(x,y,z,color='#ffd972'){
 }
 const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
 function render(t){
+ if(contextLost)return
+ const rawMs=t-last
+ if(rawMs>0&&rawMs<250){frameTimes.push(rawMs);if(frameTimes.length>60)frameTimes.shift()}
  let dt=clamp((t-last)/1000,0,.1);last=t
  const held=heldCargo()
  load.visible=!!held&&!work.active()
@@ -4350,6 +4415,24 @@ const actions={
  },
  revert:exitEdit,
  payload(){return {action:'layout',items:draft,theme,revision:actions.rev}},
+ perf(){
+  const sorted=[...frameTimes].sort((a,b)=>a-b)
+  const avg=sorted.length?sorted.reduce((s,v)=>s+v,0)/sorted.length:16.7
+  const p95=sorted.length?sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))]:16.7
+  return {
+   fps:Math.round(1000/Math.max(1,avg)),
+   p95Ms:Number(p95.toFixed(1)),
+   calls:R.info.render.calls,
+   triangles:R.info.render.triangles,
+   geometries:R.info.memory.geometries,
+   textures:R.info.memory.textures,
+   labelCache:labels.size,
+   clothCache:clothMaps.size,
+   bootMs:Math.round(performance.now()-sceneBootAt),
+   contextRestores,
+   glbsLoaded:Object.keys(charGLBs).length+Object.keys(propGLBs).length
+  }
+ },
  debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
@@ -4451,7 +4534,7 @@ upgradePropCB=(k)=>{
   clear(archBenches)
   for(const bx of [-3.4,3.4]){const m=clonePropGLB(propGLBs.bench);m.position.set(bx,0,7.05);m.rotation.y=pi;archBenches.add(m)}
   shadows(archBenches)
- }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror'].includes(k)&&data&&!edit&&!grip){
+ }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&data&&!edit&&!grip){
   signature='';rebuild(layout,theme)
  }
 }

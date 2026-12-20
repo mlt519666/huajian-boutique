@@ -47,7 +47,7 @@ for (const name of staticNames) {
 }
 assets['/THREE-LICENSE.txt'] = read('THREE-LICENSE.txt')
 const binAssets = {}
-for (const m of ['char_woman.glb', 'char_man.glb', 'char_boy.glb', 'char_girl.glb', 'prop_facade.glb', 'prop_counter.glb', 'prop_chandelier.glb', 'prop_rack.glb', 'prop_jewelry_case.glb', 'prop_fitting_room.glb', 'prop_tailor_bench.glb', 'prop_kiosk.glb', 'prop_tea_bar.glb', 'prop_mannequin.glb', 'prop_island.glb', 'prop_mirror.glb', 'prop_streetlamp.glb', 'prop_bench.glb']) {
+for (const m of ['char_woman.glb', 'char_man.glb', 'char_boy.glb', 'char_girl.glb', 'prop_facade.glb', 'prop_counter.glb', 'prop_chandelier.glb', 'prop_rack.glb', 'prop_jewelry_case.glb', 'prop_fitting_room.glb', 'prop_tailor_bench.glb', 'prop_kiosk.glb', 'prop_tea_bar.glb', 'prop_mannequin.glb', 'prop_island.glb', 'prop_mirror.glb', 'prop_streetlamp.glb', 'prop_bench.glb', 'prop_photo_wall.glb', 'prop_gacha.glb', 'prop_sofa.glb', 'prop_planter.glb']) {
   binAssets['/models/' + m] = readFileSync(new URL('public/models/' + m, root)).toString('base64')
 }
 write('assets.js', `export const assets=${JSON.stringify(assets)}\nexport const binAssets=${JSON.stringify(binAssets)}\n`)

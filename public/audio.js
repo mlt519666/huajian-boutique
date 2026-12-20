@@ -69,11 +69,24 @@ window.sfx=(()=>{
  function stopBgm(){
   if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}
  }
+ let bgPaused=false
+ function setPaused(paused){
+  const next=!!paused
+  if(bgPaused===next)return
+  bgPaused=next
+  if(next){
+   stopBgm()
+   if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{})
+  }else{
+   if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{})
+   if(cfg.bgm&&unlocked)startBgm()
+  }
+ }
  function setShowMode(active){
   const next=!!active
   if(showMode===next)return
   showMode=next
-  if(cfg.bgm&&unlocked)startBgm()
+  if(cfg.bgm&&unlocked&&!bgPaused)startBgm()
  }
  function cheerBurst(strength=1){
   // Layered crowd applause + excited cheers (filtered pink-like bursts + rhythmic claps)
@@ -119,6 +132,8 @@ window.sfx=(()=>{
   play,
   unlock,
   setShowMode,
+  setPaused,
+  isPaused:()=>bgPaused,
   state:()=>({...cfg}),
   toggleBgm(){this.set({bgm:!cfg.bgm})},
   toggleSfx(){this.set({sfx:!cfg.sfx})},

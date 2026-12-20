@@ -119,6 +119,8 @@ input[type=time]{width:132px;display:block}
 @media(max-width:720px){#head{inset:10px 13px auto}#service{right:14px;bottom:18px}#cue{top:8px;font-size:12px;padding:7px 12px}#pad{left:17px;bottom:16px}}
 
 #terminal{position:fixed;right:max(3vw,env(safe-area-inset-right));top:52%;translate:0 -50%;width:min(305px,94vw);padding:14px;background:#183932;color:#ffedc7;border:2px solid #94794f;border-radius:18px;box-shadow:0 15px 42px #25181055;z-index:7;max-height:87dvh;overflow:auto}
+#head{padding-top:max(0px,env(safe-area-inset-top));padding-left:max(0px,env(safe-area-inset-left));padding-right:max(0px,env(safe-area-inset-right))}
+dialog{max-height:calc(90dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 #terminal.cashDrawer{width:min(384px,94vw)}
 #terminal header{position:static;justify-content:space-between;font-size:13px;margin-bottom:10px;letter-spacing:1px}
 #terminal .display{padding:9px 14px;text-align:right;color:#dcffcf;background:#0b211d;border-radius:9px;border:1px solid #476058}

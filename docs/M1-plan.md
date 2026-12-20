@@ -83,7 +83,18 @@ Edge 横屏模拟验证开店、移动、缩放和读档。采购浏览器用例
 
 - 外置带版本配置表 [floors_styles.json](../config/floors_styles.json)（B1 三选一、1F～7F 七种不可重复风格、T01～T05 户型与井道坐标）、[branches.json](../config/branches.json)（最多 2 间分店、60% 危机折价止损、在途上限 8 单、资产共享矩阵）与 [staff.json](../config/staff.json)（6 岗位招募/日薪/权限边界），全部纳入 [validate.mjs](../config/validate.mjs) 强校验（8 张核心配置表全部受控）。
 - 垂直施工与分店治理加固（[game.mjs](../online/game.mjs)）：施工单生成唯一 `buildId` 与不可逆审计日志（`floorAudit`），未完工楼层拒绝进层/排班/布架（`E_IN_TRANSIT`），预览不扣费不占 `usedStyleIds`；存在在途调拨单时拒绝出售目标分店（`E_IN_TRANSIT`），取消调拨自动回库并保持五账守恒；分店危机六折出售记录审计日志且永久不可赎回。
-- 回归验证：`node config/validate.mjs`（8 张配置表全通过）、`node online/verify-game.mjs`（含 M3 预览/开工/在途拦截卖店与激励视频回执契约全用例）及 Cloudflare 公网预览实测通过。按层显存释放与真机峰值人流帧率待真机阶段压测。
+- 回归验证：`node config/validate.mjs`（8 张配置表全通过）、`node online/verify-game.mjs`（含 M3 预览/开工/在途拦截卖店与激励视频回执契约全用例）及 Cloudflare 公网预览实测通过。
+
+### M3.2 Blender 4.2 全景精细化建模、动态表情与 TapTap H5 宿主就绪
+
+- **22 套 Blender 4.2 精细 GLB 资产与 PBR 渲染管线（[blender_assets/](../blender_assets/)、[glb.js](../public/glb.js)）**：
+  - 4 类多元角色（女/男/男孩/女孩）升级为 512×512 2×2 动态表情图集（微笑/星星眼/好奇/不耐烦）+ 丝滑发丝高光与织物斜纹 PBR 贴图，实现店内选衣、试衣、员工持衣推销、排队耐心与 T台走秀实时 GPU 变脸；
+  - 18 套店铺建筑、核心陈设与春日街景全部完成 Blender 4.2 精模与 AgX 棚拍验收（法式旗舰门头、弧角大理石收银台、双层水晶吊灯、大理石拱门衣架、翡翠丝绒珠宝柜、VIP 雕花试衣间、高定改衣台与线轴柜、弧角自助收银机、香氛意式咖啡吧台、大理石高定模特台、弧角中岛台、巴洛克鎏金落地镜、打卡花墙、Art-Deco 扭蛋机、丝绒弧形沙发、大理石绿植盆栽、铸铁路灯与街景长椅）；
+  - 升级为单模型渐进热替换 + `.glb` 零过期缓存策略，TapTap H5 交付包控制在 ~2.3 MB，Cloudflare Worker gzip 约 2.5 MB。
+- **按层显存治理、WebGL 上下文恢复与 TapTap 宿主桥接（[scene.js](../public/scene.js)、[audio.js](../public/audio.js)、[app.js](../public/app.js)、[style.css](../public/style.css)）**：
+  - 切层重建时自动回收未引用楼层的 Canvas 标签贴图与织物贴图（`pruneFloorVRAM`），并新增 `window.floor3d.perf()` 帧率/P95/DrawCall/显存采样；
+  - 接入 `webglcontextlost`/`webglcontextrestored` 无感恢复与 `visibilitychange`/`pagehide` 音画自动暂停恢复；
+  - 新增 `window.taptapBridge` 宿主桥接与刘海屏安全区适配，激励视频广告位默认关闭且播前自动静音、播后恢复音画并向权威服务端提交回执，收银/协作/关店期间严格禁用。
 
 ## 06 · TapTap 与广告（接口先留，投放最后开）
 

@@ -91,7 +91,25 @@ try:
         assert p1['floor'] == 1, p1
         assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
         assert p1['glbLoaded'] == ['boy', 'girl', 'man', 'woman'], f"Not all 4 Blender GLBs loaded! {p1['glbLoaded']}"
-        assert p1['propsLoaded'] == ['bench', 'chandelier', 'counter', 'facade', 'fitting_room', 'island', 'jewelry_case', 'kiosk', 'mannequin', 'mirror', 'rack', 'streetlamp', 'tailor_bench', 'tea_bar'], f"Not all 14 boutique GLBs loaded! {p1['propsLoaded']}"
+        assert p1['propsLoaded'] == ['bench', 'chandelier', 'counter', 'facade', 'fitting_room', 'gacha', 'island', 'jewelry_case', 'kiosk', 'mannequin', 'mirror', 'photo_wall', 'planter', 'rack', 'sofa', 'streetlamp', 'tailor_bench', 'tea_bar'], f"Not all 18 boutique GLBs loaded! {p1['propsLoaded']}"
+        perf1 = page.evaluate('window.floor3d.perf()')
+        print('Perf telemetry (1F):', perf1)
+        assert perf1['glbsLoaded'] == 22 and perf1['calls'] > 0 and perf1['textures'] > 0, perf1
+        # Verify TapTap host bridge & default-off zero-intrusiveness rewarded ad slot + audio suspend/resume
+        tap_check = page.evaluate("""() => {
+          const defaultOff = typeof window.rewardedConstruction === 'undefined';
+          const okReg = window.taptapBridge.registerRewardedAd({available: () => true, request: async () => ({cancelled: true})});
+          const hasAfter = typeof window.rewardedConstruction?.available === 'function';
+          window.taptapBridge.clearRewardedAd();
+          const cleared = typeof window.rewardedConstruction === 'undefined';
+          window.sfx.setPaused(true);
+          const paused = window.sfx.isPaused();
+          window.sfx.setPaused(false);
+          const resumed = !window.sfx.isPaused();
+          return {defaultOff, okReg, hasAfter, cleared, paused, resumed};
+        }""")
+        print('TapTap bridge & ad-slot contract:', tap_check)
+        assert all(tap_check.values()), f"TapTap bridge contract failed: {tap_check}"
         assert p1['glbWalkers'] is True, "Some avatars fell back from Blender GLB!"
         ec = p1['exprCheck']
         print('Dynamic expressions check:', ec)
@@ -193,6 +211,15 @@ try:
         print('B1 after show probe:', p_after['runwayVisible'], 'roll:', p_after['runwayRoll'])
         assert p_after['runwayVisible'] is False and p_after['runwayRoll'] == 0, f"Red carpet did not retract! {p_after}"
         page.screenshot(path=str(ROOT / '.local' / 'verify_b1_retracted.png'))
+
+        # 4. Verify multi-floor switching (2F -> 3F -> 4F -> 1F) keeps GPU label/cloth VRAM caches strictly bounded!
+        for fl in (2, 3, 4, 1):
+            page.evaluate(f"() => sync({{...jobContext(), action:'switch_floor', floor:{fl}}})")
+            page.wait_for_function(f'd?.shop?.currentFloor === {fl}')
+            page.wait_for_timeout(250)
+        perf_after = page.evaluate('window.floor3d.perf()')
+        print('Perf telemetry after 5-floor tour:', perf_after)
+        assert perf_after['labelCache'] <= 96 and perf_after['clothCache'] <= max(48, perf1['clothCache'] + 4), f"Floor VRAM cache leaked: {perf_after}"
 
         assert not errors, f"Page errors: {errors}"
         print('ALL FEEDBACK FIXES VERIFIED OK!')

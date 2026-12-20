@@ -811,8 +811,19 @@ function deviceAction(a){
  if(a.startsWith('openAdSkip:')){
   const floor=Number(a.split(':')[1])
   const provider=window.rewardedConstruction
-  if(provider?.available() && !d.activeInvite && !s.ticket){
-   Promise.resolve().then(()=>provider.request({floor,branch:d.at})).catch(()=>toast('视频暂不可用，施工继续'))
+  // PRD Section 06: strictly optional, blocked during checkout/co-op/closed, mutes audio while playing, zero penalty on cancel/no-fill
+  if(provider?.available() && !d.activeInvite && !s.ticket && !s.closed){
+   window.sfx?.setPaused?.(true)
+   Promise.resolve()
+    .then(()=>provider.request({floor,branch:d.at,buildId:s.floorMeta?.[String(floor)]?.buildId||''}))
+    .then(res=>{
+     if(res&&res.rewarded&&res.receiptId){
+      return sync({...jobContext(),action:'skip_build',floor,branch:d.at,receiptId:res.receiptId,buildId:res.buildId||s.floorMeta?.[String(floor)]?.buildId||'',signature:res.signature||''})
+     }
+     if(res&&res.cancelled)toast('已取消观看，施工按原工期继续')
+    })
+    .catch(()=>toast('视频暂不可用，施工按原工期继续'))
+    .finally(()=>{window.sfx?.setPaused?.(false)})
   }
   return true
  }
@@ -1607,5 +1618,23 @@ if(!wantShowcase&&!wantStarter)localStorage.setItem('fleur-demo',invite)
 if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'?starter=1':'')+'#'+invite)
 const demoHeaders={'X-Boutique':invite}
 if(!window.singlePreview)sync();setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},online?850:360)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+document.addEventListener('visibilitychange',()=>{
+ window.sfx?.setPaused?.(document.hidden)
+ if(!document.hidden)sync()
+})
+addEventListener('pagehide',()=>{window.sfx?.setPaused?.(true)})
+addEventListener('pageshow',()=>{if(!document.hidden){window.sfx?.setPaused?.(false);sync()}})
+// TapTap H5 Host Bridge (default-off rewarded ad registration + safe-area + perf telemetry)
+window.taptapBridge={
+ isTapHost:()=>!!window.tap||document.documentElement.classList.contains('tap'),
+ registerRewardedAd(provider){
+  if(provider&&typeof provider.available==='function'&&typeof provider.request==='function'){
+   window.rewardedConstruction=provider
+   return true
+  }
+  return false
+ },
+ clearRewardedAd(){delete window.rewardedConstruction},
+ perf:()=>window.floor3d?.perf?.()||null,
+}
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)
