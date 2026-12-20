@@ -3709,7 +3709,7 @@ canvas.onpointermove=e=>{
  if(pointer.id!==e.pointerId)return
  if(hoverBox)hoverBox.hidden=true
  let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
- if(!pointer.drag&&Math.hypot(dx,dy)<4)return
+ if(!pointer.drag&&Math.hypot(dx,dy)<(e.pointerType==="touch"?8:4))return
  if(!pointer.drag&&pointer.garment&&displayItems.includes(pointer.garment))lift(pointer.garment,e)
  pointer.drag=true;pointer.x=e.clientX;pointer.y=e.clientY
  if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
@@ -3837,11 +3837,15 @@ addEventListener('keydown',e=>{
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();putDown();pointer=null;multiTouch.clear();stopMotion()})
+addEventListener('blur',()=>{if(stickPointer!==null)pad.onpointercancel({pointerId:stickPointer});keys.clear();putDown();pointer=null;multiTouch.clear();stopMotion()})
 let pad=document.querySelector('#pad')
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
+let stickPointer=null
+pad.onpointerdown=e=>{
+ if(stickPointer!==null)return
+ stickPointer=e.pointerId;pad.setPointerCapture(e.pointerId);pad.onpointermove(e)
+}
 pad.onpointermove=e=>{
- if(!pad.hasPointerCapture(e.pointerId))return
+ if(e.pointerId!==stickPointer||!pad.hasPointerCapture(e.pointerId))return
  const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
  const dist=Math.hypot(x,z),reach=r.width*.318,dead=reach*.16,amount=clamp((dist-dead)/(reach-dead),0,1)
  stick.x=x/Math.max(1,dist)*amount;stick.z=z/Math.max(1,dist)*amount
@@ -3849,7 +3853,9 @@ pad.onpointermove=e=>{
  pad.style.setProperty('--heading',Math.atan2(z,x)+'rad')
  pad.classList.toggle('moving',amount>0)
 }
-pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.z=0;pad.firstChild.style.transform='';pad.classList.remove('moving')}
+pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>{
+ if(e.pointerId!==stickPointer)return
+ stickPointer=null;stick.x=stick.z=0;pad.firstChild.style.transform='';pad.classList.remove('moving')}
 let last=performance.now(),rackNear=false
 scene.add(camera)
 const load=group(camera,0,-.47,-.94),crate=parcel(load)

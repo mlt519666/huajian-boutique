@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 REMOTE = '--remote' in sys.argv
 WORKER = '--worker-local' in sys.argv
 SHOTS = '--screenshots' in sys.argv
-BASE = 'https://yizhuang-m41-play.pig-ong.workers.dev' if REMOTE else 'http://127.0.0.1:18792'
+BASE = ('https://yizhuang-m42-mobile.pig-ong.workers.dev' if '--mobile' in sys.argv else 'https://yizhuang-m41-play.pig-ong.workers.dev') if REMOTE else 'http://127.0.0.1:18792'
 
 
 if WORKER: BASE = 'http://127.0.0.1:18796'
@@ -24,9 +24,13 @@ def run_suite(restart=None):
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='msedge', args=['--enable-unsafe-swiftshader'])
+        def context():
+            if '--mobile' in sys.argv:
+                return browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+            return browser.new_context(viewport=dict(width=1280,height=800))
         try:
             # --- 1. Fresh user visits '/' -> sees Welcome & Login/Register screen ---
-            ctx1 = browser.new_context(viewport={'width': 1280, 'height': 800})
+            ctx1 = context()
             p1 = ctx1.new_page()
             p1.set_default_timeout(50000)
             errors = []
@@ -107,7 +111,7 @@ def run_suite(restart=None):
                 print('Restarted local server with same database', flush=True)
 
             # --- 2. Brand-new incognito context (0 cookies, 0 localStorage) logs in as Account A ---
-            ctx2 = browser.new_context(viewport={'width': 1280, 'height': 800})
+            ctx2 = context()
             p2 = ctx2.new_page()
             p2.set_default_timeout(50000)
             p2.on('pageerror', lambda e: errors.append(str(e)))
@@ -140,7 +144,7 @@ def run_suite(restart=None):
             ctx2.close()
 
             # --- 3. Guest plays flagship (?showcase=1&v=40) -> registers Account B binding guest progress ---
-            ctx3 = browser.new_context(viewport={'width': 1280, 'height': 800})
+            ctx3 = context()
             p3 = ctx3.new_page()
             p3.set_default_timeout(50000)
             p3.on('pageerror', lambda e: errors.append(str(e)))
@@ -167,7 +171,7 @@ def run_suite(restart=None):
             ctx3.close()
 
             # Fresh incognito context logs in as Account B -> exact 5-floor flagship save restored!
-            ctx4 = browser.new_context(viewport={'width': 1280, 'height': 800})
+            ctx4 = context()
             p4 = ctx4.new_page()
             p4.set_default_timeout(50000)
             p4.on('pageerror', lambda e: errors.append(str(e)))

@@ -1,0 +1,20 @@
+[Unit]
+Description=Boutique preview
+After=network.target
+[Service]
+User=boutique
+Group=boutique
+WorkingDirectory=/opt/boutique/current
+Environment=SHOP_DB=/var/lib/boutique/save.sqlite
+ExecStart=/usr/bin/python3.11 -B server.py --host 127.0.0.1 --port 18796
+Restart=on-failure
+RestartSec=3
+StateDirectory=boutique
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

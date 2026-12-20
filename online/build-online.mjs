@@ -39,9 +39,7 @@ const assets = {}
 for (const name of staticNames) {
   let body = read('public/' + name)
   if (name === 'index.html') {
-    body = body
-      .replace('V2.0', 'M4.1 店长实操版')
-      .replace('width=device-width', 'viewport-fit=cover,width=device-width')
+    body = body.replace('V2.0', 'M4.2 手机实操版')
   }
   if(name==='field.js')body=body.replace("const base='/lessons/'","const base='https://yizhuang-m41-images.pig-ong.workers.dev/lessons/'")
   assets['/' + name] = body

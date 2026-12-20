@@ -1,10 +1,18 @@
-# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.1）
+# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.2）
 
 > 第一人称 3D 硬核开店体验 · 账号注册/登录自动存档 · 新用户操作引导弹窗 & 玩法说明书 · 全岗位员工自主创收 · 8 层立体扩建 & 3 店连锁 · 严格邀请制好友协作 · TapTap H5 小游戏无打扰激励广告架构
 
-### 试玩入口与玩法说明书
+### 手机体验版
 
-[新版公网试玩](https://yizhuang-m41-play.pig-ong.workers.dev/) · [42 页动态图解](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html) · [收银练习](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html#checkout) · [GitHub 图文版](docs/ILLUSTRATED_GUIDE.md)
+[手机公网试玩](https://yizhuang-m42-mobile.pig-ong.workers.dev/) · [扫码打开](docs/screenshots/mobile42-qr.png) · [TapTap 上架清单](docs/TAPTAP_M42.md) · [触屏验收记录](https://github.com/mlt519666/engineering-playbook/blob/0cfe125fb5937b15e581e5800ecfdc3454da5812/cases/phone-practice.md)
+
+新用户点「跟着开店」直接进入练习。如需换设备，请先注册，或在游客进度中绑定新账号。M4.2 预览、M4.1 与独立服务器分别储存，账号没有迁移。请使用测试密码。
+
+使用 Edge 触屏模拟运行 `python verify_touch.py 390x844`，可换为 360x740、667x375、844x390。加 `--remote` 访问 M4.2 公网实例并产生测试数据。公网登录验收用 `python verify_auth_guide.py --remote --mobile`。这组结果不覆盖手机真机或 TapTap 宿主。
+
+### M4.1 试玩入口与玩法说明书
+
+[M4.1 公网试玩](https://yizhuang-m41-play.pig-ong.workers.dev/) · [42 页动态图解](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html) · [收银练习](https://yizhuang-m41-play.pig-ong.workers.dev/manual.html#checkout) · [GitHub 图文版](docs/ILLUSTRATED_GUIDE.md)
 
 公网账号与旧版、本地版相互独立。先注册测试账号，再点绿色开门按钮。首箱实操会改变游戏库存与余额。教学期间可以收起、跳过或查图。收银模拟不写入进度。参见[实操教学与工位校验记录](https://github.com/mlt519666/engineering-playbook/blob/d426f9ab25b4a4cc09ef75c1e060c02f7637ec29/cases/guided-store.md)。
 
