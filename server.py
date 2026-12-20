@@ -103,7 +103,8 @@ def flagship_store(now):
         commissions=[],
         poster=dict(i=7,at=now), posterBoost=True, boost=16,
         promoUntil=now+45, pitchUntil=now+30, pitchSku=6, pitchCount=3,
-        showUntil=0, showFloor=0, showCount=1, vipCount=12,
+        showUntil=0, showFloor=0, showCount=1, vipCount=12, vipPoints=45,
+        afterSales=dict(id='as_demo1',sku=0,size='M',swapTo='L',kind='exchange',price=68,guest='林女士'),
         trials={'2':dict(i=0,at=now-20,leave=True,state='left')},
         stories=[0,1,2], totalSales=3680, sold=12, sales=1420, profit=960, cut=4,
         arrivals=[now-60+k*2 for k in range(12)]+[now-30,now-25,now-16,now-11,now-5,now+2],
@@ -147,8 +148,51 @@ def visitor(s,now=None,n=None,shelf=None):
     reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
     if reserved:i=offer['i'];basket=[i]
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
-                measure=[68,72,76][s['day']%3],size=['S','M','L'][(n+s['day'])%3],n=n,mood=mood,
+                measure=[68,72,76][s['day']%3],size=['S','M','L'][(n+s['day'])%3],
+                sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(['S','M','L'][(n+s['day'])%3],1)==0),
+                n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
+
+def sync_sizes(s):
+    sizes=s.setdefault('sizes',{})
+    for idx,total in enumerate(s.get('shelf',[])):
+        key=str(idx)
+        cur=sizes.get(key)
+        if not isinstance(cur,dict):
+            s_cnt=total//3;m_cnt=(total+1)//3;l_cnt=max(0,total-s_cnt-m_cnt)
+            sizes[key]=dict(S=s_cnt,M=m_cnt,L=l_cnt)
+            continue
+        for k in ('S','M','L'):cur[k]=max(0,int(cur.get(k,0)))
+        diff=total-(cur['S']+cur['M']+cur['L'])
+        while diff>0:
+            pick=min(('M','S','L'),key=lambda k:cur[k])
+            cur[pick]+=1;diff-=1
+        while diff<0:
+            pick=max(('L','S','M'),key=lambda k:cur[k])
+            if cur[pick]<=0:break
+            cur[pick]-=1;diff+=1
+
+def consume_size(s,idx,sz):
+    sync_sizes(s)
+    cur=s['sizes'].get(str(idx))
+    if not cur:return
+    if cur.get(sz,0)>0:cur[sz]-=1
+    else:
+        pick=max(('M','L','S'),key=lambda k:cur[k])
+        if cur[pick]>0:cur[pick]-=1
+
+def add_vip_points(s,pts):
+    s['vipPoints']=s.get('vipPoints',0)+pts
+    while s['vipPoints']>=100:
+        s['vipPoints']-=100
+        s['vipCount']=s.get('vipCount',0)+1
+
+def maybe_spawn_after_sales(s,sku,size,price):
+    if s.get('afterSales') or s.get('sold',0)<2 or s.get('sold',0)%3!=0:return
+    swap={'S':'M','M':'L','L':'M'}.get(size,'M')
+    kind='repair' if s['sold']%6==0 else 'exchange'
+    guest=['林女士','陈先生','周小姐','许女士'][s['sold']%4]
+    s['afterSales']=dict(id='as_'+uuid.uuid4().hex[:6],sku=sku,size=size,swapTo=swap,kind=kind,price=price,guest=guest)
 
 def is_outfit_pair(s,basket,i,ext):
     if not basket:return False
@@ -397,6 +441,10 @@ def ensure_user(users, u):
     acc.setdefault('notices', [])
     acc.setdefault('subsidyDay', '')
     acc.setdefault('subsidyCountToday', 0)
+    acc.setdefault('adReliefDay', '')
+    acc.setdefault('adReliefCountToday', 0)
+    acc.setdefault('usedAdReceipts', [])
+    acc.setdefault('rateableCoops', [])
     acc.setdefault('transfers', [])
     acc.setdefault('brandReviews', max((sh.get('reviews', 0) for sh in acc['shops']), default=0))
     acc['brandLevel'] = max(1, 1 + acc['brandReviews'] // 2)
@@ -485,6 +533,10 @@ def run(world,u,p,now):
                 owner['friends'][inv['to']]['intimacy']=owner['friends'][inv['to']].get('intimacy',0)+10
             if inv['owner'] in worker['friends']:
                 worker['friends'][inv['owner']]['intimacy']=worker['friends'][inv['owner']].get('intimacy',0)+10
+            owner.setdefault('rateableCoops',[]).append(dict(id=inv['id'],partnerUid=inv['to'],partnerName=worker['name'],service=inv['service'],rated=False))
+            owner['rateableCoops']=owner['rateableCoops'][-6:]
+            worker.setdefault('rateableCoops',[]).append(dict(id=inv['id'],partnerUid=inv['owner'],partnerName=owner['name'],service=inv['service'],rated=False))
+            worker['rateableCoops']=worker['rateableCoops'][-6:]
             target_shop['last']=f'好友 {worker["name"]} 完成「{inv["service"]}」· 支付工资 ¥{inv["wage"]} · 亲密度 +10'
             push_notice(owner, f'🤝 好友 {worker["name"]} 已完成「{inv["service"]}」（工资 ¥{inv["wage"]} · 亲密度 +10）', now)
             push_notice(worker, f'💰 完成好友「{inv["service"]}」获得 ¥{total_earn}（工资 ¥{inv["wage"]} + {sub_note} · 亲密度 +10）', now)
@@ -589,6 +641,7 @@ def run(world,u,p,now):
         s=place(fi) if fi else (place(work) if work else me['shops'][me['at']])
         floor.init_store(s,now)
         atelier.init(s)
+        sync_sizes(s)
         who,idx=current()
         members={who:'店长'}
         for j in jobs:
@@ -610,10 +663,14 @@ def run(world,u,p,now):
                        for k,sh in enumerate(me['shops'])]
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         sub_used=me.get('subsidyCountToday',0) if me.get('subsidyDay')==day_key else 0
+        ad_relief_used=me.get('adReliefCountToday',0) if me.get('adReliefDay')==day_key else 0
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
         return dict(name=me['name'],pid=me['pid'],cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
+                    adReliefLeftToday=max(0,3-ad_relief_used),
+                    coopDecorAllowed=bool(s.get('coopDecorAllowed')),
+                    rateableCoops=[x for x in me.get('rateableCoops',[]) if not x.get('rated')][-4:],
                     warehouseCap=floor.warehouse_capacity(s),warehouseUsed=wh_used,
                     transfers=me.get('transfers',[])[-12:],
                     speedLevel=me['speedLevel'],soldBranches=me['soldBranches'],
@@ -826,11 +883,11 @@ def run(world,u,p,now):
     coop_role={
         'scan':'收银','pack':'收银','收银':'收银','self_checkout':'收银',
         '宣传':'推销宣传','poster':'推销宣传','推销':'推销宣传',
-        'service_desk':'服务台服务','serve_tea':'服务台服务','整理':'服务台服务',
+        'service_desk':'服务台服务','serve_tea':'服务台服务','整理':'服务台服务','resolve_after_sales':'服务台服务',
         'pickup':'理货','unseal':'理货','return':'理货','补货':'理货','stock_ext':'理货',
     }.get(a)
     if fi:
-        check(coop_role==fi['service'],f'仅可执行受邀指定的「{fi["service"]}」服务，一人不可兼任多职','E_PERMISSION')
+        check(coop_role==fi['service'] or (a=='layout' and s.get('coopDecorAllowed')) or a=='rate_coop',f'仅可执行受邀指定的「{fi["service"]}」服务，一人不可兼任多职','E_PERMISSION')
     elif w:
         check(role==w['role'],'仅可执行约定岗位','E_PERMISSION')
     else:
@@ -1417,8 +1474,12 @@ def run(world,u,p,now):
             _,fee,pair_bonus=release_offer(s,g['n'],True)
             sold_now=[] if g['reservedOnly'] else g['basket']
             for j in sold_now:
+                consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
                 s['ledgerSold'][j]+=1
+            sync_sizes(s)
+            add_vip_points(s,25 if pair_bonus else 15)
+            maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
             unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
             bonus=(15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0)+pair_bonus
             s['sales']=round(s['sales']+v+bonus,1)
@@ -1466,6 +1527,79 @@ def run(world,u,p,now):
         if first_open:
             s['satisfaction']=min(100,s['satisfaction']+1)
         s['last']='已持钥匙开启珍宝玻璃专柜（90 秒陪同鉴赏，珠宝成交率 +15%）'
+    elif a=='resolve_after_sales':
+        req=s.get('afterSales')
+        check(req,'当前没有待处理的售后申请')
+        mode=p.get('mode')
+        check(mode in ('exchange','repair','refund'),'无效售后处理方式')
+        sku_a=req['sku']
+        if mode=='exchange':
+            check(s['shelf'][sku_a]>0 or s['stock'][sku_a]>0,'该款暂无库存可用于换码')
+            sync_sizes(s)
+            cur_sz=s['sizes'].get(str(sku_a))
+            if cur_sz and cur_sz.get(req['swapTo'],0)>0:
+                cur_sz[req['swapTo']]-=1
+                cur_sz[req['size']]=cur_sz.get(req['size'],0)+1
+            me['cash']=round(me['cash']+15,1)
+            s['sales']=round(s['sales']+15,1);s['totalSales']=round(s['totalSales']+15,1);s['profit']=round(s['profit']+15,1)
+            s['satisfaction']=min(100,s['satisfaction']+4)
+            add_vip_points(s,25)
+            s['afterSales']=None
+            s['last']=f'已为 {req["guest"]} 免费换码（{req["size"]}→{req["swapTo"]}），顺手加购 +¥15 · 满意度 +4'
+        elif mode=='repair':
+            tailor_st=next((e for e in s['staff'] if e['role']=='tailor'),None)
+            tip=20.0 if tailor_st else 10.0
+            me['cash']=round(me['cash']+tip,1)
+            s['sales']=round(s['sales']+tip,1);s['totalSales']=round(s['totalSales']+tip,1);s['profit']=round(s['profit']+tip,1)
+            if tailor_st:
+                tailor_st['services']=tailor_st.get('services',0)+1
+                tailor_st['paidSales']=round(tailor_st.get('paidSales',0)+tip,1)
+            s['satisfaction']=min(100,s['satisfaction']+5)
+            add_vip_points(s,30)
+            s['afterSales']=None
+            s['last']=f'已为 {req["guest"]} 完成售后熨烫修边 +¥{tip} · 满意度 +5'
+        else:
+            ref=round(req['price']*0.8,1)
+            me['cash']=round(me['cash']-ref,1)
+            s['profit']=round(s['profit']-ref,1)
+            s['stock'][sku_a]+=1
+            if s['ledgerSold'][sku_a]>0:s['ledgerSold'][sku_a]-=1
+            else:s['ledgerIn'][sku_a]+=1
+            s['satisfaction']=min(100,s['satisfaction']+2)
+            add_vip_points(s,10)
+            s['afterSales']=None
+            s['last']=f'已为 {req["guest"]} 办理无忧退货 −¥{ref} · 商品已回仓（满意度 +2）'
+    elif a=='toggle_coop_decor':
+        check(not fi and not w,'仅房主可修改协店装修授权','E_PERMISSION')
+        s['coopDecorAllowed']=not bool(s.get('coopDecorAllowed'))
+        s['last']='已开启好友货架摆放授权' if s['coopDecorAllowed'] else '已关闭好友货架摆放授权'
+    elif a=='rate_coop':
+        iid=p.get('inviteId')
+        entry=next((x for x in me.get('rateableCoops',[]) if x['id']==iid and not x.get('rated')),None)
+        check(entry,'该次协作已评价或不存在','E_DUPLICATE')
+        entry['rated']=True
+        puid=entry['partnerUid']
+        if puid in me['friends']:me['friends'][puid]['intimacy']=me['friends'][puid].get('intimacy',0)+5
+        if puid in users and u in users[puid]['friends']:users[puid]['friends'][u]['intimacy']=users[puid]['friends'][u].get('intimacy',0)+5
+        push_notice(me,f'已为好友 {entry["partnerName"]} 送出协作好评（双方亲密度 +5）',now)
+        if puid in users:push_notice(users[puid],f'收到来自 {me["name"]} 的协作好评（亲密度 +5）',now)
+        s['last']=f'已送出协作好评 · 双方亲密度 +5'
+    elif a=='ad_relief':
+        check(not fi and not w,'仅店主本人可领取周转补贴','E_PERMISSION')
+        check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
+        check(me['cash']<100,'当前资金充足，无需应急周转补贴')
+        rid=str(p.get('receiptId') or '').strip()
+        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取，不可重复发放','E_REPLAY')
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        if me.get('adReliefDay')!=day_key:
+            me['adReliefDay']=day_key;me['adReliefCountToday']=0
+        check(me['adReliefCountToday']<3,'今日应急周转激励已达 3 次上限')
+        me['usedAdReceipts'].append(rid)
+        me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+        me['adReliefCountToday']+=1
+        me['cash']=round(me['cash']+180,1)
+        s['last']=f'应急周转补贴已到账 +¥180（今日 {me["adReliefCountToday"]}/3）'
     elif a=='staff_duty':
         kind=p.get('kind')
         fl=s.get('currentFloor',1)
@@ -1484,8 +1618,12 @@ def run(world,u,p,now):
             lv_bonus=min(15.0,round((base_v+extra_v)*st['level']*0.03,1))
             total_v=round(base_v+extra_v+pair_bonus+lv_bonus,1)
             for j in sold_now:
+                consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
                 s['ledgerSold'][j]+=1
+            sync_sizes(s)
+            add_vip_points(s,25 if pair_bonus else 15)
+            maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
             unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
             floor.depart(s,now,True)
             s['sales']=round(s['sales']+total_v,1)

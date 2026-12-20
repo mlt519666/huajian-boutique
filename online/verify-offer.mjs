@@ -101,6 +101,27 @@ try{
  const rung=cmd('staff_duty',{kind:'cashier',employee:'st1',floor:1})
  assert.ok(rung.cash>paired.cash && rung.shop.staff[0].paidSales>0 && rung.shop.staff[1].paidSales>0)
  assert.ok(rung.inventoryAudit.balanced)
- console.log('Full-role staff duties, jewelry unlock, S/M/L size and outfit pairing OK')
+ // Real S/M/L sizes, after-sales (exchange + refund), co-op decor toggle & ad relief
+ const s0=rung.shop.sizes[0]
+ assert.equal(s0.S+s0.M+s0.L,rung.shop.shelf[0])
+ const ex=cmd('resolve_after_sales',{mode:'exchange'})
+ assert.equal(ex.cash,rung.cash+15)
+ assert.equal(ex.shop.afterSales,null)
+ assert.ok(ex.inventoryAudit.balanced)
+ world.users.owner.shops[0].afterSales={id:'as_ref',sku:0,size:'M',swapTo:'L',kind:'exchange',price:68,guest:'周小姐'}
+ const stBefore=world.users.owner.shops[0].stock[0]
+ const rf=cmd('resolve_after_sales',{mode:'refund'})
+ assert.equal(rf.shop.stock[0],stBefore+1)
+ assert.ok(rf.inventoryAudit.balanced)
+ assert.equal(cmd('toggle_coop_decor').coopDecorAllowed,true)
+ assert.equal(cmd('toggle_coop_decor').coopDecorAllowed,false)
+ assert.throws(()=>cmd('ad_relief',{receiptId:'rcpt_rich'}))
+ world.users.owner.cash=50
+ const r1=cmd('ad_relief',{receiptId:'rcpt_001'})
+ assert.equal(r1.cash,230)
+ world.users.owner.cash=50
+ assert.throws(()=>cmd('ad_relief',{receiptId:'rcpt_001'}))
+ assert.equal(cmd('ad_relief',{receiptId:'rcpt_002'}).adReliefLeftToday,1)
+ console.log('Full-role staff duties, jewelry unlock, S/M/L sizes, after-sales, co-op perm and ad relief OK')
  console.log('Reject, cooldown, stock reservation, replay, skip, paid add-on and accessory OK')
 }finally{Math.random=save}

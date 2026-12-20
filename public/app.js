@@ -511,16 +511,16 @@ function desk(){
  }
  if(pcDept===99){
   const wsList=BD?.WHOLESALERS||[],signed=s.wholesalers||['W01','W02','W03'],pend=(s.extOrders||[]).length
-  return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · 专业批发商供应链</b></div><span class="pursePill">🧵 面料 '+(s.fabricRolls||0)+'卷 · 🚚 次日在途 '+pend+'批</span></div>'+tabBar+
+  return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · 批发商供应链</b></div><span class="pursePill">面料 '+(s.fabricRolls||0)+' 卷 · 在途 '+pend+' 批</span></div>'+tabBar+
   '<div class="wsGrid">'+wsList.map(w=>{
    const ok=signed.includes(w.id),canLv=s.level>=w.lvl
-   const specialBtn=ok&&w.special==='fabric'?'<div class="row">'+btn('🧵 买面料卷 ×1 (¥45)','buyFabric:1','gold')+btn('×3 (¥135)','buyFabric:3','green')+'</div>':
-    ok&&w.special==='clearance'?btn('📦 55折尾货盲盒进货 · ¥160（12件入架）','buyClearance','gold wide','gift'):
-    ok?btn('查看货源选品 →','filterWs:'+w.id,'green'):
-    canLv?btn('🤝 签约入驻 · ¥'+w.signCost,'signWs:'+w.id,'gold','coin'):
-    '<span class="locked">🔒 需店铺 Lv.'+w.lvl+'</span>'
+   const specialBtn=ok&&w.special==='fabric'?'<div class="row">'+btn('面料卷 ×1 (¥45)','buyFabric:1','gold')+btn('×3 (¥135)','buyFabric:3','green')+'</div>':
+    ok&&w.special==='clearance'?btn('五五折尾货盲盒 · ¥160（12件）','buyClearance','gold wide'):
+    ok?btn('查看货源选品','filterWs:'+w.id,'green'):
+    canLv?btn('签约入驻 · ¥'+w.signCost,'signWs:'+w.id,'gold'):
+    '<span class="locked">需店铺 Lv.'+w.lvl+'</span>'
    return '<div class="wsCard'+(ok?' signed':'')+'"><div class="row"><b>'+w.id+' · '+w.name+'</b><span class="tierTag">'+w.tier+'</span></div>'+
-   '<small class="wsCats">'+w.cats+'</small><small class="wsPerk">✨ '+w.perk+'</small>'+specialBtn+'</div>'
+   '<small class="wsCats">'+w.cats+'</small><small class="wsPerk">'+w.perk+'</small>'+specialBtn+'</div>'
   }).join('')+'</div></div>'
  }
  let list=(BD?.CATALOG_200||[]).filter(x=>x.dept===pcDept)
@@ -539,18 +539,18 @@ function desk(){
  const ndPrice=Math.round(cur.cost*ws.nextDayRate*10)/10
  return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · '+BD.DEPTS[pcDept].name+'（'+list.length+' 款）</b>'+(pcWsFilter?'<button type="button" class="miniClear" data-a="clearWs">筛选:'+pcWsFilter+' ×</button>':'')+'</div><span class="pursePill">'+icon('coin')+'¥ '+fmt(d.cash)+'</span></div>'+tabBar+
  '<div class="orderSheet"><div class="pcModel"><div id="turntable"></div><div class="sampleTag"><b>'+cur.code+' · '+cur.name+'</b><small>'+ws.id+' '+ws.name+' · '+cur.season+'/'+cur.scene+'</small>'+
- '<div class="prdMetaPill">🗄 主放：'+(rackFx?rackFx.name:cur.rackId)+'（'+cur.capRule+'）</div></div>'+
+ '<div class="prdMetaPill">主放：'+(rackFx?rackFx.name:cur.rackId)+'（'+cur.capRule+'）</div></div>'+
  '<div class="statBadges"><span>'+icon('shirt')+'<b>'+shelfQty+'</b><small>在架</small></span><span>'+icon('box')+'<b>'+stockQty+'</b><small>待上架</small></span><span>'+icon('coin')+'<b>¥'+curPrice+'</b><small>售价</small></span></div></div>'+
  '<div class="pcCart"><div class="catalogScroll">'+list.map(it=>{
   const ok=it.id<6?s.suppliers.includes(it.id):(s.extUnlocked||[]).includes(it.id)
-  return '<button type="button" data-a="pickExtSku:'+it.id+'" class="catTile'+(it.id===cur.id?' picked':'')+(ok?'':' lockedTile')+'">'+catIcon(it)+'<span>'+it.name+'</span><small>'+(ok?it.code+' ¥'+it.cost:'🔒 ¥'+Math.max(35,it.cost))+'</small></button>'
+  return '<button type="button" data-a="pickExtSku:'+it.id+'" class="catTile'+(it.id===cur.id?' picked':'')+(ok?'':' lockedTile')+'">'+catIcon(it)+'<span>'+it.name+'</span><small>'+(ok?it.code+' ¥'+it.cost:'未解锁 ¥'+Math.max(35,it.cost))+'</small></button>'
  }).join('')+'</div>'+
  (unlocked?(isCore?btn('在核心工坊订购此款','pcDept:-1','green wide','box'):
-  '<div class="extOps">'+[1,3,6,10].map(q=>'<button type="button" class="crateBtn" data-a="buyExt:'+cur.id+':'+q+':instant"><b>⚡ 急送×'+q+'</b><small>¥'+fmt(q*cur.cost)+'</small></button>').join('')+'</div>'+
-  '<div class="row nextDayRow">'+(wsSigned?'<button type="button" class="gold" data-a="buyExt:'+cur.id+':'+Math.max(ws.moq,3)+':next_day">🚚 次日'+Math.round(ws.nextDayRate*100)+'折 ×'+Math.max(ws.moq,3)+' · ¥'+fmt(ndPrice*Math.max(ws.moq,3))+'</button>':'<button type="button" data-a="pcDept:99">🔒 签约 '+ws.id+' 享次日'+Math.round(ws.nextDayRate*100)+'折</button>')+
+  '<div class="extOps">'+[1,3,6,10].map(q=>'<button type="button" class="crateBtn" data-a="buyExt:'+cur.id+':'+q+':instant"><b>急送 ×'+q+'</b><small>¥'+fmt(q*cur.cost)+'</small></button>').join('')+'</div>'+
+  '<div class="row nextDayRow">'+(wsSigned?'<button type="button" class="gold" data-a="buyExt:'+cur.id+':'+Math.max(ws.moq,3)+':next_day">次日'+Math.round(ws.nextDayRate*100)+'折 ×'+Math.max(ws.moq,3)+' · ¥'+fmt(ndPrice*Math.max(ws.moq,3))+'</button>':'<button type="button" data-a="pcDept:99">签约 '+ws.id+' 享次日'+Math.round(ws.nextDayRate*100)+'折</button>')+
   (stockQty>0?btn('一键上架 ×'+stockQty,'stockExt:'+cur.id,'green','shirt'):'')+
   '<span class="tagPriceRow"><button type="button" data-a="priceExt:'+cur.id+':'+Math.max(1,curPrice-10)+'">−10</button><b>¥'+curPrice+'</b><button type="button" data-a="priceExt:'+cur.id+':'+Math.min(999,curPrice+10)+'">+10</button></span></div>')
- :'<div class="row">'+btn('签约解锁本款 · ¥'+Math.max(35,cur.cost),'unlockSku:'+cur.id,'gold','coin')+(lockedCnt?btn('一键解锁 10 款新品 · ¥220','unlockDept:'+pcDept,'green','gift'):'')+'</div>')+
+ :'<div class="row">'+btn('签约解锁本款 · ¥'+Math.max(35,cur.cost),'unlockSku:'+cur.id,'gold')+(lockedCnt?btn('批量解锁 10 款 · ¥220','unlockDept:'+pcDept,'green'):'')+'</div>')+
  '</div></div></div>'
 }
 const orderUnit=i=>Math.round(cost[i]*(nextDelivery?d.purchasing.discount:1)*10)/10
@@ -878,6 +878,24 @@ function deviceAction(a){
  return true
  }
  if(a==='unlockCase'){sync({...jobContext(),action:'unlock_case',floor:s.currentFloor??1});return true}
+ if(a.startsWith('afterSales:')){sync({...jobContext(),action:'resolve_after_sales',mode:a.slice(11)});return true}
+ if(a==='toggleCoopDecor'){sync({...jobContext(),action:'toggle_coop_decor'});return true}
+ if(a.startsWith('rateCoop:')){sync({...jobContext(),action:'rate_coop',inviteId:a.slice(9)});return true}
+ if(a==='openAdRelief'){
+  const provider=window.rewardedConstruction
+  if(provider?.available()&&d.cash<100&&!d.activeInvite&&!s.ticket&&!s.closed){
+   window.sfx?.setPaused?.(true)
+   Promise.resolve()
+    .then(()=>provider.request({kind:'ad_relief',branch:d.at}))
+    .then(res=>{
+     if(res&&res.rewarded&&res.receiptId)return sync({...jobContext(),action:'ad_relief',receiptId:res.receiptId})
+     if(res&&res.cancelled)toast('已取消观看，不影响当前经营')
+    })
+    .catch(()=>toast('视频暂不可用，可通过清仓或改衣回笼资金'))
+    .finally(()=>{window.sfx?.setPaused?.(false)})
+  }
+  return true
+ }
  if(a==='toggleQr'){
  const box=$('#qrCard');if(box){box.hidden=!box.hidden;if(!box.hidden)paintInviteQr()}
  return true
@@ -919,6 +937,12 @@ function opening(){
 }
 modal.onclose=()=>{if(!modal.open){modal.classList.remove('showMarket','pcMode','mapMode','wideModal');renderStoryHud()}}
 modal.oncancel=e=>{if(!s?.setup)e.preventDefault()}
+const afterSalesCard=()=>{
+ const req=s.afterSales
+ if(!req)return ''
+ const desc=req.kind==='repair'?'反馈线头微松，申请免费熨烫修边':'试穿 '+req.size+' 码略紧，申请免费更换 '+req.swapTo+' 码'
+ return '<div class="cleanCard warn"><div class="row"><b>售后接待 · '+req.guest+'（'+lineName(req.sku)+'）</b><span class="pillTag gold">'+(req.kind==='repair'?'修边':'换码')+'</span></div><small>'+desc+'</small><div class="actRow left">'+btn('免费换码 +¥15','afterSales:exchange','green')+btn('熨烫修边 +'+(s.staff?.some(e=>e.role==='tailor')?'¥20':'¥10'),'afterSales:repair','gold')+btn('无忧退货','afterSales:refund','btnSoft')+'</div></div>'
+}
 function manage(){
  const BD=window.BOUTIQUE_DATA
  const prog=s.reviews%2
@@ -926,22 +950,23 @@ function manage(){
  const kpis='<div class="kpiStrip k4">'+
   '<div class="kpiMini"><b>¥'+fmt(s.sales)+'</b><small>今日营收</small></div>'+
   '<div class="kpiMini"><b>'+s.sold+' 单</b><small>今日成交</small></div>'+
-  '<div class="kpiMini"><b>'+s.satisfaction+'%</b><small>顾客满意度</small></div>'+
+  '<div class="kpiMini"><b>'+(s.vipCount||0)+' 位</b><small>VIP（积点 '+(s.vipPoints||0)+'/100）</small></div>'+
   '<div class="kpiMini"><b>¥'+fmt(s.totalSales)+'</b><small>累计营收</small></div></div>'
  const spdLv=d.speedLevel||1,spdList=BD?.SPEED_LEVELS||[],curSpd=spdList[spdLv-1]||{level:1,name:'中速',speed:3.0},nxtSpd=spdList[spdLv]
  const speedBox='<div class="cleanCard"><div class="row"><div><b>店长移速 · Lv.'+curSpd.level+'（'+curSpd.speed+' m/s）</b><small>'+(nxtSpd?'升至 Lv.'+nxtSpd.level+'（'+nxtSpd.speed+' m/s）加快理货与跨区巡店':'已达最高移动速度')+'</small></div>'+(nxtSpd?btn('升级 ¥'+nxtSpd.cost,'upgradeSpeed','gold'):'<span class="pillTag">满级</span>')+'</div></div>'
  const aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
- const whLine='<div class="cleanCard"><div class="row"><b>仓储与品牌</b><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+' · 好评 '+(d.brandReviews??s.reviews)+'</span></div>'+(d.cash<0?'<small>当前现金为负，可在右侧对仓库存货折价清仓回款。</small>':'')+'</div>'
+ const adReliefBtn=window.rewardedConstruction?.available()&&d.cash<100&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adReliefLeftToday??3)>0?btn('看激励视频领 ¥180 周转补贴（今日余 '+(d.adReliefLeftToday??3)+' 次）','openAdRelief','gold wide'):''
+ const whLine='<div class="cleanCard"><div class="row"><b>仓储与品牌</b><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+' · 好评 '+(d.brandReviews??s.reviews)+'</span></div>'+(d.cash<0?'<small>当前现金为负，可在右侧对仓库存货折价清仓回款。</small>':'')+adReliefBtn+'</div>'
  const auditBox='<div class="cleanCard accent"><div class="row"><b>库存五账核对</b><span class="pillTag">'+(aud.balanced?'账实平衡':'待核对')+'</span></div>'+auditDetails(aud)+'</div>'
  const recBox=s.pendingRecovery?.length?'<div class="cleanCard"><b>旧档隔离清单 · '+s.pendingRecovery.length+' 项</b><small>未映射旧项已安全保留，不影响当前营业。</small></div>':''
- const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><b>队首顾客：'+lineName(g.i)+(g.size?' · '+g.size+' 码':'')+'</b><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div></div>'+btn('送客','skip','btnSoft')+'</div></div>':''
- const leftCol='<div class="splitCol">'+meter+kpis+guestCard+speedBox+whLine+auditBox+recBox+cashLog(s.books?.entries)+'</div>'
+ const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客：'+lineName(g.i)+(g.size?' · '+g.size+' 码':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div></div>'+btn('送客','skip','btnSoft')+'</div></div>':''
+ const leftCol='<div class="splitCol">'+meter+kpis+afterSalesCard()+guestCard+speedBox+whLine+auditBox+recBox+cashLog(s.books?.entries)+'</div>'
  const rightItems=catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="cleanCard"><div class="row" style="align-items:center">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div style="flex:1;min-width:120px"><div class="row"><b>'+lineName(i)+'</b><span class="pillTag">¥'+s.price[i]+'</span></div><small>'+(i<BASE_COUNT?makers[i]:'原创款')+' · 仓存 '+s.stock[i]+' 件</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+'/'+cap+'</span></div>'+sizeStockHtml(i)+'</div><div class="actRow">'+(s.stock[i]>0?btn('清仓','liquidateStock:'+i,'btnDanger'):'')+btn(cap?'调架':'配架','edit','btnSoft')+'</div></div></div>'}).join('')
  const rightCol='<div class="splitCol"><div class="secHead"><b>在架商品与尺码</b><span class="pillTag dark">可用 ¥'+fmt(d.cash)+'</span></div>'+rightItems+transit()+'</div>'
  return '<div class="split2">'+leftCol+rightCol+'</div>'
 }
 function cashLog(entries){
- const labels={buy:'进货付款',cancel_order:'撤单退款',accept_delivery:'少发退差',rent:'房租',staff_daily:'员工日薪',staff_duty:'员工服务收益',收银:'收银成交',self_checkout:'自助结账',clearance_liquidate:'清仓回款',supplier:'签约货源',fixture:'添置设施',service_desk:'服务台',hire_staff:'招聘',train_staff:'培训',design:'原创制样',reproduce:'复产',upgrade_speed:'提升移速',裁剪:'改衣'}
+ const labels={buy:'进货付款',cancel_order:'撤单退款',accept_delivery:'少发退差',rent:'房租',staff_daily:'员工日薪',staff_duty:'员工服务收益',after_sales:'售后处理',ad_relief:'应急周转补贴',收银:'收银成交',self_checkout:'自助结账',clearance_liquidate:'清仓回款',supplier:'签约货源',fixture:'添置设施',service_desk:'服务台',hire_staff:'招聘',train_staff:'培训',design:'原创制样',reproduce:'复产',upgrade_speed:'提升移速',裁剪:'改衣'}
  if(!entries?.length)return ''
  return '<details class="v2Audit cashLog"><summary>资金流水 · '+entries.length+' 笔</summary>'+entries.slice().reverse().map(e=>'<div class="cashEntry"><span>'+e.seq+' · '+(labels[e.kind]||'其他收支')+(e.ref?'<small>'+lineName(e.sku)+' × '+e.qty+' · #'+e.ref+'</small>':'')+'</span><b class="'+(e.delta>0?'income':'expense')+'">'+(e.delta>0?'+':'')+fmt(e.delta)+'</b><small>余额 ¥'+fmt(e.balance)+'</small></div>').join('')+'</details>'
 }
@@ -1001,8 +1026,8 @@ window.productIcon=(i,c)=>i>=0&&i<6&&window.BOUTIQUE_DATA?.CATALOG_200?.[i]?catI
 let featured=6,mktTab='core',extFix=11
 function market(){
  const BD=window.BOUTIQUE_DATA
- const prdTabs=(BD?.FIXTURE_CATS||[]).map(c=>[c.key,c.name])
- const tabs=[['core','精选设施与工坊'],...prdTabs]
+ const prdTabs=(BD?.FIXTURE_CATS||[]).map(c=>[c.key,c.name.replace(/^\d+\./,'')])
+ const tabs=[['core','精选'],...prdTabs]
  const tabBar='<div class="deptTabs mktTabs">'+tabs.map(([k,l])=>'<button type="button" data-a="mktTab:'+k+'" class="'+(mktTab===k?'picked':'')+'">'+l+'</button>').join('')+'</div>'
  if(mktTab==='core'){
   const id=featured,k=id-BASE_COUNT,stock=k>=0,owned=stock?s.owned[k]:+s.suppliers.includes(id)
@@ -1019,7 +1044,7 @@ function market(){
  const owned=cur.id<s.owned.length?s.owned[cur.id]:(s.extOwned?.[cur.id]||0)
  const iconIdx=cur.id<11?cur.id+6:(cur.cat==='rack'?6:cur.cat==='cabinet'?7:cur.cat==='mannequin'?11:cur.cat==='service'?12:8)
  return tabBar+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+cur.name+'</h3><div class="prdMetaPill">'+cur.code+' · '+cur.capRule+'</div><small>'+cur.desc+'</small>'+
- (cur.lvl>s.level?'<strong>🔒 需店铺 Lv.'+cur.lvl+' 解锁</strong>':btn('购入　¥'+cur.price,'buyFix60:'+cur.id,'gold','coin'))+
+ (cur.lvl>s.level?'<strong>需店铺 Lv.'+cur.lvl+' 解锁</strong>':btn('购入 ¥'+cur.price,'buyFix60:'+cur.id,'gold','coin'))+
  '</div><div class="shelves"><b>'+tabs.find(t=>t[0]===mktTab)[1]+'（已拥有 '+owned+' 件）</b><div class="shelfGrid extFixGrid">'+
  list.map(fx=>{const ow=fx.id<s.owned.length?s.owned[fx.id]:(s.extOwned?.[fx.id]||0);return '<button type="button" data-a="pickFix60:'+fx.id+'" class="swatch '+(fx.id===cur.id?'chosen':'')+'">'+productIcon(fx.id<11?fx.id+6:iconIdx,fx.color)+'<span>'+fx.name+'</span><small>¥'+fx.price+(ow?' · ×'+ow:'')+'</small></button>'}).join('')+
  '</div>'+btn('进入 3D 装修摆放','edit','green wide','shop')+'</div></div>'
@@ -1331,13 +1356,13 @@ function openPage(a){
  '</div><div class="cleanCard"><small>已建成楼层的主体装潢风格永久锁定，灯光氛围可随时调整。</small></div></div><div class="splitCol">'+
  groups.map(grp=>'<div class="secHead"><b>'+grp+'</b></div><div class="decorGrid">'+themes.filter(x=>x.style===grp).map(x=>'<button type="button" data-a="setTheme:'+x.id+'" class="decorCard'+(th===x.id?' picked':'')+'"><i class="decorOrb" style="background:linear-gradient(135deg,'+x.wall+' 58%,'+x.trim+' 58%)"></i><div><b>'+x.name+'</b><small>'+x.desc+'</small></div></button>').join('')+'</div>').join('')+'</div></div>'
  }else if(a==='service_desk'){
- title='服务台礼宾'
+ title='服务台与售后'
  const cd=Math.max(0,Math.ceil((s.serviceDeskAt||0)-d.now))
  const q=d.queueStatus?Object.keys(d.queueStatus).length:Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
- html='<div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>礼宾咨询与排队安抚</b><small>当前排队 '+q+' 位 · 累计接待 '+(s.serviceDeskCount||0)+' 次</small></div>'+
+ html='<div class="splitCol"><div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>礼宾咨询与排队安抚</b><small>当前排队 '+q+' 位 · 累计接待 '+(s.serviceDeskCount||0)+' 次</small></div>'+
  '<div class="perkRow"><span>'+icon('star')+'+5 满意度</span><span>'+icon('tea')+'清空焦躁</span><span>'+icon('coin')+'+¥15 礼宾赏金</span></div>'+
  '<small>冷却 10 秒 · 也可邀请好友协助值守</small>'+
- (s.layout.some(x=>x[0]===12)?btn('前往奉茶','serve_tea','btnSoft wide','tea'):'')+btn(cd?'准备中 ('+cd+'s)':'礼宾接待','runServiceDesk','gold wide','tea')+'</div>'
+ (s.layout.some(x=>x[0]===12)?btn('前往奉茶','serve_tea','btnSoft wide','tea'):'')+btn(cd?'准备中 ('+cd+'s)':'礼宾接待','runServiceDesk','gold wide','tea')+'</div>'+afterSalesCard()+'</div>'
  }else if(a==='floors'){
  title='楼层管理'
  const BD=window.BOUTIQUE_DATA,cur=s.currentFloor??1,sc=s.scale||(s.expanded?1:0),tr=s.transit||{}
@@ -1509,8 +1534,8 @@ function openPage(a){
  const svcs=(window.BOUTIQUE_DATA?.COOP_SERVICES||[]).map(x=>x.id)
  const svcOpts=svcs.map(v=>'<option value="'+v+'">'+v+'</option>').join('')
  const durOpts='<option value="180">3 分钟</option><option value="300" selected>5 分钟</option><option value="600">10 分钟</option>'
- const myCard='<div class="cleanCard"><div class="row"><div><small>我的玩家 ID</small><b style="font-size:16px;letter-spacing:1px">'+(d.pid||'RK-000000')+'</b></div><div class="actRow"><span class="pillTag">今日补贴 '+(d.subsidyLeftToday??5)+'/5</span>'+btn('复制 ID','copyMyPid','gold')+(!d.activeInvite?btn(d.roomLocked?'解锁房间':'锁定房间','toggleRoomLock',d.roomLocked?'btnDanger':'btnSoft'):'')+'</div></div>'+
- '<small>'+(d.roomLocked?'房间已锁定，暂停接收新访客与邀请。':'仅限好友或专属链接入店，一人一岗，可同时邀请多人。')+'</small>'+
+ const myCard='<div class="cleanCard"><div class="row"><div><small>我的玩家 ID</small><b style="font-size:16px;letter-spacing:1px">'+(d.pid||'RK-000000')+'</b></div><div class="actRow"><span class="pillTag">今日补贴 '+(d.subsidyLeftToday??5)+'/5</span>'+btn('复制 ID','copyMyPid','gold')+(!d.activeInvite?btn(d.roomLocked?'解锁房间':'锁定房间','toggleRoomLock',d.roomLocked?'btnDanger':'btnSoft'):'')+(!d.activeInvite?btn(d.coopDecorAllowed?'货架授权：开':'货架授权：关','toggleCoopDecor',d.coopDecorAllowed?'green':'btnSoft'):'')+'</div></div>'+
+ '<small>'+(d.roomLocked?'房间已锁定，暂停接收新访客与邀请。':'仅限好友或专属链接入店，一人一岗；房主可按需临时开启好友货架摆放授权。')+'</small>'+
  '<div class="formBar"><input type="text" id="friendPidInput" maxlength="12" placeholder="输入好友 ID（如 RK-XXXXXX）" aria-label="好友玩家ID">'+btn('加好友','sendFriendReq','green')+'</div></div>'
  const activeBanner=d.activeInvite?'<div class="cleanCard accent"><div class="row"><div><b>正在协助「'+d.activeInvite.ownerName+'」· '+d.activeInvite.service+'</b><small>剩余 '+Math.max(0,Math.ceil(d.activeInvite.until-d.now))+'s · 报酬 ¥'+d.activeInvite.wage+' + 补贴 ¥'+d.activeInvite.subsidy+'</small></div>'+btn('返回本店','leaveInvite:'+d.activeInvite.id,'btnSoft')+'</div></div>':''
  const phrases=d.presetPhrases||['缺M码','请调价','准备下班','补货','求救','谢谢','稍等']
@@ -1524,8 +1549,9 @@ function openPage(a){
  const outHtml=d.outgoingInvites?.length?('<div class="secHead"><b>已发出的邀请</b><small>'+d.outgoingInvites.length+'</small></div>'+d.outgoingInvites.map(inv=>'<div class="cleanCard"><div class="row"><div><b>'+inv.toName+' · '+inv.service+'</b><small>托管 ¥'+inv.wage+' · '+(inv.status==='active'?'协店中（剩余 '+Math.max(0,Math.ceil(inv.until-d.now))+'s）':'待确认')+'</small></div>'+(inv.status==='pending'?btn('撤回','cancelFriendInvite:'+inv.id,'btnSoft'):btn('移出','kickFriendInvite:'+inv.id,'btnDanger'))+'</div></div>').join('')):''
  const linkHtml=!d.activeInvite?('<div class="cleanCard"><div class="secHead"><b>专属邀请链接</b><small>好友打开即加好友并入岗</small></div><div class="formBar"><select id="linkSvc">'+svcOpts+'</select><input id="linkWage" type="number" min="10" max="120" value="30" title="工资"><select id="linkDur">'+durOpts+'</select>'+btn('生成链接','createInviteLink','gold')+'</div>'+
   (d.inviteLinks?.map(lk=>'<div class="row" style="padding-top:6px;border-top:1px solid #efe6d6"><span>'+lk.service+' · ¥'+lk.wage+' · '+Math.round(lk.duration/60)+'分</span><div class="actRow">'+btn('复制链接','copyInviteLink:'+lk.token,'green')+btn('撤销','revokeInviteLink:'+lk.token,'btnDanger')+'</div></div>').join('')||'')+'</div>'):''
+ const rateHtml=d.rateableCoops?.length?('<div class="secHead"><b>协作评价</b><small>双方各 +5 亲密度</small></div>'+d.rateableCoops.map(rc=>'<div class="cleanCard accent"><div class="row"><div><b>'+rc.partnerName+' · '+rc.service+'</b><small>协作已完成，送出好评提升亲密度</small></div>'+btn('送出好评 +5','rateCoop:'+rc.id,'gold')+'</div></div>').join('')):''
  const noticeHtml=d.notices?.length?('<div class="cleanCard"><div class="secHead"><b>协作动态</b></div><div class="noticeBox">'+d.notices.slice().reverse().map(n=>'<small>'+n.text+'</small>').join('')+'</div></div>'):''
- html='<div class="split2"><div class="splitCol">'+myCard+activeBanner+frHtml+blockHtml+'</div><div class="splitCol">'+reqHtml+incHtml+outHtml+phraseHtml+linkHtml+noticeHtml+'</div></div>'
+ html='<div class="split2"><div class="splitCol">'+myCard+activeBanner+frHtml+blockHtml+'</div><div class="splitCol">'+reqHtml+incHtml+outHtml+rateHtml+phraseHtml+linkHtml+noticeHtml+'</div></div>'
  }else if(a=='日报'){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'第 '+r.day+' 天营业日报':'营业日报'
@@ -1617,7 +1643,7 @@ async function sync(p){
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
- const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case']
+ const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief']
  if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
@@ -1696,7 +1722,7 @@ const qs=new URLSearchParams(location.search)
 const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
 // New direct previews keep their own room, leaving prior demo links intact.
-if(!invite&&['34','35','36','37'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
+if(!invite&&['34','35','36','37','38'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
  const slot=(wantShowcase?'flagship':'starter')+qs.get('v')
  invite=localStorage.getItem(slot)||crypto.randomUUID().replaceAll('-','')
  localStorage.setItem(slot,invite)

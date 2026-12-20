@@ -796,6 +796,11 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 /* M3.7 Editorial Wide-Modal System: calm luxury palette, balanced spacing, zero visual clutter */
 dialog{border:1px solid #dfd0b2;background:#fcf8ef;color:#1f352e;border-radius:20px;box-shadow:0 24px 64px #0b1f1a55}
 dialog.wideModal{width:min(960px,94vw);padding:22px 26px}
+dialog.showMarket{width:min(960px,94vw);background:#fcf8ef;border:1px solid #d5c3a0;padding:20px 24px}
+dialog.pcMode{width:min(920px,95vw);padding:18px 20px}
+dialog.showMarket .mktTabs button{flex:1 1 78px;padding:7px 6px;font-size:12px}
+dialog.showMarket .bazaar{grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);gap:20px;align-items:start}
+dialog.showMarket .shelves>div.shelfGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 dialog[data-screen="联机"]{background:#fcf8ef;border:1px solid #d5c3a0;border-radius:20px}
 dialog[data-screen="经营"]{background:#fcf8ef;border:1px solid #d5c3a0}
 dialog[data-screen="时间"]{border:1px solid #bfa06a;background:#163d34;color:#fff4da}
@@ -885,7 +890,10 @@ dialog[data-screen="时间"] #panel .panelTitle button{background:#ffffff1a;colo
 .branchMeta b{font-size:15px;color:#183b32}
 
 @media(max-width:780px){
- dialog.wideModal{width:min(620px,95vw);padding:16px}
+ dialog.wideModal,dialog.showMarket,dialog.pcMode{width:min(620px,95vw);padding:15px}
+ dialog.showMarket .bazaar{grid-template-columns:minmax(0,1fr)}
+ dialog.showMarket .shelves>div.shelfGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ dialog.showMarket .shelfGrid button.swatch{white-space:normal;overflow-wrap:anywhere}
  .split2,.splitEqual,.cards2{grid-template-columns:minmax(0,1fr);gap:12px}
  .hireGrid2{grid-template-columns:minmax(0,1fr)}
  .kpiStrip.k4{grid-template-columns:repeat(2,minmax(0,1fr))}

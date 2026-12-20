@@ -46,5 +46,10 @@ with sync_playwright() as pw:
     assert settle()['cash']==paid['cash']
     request(b,'join_invite_link',token=inv,error=True)
     assert any(f['pid']==starter['pid'] and f['intimacy']>=10 for f in request(a)['friends'])
-    print('Self-join refused, invite, phrase, settlement, replay and intimacy OK')
+    assert request(a,'toggle_coop_decor')['coopDecorAllowed'] is True
+    assert request(a,'toggle_coop_decor')['coopDecorAllowed'] is False
+    rated=request(a,'rate_coop',inviteId=j)
+    assert any(f['pid']==starter['pid'] and f['intimacy']>=15 for f in rated['friends'])
+    request(a,'rate_coop',inviteId=j,error=True)
+    print('Self-join refused, invite, phrase, settlement, replay, decor-perm and rating OK')
     browser.close()

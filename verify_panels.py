@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print(width,checks[:30])
     page.screenshot(path=str(root/'.local'/('floors'+str(width)+'.png')))
     if width==1280:
-     for name,key in [('staff1280','staff'),('coop1280','联机'),('branch1280','分店'),('manage1280','经营')]:
+     for name,key in [('staff1280','staff'),('coop1280','联机'),('branch1280','分店'),('manage1280','经营'),('mkt1280','商城')]:
       page.evaluate(f"openPage({key!r})")
       page.screenshot(path=str(root/'.local'/(name+'.png')))
      page.evaluate("openPage('floors')")

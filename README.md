@@ -1,4 +1,13 @@
-# 人靠衣装 · M3.7 宽屏精简面板、全岗位增收与现实门店细节
+# 人靠衣装 · M3.8 真实尺码、售后接待、联机授权与全宽屏完善
+
+[旗舰店直达（M3.8 新版）](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=38) · [新店开局（M3.8 新版）](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=38) · [单店 H5](https://yizhuang-m1-preview.pig-ong.workers.dev/)
+
+- **货源商城 & 店务电脑宽屏对齐**：货源与设施商城扩宽为 `min(960px, 94vw)`、8 个分类标签单行齐整无裁切；店务电脑扩宽为 `920px` 并精简批发商/选品文案。
+- **真实 S / M / L 尺码库存与缺码联动**：每款在架库存按 `S / M / L` 真实扣减与补齐（恒等于在架总数），队首顾客标示需求尺码与缺码提醒，补货与自动理货优先补足缺码。
+- **门店售后接待与 VIP 会员积点**：经营总览与服务台新增售后接待卡（支持**免费换码 +¥15**、**熨烫修边 +¥20**、**无忧退货并回仓保五账守恒**）；成交与售后累计 VIP 积点自动晋升 VIP 会员。
+- **联机深度权限 & TapTap 激励广告预留**：好友协作新增房主**「货架授权开关」**（PRD 7.2）与协作完成后的**「送出好评 +5 亲密度」**（幂等防重）；新增默认关闭的自愿激励视频**应急周转补贴**（仅在资金 `< ¥100` 且宿主注册广告桥接时出现，每日上限 3 次、服务端防重放，不打断经营）。
+
+## 人靠衣装 · M3.7 宽屏精简面板、全岗位增收与现实门店细节
 
 [旗舰店直达（新版）](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=37) · [新店开局（新版）](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=37) · [单店 H5](https://yizhuang-m1-preview.pig-ong.workers.dev/)
 

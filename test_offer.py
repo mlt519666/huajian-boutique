@@ -133,3 +133,36 @@ class OfferTest(unittest.TestCase):
         self.assertGreater(rung['shop']['staff'][0]['paidSales'],0)
         self.assertGreater(rung['shop']['staff'][1]['paidSales'],0)
         self.assertTrue(rung['inventoryAudit']['balanced'])
+
+    def test_sizes_after_sales_coop_perm_and_ad_relief(self):
+        res=self.cmd('showcase')
+        # Real persisted S/M/L sizes sum exactly to shelf count
+        sizes0=res['shop']['sizes']['0']
+        self.assertEqual(sum(sizes0.values()),res['shop']['shelf'][0])
+        # After-sales exchange (+¥15, +4 sat, +25 VIP pts, balanced inventory)
+        cash0=res['cash']
+        ex=self.cmd('resolve_after_sales',mode='exchange')
+        self.assertEqual(ex['cash'],cash0+15)
+        self.assertIsNone(ex['shop']['afterSales'])
+        self.assertTrue(ex['inventoryAudit']['balanced'])
+        # After-sales refund returns garment to stock while staying 5-account balanced
+        self.world['users']['host']['shops'][0]['afterSales']=dict(id='as2',sku=0,size='M',swapTo='L',kind='exchange',price=68,guest='周小姐')
+        stock0=self.world['users']['host']['shops'][0]['stock'][0]
+        rf=self.cmd('resolve_after_sales',mode='refund')
+        self.assertEqual(rf['shop']['stock'][0],stock0+1)
+        self.assertTrue(rf['inventoryAudit']['balanced'])
+        # Co-op decor permission toggle
+        t1=self.cmd('toggle_coop_decor')
+        self.assertTrue(t1['coopDecorAllowed'])
+        t2=self.cmd('toggle_coop_decor')
+        self.assertFalse(t2['coopDecorAllowed'])
+        # Emergency ad relief (only when cash < 100, anti-replay, 3/day cap)
+        with self.assertRaises(ValueError):
+            self.cmd('ad_relief',receiptId='rcpt_rich')
+        self.world['users']['host']['cash']=40
+        r1=self.cmd('ad_relief',receiptId='rcpt_001')
+        self.assertEqual(r1['cash'],220)
+        self.world['users']['host']['cash']=40
+        with self.assertRaises(ValueError):
+            self.cmd('ad_relief',receiptId='rcpt_001')
+        self.assertEqual(self.cmd('ad_relief',receiptId='rcpt_002')['adReliefLeftToday'],1)
