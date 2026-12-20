@@ -91,7 +91,7 @@ try:
         assert p1['floor'] == 1, p1
         assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
         assert p1['glbLoaded'] == ['boy', 'girl', 'man', 'woman'], f"Not all 4 Blender GLBs loaded! {p1['glbLoaded']}"
-        assert p1['propsLoaded'] == ['chandelier', 'counter', 'facade', 'fitting_room', 'jewelry_case', 'rack'], f"Not all 6 boutique GLBs loaded! {p1['propsLoaded']}"
+        assert p1['propsLoaded'] == ['bench', 'chandelier', 'counter', 'facade', 'fitting_room', 'island', 'jewelry_case', 'kiosk', 'mannequin', 'mirror', 'rack', 'streetlamp', 'tailor_bench', 'tea_bar'], f"Not all 14 boutique GLBs loaded! {p1['propsLoaded']}"
         assert p1['glbWalkers'] is True, "Some avatars fell back from Blender GLB!"
         ec = p1['exprCheck']
         print('Dynamic expressions check:', ec)
