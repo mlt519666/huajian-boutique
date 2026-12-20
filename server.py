@@ -103,7 +103,7 @@ def flagship_store(now):
         commissions=[],
         poster=dict(i=7,at=now), posterBoost=True, boost=16,
         promoUntil=now+45, pitchUntil=now+30, pitchSku=6, pitchCount=3,
-        showUntil=now+26, showCount=1, vipCount=12,
+        showUntil=0, showFloor=0, showCount=1, vipCount=12,
         trials={'2':dict(i=0,at=now-20,leave=True,state='left')},
         stories=[0,1,2], totalSales=3680, sold=12, sales=1420, profit=960, cut=4,
         arrivals=[now-60+k*2 for k in range(12)]+[now-30,now-25,now-16,now-11,now-5,now+2],
@@ -875,6 +875,7 @@ def run(world,u,p,now):
         sty_bonus=10*sum(st['level'] for st in s['staff'] if st['role']=='stylist')
         reward=round(ev['baseReward']+style_bonus+sty_bonus,1)
         s['showUntil']=now+ev['cd']
+        s['showFloor']=0 if ev.get('reqB1') else s.get('currentFloor',1)
         s['showCount']=s.get('showCount',0)+1
         s['b1EventType']=ev_id
         s['b1EventCount']=s.get('b1EventCount',0)+1
@@ -1115,6 +1116,7 @@ def run(world,u,p,now):
     elif a=='fashion_show':
         check(now>=s.get('showUntil',0)-4,'T 台大秀正在进行中，请稍候')
         s['showUntil']=now+22
+        s['showFloor']=0 if s.get('hasBasement') else s.get('currentFloor',1)
         s['showCount']=s.get('showCount',0)+1
         s['vipCount']=s.get('vipCount',0)+1
         s['boost']=min(30,s['boost']+12)
@@ -1557,7 +1559,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if urlsplit(self.path).path not in ['/','/catalog.js','/app.js','/audio.js','/tasks.js','/samples.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if urlsplit(self.path).path not in ['/','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

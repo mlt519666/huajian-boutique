@@ -1290,16 +1290,12 @@ function backdrop(t){
  let a=i*pi/3
  let e=oval(structure,th.trim,sin(a)*.137,3.12+cos(a)*.137,-4.762,.062,.135,.018);e.rotation.z=-a
  }
- // B1 Underground Fashion Show & Design Exhibition Hall permanent 3D catwalk & spotlights!
+ // B1 Underground Fashion Show & Design Exhibition Hall: clean architectural floor medallion & overhead rig (red carpet rolls out ONLY during live events!)
  if(fl===0){
-  box(structure,'#6f1d2e',0,.03,1.2,1.58,.06,8.2)
-  for(const sx of [-.82,.82]){
-   box(structure,gold,sx,.05,1.2,.06,.04,8.2)
-   for(let k=-2;k<=4;k++){
-    cyl(structure,gold,sx*1.12,.38,k*1.2,.022,.72)
-    oval(structure,lamp,sx*1.12,.76,k*1.2,.038,.038,.038)
-   }
-  }
+  cyl(structure,'#252930',0,.012,1.2,1.65,.02)
+  cyl(structure,gold,0,.016,1.2,1.72,.012)
+  cyl(structure,'#2e343d',0,.02,1.2,1.42,.014)
+  label(structure,'B1 · 时尚活动中心',0,.032,1.2,1.5,.32,'#252930','#f4da9b').rotation.x=-pi/2
   box(structure,ink,0,3.52,1.2,2.4,.08,7.8)
   for(let k=-2;k<=3;k++)for(const sx of [-.95,.95])oval(structure,lamp,sx,3.44,k*1.3,.075,.075,.075)
   for(const sx of [-3.4,3.4]){
@@ -1399,130 +1395,241 @@ function backdrop(t){
  batch(structure)
 }
 
-function person(id,staff){
- const root=group(scene),torso=group(root),skin=['#ca906f','#e7b994','#ad7151','#e9b490'][id%4],hair=['#382720','#1f1818','#674032','#291d18'][id%4]
- const female=id%3!==1
- const height=[.98,1.055,1,.957,1.023][id%5],width=[.95,1.04,1.08,.98][id%4]
- root.scale.set(width,height,width)
- const top=staff?sage:['#e9b58d','#41677c','#b74a3a','#e7cfb4','#6a8167','#a87863'][id%6]
- const bottom=id%2?'#253949':'#624339'
+const MALE_STAFF_NAMES=['陆景明','周屿白','程慕远','江砚辞']
+function person(id,staff,forcedType){
+ const root=group(scene),torso=group(root)
+ const skin=['#ca906f','#e7b994','#ad7151','#e9b490','#d9a682'][id%5]
+ const hair=['#382720','#1f1818','#674032','#291d18','#4c3328'][id%5]
+ let demoType=forcedType
+ if(!demoType){
+  if(staff){
+   const sName=typeof staff==='string'?staff:''
+   demoType=MALE_STAFF_NAMES.some(n=>sName.includes(n))?'man':'woman'
+  }else{
+   // Real-life mall & boutique mix: women, men, boys & girls
+   demoType=['woman','man','woman','boy','man','girl','woman','man'][Math.abs(id)%8]
+  }
+ }
+ const isKid=demoType==='boy'||demoType==='girl'
+ const female=demoType==='woman'||demoType==='girl'
+ const isMan=demoType==='man'
+ const height=isKid?([.66,.70,.73,.68][id%4]):isMan?([1.05,1.08,1.04,1.07][id%4]):([.96,1.01,.98,1.02,.95][id%5])
+ const width=isKid?([.74,.78,.72,.76][id%4]):isMan?([1.06,1.10,1.04,1.08][id%4]):([.94,.99,.96,1.01][id%4])
+ const styleVar=Math.abs(id)%4
+ const topPalette=staff?[sage]:isMan?['#2c3e52','#3b4d42','#5a463a','#2e323c','#496278','#8b7660']:isKid?['#e88b5a','#5998c5','#f2c14e','#e48ca5','#6db588','#8f7bc7']:['#e9b58d','#41677c','#b74a3a','#e7cfb4','#6a8167','#c97c8e']
+ const bottomPalette=isMan?['#222b36','#3b352f','#26384a','#4d453d']:isKid?['#385980','#5e4a3d','#c96b7c','#3d6658']:['#253949','#624339','#33363d','#856454']
+ const top=topPalette[id%topPalette.length]
+ const bottom=bottomPalette[Math.floor(id/2)%bottomPalette.length]
  shade(root,0,0,.92,.69)
- const body=drape(torso,textile(top,id%5===2?1:0),[[.177,.891],[.188,.956],[female?.142:.17,1.063],[.169,1.179],[.193,1.275],[.20,1.342],[.173,1.38],[.082,1.415]],.689)
+ // Torso silhouette: men have broader athletic shoulders & straight waist; women tapered; kids softer
+ const shoulderW=isMan?.228:isKid?.188:.195
+ const waistW=isMan?.178:isKid?.168:.142
+ const body=drape(torso,textile(top,(isKid&&id%2===0)||id%5===2?1:0),[[.177,.891],[.188,.956],[waistW,1.063],[isMan?.198:.169,1.179],[isMan?.222:.193,1.275],[shoulderW,1.345],[isMan?.195:.173,1.38],[.082,1.415]],.689)
  cyl(torso,skin,0,1.427,0,.061,.17,.068)
  const head=group(torso,0,1.59,.006)
+ if(isKid)head.scale.setScalar(1.16)
  for(const a of [-1,1]){
- oval(head,skin,.054*a,-.043,.087,.04,.033,.028)
- oval(head,'#713c32',a*.009,-.052,.138,.004,.002,.002)
- for(let n=0;n<5;n++){
- const strand=oval(head,hair,(.093+.003*n)*a,.023+n*.009,.034-n*.008,.012,.084,.019)
- strand.rotation.x=.23+n*.064;strand.rotation.z=a*.19
- }
- }
- if(female&&id%2===0){
- const backHair=form(head,hair,[[.085,-.225],[.124,-.14],[.128,-.02],[.118,.075],[.06,.115]],0,0,-.038,.74)
- backHair.rotation.x=.14
- for(let n=-2;n<=2;n++){
- const lock=oval(head,hair,n*.032,-.075,-.094,.044,.16+.008*(3-Math.abs(n)),.042)
- lock.rotation.x=.22
- }
+  oval(head,skin,.054*a,-.043,.087,.04,.033,.028)
+  oval(head,'#713c32',a*.009,-.052,.138,.004,.002,.002)
  }
  form(head,skin,[[.019,-.141],[.061,-.126],[.087,-.092],[.106,-.038],[.11,.011],[.107,.088],[.088,.118],[.02,.145]],0,0,.008,1.08)
- for(let strand=-8;strand<=8;strand++){
- const t=strand*.146
- oval(head,id%2?'#48342b':'#302423',.105*sin(t),.091,.097*cos(t)-.019,.014,.072,.03).rotation.z=-.36+t*.34
+ // Hairstyles differentiated cleanly by Woman / Man / Boy / Girl
+ if(demoType==='woman'){
+  oval(head,hair,0,.072,-.024,.12,.104,.139)
+  oval(head,hair,0,.009,-.079,.119,.139,.079)
+  for(const a of [-1,1]){
+   for(let n=0;n<4;n++)oval(head,hair,a*(.093+.006*n),-.049+n*.004,-.013*n,.028,.139+n*.008,.056).rotation.z=a*.062
+  }
+  if(styleVar===0){
+   // Long flowing waves
+   const backHair=form(head,hair,[[.085,-.235],[.124,-.14],[.128,-.02],[.118,.075],[.06,.115]],0,0,-.038,.74)
+   backHair.rotation.x=.14
+   for(let n=-2;n<=2;n++)oval(head,hair,n*.032,-.08,-.094,.044,.165+.008*(3-Math.abs(n)),.042).rotation.x=.22
+  }else if(styleVar===2){
+   // Elegant high bun / updo
+   oval(head,hair,0,.135,-.11,.078,.074,.074)
+   mesh(head,new T.TorusGeometry(.058,.01,8,20),gold,0,.122,-.105).rotation.x=pi/2
+  }else if(styleVar===3){
+   // Chic French beret
+   const beret=oval(head,['#8b2c3b','#24463d','#c69b54','#384f68'][id%4],.018,.135,-.015,.142,.056,.142)
+   beret.rotation.z=-.24
+  }else{
+   // Chin-length chic bob
+   for(const a of [-1,1])for(let l=0;l<3;l++)oval(head,hair,a*(.09+.01*l),-.065-.01*l,-.035+l*.016,.028,.145,.068).rotation.z=a*.07
+  }
+  for(let i=-5;i<=5;i++){
+   let a=i*.243
+   oval(head,hair,.092*sin(a),.122-.044*Math.abs(i)/5,.099*cos(a)-.01,.029,.054,.035).rotation.z=-.67+.16*a
+  }
+ }else if(isMan){
+  // Clean masculine short hair: side-part, crew cut, swept-back, or baseball cap
+  oval(head,hair,0,.076,-.02,.116,.092,.128)
+  oval(head,hair,0,.028,-.072,.114,.098,.072)
+  if(styleVar===0){
+   // Side-part business hair
+   oval(head,hair,.028,.118,.032,.092,.042,.085).rotation.z=-.18
+   oval(head,hair,-.058,.102,.025,.055,.036,.075).rotation.z=.22
+  }else if(styleVar===1){
+   // Neat short buzz / crew cut
+   oval(head,hair,0,.095,.012,.112,.064,.118)
+  }else if(styleVar===2){
+   // Swept-back textured executive cut
+   for(let i=-3;i<=3;i++)oval(head,hair,i*.026,.116-.004*Math.abs(i),.028,.026,.042,.078).rotation.x=-.32
+  }else{
+   // Trendy baseball cap
+   const capCol=['#24364a','#2f4a3c','#4a3730','#2a2d34'][id%4]
+   oval(head,capCol,0,.098,-.01,.122,.072,.128)
+   const brim=box(head,capCol,0,.055,.118,.165,.016,.115)
+   brim.rotation.x=.14
+  }
+ }else if(demoType==='boy'){
+  // Cute boy short hair or colorful kid cap
+  oval(head,hair,0,.075,-.02,.118,.094,.13)
+  oval(head,hair,0,.028,-.072,.114,.095,.072)
+  if(styleVar%2===0){
+   for(let i=-4;i<=4;i++)oval(head,hair,i*.023,.108,.078-.005*Math.abs(i),.022,.042,.034).rotation.z=-.15*i
+  }else{
+   const capCol=['#d95843','#3b7ab8','#e3a73b','#489668'][id%4]
+   oval(head,capCol,0,.098,-.01,.124,.074,.13)
+   box(head,capCol,0,.056,.118,.165,.016,.112).rotation.x=.12
+  }
+ }else{
+  // Girl: adorable twin pigtails with colorful ribbons OR bob with hairband
+  oval(head,hair,0,.072,-.024,.12,.102,.136)
+  oval(head,hair,0,.016,-.076,.118,.116,.076)
+  for(let i=-4;i<=4;i++)oval(head,hair,i*.022,.102,.088-.006*Math.abs(i),.021,.042,.032)
+  const ribCol=['#ef7b95','#f4bd4f','#66b8d9','#b888dc'][id%4]
+  if(styleVar%2===0){
+   for(const a of [-1,1]){
+    oval(head,hair,a*.135,.015,-.03,.046,.12,.046).rotation.z=a*.28
+    oval(head,ribCol,a*.12,.075,-.02,.032,.024,.024)
+   }
+  }else{
+   mesh(head,new T.TorusGeometry(.116,.014,8,24,pi),ribCol,0,.055,.01).rotation.z=0
+   for(const a of [-1,1])oval(head,hair,a*.102,-.035,-.01,.03,.11,.052).rotation.z=a*.06
+  }
  }
- oval(head,hair,0,.072,-.024,.12,.104,.139)
- oval(head,hair,0,.009,-.079,.119,.139,.079)
+ // Facial features: women get soft blush/lip/lashes; men get bold brows & natural lip; kids get rosy cute cheeks & simple smile
  for(const sign of [-1,1]){
- oval(head,'#e7a199',.064*sign,-.036,.106,.024,.012,.008)
- oval(head,'#b06c55',.108*sign,-.019,.012,.009,.018,.012)
- oval(head,'#784935',.044*sign,.001,.122,.006,.006,.0024)
- oval(head,'#34221b',.044*sign,.001,.124,.0036,.0048,.002)
- for(let n=0;n<6;n++){
- const u=.025+n*.006
- oval(head,hair,u*sign,.009+.002*sin(n*.64),.121,.0012,.003,.0011).rotation.z=-sign*.39
- }
+  if(demoType==='woman'||isKid)oval(head,'#e7a199',.064*sign,-.036,.106,.024,.012,.008)
+  oval(head,'#b06c55',.108*sign,-.019,.012,.009,.018,.012)
+  oval(head,'#fff5ea',sign*.043,.001,.116,.021,.007,.005)
+  oval(head,eyeMat,sign*.043,.001,.121,.0085,.0085,.003)
+  oval(head,white,sign*.043+.002,.004,.124,.0027,.0027,.001)
+  oval(head,hair,sign*.044,.023,.114,.026,isMan?.0065:.004,.005).rotation.z=-sign*(isMan?.06:.12)
+  oval(head,skin,sign*.108,-.019,0,.022,.033,.02)
+  if(demoType==='woman'){
+   oval(head,hair,sign*.044,.009,.117,.021,.0017,.003).rotation.z=sign*.1
+   if(id%2===0){
+    link(head,gold,[sign*.119,-.053,.009],[sign*.119,-.086,.013],.002)
+    oval(head,cream,sign*.119,-.086,.013,.009,.014,.009)
+   }
+   oval(head,gold,sign*.119,-.055,.009,.009,.016,.009)
+  }
  }
  oval(head,skin,0,-.023,.122,.014,.033,.017)
  oval(head,skin,0,-.045,.129,.018,.013,.015)
- oval(head,female?'#9c534a':'#965d53',0,-.069,.11,.025,.006,.005)
- oval(head,female?'#c77768':'#a26b5d',0,-.076,.107,.021,.005,.004)
+ const lipCol=demoType==='woman'?'#b55d55':isKid?'#c77f72':'#a46f5c'
+ oval(head,lipCol,0,-.069,.11,.024,.0055,.005)
+ if(demoType==='woman')oval(head,'#c77768',0,-.076,.107,.021,.005,.004)
  oval(head,skin,0,-.101,.08,.046,.024,.02)
- if(id%3===0)oval(head,hair,0,.095,-.151,.082,.078,.076)
- for(let i=-5;i<=5;i++){
- let a=i*.243
- let lock=oval(head,hair,.092*sin(a),.122-.044*Math.abs(i)/5,.099*cos(a)-.01,.029,.054,.035)
- lock.rotation.z=-.67+.16*a
+ // Optional eyewear: women round gold frames; men rectangular dark frames
+ if(demoType==='woman'&&id%4===0){
+  for(const a of [-1,1]){
+   const lens=mesh(head,new T.TorusGeometry(.03,.0026,6,24),gold,a*.043,-.001,.127)
+   lens.scale.y=.77
+   link(head,gold,[a*.071,.009,.124],[a*.113,.012,-.012],.002)
+   link(head,gold,[a*.014,.001,.126],[0,.008,.129],.002)
+  }
+ }else if(isMan&&styleVar===0){
+  for(const a of [-1,1]){
+   box(head,ink,a*.044,.002,.127,.052,.034,.006)
+   box(head,'#dceef5',a*.044,.002,.129,.044,.025,.003)
+   link(head,ink,[a*.07,.008,.125],[a*.11,.01,-.01],.0022)
+  }
+  box(head,ink,0,.006,.127,.018,.004,.005)
  }
- for(let a of [-1,1]){
- oval(head,'#fff5ea',a*.043,.001,.116,.021,.007,.005)
- oval(head,eyeMat,a*.043,.001,.121,.008,.008,.003)
- oval(head,white,a*.043+.002,.004,.124,.0027,.0027,.001)
- oval(head,hair,a*.044,.009,.117,.021,.0017,.003).rotation.z=a*.1
- if(female)for(let n=0;n<4;n++){
- oval(head,hair,a*(.093+.006*n),-.049+n*.004,-.013*n,.028,.139+n*.008,.056).rotation.z=a*.062
+ // Outfit upper details: suit tie for men, collar/necklace for women, cute overalls/collar for kids
+ if(isMan&&!staff&&styleVar===0){
+  // Men's business suit white shirt V + silk necktie
+  box(torso,white,0,1.25,.126,.085,.28,.02)
+  box(torso,'#8e2c36',0,1.21,.139,.032,.25,.012)
+  box(torso,'#8e2c36',0,1.35,.142,.042,.038,.014)
+  for(const a of [-1,1]){
+   const lapel=box(torso,top,a*.068,1.27,.132,.058,.24,.018);lapel.rotation.z=a*.22
+  }
+ }else if(isMan&&!staff&&styleVar===2){
+  // Men's streetwear hoodie collar + front pocket
+  cyl(torso,cream,0,1.375,.02,.108,.055)
+  box(torso,top,0,1.03,.132,.22,.12,.025)
+  for(const a of [-1,1])link(torso,cream,[a*.032,1.36,.118],[a*.036,1.22,.138],.005)
+ }else if(isKid){
+  // Kids cheerful graphic chest stripe / overalls straps
+  box(torso,cream,0,1.22,.132,.22,.048,.016)
+  if(styleVar%2===1){
+   for(const a of [-1,1])box(torso,bottom,a*.085,1.15,.128,.042,.36,.018)
+  }
+ }else{
+  for(const a of [-1,1]){
+   let collar=box(torso,cream,a*.053,1.363,.102,.054,.113,.013);collar.rotation.z=-a*.57
+  }
+  for(let i=0;i<4;i++)oval(torso,cream,0,1.286-.068*i,.137-i*.009,.007,.007,.008)
  }
- oval(head,hair,a*.044,.023,.114,.026,.004,.005).rotation.z=-a*.12
- oval(head,skin,a*.108,-.019,0,.022,.033,.02)
- if(female){
- if(id%2===0){
- link(head,gold,[a*.119,-.053,.009],[a*.119,-.086,.013],.002)
- oval(head,cream,a*.119,-.086,.013,.009,.014,.009)
- }
- oval(head,gold,a*.119,-.055,.009,.009,.016,.009)
- if(id%3===2)for(let l=0;l<4;l++)oval(head,hair,a*(.082+.012*l),-.042-.019*l,-.054+l*.018,.026,.206-l*.009,.087).rotation.z=a*.085
- }
- if(female&&id%2===0){
- const lens=mesh(head,new T.TorusGeometry(.03,.0026,6,24),gold,a*.043,-.001,.127)
- lens.scale.y=.77
- link(head,gold,[a*.071,.009,.124],[a*.113,.012,-.012],.002)
- link(head,gold,[a*.014,.001,.126],[0,.008,.129],.002)
- }
- if(id%4===0){
- link(torso,gold,[a*.09,1.394,.073],[0,1.294,.143],.0028)
- oval(torso,gold,0,1.286,.144,.011,.016,.006)
- }
- let collar=box(torso,cream,a*.053,1.363,.102,.054,.113,.013);collar.rotation.z=-a*.57
- }
- for(let i=0;i<4;i++)oval(torso,cream,0,1.286-.068*i,.137-i*.009,.007,.007,.008)
  const legs=[],arms=[],knees=[],elbows=[],sleeves=[]
- const skirt=female?drape(torso,textile(bottom),[[.222,.505],[.21,.62],[.198,.867],[.178,.97]],.75,.049):null
- cyl(torso,'#493327',0,.971,0,.204,.05,.152)
- box(torso,gold,0,.97,.137,.049,.032,.008)
+ // Skirt only for some women & girls (not every woman, and never men/boys!)
+ const wearsSkirt=(demoType==='woman'&&styleVar%2===0)||(demoType==='girl')
+ const skirt=wearsSkirt?drape(torso,textile(bottom),[[.222,.505],[.21,.62],[.198,.867],[.178,.97]],.75,.049):null
+ const shorts=demoType==='boy'&&styleVar%2===0
+ if(!isKid){
+  cyl(torso,'#493327',0,.971,0,.204,.05,.152)
+  box(torso,gold,0,.97,.137,.049,.032,.008)
+ }
  if(staff)box(torso,cream,.093,1.298,.124,.083,.046,.014)
+ const shoeCol=isKid?'#f4f2ec':isMan&&styleVar===2?'#eef0f2':'#382a25'
  for(let a of [-1,1]){
- let leg=group(root,a*.089,.91,0),arm=group(torso,a*.202,1.345,0)
- legs.push(leg);arms.push(arm)
- let knee=group(leg,0,-.421,0),elbow=group(arm,a*.019,-.312,.012)
- knees.push(knee);elbows.push(elbow)
- form(leg,bottom,[[.061,-.46],[.068,-.35],[.079,-.18],[.09,-.035],[.077,.027]],0,0,0,1.13)
- form(knee,female?skin:bottom,[[.041,-.414],[female?.036:.061,-.36],[.058,-.169],[.056,-.075],[.059,.012]],0,0,0,1.17)
- if(!female)cyl(knee,bottom,0,-.345,0,.068,.037,.077)
- for(let n=0;n<3;n++)link(knee,'#bfa383',[-.034,-.39+n*.004,.077+n*.016],[.034,-.39+n*.004,.077+n*.016],.003)
- oval(knee,'#382a25',0,-.427,.038,.067,.056,.126)
- oval(knee,'#211e1a',0,-.462,.038,.068,.024,.133)
- box(knee,'#a2825a',0,-.394,.077,.062,.012,.018)
- sleeves.push(form(arm,textile(top),[[.05,-.175],[.056,-.11],[.064,-.02],[.056,.042],[.025,.06],[0,.064]],0,0,0,1.06))
- link(arm,skin,[0,-.15,0],[a*.019,-.314,.012],.043)
- oval(elbow,skin,0,0,0,.043,.044,.043)
- form(elbow,skin,[[.025,-.242],[.031,-.185],[.042,-.052],[.042,0]],0,0,0,1.04)
- if(a===1)cyl(elbow,gold,0,-.207,0,.035,.016)
- oval(elbow,skin,0,-.257,0,.026,.045,.039)
- for(let finger=0;finger<4;finger++){
- let z=.026-finger*.017,l=[.047,.055,.05,.041][finger]
- oval(elbow,skin,-a*.004,-.282-l/2,z,.011,l*.65,.009).rotation.z=-a*.17
+  let leg=group(root,a*(isMan?.096:.089),.91,0),arm=group(torso,a*(isMan?.222:.202),1.345,0)
+  legs.push(leg);arms.push(arm)
+  let knee=group(leg,0,-.421,0),elbow=group(arm,a*.019,-.312,.012)
+  knees.push(knee);elbows.push(elbow)
+  form(leg,bottom,[[.061,-.46],[.068,-.35],[.079,-.18],[.09,-.035],[.077,.027]],0,0,0,1.13)
+  const bareShin=wearsSkirt||shorts
+  form(knee,bareShin?skin:bottom,[[.041,-.414],[bareShin?.036:.061,-.36],[.058,-.169],[.056,-.075],[.059,.012]],0,0,0,1.17)
+  if(!bareShin)cyl(knee,bottom,0,-.345,0,.068,.037,.077)
+  if(isKid)cyl(knee,white,0,-.34,0,.048,.11,.048)
+  oval(knee,shoeCol,0,-.427,.038,.067,.056,.126)
+  oval(knee,isKid?'#d96254':'#211e1a',0,-.462,.038,.068,.024,.133)
+  sleeves.push(form(arm,textile(top),[[.05,-.175],[.056,-.11],[.064,-.02],[.056,.042],[.025,.06],[0,.064]],0,0,0,1.06))
+  // Long sleeves for men's suits/hoodies
+  if(isMan&&(styleVar===0||styleVar===2)){
+   link(arm,top,[0,-.15,0],[a*.019,-.314,.012],.048)
+   form(elbow,top,[[.033,-.205],[.038,-.14],[.046,-.04],[.046,0]],0,0,0,1.04)
+  }else{
+   link(arm,skin,[0,-.15,0],[a*.019,-.314,.012],.043)
+   form(elbow,skin,[[.025,-.242],[.031,-.185],[.042,-.052],[.042,0]],0,0,0,1.04)
+  }
+  oval(elbow,skin,0,0,0,.043,.044,.043)
+  if(a===1&&!isKid)cyl(elbow,isMan?ink:gold,0,-.207,0,.035,.016)
+  oval(elbow,skin,0,-.257,0,.026,.045,.039)
+  for(let finger=0;finger<4;finger++){
+   let z=.026-finger*.017,l=[.047,.055,.05,.041][finger]
+   oval(elbow,skin,-a*.004,-.282-l/2,z,.011,l*.65,.009).rotation.z=-a*.17
+  }
+  oval(elbow,skin,-.022*a,-.249,.027,.014,.031,.016)
+  arm.rotation.z=a*.071
  }
- oval(elbow,skin,-.022*a,-.249,.027,.014,.031,.016)
- arm.rotation.z=a*.071
+ // Accessories: women pearls/handbag; kids cute backpack; men messenger bag
+ if(demoType==='woman'&&!staff&&id%2===0){
+  for(let l=-4;l<=4;l++)oval(torso,gold,l*.016,1.32+.003*l*l,.136-.001*l*l,.006,.006,.005)
+  oval(torso,cream,0,1.304,.143,.012,.015,.006)
  }
- if(female){
- for(let l=-4;l<=4;l++)oval(torso,gold,l*.016,1.32+.003*l*l,.136-.001*l*l,.006,.006,.005)
- oval(torso,cream,0,1.304,.143,.012,.015,.006)
- }
- if(id%4===2){
- link(torso,walnut,[-.144,1.376,.11],[.184,.96,.126],.012)
- box(torso,'#8f5537',.181,.878,.11,.133,.177,.116)
- box(torso,gold,.181,.898,.171,.04,.018,.013)
+ if(isKid){
+  const packCol=demoType==='boy'?['#3b7ab8','#e06a4a','#4e996b'][id%3]:['#f08aa6','#f2c35a','#b487d9'][id%3]
+  box(torso,packCol,0,1.16,-.16,.24,.28,.12)
+  box(torso,cream,0,1.10,-.225,.16,.11,.025)
+ }else if(!staff&&id%4===2){
+  link(torso,walnut,[-.144,1.376,.11],[.184,.96,.126],.012)
+  box(torso,isMan?'#2b333d':'#8f5537',.181,.878,.11,.133,.177,.116)
+  box(torso,gold,.181,.898,.171,.04,.018,.013)
  }
  const bag=group(elbows[1],.095,-.399,.045)
  box(bag,'#c89964',0,-.115,0,.16,.285,.32)
@@ -1536,12 +1643,12 @@ function person(id,staff){
  root.userData.blink=id*.623
  let moodSprite=null
  if(!staff){
- moodSprite=new T.Sprite(moodMats.happy)
- moodSprite.position.set(0,2.08,0);moodSprite.scale.set(.44,.44,1);moodSprite.visible=false
- root.add(moodSprite)
+  moodSprite=new T.Sprite(moodMats.happy)
+  moodSprite.position.set(0,2.08,0);moodSprite.scale.set(.44,.44,1);moodSprite.visible=false
+  root.add(moodSprite)
  }
  shadows(root)
- return {root,lids,moodSprite,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,step:0}
+ return {root,lids,moodSprite,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,demoType,step:0}
 }
 
 
@@ -1706,6 +1813,11 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k>=13&&BD?.FIXTURES_60?.[k-2]){
  const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
  shade(g,0,0,smallKinds.includes(k)?1.4:2.8,1.4)
+ const markPick=(node,lbl)=>{
+  if(!live||!node)return
+  node.traverse(m=>{m.userData.racked=true})
+  displayItems.push({node,k:-1,home:node.position.clone(),homeRot:node.rotation.clone(),homeScale:node.scale.clone(),label:lbl})
+ }
  if(fx.id===49){
   box(g,walnut,0,.06,0,.72,.12,.46)
   cyl(g,gold,0,.49,0,.036,.78)
@@ -1754,13 +1866,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
-  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8])}
+  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
  }else if(sh==='double_rack'){
   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
   for(const sz of [-.22,.22]){
    for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
    link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
-   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.52,sz);m.rotation.y=sz>0?-.45:.45;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86)}
+   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.52,sz);m.rotation.y=sz>0?-.45:.45;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86);markPick(m,fx.name+' · 精选成衣')}
   }
  }else if(sh==='pants_rack'){
   box(g,walnut,0,.07,0,1.88,.14,.72)
@@ -1769,20 +1881,24 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   for(let n=0;n<8;n++){
    const px=-.68+n*.195
    link(g,steelMat,[px,1.14,-.24],[px,1.14,.24],.012)
-   box(g,textile(['#2b3e52','#4a5562','#6e5a46','#24303c','#8a7a68'][n%5],n%2),px,.82,0,.085,.62,.42)
+   const pg=group(g,px,.82,0)
+   box(pg,textile(['#2b3e52','#4a5562','#6e5a46','#24303c','#8a7a68'][n%5],n%2),0,0,0,.085,.62,.42)
+   markPick(pg,fx.name+' · 精选裤装')
   }
  }else if(sh==='kids_rack'){
   box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
   for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
   link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
-  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.15,0);m.rotation.y=-.5;garment(m,n%4,['#f2b866','#e98c9a','#73b7d4','#88c498','#d59be0'][n]);m.scale.setScalar(.72)}
+  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.15,0);m.rotation.y=-.5;garment(m,n%4,['#f2b866','#e98c9a','#73b7d4','#88c498','#d59be0'][n]);m.scale.setScalar(.72);markPick(m,fx.name+' · 萌趣童装')}
  }else if(sh==='grid_shelf'){
   box(g,c,0,.95,0,1.9,.08,.68);box(g,walnut,0,.06,0,1.94,.12,.72);box(g,c,0,1.86,0,1.92,.08,.7)
   for(const sy of [.65,1.25])box(g,c,0,sy,0,1.88,.04,.66)
   for(const sx of [-.92,-.31,.31,.92])box(g,c,sx,.96,0,.05,1.8,.66)
   const cols=['#e6b89c','#6b8f7e','#d9788e','#486d87','#f2d79c','#9e7bb5']
-  for(let row=0;row<3;row++)for(let col=0;col<3;col++)for(let s=0;s<3;s++){
-   box(g,textile(cols[(row*3+col+s)%6]),-.61+col*.61,.2+row*.6+s*.075,0,.42,.062,.44)
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+   const stackG=group(g,-.61+col*.61,.2+row*.6,0)
+   for(let s=0;s<3;s++)box(stackG,textile(cols[(row*3+col+s)%6]),0,s*.075,0,.42,.062,.44)
+   markPick(stackG,fx.name+' · 叠装服饰')
   }
  }else if(sh==='jewelry_case'){
   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.045,.74)
@@ -1791,8 +1907,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   box(g,gl,0,1.36,0,.8,.66,.68)
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.36,sz,.014,.66)
   box(g,lamp,0,1.66,0,.64,.02,.04)
-  accessoryModel(g,13,'#e6c05a',1.24).scale.setScalar(.86)
-  accessoryModel(g,14,'#d4a644',1.12).position.set(.22,1.12,.14)
+  const j1=group(g,-.06,1.24,0);accessoryModel(j1,13,'#e6c05a',0).scale.setScalar(.86);markPick(j1,'💎 珍珠项链首饰')
+  const j2=group(g,.22,1.12,.14);accessoryModel(j2,14,'#d4a644',0);markPick(j2,'💎 鎏金耳饰戒指盒')
  }else if(sh==='shoe_rack'){
   box(g,walnut,0,.07,0,1.9,.14,.72);box(g,gold,0,.15,0,1.86,.024,.68)
   for(const sx of [-.86,.86])box(g,c,sx,.85,0,.06,1.56,.64)
@@ -1811,6 +1927,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
      box(shoe,upper,0,row===2?.117:.066,-.068,.099,row===2?.186:.085,.115)
      box(shoe,row===2?gold:cream,0,row===2?.152:.081,.006,.091,.014,.026)
     }
+    markPick(pair,'👟 精品鞋履')
    }
   }
  }else if(sh==='bag_rack'){
@@ -1819,8 +1936,9 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   for(let row=0;row<3;row++){
    box(g,cream,0,.52+row*.52,0,1.8,.045,.58)
    for(let col=0;col<3;col++){
-    const b=accessoryModel(g,12,['#b5463a','#2c4c42','#d4a052','#8f3c52','#34526b','#d9986a'][(row*3+col)%6],.72+row*.52)
-    b.position.x=(col-1)*.56;b.scale.setScalar(.84)
+    const bagG=group(g,(col-1)*.56,.72+row*.52,0)
+    accessoryModel(bagG,12,['#b5463a','#2c4c42','#d4a052','#8f3c52','#34526b','#d9986a'][(row*3+col)%6],0).scale.setScalar(.84)
+    markPick(bagG,'👜 奢华皮具包袋')
    }
   }
  }else if(sh==='warehouse_rack'){
@@ -1830,15 +1948,19 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    if(fx.id===56){
     for(let j=0;j<7;j++){
      const x=(j-3)*.237,y=.508+row*.58
-     cyl(g,linen[(row+j)%6],x,y,0,.108,.545).rotation.x=pi/2
-     cyl(g,cream,x,y,.278,.049,.014).rotation.x=pi/2
-     cyl(g,walnut,x,y,.286,.034,.013).rotation.x=pi/2
+     const rollG=group(g,x,y,0)
+     cyl(rollG,linen[(row+j)%6],0,0,0,.108,.545).rotation.x=pi/2
+     cyl(rollG,cream,0,0,.278,.049,.014).rotation.x=pi/2
+     cyl(rollG,walnut,0,0,.286,.034,.013).rotation.x=pi/2
+     markPick(rollG,'🧵 高定面料布卷')
     }
    }else for(let col=0;col<3;col++){
     const x=-.56+col*.56,y=.58+row*.58
-    box(g,row%2?'#c69058':'#b07846',x,y,0,.46,.34,.48)
-    box(g,oak,x,y,.002,.07,.347,.486)
-    box(g,cream,x+.114,y+.037,.245,.115,.074,.008)
+    const boxG=group(g,x,y,0)
+    box(boxG,row%2?'#c69058':'#b07846',0,0,0,.46,.34,.48)
+    box(boxG,oak,0,0,.002,.07,.347,.486)
+    box(boxG,cream,.114,.037,.245,.115,.074,.008)
+    markPick(boxG,'📦 仓储库存纸箱')
    }
   }
   if(fx.id===54)for(const sign of [-1,1])link(g,steelMat,[sign*.84,.16,-.324],[-sign*.84,1.86,-.324],.028)
@@ -1847,10 +1969,15 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   box(g,steelMat,0,.12,0,1.76,.045,.58)
   for(const sx of [-.82,.82])cyl(g,steelMat,sx,.9,0,.022,1.52)
   link(g,steelMat,[-.82,1.65,0],[.82,1.65,0],.022)
-  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.48,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86)}
+  for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.48,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86);markPick(m,'🛒 理货挂车成衣')}
  }else if(sh==='clearance_bin'){
   box(g,walnut,0,.18,0,1.86,.36,.74);box(g,c,0,.58,0,1.9,.42,.78);box(g,gold,0,.81,0,1.92,.04,.8)
-  for(let n=0;n<9;n++)box(g,textile(palettes[n%6][n%8],n%2),-.68+(n%3)*.68,.84+Math.floor(n/3)*.065,-.16+Math.floor(n/3)*.16,.44,.07,.32).rotation.y=(n%3-.5)*.22
+  for(let n=0;n<9;n++){
+   const fg=group(g,-.68+(n%3)*.68,.84+Math.floor(n/3)*.065,-.16+Math.floor(n/3)*.16)
+   fg.rotation.y=(n%3-.5)*.22
+   box(fg,textile(palettes[n%6][n%8],n%2),0,0,0,.44,.07,.32)
+   markPick(fg,'🔥 特惠清仓单品')
+  }
   label(g,'🔥 特惠清仓',0,.58,.4,.84,.22,'#a62c24','#ffe8a4')
  }else if(sh==='fire_ext'){
   box(g,steelMat,0,.04,0,.44,.08,.44);box(g,steelMat,0,.54,-.18,.38,1.0,.05)
@@ -1859,28 +1986,28 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  }else if(sh==='round_rack'){
   cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
   mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
-  for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.46*cos(a),1.52,.46*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.85)}
+  for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.46*cos(a),1.52,.46*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.85);markPick(m,fx.name+' · 旋转陈列衣')}
  }else if(sh==='glass_case'){
   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
-  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8})
+  const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8,depthWrite:false})
   box(g,gl,0,1.38,0,.8,.76,.68)
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
-  accessoryModel(g,10+(fx.id%5),c,1.28)
+  const gg=group(g,0,1.28,0);accessoryModel(gg,10+(fx.id%5),c,0);markPick(gg,'💎 玻璃展柜珍品')
  }else if(sh==='step_stand'){
   box(g,walnut,0,.22,0,1.9,.44,.76);box(g,c,0,.58,-.12,1.6,.28,.46);box(g,gold,0,.82,-.24,1.2,.2,.24)
-  for(let n=0;n<3;n++)accessoryModel(g,12,(n%2?c:'#d9788e'),.58+n*.18).position.x=(n-1)*.52
+  for(let n=0;n<3;n++){const sg=group(g,(n-1)*.52,.58+n*.18,0);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')}
  }else if(sh==='tower'){
   cyl(g,walnut,0,.1,0,.44,.2);cyl(g,gold,0,.98,0,.04,1.76)
   for(let l=0;l<3;l++){
    cyl(g,c,0,.55+l*.45,0,.38-l*.05,.04)
-   accessoryModel(g,10+((fx.id+l)%5),c,.72+l*.45).scale.setScalar(.75)
+   const tg=group(g,0,.72+l*.45,0);accessoryModel(tg,10+((fx.id+l)%5),c,0).scale.setScalar(.75);markPick(tg,'🧣 精致服饰配件')
   }
  }else if(sh==='duo_mannequin'){
   box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
   for(const s of [-.48,.48]){
    cyl(g,gold,s,.82,0,.03,1.06)
    form(g,'#e7d7bf',[[.07,1.04],[.16,1.12],[.13,1.25],[.17,1.44],[.15,1.53],[.05,1.59]],s,0,0,.68)
-   const d=group(g,s,1.55,0);garment(d,s<0?2:4,s<0?c:'#2f495e',0,null,true);d.scale.setScalar(.92)
+   const d=group(g,s,1.55,0);garment(d,s<0?2:4,s<0?c:'#2f495e',0,null,true);d.scale.setScalar(.92);markPick(d,'👗 双人橱窗高定款')
   }
  }else if(sh==='sofa'){
   box(g,walnut,0,.203,0,1.908,.134,.71)
@@ -2503,7 +2630,7 @@ function animatePeople(dt){
  for(let j=0;j<frames;j++)distance+=steer(w,elapsed/frames,speed)
  if(lane&&withinReach(lane,p)&&now>=lane.arriveAt)angle=Math.atan2(lane.x-p.x,lane.z-p.z)
  else if(distance>elapsed*.22&&w.path.length)angle=Math.atan2(p.x-x,p.z-z)
- const nearCamera=!edit&&Math.hypot(player.x-p.x,player.z-p.z)<(w.inService?.36:1.18)
+ const nearCamera=!edit&&Math.hypot(player.x-p.x,player.z-p.z)<(w.inService?.36:.42)
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
@@ -2554,7 +2681,7 @@ function animatePeople(dt){
  }
  }
  const promoOn=s.setup&&!s.closed&&s.promoUntil>now
- streetPromoter.root.visible=promoOn
+ streetPromoter.root.visible=promoOn&&(s.currentFloor??1)===1
  if(promoOn){
  const pt=performance.now()*.001
  streetPromoter.root.position.set(-1.35+.85*sin(pt*.75),0,6.18+depth)
@@ -2569,7 +2696,7 @@ function animatePeople(dt){
  })
  }
  const pitchOn=s.setup&&!s.closed&&s.pitchUntil>now
- pitchStaff.root.visible=pitchOn&&!work.active()
+ pitchStaff.root.visible=pitchOn&&!work.active()&&(s.currentFloor??1)===1
  if(pitchStaff.root.visible){
  const pt=performance.now()*.001
  const targetGuest=[...walkers.values()].find(v=>v.root.visible&&v.root.position.z<3.8)
@@ -3015,6 +3142,8 @@ function lift(a,e){
  })
  grip={a,obj,parts,x:e.clientX,y:e.clientY,angle:0,swing:0,v:0}
  goal=[]
+ window.sfx?.play('pickup')
+ if(a.label)window.feedback?.('✋ 已拿起「'+a.label+'」端详（滚轮/Q·R 旋转，松手放回）')
 }
 function putDown(e){
  if(!grip)return
@@ -3023,8 +3152,10 @@ function putDown(e){
  for(const {m,base} of parts){m.geometry.dispose();m.geometry=base}
  grip=twist=null
  const v=e&&cast(e),h=e&&hit[hitItem()]
- obj.scale.setScalar(1);obj.rotation.set(0,-.61,0);obj.position.copy(a.home)
- if(!v)return
+ if(a.homeScale)obj.scale.copy(a.homeScale);else obj.scale.setScalar(1)
+ if(a.homeRot)obj.rotation.copy(a.homeRot);else obj.rotation.set(0,-.61,0)
+ obj.position.copy(a.home)
+ if(!v||a.k<0)return
  const near=h&&Math.hypot(h.x-player.x,h.z-player.z)<2.6
  if(near&&h.k>=0){
  if(h.k===a.k){
@@ -3062,12 +3193,12 @@ function updateHands(t,dt,held){
  h.position.multiplyScalar(Math.tan(camera.fov*pi/360)/.727);h.position.z=-.438
  }
  if(!grip)return
- const {obj,parts,angle,x,y}=grip
+ const {obj,parts,angle,x,y,a}=grip
  const q=new V(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera)
  camera.worldToLocal(q);q.multiplyScalar(-.98/q.z)
  q.y=clamp(q.y+.18,-.21,.34)
  q.multiplyScalar(.49)
- obj.scale.setScalar(.49)
+ obj.scale.setScalar(a.k<0?.62:.49)
  hands[1].rotation.set(-.52,.58,-.69)
  hands[1].position.copy(q).add(new V(.049,.061,.056))
  hands[1].updateMatrix()
@@ -3139,9 +3270,29 @@ function updateHover(e){
  if(!tip&&baySign.visible&&ray.intersectObject(baySign,true).length)tip='📦 收货区 · 点击扛箱上架'
  if(!tip&&deliveries.some(m=>m.visible&&ray.intersectObject(m,true).length))tip='📦 待上架纸箱 · 走近点击搬运'
  if(!tip){
+ const pickHover=garmentAt()
+ if(pickHover?.label)tip='✋ 拖动拿起端详 · '+pickHover.label
+ }
+ if(!tip){
  const idx=hitItem()
- if(idx>=0&&hit[idx].fixture===8)tip='自助收银机 · 自动分流'
- else if(idx>=0&&hit[idx].fixture===12)tip='🛎 服务台茶歇 · 礼宾接待与安抚排队'
+ if(idx>=0){
+  const fk=hit[idx].fixture,fx=fk>=13?BD?.FIXTURES_60?.[fk-2]:null
+  if(fk===8)tip='自助收银机 · 点击查看机位状态'
+  else if(fk===9)tip='🎁 花间扭蛋机 · 点击抽取幸运奖励'
+  else if(fk===10)tip='🪞 艺术落地镜 · 提升试穿舒适度与耐心'
+  else if(fk===11)tip='📷 打卡花墙 · 点击拍照留念吸引客流'
+  else if(fk===12)tip='🛎 服务台茶歇 · 礼宾接待与安抚排队'
+  else if(fx){
+   if(fx.shape==='warehouse_rack')tip='📦 '+fx.name+' · 拖动搬起货箱/布卷 · 点击管理仓库库存'
+   else if(fx.shape==='jewelry_case'||fx.shape==='glass_case')tip='💎 '+fx.name+' · 拖动拿起首饰端详 · 点击开启专柜管理'
+   else if(fx.shape==='bag_rack'||fx.shape==='step_stand')tip='👜 '+fx.name+' · 拖动拿起包袋端详 · 点击管理箱包'
+   else if(fx.shape==='shoe_rack')tip='👟 '+fx.name+' · 拖动拿起鞋履端详 · 点击管理鞋履'
+   else if(fx.shape==='tower')tip='🧣 '+fx.name+' · 拖动拿起配饰端详 · 点击管理配饰'
+   else if(fx.shape==='clearance_bin')tip='🔥 '+fx.name+' · 点击进入特惠清仓'
+   else if(fx.shape==='garment_cart')tip='🛒 '+fx.name+' · 拖动拿起成衣 · 点击快速补货理货'
+   else tip='🛍 '+fx.name+' · 拖动拾取商品端详 · 点击查看专柜'
+  }
+ }
  }
  if(tip){
  hoverBox.hidden=false;hoverBox.textContent=tip
@@ -3203,10 +3354,19 @@ canvas.onpointerup=e=>{
  }
  if(player.z>5.17+depth&&ray.intersectObject(noticeBoard,true).length){window.storeHours();return}
  if(i>=0&&hit[i].fixture===8&&!heldCargo()){window.station('self_checkout');return}
+ if(i>=0&&hit[i].fixture===9&&!heldCargo()){window.prop('gacha');return}
+ if(i>=0&&hit[i].fixture===10&&!heldCargo()){window.feedback('🪞 艺术落地镜 · 为试穿顾客提供更佳视野与额外排队耐心');return}
+ if(i>=0&&hit[i].fixture===11&&!heldCargo()){window.prop('photo');return}
  if(i>=0&&hit[i].fixture===12&&!heldCargo()){window.station('service_desk');return}
+ if(i>=0&&!heldCargo()&&hit[i].fixture>=13){
+  const dist=Math.hypot(player.x-hit[i].x,player.z-hit[i].z)
+  if(dist>2.65){window.feedback('请使用移动轮盘走近该货架/专柜后再互动（还差 '+(dist-2.2).toFixed(1)+'m）');return}
+  window.inspectFixture?.(hit[i].fixture,hit[i].k)
+  return
+ }
  if(i>=0&&hit[i].k>=0){
  if(heldCargo())window.station('补货',hit[i].k)
- else window.feedback('请用移动轮盘走近货架后拾取端详或点价签调价')
+ else window.feedback('请用移动轮盘走近货架后拖动拾取端详，或点价签调价')
  return
  }
  // Click NPC customer/staff to interact directly!
@@ -3257,12 +3417,65 @@ cyl(beacon,gold,0,.028,0,.26,.033)
 cyl(beacon,cream,0,.052,0,.15,.021)
 
 const particles=[],staffAvatars=new Map()
+// Retractable 3D Fashion Runway with velvet ropes, sweeping volumetric spotlights, camera flashes & 3 graceful models
 const runwayGroup=group(scene);runwayGroup.visible=false
-box(runwayGroup,'#8b2438',0,.018,1.5,1.55,.028,7.4)
-box(runwayGroup,gold,0,.022,1.5,1.65,.02,7.52)
-for(let n=-2;n<=2;n++)for(const s of [-.86,.86])cyl(runwayGroup,gold,s,.18,1.5+n*1.5,.035,.32)
-const runwayModels=[person(11,'✨ 高定模特'),person(14,'✨ 秀场主角')]
-runwayModels.forEach((m,i)=>{runwayGroup.add(m.root);m.root.position.set(i?.28:-.28,0,-1.5+i*3)})
+const runwayStage=group(runwayGroup)
+box(runwayStage,'#8b2438',0,.018,0,1.52,.028,5.8)
+box(runwayStage,gold,0,.022,0,1.62,.02,5.92)
+const runwayLedMat=new T.MeshBasicMaterial({color:'#ffe49e',transparent:true,opacity:.85})
+for(const sx of [-.78,.78])box(runwayStage,runwayLedMat,sx,.036,0,.028,.014,5.75)
+for(let n=-2;n<=2;n++)for(const s of [-.86,.86]){
+ cyl(runwayStage,gold,s,.36,n*1.35,.024,.72)
+ oval(runwayStage,gold,s,.74,n*1.35,.045,.045,.045)
+ if(n<2)link(runwayStage,'#9e253b',[s,.58,n*1.35],[s,.58,(n+1)*1.35],.018)
+}
+// Overhead volumetric stage spotlight cones (additive glow following models!)
+const runwayBeams=[]
+const beamGeo=new T.ConeGeometry(1.18,3.6,24,1,true)
+const beamCols=['#ffe9b3','#ffc8d8','#d6f0ff','#ffe3a1']
+for(let i=0;i<4;i++){
+ const bmMat=new T.MeshBasicMaterial({color:beamCols[i],transparent:true,opacity:.14,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+ const pivot=group(runwayGroup,(i%2?1:-1)*1.35,3.55,i<2?-1.1:1.3)
+ const cone=new T.Mesh(beamGeo,bmMat)
+ cone.position.y=-1.8
+ pivot.add(cone)
+ runwayBeams.push({pivot,mat:bmMat,baseX:(i%2?1:-1)*1.35,baseZ:i<2?-1.1:1.3})
+}
+// Camera flash halos along both sides of the front pose mark
+const runwayFlashes=[]
+for(let i=0;i<6;i++){
+ const fMat=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending})
+ const fm=new T.Mesh(ball,fMat)
+ fm.scale.setScalar(.24)
+ fm.position.set((i%2?1:-1)*(1.22+(i%3)*.12),1.35+(i%2)*.18,1.55+Math.floor(i/2)*.55)
+ runwayGroup.add(fm)
+ runwayFlashes.push({mesh:fm,mat:fMat,life:0})
+}
+const runwayModels=[
+ person(11,'✨ 高定女模','woman'),
+ person(13,'✨ 绅士男模','man'),
+ person(14,'✨ 霓裳主秀','woman')
+]
+// Dress runway models in clean couture pieces (hide base uniform torso/belt/sleeves to prevent clipping!)
+const runwayOutfits=[
+ [3,'#c8526a',{sleeve:1,trim:2}],
+ [4,'#2b3e52',{sleeve:2,trim:1}],
+ [5,'#2a6a61',{sleeve:2,trim:2}]
+]
+runwayModels.forEach((m,i)=>{
+ const keep=new Set([m.head,...m.arms])
+ m.torso.children.forEach(ch=>{if(!keep.has(ch)&&!(ch.isMesh&&ch.position.y>1.4))ch.visible=false})
+ m.sleeves.forEach(s=>{s.visible=false})
+ if(m.skirt)m.skirt.visible=false
+ const [kind,col,spec]=runwayOutfits[i]
+ const couture=garment(m.torso,kind,col,1.46,spec,true)
+ couture.scale.setScalar(1.03)
+ m.root.scale.multiplyScalar(1.04)
+ runwayGroup.add(m.root)
+ m.root.position.set(0,0,-2.4)
+ m.posedCycle=-1
+})
+let runwayRoll=0,wasShowLive=false,lastCheerAt=0,lastFlashAt=0
 // 10 lively 3D street pedestrians strolling along Spring Street sidewalks (past 便利店, 人靠衣装, 面包房 & opposite shops)
 const streetWalkers=Array.from({length:10},(_,i)=>{
  const av=person(30+i)
@@ -3302,10 +3515,31 @@ function pickBrowseSpot(seed){
  const f=fallback[seed%fallback.length]
  return free(f[0],f[1])?f:[0,1.2,pi]
 }
+let upperShopperZone=''
+function zoneDemographics(zone){
+ if(zone==='men')return ['man','man','man','woman']
+ if(zone==='kids')return ['boy','girl','woman','man']
+ if(zone==='jewelry'||zone==='accessories')return ['woman','man','woman','man']
+ return ['woman','man','boy','girl']
+}
 const upperShoppers=Array.from({length:4},(_,i)=>{
  const av=person(42+i);av.root.visible=false;av.bag.visible=i%2===0
  return {av,phase:'wait',timer:i*1.6,path:[],aim:pi,idx:i,stops:0}
 })
+function syncUpperDemographics(zone){
+ if(!zone||zone===upperShopperZone)return
+ upperShopperZone=zone
+ const kinds=zoneDemographics(zone)
+ upperShoppers.forEach((us,i)=>{
+  const nextType=kinds[i%kinds.length]
+  if(us.av.demoType===nextType)return
+  const vis=us.av.root.visible,pos=us.av.root.position.clone(),rot=us.av.root.rotation.y
+  scene.remove(us.av.root);clear(us.av.root)
+  us.av=person(42+i*3+(zone.charCodeAt(0)%5),null,nextType)
+  us.av.root.position.copy(pos);us.av.root.rotation.y=rot;us.av.root.visible=vis
+  us.av.bag.visible=i%2===0
+ })
+}
 // Real 1F ambient entry/exit & vertical transit shoppers (enter from street, browse, ride escalator/elevator up or down, exit with bag)
 const transitShoppers=Array.from({length:4},(_,i)=>{
  const av=person(60+i);av.root.visible=false
@@ -3313,7 +3547,7 @@ const transitShoppers=Array.from({length:4},(_,i)=>{
 })
 let velX=0,velZ=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function staffHome(role,idx){
- if(role==='cashier')return [-.58,-2.52,0]
+ if(role==='cashier')return [-.45,-4.28,0]
  if(role==='tailor')return [-3.35,-2.35,pi]
  if(role==='barista')return [2.15,-2.15,0]
  return pickBrowseSpot(idx+3)
@@ -3521,7 +3755,7 @@ function render(t){
   const moved=walk(p,ts.path,1.38*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):ts.aim
   avatar(ts.av,moved,dt,heading)
-  ts.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>1.12
+  ts.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
   if(!ts.path.length){
    if(ts.phase==='enter_browse'){
     ts.phase='pause_browse';ts.timer=3.0+(idx%2)*1.5
@@ -3561,7 +3795,7 @@ function render(t){
   const moved=walk(p,us.path,1.32*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):us.aim
   avatar(us.av,moved,dt,heading)
-  us.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>1.12
+  us.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
   if(!us.path.length){
    if(us.phase==='walk'){us.phase='browse';us.timer=4.2+(idx%3)*1.4}
    else if(us.phase==='browse'){
@@ -3589,13 +3823,13 @@ function render(t){
   const moved=walk(p,stObj.path,1.18*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   avatar(av,moved,dt,heading)
-  av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>1.05
+  av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
   if(!stObj.path.length){
    stObj.wait-=dt
    if(stObj.wait<=0){
     stObj.stepCount++
     if(role==='cashier'){
-     const tx=stObj.stepCount%2?-.58:.55,tz=-2.52
+     const tx=stObj.stepCount%2?-.48:.48,tz=-4.28
      stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
     }else if(role==='tailor'||role==='barista'){
      const [hx,hz,ha]=staffHome(role,stObj.idx)
@@ -3607,16 +3841,95 @@ function render(t){
    }
   }
  }
- // Animate 3D Runway Fashion Show
- const showOn=data&&!data.shop.closed&&(data.shop.showUntil||0)>(data.now+(performance.now()-stamp)/1000)&&!work.active()
- runwayGroup.visible=!!showOn
- if(showOn){
+ // Sync upper-floor customer demographics with current floor zone (men/kids/women/jewelry/accessories)
+ const curZone=data?.shop?.floorMeta?.[String(curFl)]?.zone
+ if(curFl!==1&&curZone)syncUpperDemographics(curZone)
+ // Animate retractable 3D Runway Fashion Show (floor-aware, graceful ~0.95 m/s pace, pose pause, spotlights, flashes & cheers!)
+ const nowSec=data?(data.now+(performance.now()-stamp)/1000):0
+ const showLive=!!(data&&!data.shop.closed&&(data.shop.showUntil||0)>nowSec&&!work.active())
+ const showFloor=data?.shop?.showFloor??(data?.shop?.hasBasement?0:1)
+ const showHere=showLive&&curFl===showFloor
+ window.sfx?.setShowMode(showLive)
+ if(wasShowLive&&!showLive&&data&&!data.shop.closed){
+  window.sfx?.play('cheer')
+  window.feedback?.('👏 活动圆满落幕，红毯与舞台灯光已收起')
+ }
+ wasShowLive=showLive
+ runwayRoll=T.MathUtils.lerp(runwayRoll,showHere?1:0,1-Math.exp(-5.5*dt))
+ if(runwayRoll<.015){
+  runwayRoll=0;runwayGroup.visible=false
+ }else{
+  runwayGroup.visible=true
+  // On B1: grand full runway (z=-1.6..+4.2); on 1F pop-up: rear-center (z=+0.7..+4.1), NEVER covering the cashier counter front!
+  const isB1=curFl===0
+  const centerZ=isB1?1.3:2.4,zScale=isB1?1:.58
+  runwayGroup.position.set(0,0,centerZ)
+  runwayStage.scale.set(1,clamp(runwayRoll*1.2,0.01,1),zScale*runwayRoll)
+  runwayLedMat.opacity=.55+.35*sin(t*.007)
+  // Smooth graceful catwalk choreography: 16s loop (~0.95 m/s stride + 2.4s front pose with flashbulbs & applause!)
+  const halfLen=2.55*zScale
+  let leadZ=0
   runwayModels.forEach((m,idx)=>{
-   const ph=((t*.00038+idx*.5)%1)
-   const z=ph<.5?-2.1+ph*13.2:4.5-(ph-.5)*13.2
-   const prevZ=m.root.position.z;m.root.position.set(idx?.22:-.22,0,z)
-   avatar(m,Math.abs(z-prevZ),dt,ph<.5?0:pi)
+   m.root.visible=showHere&&runwayRoll>.45
+   if(!m.root.visible)return
+   const loopSec=16.5,raw=(t*.001)/loopSec+idx/runwayModels.length
+   const cycle=Math.floor(raw),ph=raw-cycle
+   const prevZ=m.root.position.z,prevX=m.root.position.x
+   let z=-halfLen,x=idx%2?.24:-.24,ang=0,posing=false
+   if(ph<.40){
+    // Graceful walk out from backstage to pose mark (~0.95 m/s)
+    const u=ph/.40
+    z=T.MathUtils.lerp(-halfLen,halfLen,u);x=-.22;ang=0
+   }else if(ph<.56){
+    // Front pose pause (2.6s) — slight graceful turns for photographers!
+    const u=(ph-.40)/.16
+    z=halfLen;x=-.12+sin(u*pi)*.12;ang=sin(u*pi*2)*.42;posing=true
+    if(m.posedCycle!==cycle){
+     m.posedCycle=cycle
+     if(t-lastFlashAt>700){
+      lastFlashAt=t;window.sfx?.play('flash')
+      runwayFlashes.forEach((f,fi)=>{if(fi%2===idx%2)f.life=.95})
+     }
+     if(t-lastCheerAt>4500){lastCheerAt=t;window.sfx?.play('cheer')}
+    }
+   }else if(ph<.62){
+    // Smooth 180° pivot turn
+    const u=(ph-.56)/.06
+    z=halfLen;x=T.MathUtils.lerp(-.12,.24,u);ang=u*pi
+   }else if(ph<.96){
+    // Poised return walk
+    const u=(ph-.62)/.34
+    z=T.MathUtils.lerp(halfLen,-halfLen,u);x=.24;ang=pi
+   }else{
+    // Backstage turn
+    const u=(ph-.96)/.04
+    z=-halfLen;x=T.MathUtils.lerp(.24,-.22,u);ang=pi+u*pi
+   }
+   if(idx===0)leadZ=z
+   m.root.position.set(x,0,z)
+   const moved=Math.hypot(x-prevX,z-prevZ)
+   avatar(m,posing?0:moved,dt,ang)
+   if(posing){
+    // Confident fashion-week hip pose & smiling head turn
+    m.arms[0].rotation.z=-.38;m.elbows[0].rotation.x=-.82
+    m.arms[1].rotation.z=.22;m.elbows[1].rotation.x=-.28
+    m.torso.rotation.y=.18*sin(t*.004+idx)
+    m.head.rotation.y=-.14*sin(t*.004+idx)
+   }
   })
+  // Sweeping volumetric spotlights tracking runway + pulsing flashes
+  runwayBeams.forEach((b,i)=>{
+   const sweepX=sin(t*.0014+i*1.6)*.55
+   const sweepZ=i<2?leadZ*.55:cos(t*.0012+i)*1.3*zScale
+   b.pivot.rotation.z=Math.atan2(sweepX-b.baseX,3.55)*.65
+   b.pivot.rotation.x=-Math.atan2(sweepZ-b.baseZ,3.55)*.55
+   b.mat.opacity=(showHere?.15:.0)*runwayRoll*(.82+.18*sin(t*.005+i))
+  })
+  for(const f of runwayFlashes){
+   f.life=Math.max(0,f.life-dt*3.8)
+   f.mat.opacity=f.life*runwayRoll*.85
+   f.mesh.scale.setScalar(.18+f.life*.22)
+  }
  }
  for(let i=particles.length-1;i>=0;i--){
  const p=particles[i];p.life-=dt*1.35

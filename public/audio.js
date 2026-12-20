@@ -1,7 +1,7 @@
 // Zero-dependency Web Audio synthesizer for gentle boutique BGM and tactile interaction SFX.
 window.sfx=(()=>{
  const Ctx=window.AudioContext||window.webkitAudioContext
- let ctx=null,master=null,bgmTimer=null,step=0,unlocked=false
+ let ctx=null,master=null,bgmTimer=null,step=0,unlocked=false,showMode=false
  const cfg={bgm:true,sfx:true,vol:.45}
  try{Object.assign(cfg,JSON.parse(localStorage.getItem('fleur-audio-v1')||'{}'))}catch{}
  const save=()=>{try{localStorage.setItem('fleur-audio-v1',JSON.stringify(cfg))}catch{}}
@@ -39,22 +39,50 @@ window.sfx=(()=>{
   src.connect(flt);flt.connect(gain);gain.connect(master)
   src.start(c.currentTime+delay)
  }
- // Gentle pentatonic guzheng/rhodes boutique melody
+ // Gentle pentatonic guzheng/rhodes boutique melody + chic runway show beat
  const melody=[523.25,659.25,783.99,659.25,587.33,523.25,440,523.25,659.25,783.99,880,783.99,659.25,587.33,523.25,0]
  const bass=[261.63,0,196,0,220,0,196,0,261.63,0,220,0,174.61,0,196,0]
+ const runwayBass=[110,110,130.81,146.83,110,110,164.81,146.83]
+ const runwayLead=[440,0,523.25,659.25,587.33,0,659.25,783.99]
  function tickBgm(){
   if(!cfg.bgm||document.hidden||!unlocked)return
+  if(showMode){
+   const k=step%8
+   // Upbeat chic fashion-week catwalk pulse: deep kick + crisp hi-hat + bass + shimmer chord
+   if(k%2===0)tone(92,.14,'sine',.14,0,46)
+   if(k%2===1)noise(.045,.075,0,5200)
+   if(k===2||k===6)noise(.09,.11,0,1900)
+   tone(runwayBass[k],.24,'triangle',.09,0)
+   if(runwayLead[k])tone(runwayLead[k],.22,'sine',.055,0)
+   step=(step+1)%16
+   return
+  }
   const n=melody[step%melody.length],b=bass[step%bass.length]
   if(n)tone(n,.52,'triangle',.062,0)
   if(b)tone(b,.95,'sine',.048,0)
   step=(step+1)%melody.length
  }
  function startBgm(){
-  if(bgmTimer)return
-  bgmTimer=setInterval(tickBgm,580)
+  if(bgmTimer)clearInterval(bgmTimer)
+  bgmTimer=setInterval(tickBgm,showMode?290:580)
  }
  function stopBgm(){
   if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}
+ }
+ function setShowMode(active){
+  const next=!!active
+  if(showMode===next)return
+  showMode=next
+  if(cfg.bgm&&unlocked)startBgm()
+ }
+ function cheerBurst(strength=1){
+  // Layered crowd applause + excited cheers (filtered pink-like bursts + rhythmic claps)
+  for(let i=0;i<7;i++){
+   noise(.16+Math.random()*.12,.09*strength,i*.095,1200+i*180)
+  }
+  noise(.65,.13*strength,.04,950)
+  tone(523.25,.22,'triangle',.07*strength,.06,659.25)
+  tone(659.25,.26,'sine',.07*strength,.18,880)
  }
  function unlock(){
   unlocked=true;ensure()
@@ -77,12 +105,20 @@ window.sfx=(()=>{
    else if(name==='promo'){tone(587.33,.14,'sawtooth',.08,0);tone(880,.28,'triangle',.14,.12)}
    else if(name==='story'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.26,'triangle',.16,i*.085))}
    else if(name==='open'){tone(440,.14,'triangle',.12,0);tone(659.25,.24,'sine',.14,.1)}
+   else if(name==='runway_start'){
+    [392,523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.26,'triangle',.15,i*.07))
+    cheerBurst(1.1)
+   }
+   else if(name==='cheer')cheerBurst(.9)
+   else if(name==='flash'){noise(.04,.16,0,3400);tone(1480,.035,'sine',.07,.01,620)}
+   else if(name==='pickup'){tone(560,.06,'triangle',.11,0,740)}
    else if(name==='error')tone(220,.14,'sawtooth',.08,0,165)
   }catch{}
  }
  return {
   play,
   unlock,
+  setShowMode,
   state:()=>({...cfg}),
   toggleBgm(){this.set({bgm:!cfg.bgm})},
   toggleSfx(){this.set({sfx:!cfg.sfx})},

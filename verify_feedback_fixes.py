@@ -1,0 +1,161 @@
+"""Targeted Edge Playwright verification for user playtest feedback fixes:
+1. No red carpet blocking 1F cashier counter on flagship load; cashier staff behind counter; customer visible at counter.
+2. B1 fashion show unrolls red carpet + spotlights + slow realistic models (~0.95 m/s) and retracts cleanly after show ends.
+3. Diverse real-life customer demographics: women, men, boys, and girls present in 3D scene.
+4. Jewelry case, shoe/bag rack, and warehouse rack items are pickable in 3D and clickable to open dedicated management modals.
+"""
+import os, sys, time, subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+port = 8792
+env = os.environ.copy()
+env['PYTHONUTF8'] = '1'
+db_path = ROOT / '.local' / 'verify_feedback_tmp.sqlite'
+env['SHOP_DB'] = str(db_path)
+if db_path.exists():
+    db_path.unlink()
+
+srv = subprocess.Popen(
+    [sys.executable, 'server.py', '--port', str(port)],
+    cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+)
+time.sleep(1.3)
+
+hook = """
+window.__fbProbe = () => ({
+  floor: data?.shop?.currentFloor,
+  showUntil: data?.shop?.showUntil,
+  showFloor: data?.shop?.showFloor,
+  runwayVisible: runwayGroup.visible,
+  runwayRoll: runwayRoll,
+  runwayModelsZ: runwayModels.map(m => Number(m.root.position.z.toFixed(3))),
+  demos: [...walkers.values(), ...streetWalkers.map(x=>x.av), ...transitShoppers.map(x=>x.av)].map(w => w.demoType),
+  staffPos: [...staffAvatars.values()].map(s => ({role: s.role, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
+  pickables: displayItems.filter(a => a.label).map(a => a.label),
+  visibleWalkers: [...walkers.values()].filter(w => w.root.visible).map(w => ({demo: w.demoType, z: Number(w.root.position.z.toFixed(2))}))
+});
+window.__fbSetShowEnd = (secOffset) => {
+  if (data?.shop) data.shop.showUntil = (data.now + (performance.now()-stamp)/1000) + secOffset;
+};
+window.__fbLookAt = (x, z, yw, pt) => {
+  player.set(x, 1.61, z); yaw = yw; pitch = pt;
+};
+window.__fbLiftLabel = (substr) => {
+  const item = displayItems.find(a => a.label && a.label.includes(substr));
+  if (!item) return null;
+  lift(item, {clientX: innerWidth*0.52, clientY: innerHeight*0.55});
+  return item.label;
+};
+window.__fbPutDown = () => putDown();
+"""
+
+try:
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(channel='msedge', args=['--enable-unsafe-swiftshader'])
+        page = b.new_page(viewport={'width': 1180, 'height': 640}, has_touch=True)
+        page.set_default_timeout(20000)
+        errors = []
+        page.on('pageerror', lambda e: (print('PAGEERROR:', e, flush=True), errors.append(str(e))))
+        page.on('console', lambda m: print('CONSOLE', m.type, m.text, flush=True) if m.type == 'error' else None)
+        page.route('**/scene.js*', lambda route: route.fulfill(
+            content_type='text/javascript; charset=utf-8',
+            body=(ROOT / 'public' / 'scene.js').read_text('utf-8') + hook
+        ))
+        page.goto(f'http://127.0.0.1:{port}/?showcase=1')
+        page.wait_for_function('typeof d !== "undefined" && d && window.floor3d && window.__fbProbe')
+        page.evaluate("() => sync({...jobContext(), action:'showcase'})")
+        page.wait_for_function('d?.shop?.scale === 2 && d?.shop?.hasBasement')
+        page.wait_for_timeout(1200)
+
+        # 1. Check 1F flagship: NO red carpet blocking cashier, cashier staff behind counter, diverse demographics
+        p1 = page.evaluate('window.__fbProbe()')
+        print('1F flagship probe:', {k: p1[k] for k in ('floor', 'runwayVisible', 'staffPos')})
+        assert p1['floor'] == 1, p1
+        assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
+        cashier_st = [s for s in p1['staffPos'] if s['role'] == 'cashier']
+        assert cashier_st and cashier_st[0]['z'] < -3.8, f"Cashier staff should stand behind counter: {cashier_st}"
+        demo_set = set(p1['demos'])
+        print('Demographics present:', demo_set)
+        assert {'woman', 'man', 'boy', 'girl'}.issubset(demo_set), f"Missing demographics: {demo_set}"
+
+        # Screenshot 1F counter view (clean aisle, no red carpet, diverse customers)
+        page.evaluate('window.__fbLookAt(0.0, 1.8, 0.0, -0.10)')
+        page.wait_for_timeout(450)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_1f_clean.png'))
+
+        # Screenshot street view showing men, women, boys & girls
+        page.evaluate('window.__fbLookAt(0.0, 11.4, 3.14, -0.06)')
+        page.wait_for_timeout(450)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_diverse_crowd.png'))
+
+        # 2. Check Jewelry & Bag/Shoe 3D pickup + click interaction modal on 1F & warehouse on layout
+        print('Pickable count on 1F:', len(p1['pickables']), 'sample:', p1['pickables'][:6])
+        assert any('珠宝' in x or '首饰' in x or '珍珠' in x for x in p1['pickables']), p1['pickables']
+        assert any('鞋' in x for x in p1['pickables']), p1['pickables']
+        # Lift a jewelry item into right hand and verify + screenshot
+        lifted = page.evaluate("window.__fbLiftLabel('珍珠')")
+        assert lifted, 'Failed to lift jewelry piece!'
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_jewelry_pickup.png'))
+        page.evaluate('window.__fbPutDown()')
+
+        # Click jewelry cabinet (fixture kind 39 -> FIXTURES_60[37] jewelry_case) & warehouse rack (fixture kind 55 -> FIXTURES_60[53] warehouse_rack)
+        page.evaluate('window.inspectFixture(39, -1)')
+        page.wait_for_timeout(250)
+        j_title = page.locator('#panel h2').inner_text()
+        print('Jewelry modal title:', j_title)
+        assert '珍宝' in j_title or '首饰' in j_title
+        page.evaluate('window.inspectFixture(55, -1)')
+        page.wait_for_timeout(250)
+        w_title = page.locator('#panel h2').inner_text()
+        print('Warehouse modal title:', w_title)
+        assert '仓储' in w_title and '库存' in w_title
+        page.locator('dialog').evaluate('el => el.close()')
+
+        # 3. Trigger B1 Runway Show -> auto-switches to B1, deploys carpet + spotlights, slow realistic speed, retracts cleanly
+        page.evaluate("() => sync({...jobContext(), action:'store_event', event:'runway'})")
+        page.wait_for_function('d?.shop?.currentFloor === 0')
+        page.wait_for_timeout(1200)
+        page.evaluate('window.__fbLookAt(0.0, 5.2, 0.0, -0.14)')
+        page.wait_for_timeout(400)
+        p_show1 = page.evaluate('window.__fbProbe()')
+        t0 = time.time()
+        page.wait_for_timeout(1000)
+        p_show2 = page.evaluate('window.__fbProbe()')
+        dt = time.time() - t0
+        speeds = [abs(b - a) / dt for a, b in zip(p_show1['runwayModelsZ'], p_show2['runwayModelsZ'])]
+        print('B1 live show probe:', p_show2['runwayVisible'], 'roll:', round(p_show2['runwayRoll'], 2), 'model speeds (m/s):', [round(v, 2) for v in speeds])
+        assert p_show2['runwayVisible'] is True and p_show2['runwayRoll'] > 0.7
+        assert max(speeds) < 1.6, f"Runway models still too fast! {speeds}"
+        page.screenshot(path=str(ROOT / '.local' / 'verify_b1_show_live.png'))
+
+        # Expire show cleanly in SQLite (simulating real server time expiry) -> verify red carpet retracts and hides completely!
+        import sqlite3, json
+        with sqlite3.connect(db_path) as db:
+            raw = db.execute('select data from state').fetchone()[0]
+            st = json.loads(raw)
+            for u in st['users'].values():
+                for sh in u.get('shops', []):
+                    sh['showUntil'] = 0
+            db.execute('update state set data=?', (json.dumps(st),))
+            db.commit()
+        page.wait_for_timeout(1600)
+        p_after = page.evaluate('window.__fbProbe()')
+        print('B1 after show probe:', p_after['runwayVisible'], 'roll:', p_after['runwayRoll'])
+        assert p_after['runwayVisible'] is False and p_after['runwayRoll'] == 0, f"Red carpet did not retract! {p_after}"
+        page.screenshot(path=str(ROOT / '.local' / 'verify_b1_retracted.png'))
+
+        assert not errors, f"Page errors: {errors}"
+        print('ALL FEEDBACK FIXES VERIFIED OK!')
+        b.close()
+finally:
+    srv.terminate()
+    try:
+        srv.wait(timeout=3)
+    except Exception:
+        srv.kill()
+    if db_path.exists():
+        try: db_path.unlink()
+        except OSError: pass

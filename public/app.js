@@ -570,7 +570,7 @@ window.prop=a=>{
  if(s.peak)return toast('高峰已开启')
  return workPanel('高峰铃','<div class="bell10">'+icon('call')+'<p>摇铃招揽更多客人！排队过久不会流失，但会让顾客皱眉生气并降低店铺满意度。</p></div>'+btn('摇铃迎客','rush','gold wide','call'))
  }
- if(['时间','日报','联机','经营','商城','分店','ambiance','audio','floors','staff','commissions','fashion_show','service_desk'].includes(a))return openPage(a)
+ if(['时间','日报','联机','经营','商城','分店','ambiance','audio','floors','staff','commissions','fashion_show','service_desk','gacha','photo'].includes(a))return openPage(a)
  if(a==='edit'){if(!d.work&&!d.activeInvite&&!carrying())floor3d.edit();return}
  if(a==='电脑')return visit('电脑')
  window.station(a)
@@ -774,7 +774,14 @@ function deviceAction(a){
  }
  if(a==='clearWs'){pcWsFilter='';openPage('电脑');return true}
  if(a.startsWith('signWs:')){sync({...jobContext(),action:'sign_wholesaler',wid:a.slice(7)});return true}
- if(a.startsWith('buyFabric:')){sync({...jobContext(),action:'buy_fabric',qty:+a.slice(10)});return true}
+ if(a==='buyFabric:2'||a.startsWith('buyFabric:')){sync({...jobContext(),action:'buy_fabric',qty:+a.slice(10)});return true}
+ if(a.startsWith('openDeskDept:')){
+  const dep=+a.slice(13)
+  pcDept=dep;pcWsFilter=''
+  const first=(window.BOUTIQUE_DATA?.CATALOG_200||[]).find(x=>x.dept===dep)
+  if(first)extSku=first.id
+  openPage('电脑');return true
+ }
  if(a==='buyClearance'){sync({...jobContext(),action:'buy_clearance'});return true}
  if(a.startsWith('pickExtSku:')){
   const scroll=$('.catalogScroll')?.scrollTop||0
@@ -1133,6 +1140,20 @@ function laneStatus(){
  return '<div class="row"><b>今日自助结账 '+(s.selfUsed||0)+' 单</b><strong>¥'+fmt(s.selfRevenue||0)+'</strong></div>'+rows+
  '<small>摆好机器后，顾客会自行前往空闲机位。人工柜台已经扫码的订单仍由柜台完成。</small>'
 }
+let inspectedFixture=null
+window.inspectFixture=(fk,skuId=-1)=>{
+ const fx=window.BOUTIQUE_DATA?.FIXTURES_60?.[fk-2]
+ if(!fx)return
+ const sh=fx.shape
+ if(sh==='sofa'||sh==='bench')return toast('🛋 '+fx.name+' · 为顾客提供试衣休憩与额外排队耐心')
+ if(sh==='table'||sh==='lamp'||sh==='fountain'||sh==='carpet')return toast('✨ '+fx.name+' · 提升门店豪华度与氛围评分')
+ if(sh==='fire_ext')return toast('🧯 消防灭火器 · 巡检正常，保障全层经营安全')
+ if(fx.id===51)return toast('🎁 丝带礼品包装台 · 高定与珠宝成交自动配赠精美礼盒')
+ if(fx.id===58)return toast('🧹 店铺清洁工具柜 · 保持试衣间与通道洁净整洁')
+ if(fx.id===49)return openPage('fashion_show')
+ inspectedFixture={fk,fx,skuId}
+ openPage('fixture_detail')
+}
 function openPage(a){
  if(window.singlePreview&&['联机','showcaseConfirm','分店','floors','fashion_show'].includes(a)){
   toast('当前为 1F 单店试玩，进度保存在本机浏览器')
@@ -1167,6 +1188,41 @@ function openPage(a){
  const items=catalog().filter(i=>s.shelf[i]>0)
  html='<p class="muted">挑选货架上有现货的服装，派店内顾问拿着实物走到顾客身旁贴心推荐，提升顾客满意度（+3）与消费预算（+6）。</p>'+
  (items.length?'<div class="cardGrid">'+items.map(i=>'<button data-a="pitchSku'+i+'" class="itemCard">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>在架 '+s.shelf[i]+' · ¥'+s.price[i]+'</small></button>').join('')+'</div>':'<p>货架上暂无现货，请先补货上架。</p>')
+ }else if(a==='fixture_detail'&&inspectedFixture){
+  const {fx}=inspectedFixture,sh=fx.shape,BD=window.BOUTIQUE_DATA
+  const all200=BD?.CATALOG_200||[],unlocked=new Set(s.extUnlocked||[])
+  const floorZone=s.floorMeta?.[String(s.currentFloor??1)]?.zone||'women'
+  if(sh==='warehouse_rack'||sh==='garment_cart'){
+   title='📦 '+fx.name+' · 仓储库存管理'
+   const baseRows=catalog().map(i=>'<div class="line"><div><b>'+lineName(i)+'</b><small>仓库 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small></div>'+(s.stock[i]>0?btn('门口扛箱','补货','green'):'<span class="locked">无仓存</span>')+'</div>').join('')
+   const extRows=all200.filter(it=>(s.extStock?.[it.id]||0)>0||(s.extShelf?.[it.id]||0)>0).slice(0,12).map(it=>'<div class="line"><div><b>'+it.name+'</b><small>仓库 '+(s.extStock?.[it.id]||0)+' · 专柜 '+(s.extShelf?.[it.id]||0)+' · ¥'+(s.extPrice?.[it.id]||it.price)+'</small></div>'+((s.extStock?.[it.id]||0)>0?btn('上架专柜','stockExt:'+it.id,'gold'):'<span class="claimed">已上架</span>')+'</div>').join('')
+   html='<p class="muted">💡 贴近货架可直接拖动搬起 3D 货箱/面料卷查验；点击下方按钮管理仓库与面料库存。</p>'+
+   '<div class="line"><div><b>🧵 高定面料卷库存</b><small>当前 '+ (s.fabricRolls||0) +' 卷（用于原创设计与高级定制）</small></div>'+btn('补购 2 卷 · ¥120','buyFabric:2','gold')+'</div>'+
+   '<div class="ambLabel">基础成衣仓存</div>'+baseRows+
+   (extRows?'<div class="ambLabel">全品类拓展仓存（珠宝/鞋包/男童装）</div>'+extRows:'')+
+   '<div class="row">'+btn('前往门口收货区','补货','green','box')+btn('店务电脑进货','openDeskDept:-1','gold','pc')+'</div>'
+  }else if(sh==='jewelry_case'||sh==='glass_case'){
+   title='💎 '+fx.name+' · 珍宝玻璃专柜'
+   const dept=sh==='jewelry_case'?4:(floorZone==='jewelry'?4:3)
+   const items=all200.filter(it=>it.dept===dept&&(unlocked.has(it.id)||(s.extShelf?.[it.id]||0)>0||(s.extStock?.[it.id]||0)>0)).slice(0,10)
+   const rows=items.length?items.map(it=>'<div class="line"><div><b>'+it.name+'</b><small>专柜 '+(s.extShelf?.[it.id]||0)+' · 仓库 '+(s.extStock?.[it.id]||0)+' · ¥'+(s.extPrice?.[it.id]||it.price)+'</small></div>'+((s.extStock?.[it.id]||0)>0?btn('补货入柜','stockExt:'+it.id,'gold'):btn('采购补货','buyExt:'+it.id+':3:instant','green'))+'</div>').join(''):'<p class="muted">当前尚未解锁该品类珍品，可前往店务电脑签约对应批发商并采购入柜。</p>'
+   html='<p class="muted">🔒 高价值防盗玻璃展柜（PRD 4.1/5.1）：近距离拖动可拿起柜内首饰/珍品 3D 端详；顾客鉴赏时由店员/导购协助开柜服务。</p>'+rows+
+   btn('前往店务电脑 · 珠宝/高定选品','openDeskDept:'+dept,'gold wide','pc')
+  }else if(sh==='clearance_bin'){
+   title='🔥 '+fx.name+' · 特惠清仓区'
+   const rows=catalog().filter(i=>s.stock[i]+s.shelf[i]>0).map(i=>'<div class="line"><div><b>'+lineName(i)+'</b><small>在架 '+s.shelf[i]+' · 仓库 '+s.stock[i]+' · 现价 ¥'+s.price[i]+'</small></div>'+btn('五折清仓 1 件','liquidateStock:'+i,'coral')+'</div>').join('')
+   html='<p class="muted">💡 拖动可拿起清仓单品端详；点击下方可快速将滞销库存折价变现回笼现金流，或采购清仓尾货包。</p>'+
+   (rows||'<p class="muted">暂无可清仓基础库存</p>')+
+   btn('采购清仓特惠尾货包（¥180）','buyClearance','gold wide','shop')
+  }else{
+   const dept=sh==='shoe_rack'||sh==='bag_rack'||sh==='tower'||sh==='step_stand'||sh==='screen'?3:sh==='kids_rack'?2:sh==='pants_rack'||floorZone==='men'?1:floorZone==='kids'?2:floorZone==='jewelry'?4:floorZone==='accessories'?3:0
+   const deptName=BD?.DEPTS?.[dept]?.name||'精品专柜'
+   title='🛍 '+fx.name+' · '+deptName
+   const items=all200.filter(it=>it.dept===dept&&(unlocked.has(it.id)||(s.extShelf?.[it.id]||0)>0||(s.extStock?.[it.id]||0)>0)).slice(0,10)
+   const rows=items.length?items.map(it=>'<div class="line"><div><b>'+it.name+'</b><small>在架 '+(s.extShelf?.[it.id]||0)+' · 仓库 '+(s.extStock?.[it.id]||0)+' · ¥'+(s.extPrice?.[it.id]||it.price)+'</small></div>'+((s.extStock?.[it.id]||0)>0?btn('一键上架','stockExt:'+it.id,'gold'):btn('快捷补货 ×3','buyExt:'+it.id+':3:instant','green'))+'</div>').join(''):'<p class="muted">当前尚未解锁该专区拓展款式，可在店务电脑解锁并进货陈列。</p>'
+   html='<p class="muted">✋ 走近货架可直接拖动拿起 3D 商品端详；此处可管理「'+deptName+'」在架库存与补货。</p>'+rows+
+   btn('打开店务电脑 · '+deptName+'图鉴','openDeskDept:'+dept,'gold wide','pc')
+  }
  }else if(a==='self_checkout'){
  title='FLEUR · 自助收银机'
  html='<div class="kioskCard" id="laneMonitor">'+laneStatus()+'</div>'
@@ -1469,7 +1525,7 @@ async function sync(p){
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
- const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','store_event','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk']
+ const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk']
  if((p&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()

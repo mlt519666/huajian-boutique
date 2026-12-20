@@ -114,7 +114,16 @@ function taskResult(p){
  if(a==='self_checkout'){window.sfx?.play('cash');const [sx,sz]=dest('self_checkout');window.floor3d?.burst(sx,1.5,sz,'#88e6b4')}
  if(a==='photo'){window.sfx?.play('camera');const [px,pz]=dest('photo');window.floor3d?.burst(px,1.5,pz,'#f59ab0');openPage('photo');toast('📸 咔嚓！打卡人气 +¥20 · 满意度 +3 · 预算 +4')}
  if(a==='service_desk'){window.sfx?.play('tea');window.floor3d?.burst(.68,1.35,-2.1,'#ffe7b3');toast('🛎 服务台礼宾接待完成 · 排队焦躁已清空 · 满意度 +5 · +¥15')}
- if(a==='b1_event'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,1.5,'#ffd972');modal.close();toast(s.last)}
+ if(a==='b1_event'||a==='store_event'||a==='fashion_show'){
+  window.sfx?.play('runway_start')
+  window.floor3d?.burst(0,1.8,1.5,'#ffd972')
+  modal.close()
+  const evFloor=s.showFloor??(s.hasBasement?0:1)
+  if((s.currentFloor??1)!==evFloor&&s.floorMeta?.[String(evFloor)]){
+   toast('✨ 活动盛大开幕！正在带您前往 '+(evFloor===0?'B1 地下秀场':evFloor+'F 活动现场')+' 观礼…')
+   setTimeout(()=>sync({...jobContext(),action:'switch_floor',floor:evFloor}),320)
+  }else toast(s.last||'✨ 3D 霓裳 T 台走秀盛大开幕！')
+ }
  if(a==='upgrade_speed'){window.sfx?.play('story');openPage('经营')}
  if(['assign_custodian','transfer_stock','sell_branch'].includes(a)){window.sfx?.play('cash');openPage('分店')}
  if(['friend_request','friend_accept','friend_reject','invite_friend','accept_invite','reject_invite','cancel_invite','leave_invite','create_invite_link','join_invite_link'].includes(a)){window.sfx?.play('story');if(a==='accept_invite'||a==='join_invite_link')modal.close();else if(modal.open)openPage('联机')}
@@ -129,7 +138,7 @@ function taskResult(p){
  if(a==='open'||a==='setup'||a==='showcase'||a==='starter'){window.sfx?.play('open');if(a==='showcase'){modal.close();toast('👑 已载入 3 层高配旗舰殿堂 · 200款全品类与60种设施已就绪！')}if(a==='starter'){modal.close();toast('🌱 初心小店开张 · 开启从零经营之旅！')}}
  if(a==='ambiance'||a==='clock'){window.sfx?.play('click')}
  if(a==='buy_fixture_ext'){window.sfx?.play('cash');openPage('商城');const badge=document.createElement('b');badge.className='acquired';badge.textContent='✦ 已入库 +1';$('#turntable')?.append(badge);setTimeout(()=>badge.remove(),1800)}
- if(['unlock_catalog','buy_ext','stock_ext','price_ext'].includes(a)){window.sfx?.play(a==='price_ext'?'scan':'cash');openPage('电脑')}
+ if(['unlock_catalog','buy_ext','stock_ext','price_ext'].includes(a)){window.sfx?.play(a==='price_ext'?'scan':'cash');if(page!=='fixture_detail')openPage('电脑')}
  if(['build_floor','build_transit','expand_scale'].includes(a)){window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972');openPage('floors')}
  if(a==='switch_floor'){
   window.sfx?.play('open');modal.close()
@@ -138,7 +147,6 @@ function taskResult(p){
  }
  if(['hire_staff','train_staff','assign_staff'].includes(a)){window.sfx?.play(a==='train_staff'?'story':'cash');openPage('staff')}
  if(a==='claim_commission'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')}
- if(a==='fashion_show'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,1.5,'#ff9db6');modal.close();toast('✨ 3D 霓裳 T 台走秀开幕！走到中央红毯欣赏模特走秀')}
 }
 function taskHud(){
  if(editingControls)return

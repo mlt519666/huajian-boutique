@@ -249,7 +249,7 @@ function flagshipShop(now){
  commissions:[],poster:{i:7,at:now},stories:[0,1,2],totalSales:3680,hours:[540,1260],
  last:'欢迎来到《人靠衣装》5 层旗舰体验店（B1~4F）· 8层风格扩建、邀请制好友协作与连锁分店已就绪！'
  })
- Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:now+26,showCount:1,vipCount:12,
+ Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:0,showFloor:0,showCount:1,vipCount:12,
  trials:{2:{i:0,at:now-20,leave:true,state:'left'}},sold:12,sales:1420,profit:960,cut:4,clockElapsed:120,
  arrivals:[...Array.from({length:12},(_,k)=>now-60+k*2),now-30,now-25,now-16,now-11,now-5,now+2]})
  s.ledgerSold=new Array(s.price.length).fill(0)
@@ -1207,7 +1207,7 @@ function applyCommand(world,u,p,now,live,pose){
  else if(evId==='floor_promo')styleBonus=20*Object.keys(s.floorMeta).length
  const styBonus=10*s.staff.filter(st=>st.role==='stylist').reduce((v,st)=>v+st.level,0)
  const reward=money(ev.baseReward+styleBonus+styBonus)
- s.showUntil=now+ev.cd;s.showCount=(s.showCount||0)+1;s.b1EventType=evId;s.b1EventCount=(s.b1EventCount||0)+1
+ s.showUntil=now+ev.cd;s.showFloor=ev.reqB1?0:(s.currentFloor??1);s.showCount=(s.showCount||0)+1;s.b1EventType=evId;s.b1EventCount=(s.b1EventCount||0)+1
  s.vipCount=(s.vipCount||0)+1;s.boost=Math.min(36,s.boost+ev.boost);s.satisfaction=Math.min(100,s.satisfaction+ev.sat)
  me.cash=money(me.cash+reward);s.sales=money(s.sales+reward);s.totalSales=money(s.totalSales+reward);s.profit=money(s.profit+reward-ev.cost)
  addStaffXp(s,18)
@@ -1354,7 +1354,7 @@ function applyCommand(world,u,p,now,live,pose){
  s.last='📜 完成「'+spec.title+'」· +¥'+spec.rewardCash+' · 全员熟练度 +'+spec.rewardXp
  }else if(a==='fashion_show'){
  check(now>=(s.showUntil||0)-4,'T 台大秀正在进行中，请稍候')
- s.showUntil=now+22;s.showCount=(s.showCount||0)+1;s.vipCount=(s.vipCount||0)+1
+ s.showUntil=now+22;s.showFloor=s.hasBasement?0:(s.currentFloor??1);s.showCount=(s.showCount||0)+1;s.vipCount=(s.vipCount||0)+1
  s.boost=Math.min(30,s.boost+12);s.satisfaction=Math.min(100,s.satisfaction+8)
  const bonus=120+(s.hasBasement?60:0)+10*s.staff.filter(st=>st.role==='stylist').reduce((v,st)=>v+st.level,0)
  me.cash=money(me.cash+bonus);s.sales=money(s.sales+bonus);s.totalSales=money(s.totalSales+bonus);s.profit=money(s.profit+bonus)
