@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 dist=root/'.local/m1/dist'
 target=root.parent/'人靠衣装-M1B-TapTap-H5.zip'
 files=['index.html','THREE-LICENSE.txt','online/game.js','online/preview.js']
-files+=['public/'+name for name in ('app.js','scene.js','catalog.js','display.js','style.css','audio.js','workshop.js','tasks.js','three.core.min.js','three.module.min.js')]
+files+=['public/'+name for name in ('app.js','scene.js','catalog.js','display.js','style.css','audio.js','samples.js','workshop.js','tasks.js','three.core.min.js','three.module.min.js')]
 with ZipFile(target,'w',compression=ZIP_DEFLATED) as z:
     for name in files:
         z.write(dist/name,name)

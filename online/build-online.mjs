@@ -32,7 +32,7 @@ write('game.js', gameJs)
 // Bundle static client files
 const staticNames = [
   'index.html', 'catalog.js', 'display.js', 'audio.js', 'app.js',
-  'tasks.js', 'scene.js', 'style.css', 'workshop.js',
+  'tasks.js', 'scene.js', 'style.css', 'samples.js','workshop.js',
   'three.core.min.js', 'three.module.min.js'
 ]
 const assets = {}

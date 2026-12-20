@@ -548,3 +548,93 @@ assert.ok(soldM3.soldBranches.includes(1))
 assert.ok(soldM3.shop.floorAudit.some(x=>x.action==='sell_branch'&&x.idx===1))
 assert.equal(soldM3.inventoryAudit.balanced,true)
 console.log('M3 vertical floors, branch transfer guard and rewarded ad receipt contract OK')
+
+// A second checkout lane must never advance, charge or unlock the manual guest.
+{
+ let state
+ function tick(time,action,data={}){
+  // Simulate the storage boundary on every command, including interrupted visits.
+  const next=JSON.parse(JSON.stringify(state))
+  const answer=play(next,'owner',action?{action,day:1,at:0,job:null,pos:[.68,-2.5],...data}:null,time,new Map())
+  assert.equal(answer.inventoryAudit.balanced,true)
+  const t=answer.shop
+  assert.equal(t.arrivals.length,t.sold+t.lost+4)
+  assert.equal(t.selfLanes.some(l=>l.n===answer.guest.n),false)
+  assert.ok(!t.selfDone.includes(answer.guest.n))
+  state=next
+  return answer
+ }
+ function kioskStore(kiosks=[[8,3,-1.5,0]]){
+  state={users:{},jobs:[]}
+  const t=tick(100,'setup',{i:0,x:-3,z:1,r:0,theme:0}).shop
+  t.shelf[0]=t.ledgerIn[0]=6
+  t.owned[6]=kiosks.length
+  t.boost=24
+  t.trials={2:{state:'none'},3:{state:'none'}}
+  tick(100,'layout',{revision:0,theme:0,items:[[0,-3,1,0],...kiosks]})
+ }
+ kioskStore()
+ assert.equal(tick(100).shop.selfLanes.length,0)
+ assert.deepEqual(Object.keys(tick(100).queueStatus),['0'])
+ const ticket=tick(101,'scan',{n:0,sku:0,slot:0,value:68,gesture:'barcode'}).shop.ticket
+ const split=tick(107),lane=split.shop.selfLanes[0]
+ assert.deepEqual([lane.n,lane.tx,lane.tz,lane.lines],[1,3,-.75,[[0,68],[0,68]]])
+ assert.ok(lane.started<lane.arriveAt&&lane.arriveAt<lane.payAt&&lane.payAt<lane.finishAt)
+ assert.deepEqual(Object.keys(split.queueStatus),['0'])
+ assert.equal(split.inventoryAudit.self,2)
+ assert.equal(tick(lane.payAt).shop.sold,0)
+ const done=tick(lane.finishAt)
+ assert.deepEqual(done.shop.ticket,ticket)
+ assert.deepEqual(done.shop.selfDone,[1])
+ assert.equal(done.shop.selfUsed,1)
+ assert.equal(done.guest.n,0)
+ assert.equal(done.cash,1016)
+ assert.equal(done.inventoryAudit.reserved,0)
+ assert.equal(done.inventoryAudit.sold,2)
+ assert.deepEqual(done.shop.depart[0],[1,lane.finishAt,true,3,-1.5,0,3,-.75])
+ assert.equal(tick(lane.finishAt).cash,1016)
+ assert.throws(()=>tick(lane.finishAt,'self_checkout',{pos:[3,-1.5]}))
+ const details={n:0,value:68,token:ticket.token,method:'qr',amount:68,change:0}
+ tick(lane.finishAt,'pay',details)
+ tick(lane.finishAt,'pack',{...details,slot:0,sku:0,gesture:'insert'})
+ const handoff=tick(lane.finishAt,'收银',{...details,gesture:'bag'})
+ assert.deepEqual([handoff.shop.sold,handoff.shop.selfDone,handoff.guest.n],[2,[],2])
+ assert.equal(handoff.cash,1084)
+ assert.equal(tick(lane.finishAt+4.9).shop.selfLanes.length,0)
+ assert.equal(tick(lane.finishAt+5).shop.selfLanes.length,1)
+ const closed=tick(lane.finishAt+5,'close')
+ assert.equal(closed.shop.selfLanes.length,0)
+ assert.equal(closed.shop.bill.sold,2)
+ assert.equal(closed.shop.bill.sales,204)
+ assert.equal(closed.shop.bill.audit.reserved,0)
+ assert.deepEqual(closed.shop.bill.entries.map(e=>[e.kind,e.delta]),[['self_checkout',136],['收银',68],['rent',-80]])
+ assert.equal(tick(lane.finishAt+6,'open').shop.selfUsed,0)
+
+ // Two distinct machines, one with a blocked front and a clear side.
+ kioskStore([[8,3,-1.5,0],[8,3,-.5,1]])
+ const both=tick(114).shop.selfLanes
+ assert.equal(both.length,2)
+ assert.equal(new Set(both.map(l=>l.n)).size,2)
+ assert.equal(both[0].tx,3.75)
+ assert.equal(tick(Math.max(...both.map(l=>l.finishAt))).shop.selfUsed,2)
+
+ // Layout changes release an unpaid basket, while a paid one is final even if
+ // the owner closes during bagging. An in-progress order keeps its quoted price.
+ kioskStore()
+ const at=tick(107).shop.selfLanes[0]
+ const moved=tick(at.arriveAt,'layout',{revision:1,theme:0,items:[[0,-3,1,0]]})
+ assert.equal(moved.inventoryAudit.reserved,0)
+ assert.equal(tick(at.finishAt).shop.sold,0)
+ kioskStore()
+ const locked=tick(107).shop.selfLanes[0]
+ tick(108,'price',{i:0,value:999})
+ const end=tick(locked.payAt,'close')
+ assert.equal(end.shop.bill.sales,136)
+ assert.equal(end.shop.selfLanes.length,0)
+ assert.equal(end.shop.bill.audit.reserved,0)
+ assert.equal(tick(locked.finishAt).shop.selfUsed,1)
+ kioskStore()
+ tick(101,'price',{i:0,value:999})
+ assert.equal(tick(126).shop.selfLanes.length,0)
+ console.log('Automatic kiosk routing, cooldown, parallel cashier, reservations, price lock, settlement and closing OK')
+}

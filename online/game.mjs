@@ -97,13 +97,14 @@ export function inventoryAudit(s){
   const fitting=Object.values(s.trials||{}).filter(t=>t.i===i&&['trying','left','returning'].includes(t.state)).length
   const transit=s.orders.filter(q=>q.i===i).reduce((sum,q)=>sum+q.qty,0)
   const warehouse=s.stock[i]+(s.cargo?.i===i?s.cargo.left:0)
-  const shelf=s.shelf[i]+fitting, reserved=s.tailorReserved?.[i]??0
+  const self=(s.selfLanes||[]).reduce((n,l)=>n+l.lines.filter(([j])=>j===i).length,0)
+  const shelf=s.shelf[i]+fitting, reserved=(s.tailorReserved?.[i]??0)+self
   const sold=s.ledgerSold[i], purchased=s.ledgerIn[i]
   const balanced=[warehouse,shelf,transit,reserved,sold,purchased].every(v=>Number.isSafeInteger(v)&&v>=0)&&purchased===warehouse+shelf+transit+reserved+sold
-  return {i,purchased,warehouse,shelf,fitting,transit,reserved,sold,balanced}
+  return {i,purchased,warehouse,shelf,fitting,transit,reserved,self,sold,balanced}
  })
  const sums={}
- for(const field of ['purchased','warehouse','shelf','fitting','transit','reserved','sold'])
+ for(const field of ['purchased','warehouse','shelf','fitting','transit','reserved','self','sold'])
   sums[field]=rows.reduce((n,row)=>n+row[field],0)
  return {...sums,rows,balanced:rows.every(row=>row.balanced)}
 }
@@ -116,12 +117,13 @@ const id=()=>crypto.randomUUID()
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  function shop(now,day=1,old={}){
  return {price:[...base],setup:false,stock:[0,0,0,0,0,0],shelf:[3,0,0,0,0,0],ledgerIn:[3,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],expanded:false,scale:0,floors:1,currentFloor:1,hasBasement:false,transit:{escalator:false,elevator:false},floorMeta:{'1':{floor:1,label:'1F',zone:'women',styleId:'f_women_french',template:'T01',blueprint:0,theme:old.theme??0,locked:true,rackLimit:22,area:'180㎡',luxury:'★★★★★',orientation:'纵深对称双排',readyAt:0}},floorLayouts:{'2':[],'3':[]},previewFloor:null,usedStyleIds:['f_women_french'],extUnlocked:[],extStock:{},extShelf:{},extPrice:{},extOwned:{},wholesalers:['W01','W02','W03'],extOrders:[],fabricRolls:0,clearanceLots:0,staff:[],custodian:null,soldOutBranch:false,serviceDeskAt:0,serviceDeskCount:0,b1EventType:null,b1EventCount:0,commissions:[],showUntil:0,showCount:0,vipCount:0,decorChanged:false,theme:0,lightMode:0,revision:0,designs:[null,null,null,null,null,null],layout:[[0,-3,1,0]],suppliers:[0],owned:[1,0,0,0,0,0,0,0,0,0,0],orders:[],reviews:0,level:1,satisfaction:80,poster:null,stories:[],totalSales:0,streak:0,clockSpeed:1,_v11migrated:true,last:'欢迎来到《人靠衣装》',...old,
- started:now,lastTick:now,clockElapsed:0,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,trials:{},penalized:[],posterBoost:false,promoUntil:0,pitchUntil:0,pitchSku:0,pitchCount:0,gachaCount:0,lastGacha:null,selfAt:0,selfUsed:0,photoAt:0,photoCount:0,teaAt:0,teaCount:0,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
+ started:now,lastTick:now,clockElapsed:0,closed:false,hours:old.hours||[600,1140],wage:0,day,sales:0,profit:0,sold:0,lost:0,cut:0,trials:{},penalized:[],posterBoost:false,promoUntil:0,pitchUntil:0,pitchSku:0,pitchCount:0,gachaCount:0,lastGacha:null,selfAt:0,selfUsed:0,selfLanes:[],selfDone:[],selfRevenue:0,photoAt:0,photoCount:0,teaAt:0,teaCount:0,posted:false,boost:0,cargo:null,ticket:null,repair:null,clientAt:now+6,depart:[],peak:0,arrivals:Array.from({length:4},(_,i)=>now+i*7-24)}
 }
 function migrateShop(s,now){
  s.lightMode??=0;s.satisfaction??=80;s.penalized??=[];s.poster??=null;s.posterBoost??=false
  s.promoUntil??=0;s.pitchUntil??=0;s.pitchSku??=0;s.pitchCount??=0
  s.gachaCount??=0;s.lastGacha??=null;s.selfAt??=0;s.selfUsed??=0
+ s.selfLanes??=[];s.selfDone??=[];s.selfRevenue??=0
  s.photoAt??=0;s.photoCount??=0;s.teaAt??=0;s.teaCount??=0
  s.stories??=[];s.totalSales??=s.sales||0;s.clockElapsed??=0;s.clockSpeed??=1;s.lastTick??=now
  s.roomLocked??=false;s.coopPhrases??=[];s.coopAudit??=[];s.floorAudit??=[]
@@ -139,6 +141,8 @@ function migrateShop(s,now){
  }
  if(typeof s.lastTick==='number'&&now<s.lastTick-1){
   const shift=s.lastTick-now
+  for(const lane of s.selfLanes)for(const k of ['started','arriveAt','payAt','finishAt'])lane[k]-=shift
+  for(const e of s.depart||[])e[1]-=shift
   s.clockRollbackCount=(s.clockRollbackCount||0)+1
   for(const k of ['clientAt','photoAt','teaAt','promoUntil','pitchUntil','selfAt','serviceDeskAt','peak','started'])if(s[k]>now)s[k]=Math.max(now,s[k]-shift)
   if(s.repair?.ready>now)s.repair.ready=Math.max(now,s.repair.ready-shift)
@@ -358,9 +362,17 @@ function guestMood(s,k,now){
  if(now<arrived)return 'happy'
  return patience(s,k,now).mood
 }
+// Self-service can finish out of order. A customer ID remains stable until exit
+// even while customers behind them pay and leave.
+function manualQueue(s){
+ const absent=new Set([...s.selfDone,...s.selfLanes.map(l=>l.n)])
+ const waiting=[]
+ for(let n=s.sold+s.lost-s.selfDone.length;n<s.arrivals.length;n++)if(!absent.has(n))waiting.push(n)
+ return waiting
+}
 function tickMood(s,now){
  if(!s.setup||s.closed)return
- for(let k=s.sold+s.lost;k<s.arrivals.length;k++){
+ for(const k of manualQueue(s)){
  if(s.penalized.includes(k))continue
  if(guestMood(s,k,now)==='angry'){
  s.penalized.push(k);s.satisfaction=Math.max(0,s.satisfaction-5);s.last='排队过久，顾客露出不满（满意度 −5）'
@@ -381,7 +393,7 @@ function tryOn(s,now,closing=false){
  }else if(now>=t.at+17)t.state=t.leave?'left':'returning'
  }
  if(closing)return
- for(let k=s.sold+s.lost;k<s.arrivals.length;k++){
+ for(const k of manualQueue(s)){
  const at=s.arrivals[k],age=now-at
  if(k%4<2||s.trials[k]||age<7)continue
  const g=visitor(s,now),pool=[...new Set(s.layout.map(sku).filter(i=>i>=0))]
@@ -428,10 +440,10 @@ function floorStyleBonuses(s,now=0){
  }
  return [rep,bud]
 }
-function visitor(s,now=null){
+function visitor(s,now=null,n=manualQueue(s)[0],shelf=s.shelf){
  const all=[...new Set(s.layout.map(sku).filter(i=>i>=0))]
- const n=s.sold+s.lost,first=(n+s.day-1)%all.length
- let i=all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first]
+ const first=(n+s.day-1)%all.length
+ let i=all.slice(first).concat(all.slice(0,first)).find(j=>shelf[j]>0)??all[first]
  const mb=j=>s.layout.some(a=>a[0]===7&&sku(a)===j)?4:0
  const [,floorBud]=floorStyleBonuses(s,now||0)
  const seg=BD.CUSTOMER_SEGMENTS[(n+s.day)%BD.CUSTOMER_SEGMENTS.length]
@@ -443,14 +455,14 @@ function visitor(s,now=null){
  const basket=[i],limit=n%6===4?3:n%3===1?2:1
  for(let offset=1;offset<=all.length*limit&&basket.length<limit;offset++){
  const j=all[(all.indexOf(i)+offset)%all.length]
- if(s.shelf[j]>basket.filter(k=>k===j).length&&s.price[j]<=base[s.designs[j]?.kind??j]+s.boost+mb(j)+segBonus)basket.push(j)
+ if(shelf[j]>basket.filter(k=>k===j).length&&s.price[j]<=base[s.designs[j]?.kind??j]+s.boost+mb(j)+segBonus)basket.push(j)
  }
  const locked=s.ticket?.n===n&&s.ticket.day===s.day?s.ticket.lines:null
  if(locked){
   i=locked[0][0]
   basket.splice(0,basket.length,...locked.map(([sku])=>sku))
  }
- return {i,n,budget,basket,ok:locked?basket.every(k=>s.shelf[k]>=basket.filter(v=>v===k).length):s.price[i]<=budget&&s.shelf[i]>0,measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
+ return {i,n,budget,basket,ok:locked?basket.every(k=>shelf[k]>=basket.filter(v=>v===k).length):s.price[i]<=budget&&shelf[i]>0,measure:[68,72,76][s.day%3],mood:now!==null?guestMood(s,n,now):'happy',segment:seg.id,segmentName:seg.name,secondaryTag:seg.secondary,segmentColor:seg.color,tagMatch}
 }
 function storyReady(me,s,ch){
  if(ch===0)return s.setup&&s.sold>=1&&(s.cut>=1||s.reviews>=1)
@@ -488,23 +500,89 @@ function layout(items,extra,s,requireDisplay=true){
    if(oi>=s.owned.length)check(items.filter(x=>Math.max(0,x[0]-2)===oi).length<=(s.extOwned?.[oi]||0),'请先购买对应家具')
   }
  }
+ const seen=reachableCells(bounds,extra,requireDisplay)
+ for(let [k,x,z,r] of items)if(reachKinds.includes(k)){
+ const dirs=smallKinds.includes(k)?[300,-300,3,-3]:(r%2?[300,-300]:[3,-3])
+ check(dirs.some(d=>seen.has(400*x+4*z+d)),'请给货架和设备保留操作空间','E_LAYOUT_BLOCKED')
+ }
+}
+function reachableCells(bounds,extra,requireDisplay){
  const open=[[0,0]],seen=new Set([0])
  for(let [x,z] of open)for(let [a,b] of [[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
  let key=a*100+b
  if((requireDisplay&&a/4>4.08&&b/4>1.94&&b/4<4.69)||seen.has(key)||Math.abs(a)>20||b< -10||b>17+extra*4||bounds.some(([X,Z,W,H])=>Math.abs(a/4-X)<W+.25&&Math.abs(b/4-Z)<H+.25))continue
  open.push([a,b]);seen.add(key)
  }
- for(let [k,x,z,r] of items)if(reachKinds.includes(k)){
- const dirs=smallKinds.includes(k)?[300,-300,3,-3]:(r%2?[300,-300]:[3,-3])
- check(dirs.some(d=>seen.has(400*x+4*z+d)),'请给货架和设备保留操作空间','E_LAYOUT_BLOCKED')
+ return seen
+}
+function kioskAccess(s){
+ const extra=s.scale>=2?6:s.expanded?3:0
+ const bounds=s.layout.map(([k,x,z,r])=>{
+  const small=smallKinds.includes(k)
+  return [x,z,small||r%2?.4:1,small||!(r%2)?.4:1]
+ })
+ if(s.transit?.escalator)bounds.push([-4.25,3.75+extra,.54,.84])
+ if(s.transit?.elevator)bounds.push([2.45,4.04+extra,.62,.49])
+ if(s.orders.some(o=>o.arrived))bounds.push([-1.07,3.56+extra,.29,.27])
+ const reachable=reachableCells(bounds,extra,true)
+ return (x,z,rot)=>{
+  for(const turn of [0,1,3,2]){
+   const [dx,dz]=[[0,1],[1,0],[0,-1],[-1,0]][(rot+turn)%4]
+   for(const offset of [0,.25,-.25]){
+    const tx=x+.75*dx+offset*dz,tz=z+.75*dz-offset*dx
+    if(reachable.has(400*tx+4*tz)&&!s.selfLanes.some(l=>Math.hypot(l.tx-tx,l.tz-tz)<.65))return {tx,tz}
+   }
+  }
  }
+}
+function dispatchKiosks(s,now,protectHead){
+ if(!s.setup||s.closed||s.clockElapsed>=duration(s)||now<s.selfAt)return
+ let access
+ for(const [k,x,z,rot] of s.layout){
+  if(k!==8||s.selfLanes.some(l=>l.x===x&&l.z===z))continue
+  if(s.depart.some(e=>e[3]===x&&e[4]===z&&now<e[1]+5))continue
+  const queue=manualQueue(s)
+  if(queue.length<2)break // Keep a next arrival for the manual till.
+  const head=visitor(s,now,queue[0])
+  if(now<s.arrivals[head.n]+24)break
+  const free=[...s.shelf]
+  if(head.ok)for(const sku of head.basket)free[sku]--
+  // Keep all items for the first cashier customer, including unscanned lines.
+  // If no other basket qualifies, an unattended customer can switch lines.
+  let g,q=1
+  for(;q<queue.length;q++){
+   const n=queue[q]
+   if(s.arrivals[n]+24>now)break
+   const next=visitor(s,now,n,free)
+   if(next.ok){g=next;break}
+  }
+  // An idle manual till cannot strand the same head customer all day.
+  if(!protectHead&&!s.ticket&&head.ok&&now>=s.arrivals[head.n]+24+(g?24:10)){g=head;q=0}
+  if(!g)break
+  access??=kioskAccess(s)
+  const spot=access(x,z,rot)
+  if(!spot)continue
+  const distance=Math.hypot(spot.tx-(q<7?-.32:.54),spot.tz+2.45-(q<7?q:12-q)*.82)
+  const walk=Math.max(3,Math.min(8,Math.ceil(distance/1.48)+(now-s.arrivals[g.n]<25?3:1)))
+  const arriveAt=now+walk,payAt=arriveAt+2+g.basket.length
+  const lines=g.basket.map(i=>[i,s.price[i]])
+  for(const [i] of lines)s.shelf[i]--
+  s.selfLanes.push({n:g.n,x,z,rot,...spot,started:now,arriveAt,payAt,finishAt:payAt+2,lines,mood:g.mood})
+ }
+}
+function releaseKiosks(s){
+ for(const lane of s.selfLanes)for(const [i] of lane.lines)restore(s,i)
+ s.selfLanes=[]
 }
 export function play(world,u,p,now,live,pose){
  const account=world.users[u],before=account?.cash,shop=account?.shops[account.at]
+ const selfBefore=shop?.selfRevenue||0
  const order=shop?.orders?.find(q=>q.id===p?.orderId)
  const result=applyCommand(world,u,p,now,live,pose)
- if(p&&shop&&!shop.closed&&before!==account.cash&&p.action!=='open'){
-  journal(shop,p.action,account.cash-before,account.cash,p.action==='buy'?shop.orders.at(-1):order)
+ if(p&&shop&&!shop.closed&&p.action!=='open'){
+  // A kiosk sale may complete in the same tick as an unrelated command.
+  const delta=money(account.cash-before-(shop.selfRevenue-selfBefore))
+  if(delta)journal(shop,p.action,delta,account.cash,p.action==='buy'?shop.orders.at(-1):order)
  }
  return result
 }
@@ -577,16 +655,42 @@ function applyCommand(world,u,p,now,live,pose){
  }else{users[j.owner].cash=money(users[j.owner].cash+j.left);s.last='委托结束 · 退回 '+j.left}
  jobs.splice(jobs.indexOf(j),1)
  }
- function depart(s,paid){
- const n=visitor(s,now).n
+ function depart(s,paid,lane=null){
+ const n=lane?.n??manualQueue(s)[0]
  const gap=s.peak?2:7
  s.arrivals.push(Math.max(now,s.arrivals.at(-1)+gap))
- s.ticket=null
- s.depart=s.depart.filter(e=>e[1]>now-9);s.depart.push([n,now,paid])
+ if(!lane)s.ticket=null
+ s.depart=s.depart.filter(e=>e[1]>now-12)
+ s.depart.push(lane?[n,now,paid,lane.x,lane.z,lane.rot,lane.tx,lane.tz]:[n,now,paid])
  if(paid)s.sold++;else s.lost++
+ s.selfDone.push(n)
+ // Drop only a contiguous prefix. Earlier customers may still be at the till.
+ let ix
+ while((ix=s.selfDone.indexOf(s.sold+s.lost-s.selfDone.length))!==-1)s.selfDone.splice(ix,1)
+ }
+ function finishKiosks(account,t,closing=false){
+  for(const lane of [...t.selfLanes]){
+   if(now<(closing?lane.payAt:lane.finishAt))continue
+   t.selfLanes.splice(t.selfLanes.indexOf(lane),1)
+   const basket=lane.lines.map(([i])=>i)
+   const value=money(lane.lines.reduce((sum,[,price])=>sum+price,0))
+   const expense=basket.reduce((sum,i)=>sum+stockCost(t,i),0)
+   recordSale(t,basket)
+   for(const i of basket)t.ledgerSold[i]++
+   const delta=lane.mood==='happy'?(t.peak?4:2):lane.mood==='neutral'?1:-3
+   t.satisfaction=Math.max(0,Math.min(100,t.satisfaction+delta))
+   depart(t,true,lane)
+   t.sales=money(t.sales+value);t.totalSales=money(t.totalSales+value)
+   t.profit=money(t.profit+value-expense);account.cash=money(account.cash+value)
+   t.selfUsed++;t.selfRevenue=money(t.selfRevenue+value)
+   journal(t,'self_checkout',value,account.cash)
+   t.last='自助收银完成 '+basket.length+' 件 +¥'+value
+  }
+  if(closing)releaseKiosks(t)
  }
  function settle(account,t){
  if(t.closed||t.ticket)return
+ finishKiosks(account,t,true)
  tryOn(t,now,true)
  for(let j of [...jobs])if(place(j)===t)finish(j)
  for(let inv of [...friendInvites])if(place(inv)===t)finishInvite(inv,false)
@@ -632,6 +736,7 @@ function applyCommand(world,u,p,now,live,pose){
  }
  if(!t.setup){t.started=now;t.lastTick=now;continue}
  if(t===activeRoom){
+  if(!t.closed)finishKiosks(account,t)
   if(!t.closed&&advanceClock(t,now)){tickMood(t,now);settle(account,t)}
  }else{
   t.lastTick=now
@@ -642,6 +747,12 @@ function applyCommand(world,u,p,now,live,pose){
  for(const [tk,lk] of Object.entries(inviteLinks))if(!lk.usedBy&&!lk.revoked&&!lk.expired&&lk.expiresAt&&now>=lk.expiresAt)expireInviteLink(tk,lk)
  let s=local()
  tryOn(s,now)
+ if(p?.action!=='close'&&p?.action!=='layout'){
+  const protectHead=['scan','pay','pack','收银','skip','post'].includes(p?.action)||
+   jobs.some(j=>place(j)===s&&j.role==='收银')||
+   friendInvites.some(inv=>place(inv)===s&&inv.status==='active'&&inv.service==='收银')
+  dispatchKiosks(s,now,protectHead)
+ }
  tickMood(s,now)
  const visible=({id,role,at,until,pay,shift,left,owner,worker})=>({id,role,at,until,pay,shift,left,name:users[owner].name,taken:!!worker})
  const visInvite=inv=>({
@@ -682,7 +793,7 @@ function applyCommand(world,u,p,now,live,pose){
   friends:friendsList,blocked:blockedList,roomLocked:!!t.roomLocked,coopPhrases:(t.coopPhrases||[]).slice(-8),presetPhrases:inviteCfg.preset_phrases,
   friendRequests:me.friendRequests,incomingInvites,outgoingInvites,
   activeInvite:fi?visInvite(fi):null,inviteLinks:myLinks,notices:(me.notices||[]).slice(-6),
-  queueStatus:Object.fromEntries(t.arrivals.slice(t.sold+t.lost).map((_,idx)=>{const k=t.sold+t.lost+idx;return [k,patience(t,k,now)]})),
+  queueStatus:Object.fromEntries(manualQueue(t).filter(k=>t.arrivals[k]+24<=now).map(k=>[k,patience(t,k,now)])),
   purchasing,shortage:unavailableRate(t),inventoryAudit:inventoryAudit(t),
   work:w?visible(w):null,own:!w&&team.length?visible(team[0]):null,team:team.map(visible),hall:jobs.filter(j=>j.owner!==u&&!j.worker).map(visible),shop:t,guest:visitor(t,now),room,peers,now}
  }
@@ -1283,7 +1394,9 @@ function applyCommand(world,u,p,now,live,pose){
  check(!c,'搬货时不能移动货架','E_IN_TRANSIT')
  check(int(p.theme,0,9)&&s.revision===p.revision)
  if(s.floorMeta['1']?.locked&&p.theme!==s.theme)check(false,'1F 装修风格已锁定不可更改','E_IRREVERSIBLE')
- layout(p.items,extra,s);s.layout=p.items
+ layout(p.items,extra,s)
+ finishKiosks(owner,s,true)
+ s.layout=p.items
  s.shelf.forEach((qty,i)=>{const v=Math.max(0,qty-capacity(s,i));s.stock[i]+=v;s.shelf[i]-=v})
  if(p.theme!==s.theme)s.decorChanged=true
  s.ticket=null;s.theme=p.theme;s.revision++;s.last='布局已保存'
@@ -1403,17 +1516,7 @@ function applyCommand(world,u,p,now,live,pose){
  s.teaAt=now+12;s.teaCount++;s.penalized=[];s.satisfaction=Math.min(100,s.satisfaction+6)
  s.last='奉上香氛茶歇 · 全场顾客舒缓满意（满意度 +6）'
  }else if(a==='self_checkout'){
- check(s.layout.some(x=>x[0]===8),'请先购买并摆放自助收银机')
- check(now>=s.selfAt,'自助收银机正在复位，请稍候')
- check(s.arrivals[n]+24<=now&&g.ok,'暂无可自助结账的顾客')
- const v=money(g.basket.reduce((sum,k)=>sum+s.price[k],0))
- const expense=g.basket.reduce((sum,k)=>sum+stockCost(s,k),0)
- recordSale(s,g.basket)
- for(const k of g.basket){s.shelf[k]--;s.ledgerSold[k]++}
- const delta=g.mood==='happy'?(s.peak?4:2):g.mood==='neutral'?1:-3
- s.satisfaction=Math.max(0,Math.min(100,s.satisfaction+delta))
- depart(s,true);s.sales=money(s.sales+v);s.totalSales=money(s.totalSales+v);s.profit=money(s.profit+v-expense);owner.cash=money(owner.cash+v)
- s.selfUsed++;s.selfAt=now+5;s.last='自助收银完成 '+g.basket.length+' 件 +'+v
+ check(false,'自助收银机已自动分流，无需手动启动')
  }else if(['scan','pay','pack','收银','skip'].includes(a)){
  check(p.n===n&&s.arrivals[n]+24<=now,'顾客还未到达或已离开')
  if(a==='skip'){check(!cashier||cashier.shift&&cashier.worker&&!g.ok);depart(s,false);s.satisfaction=Math.max(0,s.satisfaction-4);s.last='客人去了邻店（满意度 −4）'}

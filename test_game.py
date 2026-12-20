@@ -62,6 +62,7 @@ class ShopTest(unittest.TestCase):
             data=json.loads(db.execute('select data from state').fetchone()[0])
             for user in data['users'].values():
                 user['shops'][0].update(trials={'2':{'state':'none'},'3':{'state':'none'}},layout=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0]],stock=[4]*6,shelf=[3]*6,suppliers=[0,1,2,3,4,5],owned=[3,1,1,1,1,1,1,1,1])
+                user['shops'][0].update(ledgerIn=[7]*6,ledgerSold=[0]*6)
             db.execute('update state set data=?',(json.dumps(data),))
 
     def test_trial_cycle(self):
@@ -401,6 +402,39 @@ class ShopTest(unittest.TestCase):
         self.assertGreater(view('A')['shop']['pitchUntil'],10000)
         self.assertEqual(view('B')['earned'],20)
 
+    def test_kiosk_bypasses_locked_ticket_and_closes_cleanly(self):
+        items=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0],[8,3,-1.5,0]]
+        command('A','layout',items=items,theme=0,revision=0)
+        self.assertEqual(view()['shop']['selfLanes'],[])
+        self.assertEqual(len(view()['queueStatus']),1)
+        ticket=command('A','scan',gesture='barcode')['shop']['ticket']
+        self.clock.return_value+=7
+        d=view()
+        lane=d['shop']['selfLanes'][0]
+        self.assertEqual((d['guest']['n'],lane['n']),(0,1))
+        self.assertEqual(len(d['queueStatus']),1)
+        self.assertEqual(d['shop']['selfUsed'],0)
+        self.assertTrue(d['inventoryAudit']['balanced'])
+        self.clock.return_value=lane['finishAt']
+        d=view()
+        self.assertEqual(d['shop']['ticket'],ticket)
+        self.assertEqual(d['shop']['selfDone'],[1])
+        self.assertEqual(d['cash'],880+sum(price for _,price in lane['lines']))
+        self.assertEqual(view()['cash'],d['cash'])
+        self.assertEqual(d['inventoryAudit']['reserved'],0)
+        self.assertTrue(d['inventoryAudit']['balanced'])
+        pack_all('A',ticket)
+        d=command('A','收银',token=ticket['token'],method='qr',amount=68,change=0,gesture='bag')
+        self.assertEqual((d['guest']['n'],d['shop']['sold'],d['shop']['selfDone']),(2,2,[]))
+        self.clock.return_value+=6
+        self.assertTrue(view()['shop']['selfLanes'])
+        closed=command('A','close')
+        self.assertEqual(closed['shop']['selfLanes'],[])
+        self.assertEqual(closed['shop']['bill']['sold'],2)
+        self.assertEqual(closed['inventoryAudit']['reserved'],0)
+        self.assertTrue(closed['inventoryAudit']['balanced'])
+        self.assertEqual(command('A','open')['shop']['selfUsed'],0)
+
     def test_v11_equipment_and_story(self):
         for k in range(4):
             self.clock.return_value+=7
@@ -413,7 +447,14 @@ class ShopTest(unittest.TestCase):
         command('A','layout',items=items,theme=0,revision=0)
         self.assertEqual(game.floor.capacity(view()['shop'],0),8)
         self.assertEqual(game.floor.capacity(view()['shop'],1),2)
-        d=command('A','self_checkout')
+        d=view()
+        self.assertEqual(d['shop']['sold'],0)
+        lane=d['shop']['selfLanes'][0]
+        self.assertNotIn(lane['n'],d['queueStatus'])
+        self.assertEqual(d['inventoryAudit']['reserved'],len(lane['lines']))
+        self.assertTrue(d['inventoryAudit']['balanced'])
+        self.clock.return_value=lane['finishAt']
+        d=view()
         self.assertEqual(d['shop']['sold'],1)
         self.assertEqual(d['shop']['selfUsed'],1)
         with self.assertRaises(ValueError):command('A','self_checkout')

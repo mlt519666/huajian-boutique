@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
 import floor, atelier, catalog, hashlib, threading
+from math import ceil, hypot
 positions={}
 position_lock=threading.Lock()
 
@@ -33,7 +34,8 @@ def store():
                 suppliers=[0], owned=[1,0,0,0,0,0,0,0,0,0,0], orders=[], reviews=0, level=1,
                 satisfaction=80, penalized=[], poster=None, posterBoost=False, promoUntil=0,
                 pitchUntil=0, pitchSku=0, pitchCount=0, gachaCount=0, lastGacha=None,
-                selfAt=0, selfUsed=0, photoAt=0, photoCount=0, teaAt=0, teaCount=0,
+                selfAt=0, selfUsed=0, selfRevenue=0, selfLanes=[], selfDone=[],
+                photoAt=0, photoCount=0, teaAt=0, teaCount=0,
                 stories=[], totalSales=0, lightMode=0, clockElapsed=0.0, clockSpeed=1, _v11migrated=True,
                 sold=0, sales=0, profit=0, lost=0, boost=0, cut=0,
                 posted=False, last='新一天开始，欢迎光临。', streak=0)
@@ -113,11 +115,12 @@ def flagship_store(now):
     s['ledgerIn']=[s['stock'][k]+s['shelf'][k]+(1 if k==0 else 0) for k in range(len(s['price']))]
     return s
 
-def visitor(s,now=None):
-    n=s['sold']+s['lost']
+def visitor(s,now=None,n=None,shelf=None):
+    if n is None:n=floor.manual_queue(s)[0]
+    if shelf is None:shelf=s['shelf']
     pool=list(dict.fromkeys(floor.sku(a) for a in s['layout'] if floor.sku(a)>=0))
     first=(n+s['day']-1)%len(pool)
-    i=next((j for j in pool[first:]+pool[:first] if s['shelf'][j]),pool[first])
+    i=next((j for j in pool[first:]+pool[:first] if shelf[j]>0),pool[first])
     mannequin_bonus=4 if any(a[0]==7 and floor.sku(a)==i for a in s['layout']) else 0
     extra_b=floor.staff_budget_bonus(s,now or 0)
     _,floor_bud=floor.floor_style_bonuses(s,now or 0)
@@ -133,9 +136,13 @@ def visitor(s,now=None):
         if len(basket)>=limit:break
         j=pool[(pool.index(i)+offset)%len(pool)]
         mb=4 if any(a[0]==7 and floor.sku(a)==j for a in s['layout']) else 0
-        if s['shelf'][j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb+seg_bonus:basket.append(j)
+        if shelf[j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb+seg_bonus:basket.append(j)
+    ticket=s.get('ticket')
+    if ticket and ticket['n']==n and ticket['day']==s['day']:
+        basket=[k for k,_ in ticket['lines']]
+        i=basket[0]
     mood=floor.guest_mood(s,n,now) if now is not None else 'happy'
-    return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and s['shelf'][i]>0,
+    return dict(i=i,basket=basket,budget=budget,ok=s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
                 measure=[68,72,76][s['day']%3],n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
@@ -154,7 +161,7 @@ def try_on(s,now,closing=False):
             t['state']='back'
         elif now>=t['at']+17:t['state']='left' if t['leave'] else 'returning'
     if closing:return
-    for k in range(s['sold']+s['lost'],len(s['arrivals'])):
+    for k in floor.manual_queue(s):
         at=s['arrivals'][k]
         age=now-at
         if k%4<2 or str(k) in s['trials'] or age<7:continue
@@ -168,6 +175,62 @@ def try_on(s,now,closing=False):
         state='trying' if age<17 else 'left' if leave else 'returning' if age<24 else 'back'
         if state!='back':s['shelf'][i]-=1
         s['trials'][str(k)]=dict(i=i,at=at,leave=leave,state=state)
+
+def dispatch_kiosks(s,now,protect_head=False):
+    if not s['setup'] or s['closed'] or s['clockElapsed']>=floor.duration(s) or now<s['selfAt']:return
+    cells=None
+    for k,x,z,rot,*_ in s['layout']:
+        if k!=8 or any(l['x']==x and l['z']==z for l in s['selfLanes']):continue
+        if any(e[3:5]==[x,z] and now<e[1]+5 for e in s['depart']):continue
+        queue=floor.manual_queue(s)
+        if len(queue)<2:break
+        head=visitor(s,now,queue[0])
+        wait=now-s['arrivals'][head['n']]-24
+        if wait<0:break
+        free=s['shelf'].copy()
+        if head['ok']:
+            for i in head['basket']:free[i]-=1
+        guest=None
+        for q,n in enumerate(queue[1:],1):
+            if now<s['arrivals'][n]+24:break
+            candidate=visitor(s,now,n,free)
+            if candidate['ok']:
+                guest=candidate
+                break
+        if not protect_head and not s.get('ticket') and head['ok'] and wait>=(24 if guest else 10):
+            guest,q=head,0
+        if not guest:break
+        if cells is None:cells=floor.kiosk_cells(s)
+        spot=floor.kiosk_spot(s,cells,x,z,rot)
+        if not spot:continue
+        tx,tz=spot
+        distance=hypot(tx-(-.32 if q<7 else .54),tz+2.45-(q if q<7 else 12-q)*.82)
+        walk=max(3,min(8,ceil(distance/1.48)+(3 if now-s['arrivals'][guest['n']]<25 else 1)))
+        lines=[[i,s['price'][i]] for i in guest['basket']]
+        pay_at=now+walk+2+len(lines)
+        for i,_ in lines:s['shelf'][i]-=1
+        s['selfLanes'].append(dict(n=guest['n'],x=x,z=z,rot=rot,tx=tx,tz=tz,started=now,arriveAt=now+walk,
+                                   payAt=pay_at,finishAt=pay_at+2,lines=lines,mood=guest['mood']))
+
+def finish_kiosks(account,s,now,closing=False):
+    for lane in s['selfLanes'][:]:
+        if now<lane['payAt' if closing else 'finishAt']:
+            if closing:
+                for i,_ in lane['lines']:restore(s,i)
+                s['selfLanes'].remove(lane)
+            continue
+        s['selfLanes'].remove(lane)
+        v=round(sum(price for i,price in lane['lines']),1)
+        expense=sum(COST[i] for i,_ in lane['lines'] if i<floor.BASE_COUNT)
+        for i,_ in lane['lines']:s['ledgerSold'][i]+=1
+        delta=(4 if s['peak'] else 2) if lane['mood']=='happy' else 1 if lane['mood']=='neutral' else -3
+        s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
+        floor.depart(s,now,True,lane)
+        for field in ('sales','totalSales','selfRevenue'):s[field]=round(s[field]+v,1)
+        s['profit']=round(s['profit']+v-expense,1)
+        s['selfUsed']+=1
+        account['cash']=round(account['cash']+v,1)
+        s['last']=f'自助收银完成 {len(lane["lines"])} 件 +¥{v}'
 
 def commission_ready(s,cid):
     if cid==0:return s['sold']>=1 and any(k<51 for k in s.get('extUnlocked',[]))
@@ -326,6 +389,7 @@ def run(world,u,p,now):
         jobs.remove(x)
     def settle(account,t):
         if t['closed']:return
+        finish_kiosks(account,t,now,closing=True)
         try_on(t,now,True)
         for j in jobs[:]:
             if place(j) is t:finish(j,False)
@@ -362,6 +426,9 @@ def run(world,u,p,now):
                     t['last']='新货已送到收货区'
             # Ch6.3 PRD: ONLY advance business clock of the store currently being operated/visited!
             if t is active_room:
+                if t.get('ticket') and now>t['ticket']['expires']:
+                    t['ticket']=None
+                if not t['closed']:finish_kiosks(account,t,now)
                 if not t['closed'] and floor.advance_clock(t,now):
                     floor.tick(t,now)
                     settle(account,t)
@@ -376,6 +443,12 @@ def run(world,u,p,now):
     owner,at=current()
     room=users[owner]['shops'][at]
     try_on(room,now)
+    command=(p or {}).get('action')
+    if command not in ('close','layout'):
+        protect_head=(command in ('scan','pay','pack','收银','skip','post')
+                      or any(place(x) is room and x['role']=='收银' for x in jobs)
+                      or any(place(x) is room and x['status']=='active' and x['service']=='收银' for x in friend_invites))
+        dispatch_kiosks(room,now,protect_head)
     floor.tick(room,now)
     atelier.init(room)
     def mine():
@@ -429,6 +502,7 @@ def run(world,u,p,now):
                     incomingInvites=incoming_invites,outgoingInvites=outgoing_invites,
                     activeInvite=vis_invite(fi) if fi else None,inviteLinks=my_links,
                     notices=me['notices'][-6:],
+                    queueStatus=floor.queue_status(s,now),
                     inventoryAudit=floor.inventory_audit(s),
                     shop=s,guest=visitor(s,now),work=visible(work) if work else None,own=visible(own) if own else None,
                     hall=[visible(x) for x in jobs if x['owner']!=u and not x['worker']],now=now)
@@ -618,6 +692,7 @@ def run(world,u,p,now):
     check(p.get('job')==active_job_id and p['at']==me['at'])
     s=place(fi) if fi else (place(w) if w else me['shops'][me['at']])
     check(p['day']==s['day'])
+    if a in ('layout','skip','self_checkout'):check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
     check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
@@ -1133,7 +1208,7 @@ def run(world,u,p,now):
             oi=floor.owned_index(item[0])
             if oi>=len(s['owned']):
                 check(sum(floor.owned_index(x[0])==oi for x in p['items'])<=s['extOwned'].get(str(oi),0),'请先购买对应家具')
-        s['ticket']=None
+        finish_kiosks(me,s,now,closing=True)
         s.update(layout=p['items'],theme=p['theme'],decorChanged=s.get('decorChanged',False) or p['theme']!=s['theme'],revision=s['revision']+1,last='装修已保存')
         for j,qty in enumerate(s['shelf']):
             v=max(0,qty-floor.capacity(s,j))
@@ -1202,35 +1277,13 @@ def run(world,u,p,now):
         s['satisfaction']=min(100,s['satisfaction']+6)
         s['last']='奉上香氛茶歇 · 全场顾客舒缓满意（满意度 +6）'
     elif a=='self_checkout':
-        check(any(x[0]==8 for x in s['layout']),'请先购买并摆放自助收银机')
-        check(now>=s['selfAt'],'自助收银机正在复位，请稍候')
-        check(s['arrivals'][g['n']]+24<=now,'顾客还在挑选或试穿')
-        available('收银')
-        v=round(sum(s['price'][j] for j in g['basket']),1)
-        unit=sum(COST[j] for j in g['basket'] if j<floor.BASE_COUNT)
-        for j in g['basket']:
-            s['shelf'][j]-=1
-            s['ledgerSold'][j]+=1
-        mood=g['mood']
-        delta=(4 if s['peak'] else 2) if mood=='happy' else 1 if mood=='neutral' else -3
-        s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
-        floor.depart(s,now,True)
-        s['sold']+=1
-        s['sales']=round(s['sales']+v,1)
-        s['totalSales']=round(s['totalSales']+v,1)
-        s['profit']=round(s['profit']+v-unit,1)
-        s['selfUsed']+=1
-        s['selfAt']=now+5
-        s['ticket']=None
-        users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']=round(users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']+v,1)
-        s['last']=f'自助收银完成 {len(g["basket"])} 件 +{v}'
+        check(False,'自助收银机已自动分流，无需手动启动')
     elif a in ('收银','skip'):
         check(p['n']==g['n'])
         check(s['arrivals'][g['n']]+24<=now,'顾客还在挑选或试穿')
         floor.depart(s,now,a=='收银')
         if a=='skip':
             check(not own or own['role']!='收银' or (own['shift'] and own['worker'] and not g['ok']),'收银委托中，请先处理委托')
-            s['lost']+=1
             s['satisfaction']=max(0,s['satisfaction']-4)
             s['last']='客人去了邻店（满意度 −4）'
         else:
@@ -1239,7 +1292,6 @@ def run(world,u,p,now):
             for j in g['basket']:
                 s['shelf'][j]-=1
                 s['ledgerSold'][j]+=1
-            s['sold']+=1
             unit=sum(COST[j] for j in g['basket'] if j<floor.BASE_COUNT)
             bonus=15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0
             s['sales']=round(s['sales']+v+bonus,1)
@@ -1505,7 +1557,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if urlsplit(self.path).path not in ['/','/catalog.js','/app.js','/audio.js','/tasks.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        if urlsplit(self.path).path not in ['/','/catalog.js','/app.js','/audio.js','/tasks.js','/samples.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

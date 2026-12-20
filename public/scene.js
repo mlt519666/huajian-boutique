@@ -1,3 +1,4 @@
+import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -223,19 +224,30 @@ function shadows(obj){
  })
 }
 // Batch repeated geometry. Material and primitive buffers stay shared across edits.
-function batch(root){
+// Only static décor can share a white material with per-instance tints.
+// Moving parts, themes and textured surfaces keep their own materials.
+const decorPaint=new T.MeshStandardMaterial({roughness:.68,envMapIntensity:.65})
+function batch(root,staticDecor=false){
  root.updateWorldMatrix(true,true)
- const inv=root.matrixWorld.clone().invert(),sets=new Map()
+ const inv=root.matrixWorld.clone().invert(),sets=new Map(),painted=new Set()
  root.traverse(m=>{
- if(!m.isMesh||m.material.transparent||m.userData.racked)return
- let k=m.geometry.uuid+m.material.uuid
+ if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.userData.racked)return
+ const material=m.material
+ const byTint=staticDecor&&material.isMeshStandardMaterial&&material.roughness===.68&&!material.metalness&&!material.map&&!material.emissive.getHex()&&material.envMapIntensity===.65
+ if(byTint)painted.add(m)
+ let k=m.geometry.uuid+(byTint?decorPaint:material).uuid
  if(!sets.has(k))sets.set(k,[])
  sets.get(k).push(m)
  })
  for(let ms of sets.values()){
- if(ms.length<3)continue
- let batch=new T.InstancedMesh(ms[0].geometry,ms[0].material,ms.length)
- ms.forEach((m,i)=>{batch.setMatrixAt(i,inv.clone().multiply(m.matrixWorld));m.removeFromParent()})
+ if(ms.length<(staticDecor?2:3))continue
+ const byTint=painted.has(ms[0])
+ let batch=new T.InstancedMesh(ms[0].geometry,byTint?decorPaint:ms[0].material,ms.length)
+ ms.forEach((m,i)=>{
+  batch.setMatrixAt(i,inv.clone().multiply(m.matrixWorld))
+  if(byTint)batch.setColorAt(i,m.material.color)
+  m.removeFromParent()
+ })
  root.add(batch)
  }
 }
@@ -590,7 +602,7 @@ function extend(enabled,scale=0){
  extraCeiling2.visible=depth>=6
 }
 function addBay(){
- mesh(extension,plane,stone,0,0,6.48,12,3.04).rotation.x=-pi/2
+ mesh(extension,plane,bayStone,0,0,6.5,12,3).rotation.x=-pi/2
  box(extraCeiling,cream,0,3.86,6.48,12,.12,3.1)
  for(let x of [-5.96,5.96]){
  box(extension,wood,x,1.93,6.48,.12,3.86,3.1)
@@ -599,7 +611,7 @@ function addBay(){
  badge.rotation.y=x<0?pi/2:-pi/2
  cyl(extraCeiling,lamp,x*.52,3.74,6.5,.31,.095)
  }
- mesh(extension2,plane,stone,0,0,9.48,12,3.04).rotation.x=-pi/2
+ mesh(extension2,plane,bayStone,0,0,9.5,12,3).rotation.x=-pi/2
  box(extraCeiling2,cream,0,3.86,9.48,12,.12,3.1)
  for(let x of [-5.96,5.96]){
  box(extension2,wood,x,1.93,9.48,.12,3.86,3.1)
@@ -607,6 +619,24 @@ function addBay(){
  let badge=label(extension2,'F L A G S H I P',x*.97,2.26,9.52,2.1,.48,'#5c3522','#ffe6a6')
  badge.rotation.y=x<0?pi/2:-pi/2
  cyl(extraCeiling2,lamp,x*.52,3.74,9.5,.31,.095)
+ }
+ for(const [wing,mid] of [[extension,6.5],[extension2,9.5]]){
+  aisle(wing,mid,3)
+  for(const side of [-1,1]){
+   const wall=group(wing,side*5.8,0,mid)
+   wall.rotation.y=-side*pi/2
+   // Wall-mounted sample shelves stay beyond the walkable envelope.
+   box(wall,panelFinish,0,1.54,0,2.4,1.05,.08)
+   for(const y of [1,1.57,2.09]){
+    box(wall,wood,0,y,.21,2.49,.045,.45)
+    box(wall,lamp,0,y-.026,.38,2.39,.016,.024)
+   }
+   for(let j=-2;j<=2;j++){
+    foldedStack(wall,j*.45,1.023,.24,3,j+2)
+    ribbonBox(wall,j*.45,1.595,.24,j+3)
+   }
+  }
+  batch(wing,true)
  }
  for(let i=0;i<3;i++){
  let p=parcel(storefront);p.position.set(-1.07,.218+i*.43,3.56);p.rotation.y=.95
@@ -619,7 +649,7 @@ function addBay(){
 
 
 const displayItems=[],priceTags=[],allPriceTags=[]
-function rack(p,k,count,price){
+function rack(p,k,count,price,live=true){
  shade(p,0,0,3.35,1.58)
  box(p,wood,0,.085,0,2,.15,.79);box(p,gold,0,.17,0,1.96,.028,.76)
  for(let a of [-.91,.91]){
@@ -629,8 +659,11 @@ function rack(p,k,count,price){
  for(let i=0;i<count;i++){
  let g=group(p,-.69+i*.276,1.53,0);g.rotation.y=-.61
  let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)
- batch(g);g.traverse(m=>m.userData.racked=true);displayItems.push({node:g,k,home:g.position.clone()})
+ if(live){
+  batch(g);g.traverse(m=>m.userData.racked=true);displayItems.push({node:g,k,home:g.position.clone()})
  }
+ }
+ if(!live)return
  for(let a of [0,pi]){
  let g=group(p);g.rotation.y=a
  box(g,gold,0,1.87,0,.94,.265,.043)
@@ -645,17 +678,145 @@ function prop(place,x,y,z,turn=0){
  furnishings.push(p);return p
 }
 const main=group(scene), ceiling=group(scene), decor=group(scene), structure=group(scene)
+// One finish per architectural surface. A theme change recolours the existing
+// instances, including the extended bays, without rebuilding their geometry.
+const panelFinish=new T.MeshStandardMaterial({color:sage,roughness:.48})
+const trimFinish=new T.MeshStandardMaterial({color:gold,roughness:.28,metalness:.7})
+const bayTiles=tiles.clone()
+bayTiles.repeat.set(5,1.5)
+const bayStone=stone.clone()
+bayStone.map=bayStone.bumpMap=bayTiles
+const fittingMirror=new T.MeshStandardMaterial({color:'#dae5e3',metalness:.88,roughness:.13})
+const linen=['#af5c52','#f1c7ad','#efdec3','#72958c','#394b58','#a1876b']
+const entryDoors=[]
+const rugFace=new T.MeshStandardMaterial({roughness:.96,map:texture(512,256,(c,w,h)=>{
+ c.fillStyle='#183731';c.fillRect(0,0,w,h)
+ for(let y=0;y<h;y+=4){c.fillStyle='#ffffff12';c.fillRect(0,y,w,1)}
+ c.strokeStyle=c.fillStyle='#f7da9f'
+ for(const edge of [11,16])c.strokeRect(edge,edge,w-edge*2,h-edge*2)
+ c.textAlign='center';c.font='bold 43px "Microsoft YaHei", sans-serif'
+ c.fillText('人  靠  衣  装',256,130)
+ c.font='19px Georgia';c.fillText('A T E L I E R',256,167)
+ for(const x of [75,437]){
+  c.save();c.translate(x,125);c.rotate(pi/4)
+  c.fillRect(-4,-4,8,8);c.strokeRect(-10,-10,20,20);c.restore()
+ }
+})})
+function aisle(p,z,length){
+ for(const side of [-1,1]){
+  box(p,panelFinish,1.25*side,.003,z,.095,.004,length)
+  for(const x of [1.19,1.31])box(p,trimFinish,side*x,.006,z,.022,.006,length)
+  for(let j=.5;j<length;j++)box(p,trimFinish,side*1.25,.008,z-length/2+j,.063,.004,.063).rotation.y=pi/4
+ }
+}
+function foldedStack(p,x,y,z,count,offset){
+ // Rolled front edge, folded face and alternating colourways.
+ for(let j=0;j<count;j++){
+  const c=linen[(j+offset)%linen.length],cy=y+.042+j*.083
+  box(p,c,x,cy,z-.02,.392,.079,.34)
+  cyl(p,c,x,cy,z+.15,.04,.389).rotation.z=pi/2
+ }
+ box(p,cream,x+.098,y+count*.083-.036,z+.19,.045,.054,.012)
+}
+function ribbonBox(p,x,y,z,variation){
+ const c=variation%2?cream:panelFinish
+ const h=.17+(variation%3)*.055
+ box(p,c,x,y+h*.5,z,.395,h,.31)
+ box(p,c,x,y+h,z,.413,.042,.325)
+ box(p,trimFinish,x,y+h*.51,z,.034,h+.049,.336)
+ box(p,trimFinish,x,y+h+.024,z,.405,.008,.028)
+}
+function stockAlcove(p,index){
+ // Distinguish fixed sample storage from live, individually priced racks.
+ for(let j=-2;j<=2;j++){
+  foldedStack(p,j*.485,.456,.344,3+(j+2+index)%3,index+j+2)
+  if((j+index)%2)ribbonBox(p,j*.485,2.596,.328,index+j+2)
+  else{
+   const x=j*.485
+   box(p,panelFinish,x,2.756,.344,.374,.32,.195)
+   box(p,trimFinish,x,2.761,.444,.1,.057,.006)
+   for(const s of [-1,1])link(p,trimFinish,[x+s*.087,2.919,.422],[x,3.03,.422],.009)
+  }
+ }
+ for(let j=-1;j<=1;j++){
+  box(p,walnut,j*.89,.212,.597,.878,.327,.022)
+  box(p,wood,j*.89,.212,.614,.848,.3,.019)
+  box(p,trimFinish,j*.89,.25,.648,.198,.024,.038)
+ }
+}
+function frontWindows(){
+ const glass=new T.MeshStandardMaterial({color:'#bee9ea',transparent:true,opacity:.12,roughness:.08,metalness:.17,depthWrite:false,envMapIntensity:1.5})
+ box(storefront,ink,0,2.83,4.86,2.15,.19,.22)
+ box(storefront,lamp,0,2.73,4.825,1.91,.018,.09)
+ box(storefront,rubberMat,0,2.78,4.73,.26,.088,.06)
+ mesh(storefront,plane,rugFace,0,.016,4.4,1.78,.92).rotation.x=-pi/2
+ for(const side of [-1,1]){
+  const door=group(storefront,side*.49,0,4.798)
+  box(door,glass,0,1.36,0,.974,2.67,.027)
+  for(const x of [-.478,.478])box(door,ink,x,1.36,0,.024,2.68,.046)
+  for(const y of [.07,2.68])box(door,gold,0,y,0,.98,.07,.05)
+  for(const y of [.93,1.01])box(door,gold,0,y,0,.95,.018,.034)
+  for(let j=-2;j<=2;j++)box(door,cream,j*.115,1.24,0,.044,.044,.031).rotation.z=pi/4
+  batch(door)
+  // Exclude moving parts from the fixed façade batch.
+  door.traverse(m=>m.userData.racked=true)
+  entryDoors.push(door)
+  // Shallow projecting display cases fit outside the escalator and the lift.
+  const v=group(storefront,side*3.706,0,5.11)
+  box(v,walnut,0,.295,0,1.22,.57,.39)
+  box(v,gold,0,.581,0,1.24,.032,.41)
+  box(v,cream,0,.622,0,1.2,.054,.376)
+  box(v,sage,0,1.773,-.159,1.18,2.24,.035)
+  for(const x of [-.595,.595]){
+   box(v,gold,x,1.713,.191,.019,2.3,.026)
+   box(v,gold,x*.825,1.5,-.123,.021,1.68,.012)
+  }
+  mesh(v,new T.TorusGeometry(.491,.012,6,32,pi),gold,0,2.34,-.123)
+  box(v,lamp,0,2.876,.079,1.16,.03,.16)
+  box(v,glass,0,1.73,.21,1.2,2.29,.018)
+  const mannequin=group(v,0,.649,.024)
+  mannequin.scale.setScalar(1.08)
+  cyl(mannequin,walnut,0,.028,0,.2,.056,.122)
+  cyl(mannequin,gold,0,.67,0,.018,1.3)
+  cyl(mannequin,cream,0,1.4,0,.066,.153,.053)
+  cyl(mannequin,gold,0,1.48,0,.072,.018,.059)
+  garment(mannequin,side===1?2:4,side===1?'#b24144':'#dfb176',1.32,{trim:2,pattern:side===1?2:0,sleeve:side===1?1:2},true)
+  if(side<0){
+   cyl(mannequin,walnut,0,1.012,0,.198,.044,.103)
+   box(mannequin,gold,0,1.012,.106,.072,.05,.01)
+  }
+ }
+}
+function senseEntrance(dt){
+ const near=p=>Math.abs(p.x)<1.23&&Math.abs(p.z-depth-4.798)<1.52
+ let open=near(player)
+ if(!open)for(const visitors of [walkers,peers]){
+  for(const w of visitors.values())if(w.root.visible&&near(w.root.position)){open=true;break}
+  if(open)break
+ }
+ if(!open)open=transitShoppers.some(w=>w.av.root.visible&&near(w.av.root.position))
+ const x=T.MathUtils.lerp(entryDoors[1].position.x,open?1.505:.49,1-Math.exp(-(open?12:5)*dt))
+ entryDoors[0].position.x=-x
+ entryDoors[1].position.x=x
+}
 function room(){
- mesh(main,plane,stone,0,0,.4,12,10.8).rotation.x=-pi/2
+ mesh(main,plane,stone,0,0,0,12,10).rotation.x=-pi/2
+ aisle(main,0,10)
  box(ceiling,'#eee4d6',0,3.87,0,12,.12,10)
  for(let z of [-3,-.3,2.75]){
  box(ceiling,ink,0,3.76,z,11,.07,.072)
  for(let x of [-4,-2,0,2,4]){
- cyl(ceiling,ink,x,3.62,z,.09,.24);cyl(ceiling,lamp,x,3.495,z,.079,.018)
+ const spot=group(ceiling,x,3.727,z)
+ spot.rotation.z=x*.074
+ cyl(spot,ink,0,-.115,0,.09,.24)
+ cyl(spot,trimFinish,0,-.215,0,.093,.023)
+ cyl(spot,lamp,0,-.24,0,.079,.018)
  }
  }
- for(let x of [-1,0,1]){
- cyl(ceiling,gold,x,3.27,-3.35,.008,1.14);oval(ceiling,lamp,x,2.68,-3.35,.146,.15,.146)
+ for(let x of [-1.44,1.44]){
+ cyl(ceiling,gold,x,3.27,-3.35,.008,1.14)
+ cyl(ceiling,gold,x,2.845,-3.35,.056,.136)
+ oval(ceiling,lamp,x,2.68,-3.35,.146,.15,.146)
  }
  for(let side of [-1,1]){
  let g=group(main,side*5.97,0,0);g.rotation.y=-side*pi/2
@@ -670,13 +831,14 @@ function room(){
  box(shelf,lamp,0,y-.04,.54,2.75,.026,.036)
  }
  box(shelf,wood,0,.21,.3,2.78,.41,.57)
- box(shelf,sage,0,1.78,.101,2.54,1.39,.032)
+ box(shelf,panelFinish,0,1.78,.101,2.54,1.39,.032)
  for(let a of [-1,1]){
- box(shelf,gold,a*1.22,1.78,.13,.019,1.32,.015)
- box(shelf,gold,0,1.78+a*.65,.13,2.44,.019,.015)
+ box(shelf,trimFinish,a*1.22,1.78,.13,.019,1.32,.015)
+ box(shelf,trimFinish,0,1.78+a*.65,.13,2.44,.019,.015)
  }
- if(side!==1||j!==1)label(shelf,['A T E L I E R','人 靠 衣 装','M A I S O N'][j+1],0,1.82,.13,1.98,.29)
- for(let i=-2;i<=2;i++)box(shelf,gold,i*.08,1.52,.13,.034,.034,.015).rotation.z=pi/4
+ const titles=side===1?['楼 层 导 览','品 牌 工 坊','']:['专 属 委 托','创 意 选 品','成 长 手 册']
+ if(titles[j+1])label(shelf,titles[j+1],0,2.237,.13,1.66,.216,'#253a34')
+ stockAlcove(shelf,j+(side===1?4:1))
  }
  }
  // Counter and terminal
@@ -684,6 +846,8 @@ function room(){
  box(main,walnut,0,.49,-3.48,3.12,.98,.87)
  for(let i=-25;i<=25;i++)box(main,wood,i*.06,.51,-3.022,.043,.88,.07)
  box(main,gold,0,.09,-3.47,3.18,.07,.99)
+ box(main,lamp,0,.952,-3,3.1,.018,.039)
+ box(main,trimFinish,0,.989,-3.48,3.345,.017,1.05)
  box(main,cream,0,1.02,-3.48,3.31,.11,1.04)
  const pc=prop('电脑',.84,1.08,-3.42)
  box(pc,ink,0,.022,0,.42,.04,.25)
@@ -812,15 +976,32 @@ function room(){
  box(g,wood,0,1.37,-.72,1.43,2.74,.12)
  for(let x of [-.71,.71])box(g,wood,x,1.34,0,.06,2.68,1.54)
  box(g,wood,0,2.68,0,1.46,.14,1.54)
- label(g,'试 衣 间  0'+(i+1),0,2.48,.791,1.33,.29,'#534233')
+ box(g,panelFinish,0,2.54,.778,1.427,.41,.091)
+ box(g,trimFinish,0,2.756,.796,1.448,.027,.135)
+ box(g,trimFinish,0,2.327,.801,1.433,.02,.126)
+ label(g,'试 衣 间  0'+(i+1),0,2.53,.831,1.13,.229,'#253a34')
+ box(g,trimFinish,0,1.325,-.635,.86,2.2,.029)
+ box(g,fittingMirror,0,1.325,-.61,.81,2.12,.023)
+ box(g,walnut,0,.04,0,1.39,.08,1.5)
+ box(g,lamp,0,2.587,0,.52,.037,.35)
+ for(const side of [-1,1]){
+  box(g,walnut,side*.685,1.175,.782,.07,2.35,.098)
+  box(g,lamp,side*.685,1.172,.836,.026,2.11,.013)
+  box(g,trimFinish,side*.544,1.443,-.6,.067,.127,.048)
+  link(g,trimFinish,[side*.544,1.423,-.59],[side*.544,1.496,-.502],.024)
+ }
+ link(g,gold,[-.65,2.29,.69],[.65,2.29,.69],.021)
+ shade(main,3.05+i*1.45,-3.36,2.1,.94)
  fitting.push(label(g,'试 穿 中',0,1.7,.814,.88,.24,'#254d40'))
  const halves=[]
  for(const sign of [-1,1]){
- const curtain=group(scene,3.05+i*1.45+sign*.687,0,-3.445)
- for(let n=0;n<9;n++){
- const x=-sign*(.036+n*.076)
- cyl(curtain,n%2?'#b57e5e':'#cd9a77',x,1.21,0,.067,2.26,.09)
- cyl(curtain,gold,x,.164,0,.068,.018,.091)
+ const curtain=group(scene,3.05+i*1.45+sign*.65,0,-3.445)
+ for(let n=0;n<8;n++){
+ const x=-sign*(.041+n*.081)
+ const fold=n%2?.022:-.012
+ cyl(curtain,n%2?'#a55443':'#823e35',x,1.162,fold,.068,2.132,.058)
+ for(const y of [.18,2.149])cyl(curtain,trimFinish,x,y,fold,.069,.017,.06)
+ cyl(curtain,trimFinish,x,2.253,0,.012,.103)
  }
  batch(curtain);halves.push(curtain)
  }
@@ -829,35 +1010,51 @@ function room(){
  // Work table
  box(main,wood,-3.76,.91,-3.89,2.43,.11,1)
  for(let x of [-4.8,-2.72])box(main,walnut,x,.46,-3.88,.09,.92,.87)
- label(main,'顾 客 改 衣 台',-3.8,2.26,-4.88,2,.43,'#534233')
+ const tailor=group(main,-3.76,0,-4.86)
+ box(tailor,wood,0,1.984,0,2.32,1.878,.055)
+ box(tailor,walnut,0,1.958,.036,2.21,1.68,.033)
+ label(tailor,'顾 客 改 衣 台',0,2.56,.092,1.79,.32,'#253a34')
+ for(const y of [1.264,1.831]){
+  box(tailor,wood,0,y,.163,2.15,.063,.344)
+  box(tailor,trimFinish,0,y,.337,2.16,.02,.02)
+ }
+ for(let j=0;j<10;j++){
+  const x=-.92+j*.204,h=.29+(j%3)*.053
+  cyl(tailor,linen[j%linen.length],x,1.298+h/2,.162,.084,h)
+  cyl(tailor,cream,x,1.302+h,.162,.041,.02)
+  for(const y of [1.882,2.104])cyl(tailor,oak,x,y,.165,.056,.028)
+  cyl(tailor,linen[(j+3)%linen.length],x,1.988,.165,.074,.21)
+ }
+ for(const x of [-4.465,-3.055]){
+  box(main,walnut,x,.471,-3.86,.57,.819,.84)
+  for(let j=0;j<3;j++){
+   box(main,wood,x,.217+j*.254,-3.42,.54,.231,.026)
+   box(main,gold,x,.231+j*.254,-3.393,.16,.018,.043)
+  }
+ }
+ shade(main,-3.76,-3.74,3.8,1.93)
  plant(main,-2,-3.67,.94);plant(main,1.77,-4.4,.6)
  // Glazed storefront with sunlit pavement and trees
  box(storefront,'#d1c9b4',0,-.06,8,28,.1,8)
- for(let i=-2;i<=2;i++){
- box(storefront,i%2?'#ded5c6':'#f7edd7',i*5,2.6,11,4.96,6,.25)
- for(let k=0;k<3;k++)box(storefront,'#789698',i*5-1.6+k*1.6,1.6,10.84,1.4,2.7,.12)
- box(storefront,'#737d67',i*5,3,10.3,5,.15,1.4).rotation.x=.19
- if(i!==0)cyl(storefront,walnut,i*5+1,1.4,8.5,.13,2.8)
- if(i!==0)oval(storefront,'#839454',i*5+1,3,8.5,1.8,1.43,1.56)
- }
+ frontWindows()
  for(let x of [-5.9,-3,-1,1,3,5.9])box(storefront,ink,x,1.9,4.94,.085,3.8,.09)
  box(storefront,ink,0,3,4.94,12,.1,.1)
  const winGlass=new T.MeshStandardMaterial({color:'#e5f4f6',transparent:true,opacity:.14,roughness:.05,metalness:.16,envMapIntensity:1.8,depthWrite:false})
  for(let [gx,gw] of [[-4.45,2.82],[-2,1.92],[2,1.92],[4.45,2.82]])box(storefront,winGlass,gx,1.72,4.94,gw,2.46,.024)
  for(let x of [-3.55,3.55])box(storefront,'#895637',x,.23,4.93,5,.46,.12)
  label(storefront,'出 口   /   EXIT',0,3.25,4.865,1.3,.32,'#24493e').rotation.y=pi
- addBay();batch(storefront)
+ addBay();batch(storefront,true)
  // Brass inlays, a stepped cornice and two tiers of opal pendants.
  for(const side of [-1,1]){
- for(const x of [1.21,1.27])box(main,gold,side*x,.006,0,.014,.008,9.96)
  for(const y of [3.24,3.34,3.71]){
  box(main,gold,side*5.53,y,0,.16,.044,9.92)
  box(main,gold,0,y,-4.83,11.1,.044,.12)
  }
- box(main,sage,side*5.63,3.51,0,.23,.53,9.95)
+ box(main,panelFinish,side*5.63,3.51,0,.23,.53,9.95)
  for(let n=0;n<26;n++)box(main,gold,side*5.49,3.51,n*.39-4.88,.032,.33,.015)
  }
- const crystalMat=new T.MeshStandardMaterial({color:'#fffaf0',roughness:.08,metalness:.25,transparent:true,opacity:.82,envMapIntensity:2})
+ // Opaque pearlescent pendants share one instance buffer across both fixtures.
+ const crystalMat=new T.MeshStandardMaterial({color:'#fffaf0',roughness:.08,metalness:.35,envMapIntensity:2})
  for(const z of [-1.19,1.58]){
  cyl(ceiling,gold,0,3.8,z,.22,.06)
  cyl(ceiling,gold,0,3.55,z,.024,.52)
@@ -873,7 +1070,7 @@ function room(){
  }
  }
  }
- batch(main);batch(ceiling);shadows(main)
+ batch(main,true);batch(ceiling,true);shadows(main)
 }
 room()
  const outer=group(storefront),noticeBoard=group(storefront,1.56,.03,5.64),posterStand=prop('poster',-2.05,.03,5.58)
@@ -919,7 +1116,12 @@ function street(){
  box(outer,new T.MeshBasicMaterial({color:0xb2d3d5,transparent:true,opacity:.095,depthWrite:false}),x,1.74,5,4.47,2.45,.02)
  }
  box(outer,sage,0,3.48,5,12,.94,.25)
- label(outer,'人 靠 衣 装    ·    人 靠 衣 装',0,3.51,5.148,5.8,.62,'','#ffdda0')
+ label(outer,'人  靠  衣  装',0,3.594,5.148,3.04,.485,'','#ffdda0')
+ label(outer,'M A I S O N    ·    A T E L I E R',0,3.238,5.148,2.43,.177,'','#ffdda0')
+ for(const side of [-1,1]){
+  for(const y of [3.48,3.544])box(outer,gold,side*3.625,y,5.147,3.859,.017,.03)
+  box(outer,gold,side*1.603,3.512,5.147,.114,.114,.023).rotation.z=pi/4
+ }
  for(let i=-15;i<=15;i++){
  const c=i%2?sage:'#eee2bf'
  box(outer,c,i*.385,2.962,5.46,.386,.057,1.05).rotation.x=.25
@@ -1036,7 +1238,7 @@ function street(){
   }
  }
  }
- batch(outer);shadows(outer)
+ batch(outer,true);shadows(outer)
 }
 let boardKey='',signTime,signStatus
 function updateBoard(s){
@@ -1057,7 +1259,10 @@ function backdrop(t){
  const fm=data?.shop?.floorMeta?.[String(fl)]
  const activeTheme=fm&&fl!==1?(fm.theme??t):t
  const th=(BD?.DECOR_THEMES||[])[activeTheme%10]||{wall:sage,trim:gold,floor:'#d8c5a5',accent:'#ffe6a8',style:'华丽美观',name:'翡翠鎏金'}
+ panelFinish.color.set(fl===0?'#461d2f':th.wall)
+ trimFinish.color.set(th.trim)
  stone.color.set(fl===0?'#3b3538':(th.floor||'#e5dacc'))
+ bayStone.color.copy(stone.color)
  box(structure,fl===0?'#231c24':(th.accent||'#e6cfae'),0,1.9,-5,12,3.8,.14)
  box(structure,fl===0?'#3a1926':th.wall,0,1.9,-4.88,4.6,3.8,.15)
  for(let x of [-2.28,-2.12,2.12,2.28])box(structure,th.trim,x,1.9,-4.785,.032,3.8,.038)
@@ -1074,8 +1279,13 @@ function backdrop(t){
  const flLabel=fm?.label||(fl===0?'B1':fl+'F')
  const bpName=fm&&BD?.FLOOR_BLUEPRINTS?.[fm.zone]?.[fm.blueprint]?.name||''
  const subTitle=fl===1?('1F 女装 · '+th.name):(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
- label(structure,fl===0?'人 靠 衣 装  ·  B1 SHOW':'人 靠 衣 装',0,2.52,-4.772,3.04,.66,'',th.accent||'#ffedc0')
- label(structure,subTitle,0,1.98,-4.77,2.85,.32,fl===0?'#3a1926':th.wall,th.accent||'#ffedc0')
+ const titleColor=fl!==0&&[3,6,9].includes(activeTheme)?ink:th.accent||'#ffedc0'
+ label(structure,fl===0?'人 靠 衣 装  ·  B1 SHOW':'人 靠 衣 装',0,2.52,-4.772,3.04,.66,'',titleColor)
+ label(structure,subTitle,0,1.98,-4.77,2.85,.32,'',titleColor)
+ for(const side of [-1,1]){
+  for(let k=0;k<5;k++)box(structure,trimFinish,side*(1.767+k*.073),1.884,-4.776,.026,2.844-k*.146,.044)
+  box(structure,lamp,side*1.701,1.884,-4.791,.019,2.844,.017)
+ }
  for(let i=0;i<6;i++){
  let a=i*pi/3
  let e=oval(structure,th.trim,sin(a)*.137,3.12+cos(a)*.137,-4.762,.062,.135,.018);e.rotation.z=-a
@@ -1172,6 +1382,19 @@ function backdrop(t){
   const dR=box(cab,safetyGlass,.30,1.2,-.59,.57,2.22,.038);dR.userData.elvDoorR=true;dR.userData.racked=true
   box(dL,gold,.275,0,0,.028,2.22,.048);box(dR,gold,-.275,0,0,.028,2.22,.048)
   box(dL,rubberMat,.29,0,0,.012,2.22,.044);box(dR,rubberMat,-.29,0,0,.012,2.22,.044)
+ }
+ // A child stripe cannot leave its tread, and the cabin rails must lift
+ // together with the handrails. Batch each moving assembly in local space.
+ const animated=[]
+ structure.traverse(o=>{
+  if(o.userData.escStep!==undefined||o.userData.elevCab)animated.push(o)
+ })
+ for(const assembly of animated){
+  if(assembly.userData.elevCab){
+   for(const door of assembly.children)if(door.userData.elvDoorL||door.userData.elvDoorR)door.traverse(o=>o.userData.racked=true)
+   batch(assembly)
+  }
+  assembly.traverse(o=>o.userData.racked=true)
  }
  batch(structure)
 }
@@ -1327,7 +1550,66 @@ let data,layout=[],draft=null,sel=-1,signature='',theme=0,edit=false,goal=[],yaw
 const keys=new Set(),stick={x:0,z:0}
 let hit=[],pointer=null,selectedBox
 const product=a=>a[4]??(a[0]<3?a[0]:-1)
-function fixtureModel(g,k,id,count,price){
+// The terminal faces local +Z. Only meshes that change after instancing stay separate.
+const kioskLED=['#75efbd','#ffd66b','#6deaff','#ffcc56','#a6ed92','#9cf5bd'].map(color=>new T.MeshBasicMaterial({color}))
+function selfTerminal(g){
+ shade(g,0,0,1.38,1.35)
+ const stand=group(g)
+ box(stand,ink,0,.052,0,.69,.1,.6)
+ box(stand,sage,0,.54,0,.61,.92,.52)
+ box(stand,gold,0,.14,0,.62,.035,.53)
+ box(stand,cream,0,.997,0,.72,.082,.66)
+ box(stand,walnut,0,.944,0,.68,.036,.61)
+ for(const x of [-.274,.274])box(stand,gold,x,.55,.263,.014,.75,.012)
+ // Printer and carry bag dispenser, with a recessed lower opening.
+ box(stand,ink,0,.8,.268,.31,.055,.026)
+ box(stand,walnut,0,.485,.266,.413,.394,.024)
+ for(let j=0;j<3;j++){
+  const z=.285+j*.014
+  box(stand,'#d4ab78',0,.433-j*.014,z,.326,.257,.014)
+  for(const dx of [-.07,.07])link(stand,walnut,[dx,.537-j*.014,z],[0,.624-j*.014,z],.008)
+ }
+ label(stand,'衣 装',0,.407,.325,.179,.069,'','#654020')
+ // Optical window, contactless reader and tilted touchscreen.
+ box(stand,ink,.074,1.044,.129,.343,.02,.279)
+ box(stand,'#386266',.074,1.056,.129,.304,.01,.239)
+ const reader=group(stand,-.239,1.101,.167)
+ reader.rotation.x=-.61
+ box(reader,ink,0,0,0,.14,.218,.068)
+ box(reader,'#79ccbc',0,.032,.036,.113,.103,.01)
+ for(let i=0;i<3;i++)box(reader,i===2?gold:cream,-.038+i*.038,-.057,.039,.028,.023,.009)
+ box(stand,steelMat,0,1.359,-.196,.095,.675,.082)
+ const display=group(stand,0,1.408,-.113)
+ display.rotation.x=-.146
+ box(display,ink,0,0,0,.656,.474,.075)
+ box(display,'#174641',0,0,.041,.602,.414,.014)
+ label(display,'自 助 收 银',0,.116,.052,.538,.113,'','#fff2cb')
+ const status=['欢迎自助结账','顾客前往中','扫描商品','扫码付款','整理装袋','支付成功'].map((text,n)=>{
+  const panel=label(display,text,0,-.048,.054,.526,.131,n===3?'#f2c875':'#dff5e7','#173830')
+  panel.visible=!n
+  return panel
+ })
+ box(display,gold,0,-.166,.052,.464,.01,.015)
+ const signal=box(stand,kioskLED[0],0,1.677,-.153,.535,.035,.053)
+ const beam=box(stand,kioskLED[2],.074,1.067,.13,.298,.01,.014)
+ const slip=box(stand,white,0,.802,.299,.181,.104,.006)
+ slip.rotation.x=-.42
+ for(const m of [signal,beam,slip])m.userData.racked=true
+ beam.visible=slip.visible=false
+ batch(stand)
+ stand.traverse(m=>{if(m.isMesh)m.userData.racked=true})
+ g.userData.kiosk={stand,status,signal,beam,slip,stage:0}
+}
+function showTerminal(k,stage,now){
+ if(k.stage!==stage){
+  k.status[k.stage].visible=false
+  k.stage=stage;k.status[stage].visible=true
+  k.signal.material=kioskLED[stage]
+  k.beam.visible=stage===2;k.slip.visible=stage===5
+ }
+ if(stage===2)k.beam.position.z=.13+.105*sin(now*9)
+}
+function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===6){
  shade(g,0,0,3.1,1.5)
  box(g,walnut,0,.43,0,1.94,.82,.78);box(g,gold,0,.85,0,1.98,.032,.82);box(g,cream,0,.88,0,1.92,.04,.76)
@@ -1341,8 +1623,11 @@ function fixtureModel(g,k,id,count,price){
  if(count>0){
  const spec=data?.shop?.designs?.[id]
  const topG=group(g,0,1.54,0);garment(topG,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec);topG.scale.setScalar(.72)
- topG.traverse(m=>m.userData.racked=true);displayItems.push({node:topG,k:id,home:topG.position.clone()})
+ if(live){
+  topG.traverse(m=>m.userData.racked=true);displayItems.push({node:topG,k:id,home:topG.position.clone()})
  }
+ }
+ if(!live)return
  for(let a of [0,pi]){
  let p2=group(g);p2.rotation.y=a
  const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+'  ¥'+price,0,1.86,.024,.88,.22,id>=6?'#664124':'#20453e',id>=6?'#ffe39a':'#fff2ce')
@@ -1362,23 +1647,18 @@ function fixtureModel(g,k,id,count,price){
  if(count>0){
  const spec=data?.shop?.designs?.[id]
  const dress=group(g,0,1.55,0);garment(dress,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec,true);dress.scale.setScalar(.96)
- dress.traverse(m=>m.userData.racked=true);displayItems.push({node:dress,k:id,home:dress.position.clone()})
+ if(live){
+  dress.traverse(m=>m.userData.racked=true);displayItems.push({node:dress,k:id,home:dress.position.clone()})
  }
+ }
+ if(!live)return
  const plate=label(g,(id>=6?window.itemName(id):shortNames[id])+' ¥'+price,0,.14,.44,.74,.18,id>=6?'#664124':'#1c443c','#ffe7a8')
  plate.userData.sku=id;allPriceTags.push(plate)
  if(id>=6)priceTags.push(plate)
  }
  return
  }
- if(k===8){
- shade(g,0,0,1.4,1.4)
- box(g,sage,0,.58,0,.64,1.16,.52);box(g,gold,0,.05,0,.68,.09,.56);box(g,cream,0,1.18,0,.66,.06,.54)
- box(g,ink,0,1.48,-.04,.58,.52,.12);box(g,'#245f53',0,1.48,.025,.52,.44,.016)
- label(g,'自 助 收 银',0,1.59,.038,.48,.11,'#143b34','#ffe49c')
- label(g,'扫码 · 快速结账',0,1.38,.038,.46,.09,'#e9c77f','#3d2b18')
- box(g,gold,.22,1.23,.14,.14,.04,.16)
- return
- }
+ if(k===8)return selfTerminal(g)
  if(k===9){
  shade(g,0,0,1.4,1.4)
  box(g,sage,0,.44,0,.62,.88,.58);box(g,gold,0,.05,0,.66,.09,.62)
@@ -1398,8 +1678,12 @@ function fixtureModel(g,k,id,count,price){
  if(k===10){
  shade(g,0,0,1.3,1.1)
  box(g,walnut,0,.06,0,.78,.12,.42);box(g,gold,0,1.02,0,.72,1.82,.07)
- box(g,new T.MeshStandardMaterial({color:'#eef5f6',roughness:.04,metalness:.92,envMapIntensity:1.85}),0,1.02,.038,.62,1.72,.018)
- cyl(g,gold,0,1.92,0,.36,.07,.07).rotation.x=pi/2
+ box(g,fittingMirror,0,1.02,.038,.62,1.72,.018)
+ for(const side of [-1,1]){
+  box(g,lamp,side*.332,1.02,.039,.013,1.72,.013)
+  link(g,walnut,[side*.245,.11,-.17],[side*.245,.97,-.037],.022)
+ }
+ box(g,trimFinish,0,1.947,0,.75,.034,.095)
  return
  }
  if(k===11){
@@ -1422,7 +1706,51 @@ function fixtureModel(g,k,id,count,price){
  if(k>=13&&BD?.FIXTURES_60?.[k-2]){
  const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
  shade(g,0,0,smallKinds.includes(k)?1.4:2.8,1.4)
- if(sh==='arch_rack'){
+ if(fx.id===49){
+  box(g,walnut,0,.06,0,.72,.12,.46)
+  cyl(g,gold,0,.49,0,.036,.78)
+  box(g,gold,0,1.26,0,.76,1.1,.068)
+  box(g,panelFinish,0,1.26,.038,.695,1.035,.02)
+  label(g,'本 季 精 选',0,1.634,.054,.59,.14,'#253a34')
+  const sample=garment(g,3,'#ebae99',1.41,{sleeve:0,trim:2})
+  sample.scale.setScalar(.46);sample.position.z=.12
+  box(g,gold,0,.846,.054,.51,.012,.012)
+ }else if(fx.id===51){
+  // Gift wrapping worktop, paper rolls, ribbon spools and a dispenser.
+  box(g,wood,0,.444,0,1.89,.88,.702)
+  box(g,cream,0,.924,0,1.97,.084,.758)
+  for(const side of [-1,1]){
+   box(g,panelFinish,.464*side,.462,.353,.897,.78,.023)
+   box(g,gold,.135*side,.629,.383,.143,.026,.038)
+   cyl(g,gold,.82*side,1.172,-.23,.021,.42)
+  }
+  link(g,gold,[-.84,1.361,-.23],[.84,1.361,-.23],.019)
+  for(let j=-3;j<=3;j++)cyl(g,linen[(j+3)%linen.length],j*.215,1.361,-.23,.093,.2).rotation.z=pi/2
+  ribbonBox(g,-.56,.969,.013,2);ribbonBox(g,0,.969,.013,1)
+  box(g,ink,.612,1.029,.11,.318,.122,.195)
+  cyl(g,gold,.614,1.121,.105,.096,.068).rotation.x=pi/2
+ }else if(fx.id===52){
+  box(g,c,0,.07,0,.81,.14,.62)
+  for(const side of [-1,1])box(g,c,.36*side,.89,0,.046,1.56,.54)
+  for(let j=0;j<3;j++){
+   const y=.18+.527*j
+   box(g,wood,0,y,0,.78,.047,.58)
+   for(let n=-2;n<=2;n++){
+    const z=.066*n
+    box(g,n%2?cream:panelFinish,0,y+.188,z,.498,.332,.062)
+    for(const s of [-1,1])link(g,gold,[s*.094,y+.352,z],[0,y+.441,z],.009)
+   }
+  }
+ }else if(fx.id===58){
+  box(g,c,0,.97,0,1.86,1.92,.686)
+  box(g,ink,0,.974,.345,1.79,1.845,.019)
+  for(const side of [-1,1]){
+   box(g,c,side*.45,.973,.363,.872,1.82,.024)
+   box(g,steelMat,side*.121,.997,.393,.038,.264,.045)
+   for(let n=0;n<4;n++)box(g,ink,side*.45,1.49+n*.067,.378,.476,.022,.009)
+  }
+  label(g,'清 洁 用 具',0,1.329,.385,.67,.148,'#253a34')
+ }else if(sh==='arch_rack'){
   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
@@ -1472,9 +1800,17 @@ function fixtureModel(g,k,id,count,price){
   for(let row=0;row<3;row++){
    const shf=box(g,c,0,.42+row*.44,0,1.76,.035,.54);shf.rotation.x=.22
    for(let col=0;col<5;col++){
-    const sx=-.68+col*.34,sy=.49+row*.44
-    box(g,sCols[(row*5+col)%6],sx-.05,sy,.02,.075,.07,.19)
-    box(g,sCols[(row*5+col)%6],sx+.05,sy,.02,.075,.07,.19)
+    const pair=group(g,-.68+col*.34,.42+row*.44,0)
+    pair.rotation.x=.22
+    for(const side of [-1,1]){
+     const shoe=group(pair,side*.068,.021,0)
+     shoe.rotation.y=side*.095
+     const upper=sCols[(row*5+col)%6]
+     box(shoe,ink,0,.012,0,.105,.024,.235)
+     box(shoe,upper,0,.051,.026,.102,.055,.174)
+     box(shoe,upper,0,row===2?.117:.066,-.068,.099,row===2?.186:.085,.115)
+     box(shoe,row===2?gold:cream,0,row===2?.152:.081,.006,.091,.014,.026)
+    }
    }
   }
  }else if(sh==='bag_rack'){
@@ -1491,8 +1827,21 @@ function fixtureModel(g,k,id,count,price){
   for(const sx of [-.88,.88])for(const sz of [-.32,.32])box(g,c,sx,.95,sz,.05,1.9,.05)
   for(let row=0;row<3;row++){
    box(g,steelMat,0,.38+row*.58,0,1.84,.04,.68)
-   for(let col=0;col<3;col++)box(g,row%2?'#c69058':'#b07846',-.56+col*.56,.58+row*.58,0,.46,.34,.48)
+   if(fx.id===56){
+    for(let j=0;j<7;j++){
+     const x=(j-3)*.237,y=.508+row*.58
+     cyl(g,linen[(row+j)%6],x,y,0,.108,.545).rotation.x=pi/2
+     cyl(g,cream,x,y,.278,.049,.014).rotation.x=pi/2
+     cyl(g,walnut,x,y,.286,.034,.013).rotation.x=pi/2
+    }
+   }else for(let col=0;col<3;col++){
+    const x=-.56+col*.56,y=.58+row*.58
+    box(g,row%2?'#c69058':'#b07846',x,y,0,.46,.34,.48)
+    box(g,oak,x,y,.002,.07,.347,.486)
+    box(g,cream,x+.114,y+.037,.245,.115,.074,.008)
+   }
   }
+  if(fx.id===54)for(const sign of [-1,1])link(g,steelMat,[sign*.84,.16,-.324],[-sign*.84,1.86,-.324],.028)
  }else if(sh==='garment_cart'){
   for(const sx of [-.8,.8])for(const sz of [-.24,.24])cyl(g,ink,sx,.05,sz,.05,.04).rotation.z=pi/2
   box(g,steelMat,0,.12,0,1.76,.045,.58)
@@ -1534,9 +1883,14 @@ function fixtureModel(g,k,id,count,price){
    const d=group(g,s,1.55,0);garment(d,s<0?2:4,s<0?c:'#2f495e',0,null,true);d.scale.setScalar(.92)
   }
  }else if(sh==='sofa'){
-  box(g,walnut,0,.14,0,1.94,.26,.78);box(g,c,0,.42,0,1.96,.34,.78);box(g,c,0,.76,-.3,1.96,.52,.2)
-  for(const s of [-.9,.9])box(g,c,s,.58,0,.18,.44,.78)
-  for(let i=-1;i<=1;i++)oval(g,gold,i*.55,.52,.1,.14,.14,.09)
+  box(g,walnut,0,.203,0,1.908,.134,.71)
+  box(g,gold,0,.281,0,1.922,.026,.739)
+  for(const side of [-1,1]){
+   for(const z of [-.289,.289])cyl(g,gold,.796*side,.081,z,.033,.157)
+   box(g,c,.476*side,.383,0,.933,.18,.737)
+   cyl(g,c,.476*side,.379,.348,.088,.932).rotation.z=pi/2
+   for(let j=-1;j<=1;j++)cyl(g,gold,side*.476+j*.207,.477,0,.014,.01)
+  }
  }else if(sh==='table'){
   cyl(g,gold,0,.28,0,.14,.52);cyl(g,c,0,.56,0,.48,.06);cyl(g,gold,0,.54,0,.49,.02)
   oval(g,'#d97890',0,.68,0,.12,.14,.12)
@@ -1554,9 +1908,9 @@ function fixtureModel(g,k,id,count,price){
  }else if(sh==='carpet'){
   box(g,c,0,.02,0,1.95,.035,.86);box(g,gold,0,.025,0,1.82,.038,.74)
  }else if(sh==='mannequin'){
-  fixtureModel(g,7,fx.id%6,2,168)
+  fixtureModel(g,7,fx.id%6,2,168,false)
  }else if(sh==='island'){
-  fixtureModel(g,6,fx.id%6,6,142)
+  fixtureModel(g,6,fx.id%6,6,142,false)
  }else if(sh==='kiosk'){
   fixtureModel(g,8,-1,0,0)
  }else if(sh==='gacha'){
@@ -1570,7 +1924,7 @@ function fixtureModel(g,k,id,count,price){
  }else if(sh==='bench'){
   box(g,walnut,0,.19,0,1.9,.28,.68);box(g,c,0,.4,0,1.94,.18,.74)
  }else{
-  rack(g,fx.id%6,4,128)
+  rack(g,fx.id%6,4,128,false)
  }
  return
  }
@@ -1579,7 +1933,13 @@ function fixtureModel(g,k,id,count,price){
  box(g,sage,0,.48,0,.84,.96,.68);box(g,gold,0,.05,0,.88,.09,.72);box(g,cream,0,.99,0,.88,.07,.72)
  label(g,'☕ 香氛茶歇',0,.56,.35,.68,.18,'#153a33','#ffe49e')
  box(g,ink,-.18,1.2,-.08,.32,.36,.26);box(g,gold,-.18,1.39,-.08,.34,.04,.28)
+ box(g,steelMat,-.18,1.255,.094,.275,.043,.119)
+ cyl(g,ink,-.18,1.219,.113,.035,.048)
+ for(const x of [-.25,-.178,-.106])cyl(g,lamp,x,1.314,.053,.016,.018).rotation.x=pi/2
+ box(g,steelMat,-.18,1.054,.124,.275,.032,.192)
  cyl(g,cream,.18,1.08,.08,.07,.1);cyl(g,gold,.26,1.08,.08,.025,.06)
+ cyl(g,'#aa6938',.18,1.131,.08,.06,.004)
+ cyl(g,cream,.18,1.035,.08,.114,.016)
  cyl(g,'#d4a357',.22,1.16,-.12,.06,.16)
  for(let s=0;s<3;s++){
  const puff=oval(g,new T.MeshBasicMaterial({color:0xfff6e5,transparent:true,opacity:.5}),.18+(s-1)*.04,1.22+s*.1,.08,.045,.045,.045)
@@ -1721,7 +2081,7 @@ function rebuild(items,t){
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
- hit.push({i,k:id,fixture:k,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h})
+ hit.push({i,k:id,fixture:k,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk})
  if(edit&&i===sel){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
@@ -1769,7 +2129,7 @@ function route(x,z,X,Z,avoid=[]){
  let u=a+m,v=b+n,k=u+','+v
  if(m&&n&&(!free(u/4,b/4)||!free(a/4,v/4)))continue
  if(seen.has(k)||!free(u/4,v/4)||!free((a+m*.5)/4,(b+n*.5)/4))continue
- if(avoid.some(o=>Math.hypot(u/4-o.x,v/4-o.z)<.56))continue
+ if(avoid.some(o=>Math.hypot(u/4-o.x,v/4-o.z)<(o.radius??.56)))continue
  seen.add(k);nodes.push([u,v,i])
  }
  }
@@ -1810,6 +2170,20 @@ function avatar(w,dist,dt,angle){
  w.head.rotation.x=T.MathUtils.lerp(w.head.rotation.x,0,f)
  const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
 }
+// Plan a crossing between people in line, instead of walking into the nearest stationary shopper.
+function servicePath(w,X,Z){
+ const p=w.root.position
+ const avoid=[]
+ if(Math.hypot(player.x-X,player.z-Z)>.73&&Math.hypot(player.x-p.x,player.z-p.z)>.45)
+  avoid.push({x:player.x,z:player.z,radius:player.z>3.5+depth?.47:.68})
+ for(const other of walkers.values()){
+  if(other===w||!other.root.visible||other.path?.length)continue
+  const {x,z}=other.root.position
+  if(Math.hypot(x-X,z-Z)>.52&&Math.hypot(x-p.x,z-p.z)>.48)avoid.push({x,z,radius:.39})
+ }
+ const detour=route(p.x,p.z,X,Z,avoid),end=detour.at(-1)||p
+ return Math.hypot(end.x-X,end.z-Z)<.24?detour:route(p.x,p.z,X,Z)
+}
 // Local separation is cosmetic. Work order and queue ownership remain server decisions.
 function steer(w,dt,speed){
  const p=w.root.position
@@ -1839,7 +2213,7 @@ function steer(w,dt,speed){
  if(!free(x,z))continue
  let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)*.35
  for(let o of others){
- let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?.65:.48
+ let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?(w.inService&&z>3.5+depth?.45:.65):w.inService?.405:.48
  score+=Math.max(0,radius-gap)*3.5+Math.max(0,radius+.12-gap)*.32
  }
  if(score<best){best=score;bx=x;bz=z}
@@ -1851,10 +2225,13 @@ function steer(w,dt,speed){
  const remaining=p.distanceTo(dest)
  if(remaining+.025<(w.closest??Infinity)){w.closest=remaining;w.stall=0}
  else w.stall=(w.stall||0)+dt
- if(w.stall>1.1){
+ if(w.stall>(w.inService ? .47 : 1.1)){
   const last=w.path.at(-1)
-  const alt=route(p.x,p.z,last.x,last.z,others)
-  w.path=alt.length&&alt.at(-1).distanceTo(last)<.42?alt:route(p.x,p.z,last.x,last.z)
+  if(w.inService)w.path=servicePath(w,last.x,last.z)
+  else{
+   const alt=route(p.x,p.z,last.x,last.z,others)
+   w.path=alt.length&&alt.at(-1).distanceTo(last)<.42?alt:route(p.x,p.z,last.x,last.z)
+  }
   w.stall=0;w.closest=Infinity
  }
  }
@@ -1925,7 +2302,8 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  const shelf=displayItems.filter(a=>a.k===k&&!a.claim&&a!==grip?.a)
  if((atShelf&&reached>.44)||age>=9)w.selected=shelf.length>0
  if(inCubicle&&age>=12)w.entered=true
- if((age>=17||w.modeling)&&w.selected)w.changed=true
+ if((age>=17&&w.entered||w.modeling)&&w.selected)w.changed=true
+ if(phase==='自助结账'||phase==='离店')w.changed=false
  if(!w.selected)w.changed=false
  o.held.visible=w.selected&&!w.changed&&phase!=='离店'
  if(o.held.visible){
@@ -1943,7 +2321,7 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  if(w.skirt)w.skirt.visible=!(w.changed&&kind!==0)
  w.body.visible=kind===1||!w.changed
  w.sleeves.forEach(m=>m.visible=kind===1||!w.changed)
- if(w.selected&&phase!=='离店'&&phase!=='排队'){
+ if(w.selected&&phase!=='离店'&&phase!=='排队'&&phase!=='自助结账'){
  if(shelf.length>1){
  const a=shelf[Math.floor(id/3)%shelf.length];a.claim=true;a.node.visible=false
  }
@@ -1976,6 +2354,66 @@ function guestMoodLocal(s,id,now){
  if(s.peak)return wait<16+bonus?'happy':wait<35+bonus?'neutral':'angry'
  return wait<26+bonus?'happy':wait<55+bonus?'neutral':'angry'
 }
+// Position the queue in clear floor cells. Keep the terminal approach and exit unobstructed.
+function queueCells(lanes,count){
+ const cells=[]
+ const add=(x,z,angle)=>{
+  if(!free(x,z)||lanes.some(l=>Math.hypot(x-l.tx,z-l.tz)<.72))return
+  cells.push([x,z,angle])
+ }
+ for(let j=0;j<7;j++)add(-.5,-2.5+j,pi)
+ for(let j=0;j<7;j++)add(.5,3.5-j,j?0:-pi/2)
+ for(let j=0;cells.length<count&&j<7;j++)add(1.5,-2.5+j,j?pi:-pi/2)
+ for(let z=4.5;cells.length<count&&z<4.56+depth;z+=1)
+  for(const x of [-.5,.5,1.5])add(x,z,pi)
+ return cells
+}
+function withinReach(lane,p){
+ // Let customers lean in from the side if the player is standing at the reader.
+ return p&&Math.hypot(p.x-lane.tx,p.z-lane.tz)<.79&&Math.hypot(p.x-lane.x,p.z-lane.z)<1.04
+}
+function terminalStage(k,lane,now,dt,depart){
+ const p=lane&&walkers.get(lane.n)?.root.position
+ const ready=lane&&withinReach(lane,p)
+ const turn=lane?Math.atan2((ready?p.x:lane.tx)-lane.x,(ready?p.z:lane.tz)-lane.z)-lane.rot*pi/2:0
+ // The screen swivels to whichever side is accessible after a layout change.
+ const delta=turn-k.stand.rotation.y
+ k.stand.rotation.y+=Math.atan2(sin(delta),cos(delta))*Math.min(1,dt*7)
+ const stage=!lane?(depart?5:0):!ready||now<lane.arriveAt?1:now<lane.payAt-.95?2:now<lane.payAt?3:4
+ showTerminal(k,stage,now)
+}
+function operateTerminal(w,lane,stage,now,s){
+ w.kioskAction=['','前往自助机','扫描商品','扫码付款','整理装袋'][stage]
+ if(!w.purchase||w.purchase.started!==lane.started){
+  if(w.purchase){w.purchase.stack.removeFromParent();w.purchase.phone.removeFromParent()}
+  // A separate shopping stack lets the guest put down garments without attaching the shelf's meshes.
+  const stack=group(w.root)
+  for(const [sku] of lane.lines){
+   const fabric=s.designs[sku]?.color||palettes[sku%6][0]
+   const y=stack.children.length*.029
+   box(stack,fabric,0,y,0,.34,.056,.225)
+   box(stack,cream,.086,y+.032,.042,.09,.008,.062)
+  }
+  const phone=group(w.elbows[1],0,-.275,.046)
+  phone.rotation.x=.85
+  box(phone,ink,0,0,0,.089,.152,.013)
+  box(phone,kioskLED[2],0,.004,.008,.076,.126,.005)
+  box(phone,white,0,.022,.012,.055,.055,.004)
+  w.purchase={stack,phone,started:lane.started}
+ }
+ const {stack,phone}=w.purchase
+ w.outfit.held.visible=w.outfit.bundle.visible=false
+ const scanning=stage===2,paying=stage===3,packing=stage===4
+ const reach=scanning?(.5-.5*cos((now-lane.arriveAt)*2*pi*lane.lines.length/Math.max(1,lane.payAt-.95-lane.arriveAt))):paying?1:packing?1-clamp((now-lane.payAt)/1.45,0,1):0
+ stack.visible=true
+ stack.position.set(-.112,1.125-.035*reach,.314+.266*reach)
+ phone.visible=paying
+ w.head.rotation.x=paying?.14:.23
+ w.arms[0].rotation.x=-.65-.49*reach
+ w.elbows[0].rotation.x=-.96+.54*reach
+ w.arms[1].rotation.x=paying?-1.04:-.62-.47*reach
+ w.elbows[1].rotation.x=paying?-.72:-.89+.56*reach
+}
 function animatePeople(dt){
  if(!data)return
  let s=data.shop,g=data.guest,now=data.now+(performance.now()-stamp)/1000
@@ -1985,9 +2423,20 @@ function animatePeople(dt){
  for(const a of displayItems){a.node.visible=true;a.claim=false}
  const all=[...new Set(s.layout.map(product).filter(i=>i>=0))]
  const requested=id=>{const first=(id+s.day-1)%all.length;return all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first]}
- for(const id of new Set([...walkers.keys(),...s.arrivals.slice(g.n).map((_,i)=>i+g.n)])){
- let age=now-s.arrivals[id],depart=s.depart.find(a=>a[0]==id),out=depart&&now-depart[1]
- let w=walkers.get(id),i=requested(id)
+ const lanes=s.selfLanes||[],assigned=new Map(lanes.map(l=>[l.n,l]))
+ const diverted=new Set([...(s.selfDone||[]),...assigned.keys()])
+ const cells=queueCells(lanes,s.arrivals.length-g.n)
+ for(const h of hit)if(h.kiosk){
+  const lane=lanes.find(l=>l.x===h.x&&l.z===h.z)
+  const recent=s.depart.some(a=>a[3]===h.x&&a[4]===h.z&&now-a[1]<1.2)
+  terminalStage(h.kiosk,lane,now,dt,recent)
+ }
+ const active=s.arrivals.slice(g.n).map((_,i)=>i+g.n)
+ for(const id of new Set([...walkers.keys(),...active,...assigned.keys(),...s.depart.map(d=>d[0])])){
+ let w=walkers.get(id),age=now-s.arrivals[id],lane=assigned.get(id)
+ // Keep walking to the street if the server has already discarded the departure record.
+ const depart=s.depart.find(a=>a[0]===id)||(!lane&&(id<g.n||diverted.has(id))&&w?.departure),out=depart&&now-depart[1]
+ let i=lane?.lines[0]?.[0]??requested(id)
  const basket=[i],limit=id%6===4?3:id%3===1?2:1
  for(let n=1;n<=all.length*limit&&basket.length<limit;n++){
  const j=all[(all.indexOf(i)+n)%all.length]
@@ -1997,19 +2446,23 @@ function animatePeople(dt){
  const carryingTrial=trial&&['trying','returning'].includes(trial.state)
  if(carryingTrial)basket.push(trial.i)
  const pick=basket[Math.min(basket.length-1,age<4?0:age<6.8?1:2)]
- if(!s.setup||s.closed||age<0||id<g.n&&(!depart||out>12)){
+ if(!s.setup||s.closed||age<0||!lane&&(depart?out>15:diverted.has(id)||id<g.n)){
  if(w){scene.remove(w.root);clear(w.root);walkers.delete(id)}
  continue
  }
  let q=id-g.n,X,Z,angle
+ for(const n of diverted)if(n>=g.n&&n<id)q--
  let phase='挑选'
- if(depart){X=-.58;Z=7.55+depth;angle=0;phase='离店'}
+ if(depart){X=-.5;Z=7.5+depth;angle=0;phase='离店'}
+ else if(lane){
+  X=lane.tx;Z=lane.tz;angle=Math.atan2(lane.x-X,lane.z-Z);phase='自助结账'
+ }
  else if(trial?.state==='returning'){
  if(w?.returnKey!==signature+':'+trial.i&&w){w.returnSpot=shoppingSpot(trial.i,id);w.returnKey=signature+':'+trial.i}
  ;[X,Z,angle]=w?.returnSpot||shoppingSpot(trial.i,id)
  phase='放回'
  }else if(age>=20){
- X=q<7?-.32:.54;Z=-2.45+(q<7?q:12-q)*.82;angle=pi;phase='排队'
+ ;[X,Z,angle]=cells[q]||[0,3.5+depth,pi];phase='排队'
  }else if(age>=18&&carryingTrial){
  X=3.05+id%2*1.45;Z=-2.49;angle=sin(age*3)*.45;phase='展示'
  }else if(age>9&&carryingTrial){
@@ -2025,18 +2478,33 @@ function animatePeople(dt){
  if(!w||w.fresh){
  if(!w){w=person(id);walkers.set(id,w)}
  w.fresh=false
- w.root.position.set(age>=6?X:.38,0,age>=6?Z:6.95+depth)
+ if(depart)w.root.position.set(depart[6]??-.5,0,depart[7]??-2.5)
+ else if(lane&&now<lane.arriveAt){
+  const origin=cells[Math.max(0,q)]||cells[0]||[-.5,-2.5]
+  w.root.position.set(origin[0],0,origin[1])
+ }else w.root.position.set(age>=6?X:.38,0,age>=6?Z:6.95+depth)
  w.root.rotation.y=age>=6?angle:pi
  }
+ if(depart)w.departure=depart
+ w.inService=!!lane||!!depart
  let p=w.root.position,key=[X,Z,phase].join()
  if(w.routeKey!==key){
- w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=route(p.x,p.z,X,Z)
+ w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=w.inService?servicePath(w,X,Z):route(p.x,p.z,X,Z)
  if(age<6&&phase=='挑选'&&!w.started){w.started=true;walk(p,w.path,age*1.15)}
+ if(depart&&!w.exiting){w.exiting=true;walk(p,w.path,Math.max(0,out)*1.78)}
+ if(lane&&!w.kioskAction&&now>lane.started+.5)walk(p,w.path,Math.min(1.6,now-lane.started)*1.48)
  }
  const x=p.x,z=p.z
- let distance=steer(w,dt,phase=='离店'?1.78:1.48)
- if(distance>dt*.22)angle=Math.atan2(p.x-x,p.z-z)
- w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||(!edit&&Math.hypot(player.x-p.x,player.z-p.z)<1.18))
+ const elapsed=w.inService?clamp(now-(w.lastTime??now),dt,.48):dt
+ w.lastTime=now
+ const frames=Math.max(1,Math.ceil(elapsed/.09))
+ const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:1.48
+ let distance=0
+ for(let j=0;j<frames;j++)distance+=steer(w,elapsed/frames,speed)
+ if(lane&&withinReach(lane,p)&&now>=lane.arriveAt)angle=Math.atan2(lane.x-p.x,lane.z-p.z)
+ else if(distance>elapsed*.22&&w.path.length)angle=Math.atan2(p.x-x,p.z-z)
+ const nearCamera=!edit&&Math.hypot(player.x-p.x,player.z-p.z)<(w.inService?.36:1.18)
+ w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
@@ -2051,11 +2519,18 @@ function animatePeople(dt){
  if(!distance)angle=.43*sin(age*2.4)
  }
  w.bag.visible=!!depart?.[2]
- avatar(w,distance,dt,angle)
+ avatar(w,distance,elapsed,angle)
  if(phase=='挑选'&&!distance){w.arms[0].rotation.x=-.88+sin(now*2)*.15;w.elbows[0].rotation.x=-.73+cos(now*2)*.08;w.head.rotation.x=.17;w.head.rotation.y=.18*sin(now*1.4+id)}
  const trying=inside&&basket.length>1&&age>12&&age<16.32
  const shown=trying?basket.at(-1):i
- dressGuest(w,shown,s,id,age,phase,dt,trying?basket.slice(0,-1):basket.slice(1))
+ dressGuest(w,shown,s,id,age,phase,dt,lane?[]:trying?basket.slice(0,-1):basket.slice(1))
+ if(lane){
+  const machine=hit.find(h=>h.kiosk&&h.x===lane.x&&h.z===lane.z)
+  operateTerminal(w,lane,machine?.kiosk.stage||1,now,s)
+ }else{
+  w.kioskAction=''
+  if(w.purchase)w.purchase.stack.visible=w.purchase.phone.visible=false
+ }
  if(inside&&age>=12)w.outfit.held.visible=false
  if(phase==='放回'&&w.path.length===0){
  w.arms[0].rotation.x=-1.21+.08*sin(now*3.2);w.elbows[0].rotation.x=-.35
@@ -2070,7 +2545,7 @@ function animatePeople(dt){
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
  if(w.moodSprite){
  const mood=data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now)
- const showMood=!depart&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')
+ const showMood=!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
  if(w.moodSprite.material!==moodMats[mood])w.moodSprite.material=moodMats[mood]
@@ -2156,21 +2631,40 @@ function displayStore(){
  if(overviewModel)clear(overviewModel)
  overviewModel=new T.Scene()
  if(previewEnv)overviewModel.environment=previewEnv
- overviewEye=new T.OrthographicCamera(-7.4,7.4,4.95,-4.6,.1,60)
- overviewEye.position.set(0,15,12);overviewEye.lookAt(0,0,0)
+ // Keep fixture, player and entrance coordinates in world metres. Tilt the
+ // overview to frame longer plans, then unproject screen taps with this camera.
+ const mid=depth/2,length=10+depth,front=5+depth
+ overviewEye=new T.OrthographicCamera(-7.4,7.4,depth?5.43:5.12,-4.6,.1,60)
+ overviewEye.position.set(0,15,mid+Math.sqrt((length*15/7.8)**2-225))
+ overviewEye.lookAt(0,0,mid)
+ overviewEye.updateMatrixWorld()
  overviewModel.add(new T.HemisphereLight(0xfff2dd,0xd9b28d,2.2))
  const sun=new T.DirectionalLight(0xffedd1,2.15);sun.position.set(-5,8,6);overviewModel.add(sun)
  const p=group(overviewModel)
- box(p,walnut,0,-.18,0,12.4,.32,10.5)
- box(p,'#eddbbb',0,0,0,12.18,.1,10.32)
- for(let a=-5;a<=5;a++)box(p,'#d9bf98',a,.053,0,.016,.008,10)
- for(let a=-4;a<=4;a++)box(p,'#d9bf98',0,.053,a,12,.008,.016)
- box(p,sage,0,.76,-5,12.25,1.46,.2)
+ box(p,walnut,0,-.18,mid,12.4,.32,length+.5)
+ box(p,'#eddbbb',0,0,mid,12.18,.1,length+.32)
+ for(let a=-5;a<=5;a++)box(p,'#d9bf98',a,.053,mid,.016,.008,length)
+ for(let a=-4;a<front;a++)box(p,'#d9bf98',0,.053,a,12,.008,.016)
+ box(p,panelFinish,0,.76,-5,12.25,1.46,.2)
+ box(p,sage,0,.06,front-.6,1.78,.012,.92)
  for(const a of [-1,1]){
- box(p,wood,6*a,.62,0,.19,1.16,10)
- box(p,gold,6*a,1.23,0,.22,.06,10)
- box(p,wood,3.45*a,.31,5,5,.56,.15)
- for(let n=0;n<5;n++)box(p,sage,a*5.84,.61,-4+n*2,.16,1,1.82)
+ box(p,panelFinish,1.25*a,.06,mid,.09,.012,length)
+ box(p,wood,6*a,.62,mid,.19,1.16,length)
+ box(p,trimFinish,6*a,1.23,mid,.22,.06,length)
+ box(p,wood,3.45*a,.31,front,5,.56,.15)
+ for(let n=0;n<length/2;n++)box(p,panelFinish,a*5.84,.61,-4+n*2,.16,1,1.82)
+ }
+ if(data.shop.transit?.escalator){
+  for(let i=0;i<9;i++){
+   const h=.16+i*.17
+   box(p,ink,ESC_X,h/2,depth+2.77+i*.21,1.08,h,.21)
+   box(p,gold,ESC_X,h,depth+2.67+i*.21,1.08,.02,.035)
+  }
+ }
+ if(data.shop.transit?.elevator){
+  box(p,steelMat,ELV_X,.14,depth+3.92,1.46,.2,1.36)
+  for(const sign of [-1,1])box(p,trimFinish,ELV_X+.68*sign,.79,depth+3.92,.064,1.56,1.35)
+  box(p,'#93c6ce',ELV_X,.79,depth+4.58,1.38,1.56,.05)
  }
  box(p,wood,-3.7,.55,-3.85,2.46,1,1)
  box(p,cream,-3.7,1.24,-3.85,1,.4,.52)
@@ -2187,14 +2681,16 @@ function displayStore(){
  box(p,gold,5.3,1.22,.95,.36,.64,.36)
  for(let x of [3.04,4.53]){
  box(p,wood,x,1,-4.2,1.46,1.9,1.5)
- for(let l=-4;l<=4;l++)cyl(p,l%2?'#d19574':'#ae7459',x+l*.15,.93,-3.45,.086,1.75)
+ for(let l=-4;l<=4;l++)cyl(p,l%2?'#a55443':'#823e35',x+l*.15,.93,-3.45,.086,1.75)
+ box(p,panelFinish,x,1.775,-3.43,1.398,.206,.103)
  }
  box(p,wood,5,.5,3.42,1,.9,2.23)
  box(p,sage,4.49,.52,3.42,.06,.75,2.16)
  box(p,cream,4.97,1.19,3.64,.44,.47,.85)
- for(let i=0;i<Math.min(3,data.shop.stock.filter(Boolean).length);i++)box(p,'#cd995d',-1.47,.28+i*.48,3.64,.74,.46,.59)
- for(const a of data.shop.layout){
- const [kind,x,z,r]=a,g=group(p,x,.06,z*(data.shop.expanded?.66:1));g.rotation.y=r*pi/2
+ for(const o of deliveries)if(o.visible)box(p,'#cd995d',o.position.x,o.position.y+.06,o.position.z+depth,.74,.41,.59).rotation.y=o.rotation.y
+ const stock=ShopDisplay.allocation(layout,data.shop.shelf)
+ for(const [index,a] of layout.entries()){
+ const [kind,x,z,r]=a,g=group(p,x,.06,z);g.rotation.y=r*pi/2
  const item=product(a)
  if(kind===4){plant(g,0,0,.88);continue}
  if(kind===7){cyl(g,gold,0,.15,0,.38,.28);cyl(g,item>=0?(data.shop.designs[item]?.color||palettes[item%6][0]):cream,0,.86,0,.22,.96);continue}
@@ -2208,14 +2704,14 @@ function displayStore(){
  if(kind===6){box(g,walnut,0,.48,0,1.9,.76,.74);continue}
  for(const sign of [-1,1])box(g,kind===3?walnut:gold,sign*.94,.96,0,.075,1.78,kind===3?.77:.075)
  box(g,gold,0,1.74,0,1.93,.06,.06)
- if(item>=0)for(let n=0;n<Math.min(6,data.shop.shelf[item]);n++){
+ if(item>=0)for(let n=0;n<Math.min(6,stock[index]);n++){
  box(g,data.shop.designs[item]?.color||palettes[item%6][n%8],-.7+.28*n,1.09,0,.21,.94,.52).rotation.y=-.32
  }
  }
- const you=group(p,player.x,.14,clamp(player.z*(data.shop.expanded?.66:1),-4,4));you.name='you'
+ const you=group(p,clamp(player.x,-5.9,5.9),.14,clamp(player.z,-4.5,front));you.name='you'
  cyl(you,sage,0,.02,0,.34,.075);cyl(you,'#fff6cc',0,.07,0,.22,.04)
  you.traverse(m=>m.userData.racked=true)
- batch(p)
+ batch(p,true)
 }
 function objectAt(e){
  const objects=furnishings.filter(o=>o.visible)
@@ -2228,6 +2724,7 @@ function objectAt(e){
  return ''
 }
 
+let releaseSample,showSample=false,dragged=false
 let previewRenderer,previewStage,previewEnv,spinView,previewEye,spinStart,turnOffset=0
 function preview(id,host){
  if(!previewRenderer){
@@ -2249,6 +2746,13 @@ function preview(id,host){
  cyl(previewStage,stone,0,.014,0,1.31,.044)
  spinView=group(previewStage)
  }
+ releaseSample?.();releaseSample=null
+ showSample=id?.type==='extSku'||(typeof id==='number'&&id>=0&&id<6)
+ dragged=false
+ previewEye.position.set(0,showSample?1.95:2.72,6)
+ previewEye.lookAt(0,showSample?1.22:.98,0)
+ previewRenderer.toneMappingExposure=showSample?.79:1
+ for(const o of previewStage.children)if(o.isMesh)o.visible=!showSample
  clear(spinView);turnOffset=0;spinStart=performance.now()
  host.append(previewRenderer.domElement)
  viewMap=id===-1
@@ -2257,11 +2761,12 @@ function preview(id,host){
  displayStore()
  previewRenderer.domElement.onpointerup=e=>{
  const bounds=e.currentTarget.getBoundingClientRect()
- const x=((e.clientX-bounds.left)/bounds.width-.5)*14.8
- const z=((e.clientY-bounds.top)/bounds.height-.5)*12.2-.21
- if(Math.abs(x)>5.12||z< -2.8||z>4.65)return
+ const mapRay=new T.Raycaster()
+ mapRay.setFromCamera({x:2*(e.clientX-bounds.left)/bounds.width-1,y:1-2*(e.clientY-bounds.top)/bounds.height},overviewEye)
+ const spot=mapRay.ray.intersectPlane(new T.Plane(new V(0,1,0),-.05),new V())
+ if(!spot||Math.abs(spot.x)>5.12||spot.z< -2.8||spot.z>4.65+depth)return
  document.querySelector('dialog').close()
- actions.goto(x,z*(depth?1.44:1))
+ actions.goto(spot.x,spot.z)
  }
  return
  }
@@ -2270,21 +2775,7 @@ function preview(id,host){
  if(id&&typeof id==='object'){
   if(id.type==='extSku'){
    const item=BD?.CATALOG_200?.[id.id]
-   if(item){
-    const nm=(item.name||'')+' '+(item.sub||'')
-    if(item.kind>=10){
-     cyl(podium,walnut,0,.1,0,.44,.16);cyl(podium,gold,0,.19,0,.46,.03)
-     accessoryModel(podium,item.kind,item.color,.82,item).scale.setScalar(2.4)
-    }else if(['pants','jeans','cargo','shorts','boxers','overalls','jumpsuit'].includes(id.shape)){
-     cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
-     link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
-     trousersModel(podium,item.color,1.56,['shorts','boxers'].includes(id.shape),item.pattern||0).scale.setScalar(1.44)
-    }else{
-     cyl(podium,gold,0,.96,-.24,.018,1.84);cyl(podium,walnut,0,.064,0,.44,.09)
-     link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
-     garment(podium,({blazer:4,suit:4,vest:0,shirt:0,hoodDress:3})[id.shape]??item.kind,item.color,1.56,{pattern:item.pattern,trim:1,length:1,sleeve:1}).scale.setScalar(1.44)
-    }
-   }
+   if(item)releaseSample=sampleModel(podium,item,id.shape)
   }else if(id.type==='extFix'){
    const k=id.k
    if(k<11){preview(k+6,host);return}
@@ -2292,10 +2783,8 @@ function preview(id,host){
    podium.scale.setScalar(.86)
   }
  }else if(id<6){
- cyl(podium,gold,0,.96,-.24,.018,1.84)
- cyl(podium,walnut,0,.064,0,.44,.09)
- link(podium,gold,[0,1.88,-.24],[0,1.88,.18],.014)
- garment(podium,id,palettes[id][0],1.56).scale.setScalar(1.44)
+ const item=BD.CATALOG_200[id]
+ releaseSample=sampleModel(podium,item,['tee','skirt','qipao','gown','coat','hanfu'][id])
  }else{
  const fk=id-6
  if(fk===2)plant(podium,0,0,1.24)
@@ -2325,7 +2814,7 @@ function preview(id,host){
  }
  batch(podium)
  let x=0
- host.onpointerdown=e=>{host.setPointerCapture(e.pointerId);x=e.clientX}
+ host.onpointerdown=e=>{host.setPointerCapture(e.pointerId);x=e.clientX;turnOffset=spinView.rotation.y;dragged=true}
  host.onpointermove=e=>{if(host.hasPointerCapture(e.pointerId)){turnOffset+=(e.clientX-x)*.022;x=e.clientX}}
 }
 function previewFrame(t){
@@ -2336,9 +2825,9 @@ function previewFrame(t){
  previewRenderer.render(overviewModel,overviewEye);return
  }
  const a=(t-spinStart)*.001
- spinView.rotation.y=turnOffset+sin(a*.9)*.73+.17
- spinView.position.y=.044+sin(a*2.8)*.024
- spinView.scale.setScalar(1-.32*Math.exp(-a*7))
+ spinView.rotation.y=turnOffset+(dragged?0:showSample?.13*sin(a*.64)+.085:sin(a*.9)*.73+.17)
+ spinView.position.y=showSample?0:.044+sin(a*2.8)*.024
+ spinView.scale.setScalar(showSample?1:1-.32*Math.exp(-a*7))
  previewRenderer.render(previewStage,previewEye)
 }
 const spots=document.querySelector('#spots')
@@ -2651,7 +3140,7 @@ function updateHover(e){
  if(!tip&&deliveries.some(m=>m.visible&&ray.intersectObject(m,true).length))tip='📦 待上架纸箱 · 走近点击搬运'
  if(!tip){
  const idx=hitItem()
- if(idx>=0&&hit[idx].fixture===8)tip='💳 自助收银机 · 快速结账'
+ if(idx>=0&&hit[idx].fixture===8)tip='自助收银机 · 自动分流'
  else if(idx>=0&&hit[idx].fixture===12)tip='🛎 服务台茶歇 · 礼宾接待与安抚排队'
  }
  if(tip){
@@ -3092,7 +3581,7 @@ function render(t){
    }
   }
  })
- decor.traverse(o=>{if(o.userData.steam!==undefined){const ph=(t*.0012+o.userData.steam/3)%1;o.position.y=1.16+ph*.48;o.scale.setScalar(.7+ph*.9);o.material.opacity=Math.max(0,.62-ph*.62)}})
+ decor.traverse(o=>{if(o.userData.steam!==undefined){const ph=(t*.0012+o.userData.steam/3)%1;o.position.y=1.16+ph*.48;o.scale.setScalar(.03+ph*.043);o.material.opacity=Math.max(0,.62-ph*.62)}})
  // Animate 3D Hired Staff (role-anchored workstations & calm rack-to-rack patrols with pauses; zero circular spinning!)
  for(const stObj of staffAvatars.values()){
   const {av,role}=stObj,p=av.root.position
@@ -3137,6 +3626,7 @@ function render(t){
  }
  showSpots();previewFrame(t)
  animatePeople(dt)
+ senseEntrance(dt)
  if(work.active()){
  for(let w of [...walkers.values(),...peers.values()]){
  const loc=camera.worldToLocal(w.root.position.clone().add(new V(0,1.15,0)))
@@ -3224,7 +3714,7 @@ const actions={
  debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
- outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible})),
+ outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
 window.floor3d=actions

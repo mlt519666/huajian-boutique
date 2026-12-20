@@ -1,5 +1,5 @@
 """Shared layout, satisfaction mood, player-controlled clock and schema migration."""
-from math import isfinite
+from math import isfinite, ceil
 import catalog
 
 class GameError(ValueError):
@@ -69,6 +69,14 @@ def validate(items,expanded=False,scale=0,require_display=True):
                 raise GameError('家具之间需留出间隔','E_LAYOUT_BLOCKED')
         bounds.append((x,z,w,h))
     if require_display and not any(sku(a)>=0 for a in items):raise GameError('请至少陈列一款服装','E_LAYOUT_BLOCKED')
+    seen=reachable_cells(bounds,extra,require_display)
+    for k,x,z,r,*_ in items:
+        if k in REACH_KINDS:
+            offsets=[(3,0),(-3,0),(0,3),(0,-3)] if k in SMALL_KINDS else ([(3,0),(-3,0)] if r%2 else [(0,3),(0,-3)])
+            if not any((int(4*x)+a,int(4*z)+b) in seen for a,b in offsets):
+                raise GameError('请给每个货架和设备至少留一侧操作空间','E_LAYOUT_BLOCKED')
+
+def reachable_cells(bounds,extra,require_display=True):
     todo=[(0,0)]
     seen=set(todo)
     while todo:
@@ -79,11 +87,26 @@ def validate(items,expanded=False,scale=0,require_display=True):
             if any(abs(c/4-x)<w+.25 and abs(d/4-z)<h+.25 for x,z,w,h in bounds):continue
             seen.add((c,d))
             todo.append((c,d))
-    for k,x,z,r,*_ in items:
-        if k in REACH_KINDS:
-            offsets=[(3,0),(-3,0),(0,3),(0,-3)] if k in SMALL_KINDS else ([(3,0),(-3,0)] if r%2 else [(0,3),(0,-3)])
-            if not any((int(4*x)+a,int(4*z)+b) in seen for a,b in offsets):
-                raise GameError('请给每个货架和设备至少留一侧操作空间','E_LAYOUT_BLOCKED')
+    return seen
+
+def kiosk_cells(s):
+    extra=6 if s['scale']>=2 else (3 if s['expanded'] else 0)
+    bounds=[]
+    for k,x,z,r,*_ in s['layout']:
+        w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
+        if r%2:w,h=h,w
+        bounds.append((x,z,w,h))
+    if s['transit'].get('escalator'):bounds.append((-4.25,3.75+extra,.54,.84))
+    if s['transit'].get('elevator'):bounds.append((2.45,4.04+extra,.62,.49))
+    return reachable_cells(bounds,extra)
+
+def kiosk_spot(s,cells,x,z,rot):
+    for turn in (0,1,3,2):
+        dx,dz=((0,1),(1,0),(0,-1),(-1,0))[(rot+turn)%4]
+        for offset in (0,.25,-.25):
+            tx,tz=x+.75*dx+offset*dz,z+.75*dz-offset*dx
+            if (4*tx,4*tz) in cells and all((l['tx']-tx)**2+(l['tz']-tz)**2>=.65**2 for l in s['selfLanes']):
+                return tx,tz
 
 def check_fixture_sku_compat(fixture_kind, sku_id, designs=None, is_ext=False):
     """Ch4.2: Validate display_tag matching and high_value glass cabinet lock."""
@@ -189,6 +212,9 @@ def migrate_store(s,now):
     s.setdefault('lastGacha',None)
     s.setdefault('selfAt',0)
     s.setdefault('selfUsed',0)
+    s.setdefault('selfRevenue',0)
+    s.setdefault('selfLanes',[])
+    s.setdefault('selfDone',[])
     s.setdefault('photoAt',0)
     s.setdefault('photoCount',0)
     s.setdefault('teaAt',0)
@@ -318,18 +344,32 @@ def rush(s,now):
         s['arrivals'][k]=min(s['arrivals'][k],now+2*(k-s['sold']-s['lost']))
     s['last']='高峰开始 · 排队过久会降低满意度，顾客不会离开'
 
-def depart(s,now,sold):
-    s.setdefault('sold',0)
-    s.setdefault('lost',0)
-    n=s['sold']+s['lost']
+def manual_queue(s):
+    absent=set(s['selfDone'])|{l['n'] for l in s['selfLanes']}
+    start=s['sold']+s['lost']-len(s['selfDone'])
+    return [n for n in range(start,len(s['arrivals'])) if n not in absent]
+
+def queue_status(s,now):
+    duration=(35 if s['peak'] else 55)+comfort_bonus(s)
+    return {n:dict(seconds=max(0,ceil(duration-now+max(s['arrivals'][n]+24,s['peak']))),mood=guest_mood(s,n,now))
+            for n in manual_queue(s) if now>=s['arrivals'][n]+24}
+
+def depart(s,now,sold,lane=None):
+    n=lane['n'] if lane else manual_queue(s)[0]
     s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else 7)))
-    s['depart']=[e for e in s['depart'] if e[1]>now-9]+[[n,now,sold]]
+    origin=[lane[k] for k in ('x','z','rot','tx','tz')] if lane else []
+    s['depart']=[e for e in s['depart'] if e[1]>now-12]+[[n,now,sold,*origin]]
+    s['sold' if sold else 'lost']+=1
+    s['selfDone'].append(n)
+    front=s['sold']+s['lost']-len(s['selfDone'])
+    while front in s['selfDone']:
+        s['selfDone'].remove(front)
+        front+=1
 
 def tick(s,now):
     init_store(s,now)
     if not s['setup'] or s['closed']:return
-    start_k=s['sold']+s['lost']
-    for k in range(start_k,len(s['arrivals'])):
+    for k in manual_queue(s):
         if k in s['penalized']:continue
         if guest_mood(s,k,now)=='angry':
             s['penalized'].append(k)
@@ -350,5 +390,6 @@ def inventory_audit(s):
     sh_sum=sum(s['shelf'])
     fit_sum=sum(fitting)
     sold_sum=sum(s.get('ledgerSold',[]))
+    reserved=sum(len(lane['lines']) for lane in s.get('selfLanes',[]))
     return dict(purchased=in_sum,warehouse=wh_sum,shelf=sh_sum,fitting=fit_sum,sold=sold_sum,
-                balanced=(in_sum==wh_sum+sh_sum+fit_sum+sold_sum))
+                reserved=reserved,self=reserved,balanced=(in_sum==wh_sum+sh_sum+fit_sum+sold_sum+reserved))

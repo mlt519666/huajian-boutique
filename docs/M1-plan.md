@@ -65,6 +65,13 @@ Edge 横屏模拟验证开店、移动、缩放和读档。采购浏览器用例
   - 新增设备时钟回拨保护（`now < lastTick` 时平滑校正活动计时器且不倒扣 `clockElapsed`）、旧档未知设施/款式隔离清单（`pendingRecovery`）及损坏/不兼容版本存档原样保留保护。
 - **回归验证**：`node config/validate.mjs`、`node online/verify-game.mjs`、`python online/package_taptap.py`（[人靠衣装-M1B-TapTap-H5.zip](../../人靠衣装-M1B-TapTap-H5.zip)）及 Edge 915×412 触屏模拟 7 项脚本（新增 [verify_m1c.py](../verify_m1c.py) + 原 6 项）全部通过，0 页面报错。已更新至 Cloudflare 独立预览 `https://yizhuang-m1-preview.pig-ong.workers.dev/`。单人全流程已验证，待真机性能摸底后进入 M2 邀请制协作验收。
 
+### M1-C.2 精品店 3D 室内外升级、独立自助收银通道与 280 款 3D 样品预览
+
+- **精品店 3D 场景与静态合批优化（[scene.js](../public/scene.js)）**：重构外立面橱窗（`frontWindows`）、人感双开自动门（`entryDoors`/`senseEntrance`）、走廊地毯、壁挂样品壁龛、叠装陈列与礼品包装台，对静态装饰引入按色合批实例化（`decorPaint`/`batch(root, true)`）并支持 3 阶面积扩建下的俯视选点对齐。
+- **独立自动自助收银通道（[floor.py](../floor.py)、[server.py](../server.py)、[game.mjs](../online/game.mjs)、[app.js](../public/app.js)、[scene.js](../public/scene.js)）**：摆放自助收银机后顾客自动寻路至空闲机位完成扫码、付款与装袋，与人工柜台完全并行互不锁单；自助篮子计入五账 `reserved` 预留、锁定报价、5 秒冷却、改布局未付款自动释放、打烊后已付款自动入账，自助机面板实时展示机位状态（`laneMonitor`）。
+- **280 款 3D 订货样品模块拆分（[samples.js](../public/samples.js)、[verify_samples.py](../verify_samples.py)）**：独立拆分 3D 样品预览构建器并接入全量构建与 TapTap 打包清单，覆盖 280 款全量渲染检查。
+- **回归验证**：`node config/validate.mjs`（8 张配置表）、`node online/verify-game.mjs`（含自助收银分流/预留/锁价/打烊用例）、`python -m unittest`（34 项）、5 项构建与 TapTap 打包、以及 8 项 Edge 浏览器回归（含 [verify_samples.py](../verify_samples.py)）全部通过，0 页面报错。
+
 ## 04 · M2 邀请制协作（M2.1 规则层与权限加固已交付）
 
 - 新增带版本联机配置 [online_invite.json](../config/online_invite.json)（`schema_version: 2.0.0`）并纳入 [validate.mjs](../config/validate.mjs)：强制 `stranger_lobby_enabled: false`、4 类指定岗位（收银/推销宣传/服务台服务/理货）、单人单岗、单店协作上限 4 人、专属链接默认 30 分钟有效期、平台补贴每日上限 5 次及 7 条预设快捷短语。

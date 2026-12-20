@@ -672,7 +672,6 @@ function deviceAction(a){
  if(a.startsWith('hangPoster')){sync({...jobContext(),action:'poster',i:+a.slice(10)});return true}
  if(a.startsWith('pitchSku')){sync({...jobContext(),action:'推销',i:+a.slice(8)});return true}
  if(a==='spinGacha'){sync({...jobContext(),action:'gacha'});return true}
- if(a==='runSelfCheckout'){sync({...jobContext(),action:'self_checkout'});return true}
  if(a==='snapPhoto'){sync({...jobContext(),action:'photo'});return true}
  if(a==='serveTea'){sync({...jobContext(),action:'serve_tea'});return true}
  if(a.startsWith('clockSpeed:')){sync({...jobContext(),action:'clock',speed:+a.slice(11)});return true}
@@ -1072,7 +1071,7 @@ function draw(){
  const minute=s.closed?s.hours[1]:Math.floor(s.hours[0]+(s.clockElapsed??0))
  const spd=s.clockSpeed??1
  const spdBadge=s.closed?'':spd===0?'⏸':spd+'×'
- const q=Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
+ const q=d.queueStatus?Object.keys(d.queueStatus).length:Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  const status=d.activeInvite?('协店·'+d.activeInvite.service):d.work?d.work.role:s.closed?'已打烊':s.peak?'高峰':spd===0?'已暂停':'营业中'
  const pendingSocial=(d.friendRequests?.length||0)+(d.incomingInvites?.length||0)
  const bgmOn=window.sfx?.state().bgm
@@ -1123,6 +1122,17 @@ function paintInviteQr(){
  if(on)ctx.fillRect(off+x*cell,off+y*cell,cell,cell)
  }
 }
+function laneStatus(){
+ const kiosks=s.layout.filter(a=>a[0]===8),lanes=s.selfLanes||[]
+ const rows=kiosks.map(([,x,z],index)=>{
+  const lane=lanes.find(l=>l.x===x&&l.z===z)
+  const phase=!lane?(s.closed?'已打烊':'空闲'):d.now<lane.arriveAt?'前往机器':d.now<lane.payAt?'扫码结账':'付款装袋'
+  const basket=lane?'<small>顾客 #'+(lane.n+1)+' · '+lane.lines.map(([i])=>lineName(i)).join('、')+' · ¥'+fmt(lane.lines.reduce((sum,[,price])=>sum+price,0))+'</small>':''
+  return '<div class="laneRow"><div class="row"><b>自助机 '+(index+1)+'</b><span>'+phase+'</span></div>'+basket+'</div>'
+ }).join('')
+ return '<div class="row"><b>今日自助结账 '+(s.selfUsed||0)+' 单</b><strong>¥'+fmt(s.selfRevenue||0)+'</strong></div>'+rows+
+ '<small>摆好机器后，顾客会自行前往空闲机位。人工柜台已经扫码的订单仍由柜台完成。</small>'
+}
 function openPage(a){
  if(window.singlePreview&&['联机','showcaseConfirm','分店','floors','fashion_show'].includes(a)){
   toast('当前为 1F 单店试玩，进度保存在本机浏览器')
@@ -1159,11 +1169,7 @@ function openPage(a){
  (items.length?'<div class="cardGrid">'+items.map(i=>'<button data-a="pitchSku'+i+'" class="itemCard">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>在架 '+s.shelf[i]+' · ¥'+s.price[i]+'</small></button>').join('')+'</div>':'<p>货架上暂无现货，请先补货上架。</p>')
  }else if(a==='self_checkout'){
  title='FLEUR · 自助收银机'
- const ready=s.arrivals[g.n]+24<=d.now&&g.ok
- html='<div class="kioskCard"><div class="row"><b>当前队首顾客 #'+(g.n+1)+'</b><span>'+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</span></div>'+
- '<p>'+(ready?'选购 '+g.basket.map(i=>lineName(i)).join('、')+' · 合计 <b>¥'+g.basket.reduce((v,i)=>v+s.price[i],0).toFixed(1)+'</b>':(!g.ok?'当前顾客缺货或预算不足，需补货或调价':'暂无顾客排队，请稍候'))+'</p>'+
- '<small>累计自助分流 '+s.selfUsed+' 单 · 冷却 5 秒</small>'+
- btn(ready?'启动自助快速结账':'等待顾客到位','runSelfCheckout','gold wide','cash')+'</div>'
+ html='<div class="kioskCard" id="laneMonitor">'+laneStatus()+'</div>'
  }else if(a==='gacha'){
  title='花间幸运扭蛋机'
  const free=s.gachaCount===0,left=8-s.gachaCount,last=s.lastGacha
@@ -1181,7 +1187,7 @@ function openPage(a){
  }else if(a==='serve_tea'){
  title='☕ 香氛茶歇吧台'
  const cd=Math.max(0,Math.ceil((s.teaAt||0)-d.now))
- const q=Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
+ const q=d.queueStatus?Object.keys(d.queueStatus).length:Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  html='<div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>现泡花间白桃乌龙 · 免费奉茶</b><small>当前排队 '+q+' 位 · 顾客心情 '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+
  '<div class="perkRow"><span>'+icon('star')+'+6 满意度</span><span>'+icon('tea')+'清空排队焦躁</span></div>'+
  '<small>累计奉茶 '+(s.teaCount||0)+' 轮 · 冲泡冷却 10 秒</small>'+
@@ -1198,7 +1204,7 @@ function openPage(a){
  }else if(a==='service_desk'){
  title='🛎 服务台礼宾服务'
  const cd=Math.max(0,Math.ceil((s.serviceDeskAt||0)-d.now))
- const q=Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
+ const q=d.queueStatus?Object.keys(d.queueStatus).length:Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  html='<div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>服务台咨询与茶歇安抚</b><small>当前排队 '+q+' 位 · 累计接待 '+(s.serviceDeskCount||0)+' 次</small></div>'+
  '<div class="perkRow"><span>'+icon('star')+'+5 满意度</span><span>'+icon('tea')+'清空排队焦躁</span><span>'+icon('coin')+'+¥15 礼宾小费</span></div>'+
  '<small>冷却 10 秒 · 邀请好友负责「服务台服务」也可在此协助接待！</small>'+
@@ -1350,7 +1356,7 @@ function openPage(a){
  html='<div class="guideGrid">'+guides.map(([t,desc])=>'<div class="guideTile"><b>'+t+'</b><small>'+desc+'</small></div>').join('')+'</div>'
  }else if(a==='经营'){
  html=manage()
- if(s.arrivals[g.n]+24<=d.now)html+='<div class="guestBanner">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div><b>当前队首：'+lineName(g.i)+(g.segmentName?' <span class="tierTag" style="background:'+(g.segmentColor||'#3a647a')+';color:#fff">'+g.segmentName+' · '+g.secondaryTag+'</span>':'')+'</b><small>预算 ¥'+g.budget+' · 本店现价 ¥'+s.price[g.i]+(d.queueStatus?' · 耐心 '+d.queueStatus[g.n].seconds+' 秒':'')+' · '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+btn('礼貌送客','skip','','door')+'</div>'
+ if(s.arrivals[g.n]+24<=d.now)html+='<div class="guestBanner">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div><b>当前队首：'+lineName(g.i)+(g.segmentName?' <span class="tierTag" style="background:'+(g.segmentColor||'#3a647a')+';color:#fff">'+g.segmentName+' · '+g.secondaryTag+'</span>':'')+'</b><small>预算 ¥'+g.budget+' · 本店现价 ¥'+s.price[g.i]+(d.queueStatus?.[g.n]?' · 耐心 '+d.queueStatus[g.n].seconds+' 秒':'')+' · '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+btn('礼貌送客','skip','','door')+'</div>'
  }else if(a=='联机'){
  title='🤝 邀请制好友协作中心（拒绝陌生人）'
  const svcs=(window.BOUTIQUE_DATA?.COOP_SERVICES||[]).map(x=>x.id)
@@ -1468,6 +1474,7 @@ async function sync(p){
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
  draw()
+ if(modal.open&&page==='self_checkout'&&$('#laneMonitor'))$('#laneMonitor').innerHTML=laneStatus()
  if(newArrival&&modal.open&&page==='task'&&$('#panel .transitList'))atTask('补货')
  if(modal.open&&stayOpen.includes(p?.action))openPage(page)
  if(settled){target='';if(window.floor3d){floor3d.work.close();floor3d.revert()}openPage('日报')}
