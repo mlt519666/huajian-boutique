@@ -11,7 +11,9 @@ function dest(a){
  if(a==='补货'||a==='理货')return [0,door()-.15]
  if(['扩建','宣传','推销宣传','退箱','poster'].includes(a))return [0,door()]
  if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
- if(a==='serve_tea'||a==='service_desk'||a==='服务台服务'){const f=s.layout.find(x=>x[0]===12);return f?[f[1],f[2]]:[.68,-2.1]}
+ if(a==='service_desk'||a==='服务台服务')return [.68,-2.1]
+ if(a==='serve_tea'){const f=((s.currentFloor??1)===1?s.layout:s.floorLayouts?.[s.currentFloor])?.find(x=>x[0]===12);return f?[f[1],f[2]]:[.68,-2.1]}
+ if(a==='商城')return [-4.85,-1.04]
  if(a==='推销')return [0,0]
  return [.05,-1.98]
 }
@@ -130,7 +132,7 @@ function taskResult(p){
  if(a==='story'){
   window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972')
   celebrateDismissed=-1;guideCollapsed=false;renderStoryHud()
-  toast('🎉 第 '+(p.chapter+1)+' 章达成！店铺升至 Lv.'+s.level+'，下一步引导已更新')
+  storyLine(storiesData[p.chapter].npc,p.chapter===4?'百年衣阁达成！金匾归你了。':'第'+(p.chapter+1)+'章完成 · 获得 ¥'+storiesData[p.chapter].rewardCash+' · 店铺 Lv.'+s.level)
  }
  if(a==='poster'){window.sfx?.play('promo');toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')}
  if(a==='推销'){window.sfx?.play('promo');window.floor3d?.triggerPitch?.(p.i??-1);toast('👔 店内员工已去货架拿衣，正走向顾客持衣推销！')}

@@ -1,4 +1,15 @@
-# 人靠衣装 · M3.3 店内互动
+# 人靠衣装 · M3.4 场景互动与自动剧情
+
+[旗舰店直达](https://yizhuang-m23-online.pig-ong.workers.dev/?showcase=1&v=34) · [第一章开店](https://yizhuang-m23-online.pig-ong.workers.dev/?starter=1&v=34) · [单店试玩](https://yizhuang-m1-preview.pig-ong.workers.dev/)
+
+- 开店后会自动出现简短对白。在初心店靠近左后方改衣台可以触发苏掌柜的场景对白。进入工位、装修、搬货、协店或打开管理界面时暂缓推进。营业中回到一楼空闲状态，达标章节按顺序自动结算。点地图里的剧情回顾或左墙荣誉牌可查进度。
+- 点击队首顾客或收银员进入收银流程，点击裁缝或试衣间帘子前往相应工位，点击右墙收音机调节声音。交易、采购与广告仍需主动操作。
+- 同时仅显示一条附近的场景对白。员工名牌靠近才显示，地图保留员工、活动、分店等入口。两条直达链接各自保留本浏览器的体验进度。
+- 本地执行 `python verify_story_scene.py` 验证第四、五章自动推进、第一章开场去重、靠近改衣台及点击收音机。加 `--remote` 可用独立浏览器上下文测试公网直达链接。
+
+[场景触发与章节推进案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/scene-story.md)
+
+## M3.3 店内互动
 
 从 2f77d9c 继续开发。执行 `python server.py` 后打开 [本机旗舰样板](http://127.0.0.1:8773/?showcase=1)，用新测试存档体验。下方 V1.4 链接仅作历史记录。
 

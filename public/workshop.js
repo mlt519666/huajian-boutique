@@ -446,7 +446,7 @@ export function createWorkshop(lib){
  hanging.visible=t<hangerUntil
  if(hanging.visible)hanging.rotation.z=.126*sin((hangerUntil-t)*.011)*(hangerUntil-t)/950
  machineTray.visible=s.setup&&!s.closed&&!action&&!walking.length
- speech.hidden=!!(!s.setup||s.closed||walking.length||action&&action!=='裁剪')
+ speech.hidden=!!(!action&&Math.hypot(player.x+3.65,player.z+2.5)>2.6||!s.setup||s.closed||walking.length||action&&action!=='裁剪')
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){

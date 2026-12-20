@@ -115,13 +115,13 @@ const storiesData=[
  {title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 升至 Lv.+1 · 满意度 +5',
   steps:()=>[
    {text:'原创设计 1 款',ok:s.designs.length>BASE_COUNT,icon:'shirt',action:'设计'},
-   {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9].includes(a[0])),icon:'call',action:'推销'}
+   {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'推销'}
   ]},
  {title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 升至 Lv.+1 · 满意度 +5',
   steps:()=>[
    {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'裁剪'},
    {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'推销'},
-   {text:'摆放自助机或扭蛋机',ok:s.layout.some(a=>[8,9].includes(a[0])),icon:'gift',action:'商城'}
+   {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'商城'}
   ]},
  {title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'最后一程！扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 满满意度 · 通关升级勋章',
   steps:()=>[
@@ -156,7 +156,7 @@ function floorMap(){
  if(carrying())nodes=pin('rack','去挂衣','shirt',51,42)+pin('退箱','退箱','box',19,77)
  if(d.activeInvite&&!carrying())nodes=pin(d.activeInvite.service,d.activeInvite.service,'bag',50,45)+pin('联机','协店详情','people',28,22,'propPin')+pin('leaveInvite:'+d.activeInvite.id,'返回本店','door',72,22,'propPin')
  else if(d.work&&!carrying())nodes=pin(d.work.role,d.work.role,'bag',50,45)+pin('联机','协店','phone',28,22,'propPin')+pin('leave','离岗','door',72,22,'propPin')
- const sysTools=[['audio','music','音乐音效'],['ambiance','bulb','光影调节'],['floors','door','8层扩建与电扶梯'],['staff','people','员工与原店托管'],['分店','shop','全局分店地图'],['联机','people','邀请制好友协作'],['轮盘','wheel','轮盘操控设置'],['showcaseConfirm','crown','高配与初体验切换'],['帮助','sign','操作指引']].map(([k,i,t])=>'<button class="iconOnly" data-a="'+k+'" title="'+t+'" aria-label="'+t+'">'+icon(i)+'</button>').join('')
+ const sysTools=[['剧情','star','剧情回顾'],['audio','music','音乐音效'],['ambiance','bulb','光影调节'],['floors','door','8层扩建与电扶梯'],['staff','people','员工与原店托管'],['分店','shop','全局分店地图'],['联机','people','邀请制好友协作'],['轮盘','wheel','轮盘操控设置'],['showcaseConfirm','crown','高配与初体验切换'],['帮助','sign','操作指引']].map(([k,i,t])=>'<button class="iconOnly" data-a="'+k+'" title="'+t+'" aria-label="'+t+'">'+icon(i)+'</button>').join('')
  return '<div class="floorMap"><div id="miniStore"></div>'+nodes+'</div>'+
  '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+'</div><div class="sysIcons">'+sysTools+'</div><b>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　'+icon('coin')+fmt(d.cash)+'</b></div>'
 }
@@ -1063,12 +1063,56 @@ function toast(t){
 function set(q,html){let el=$(q);if(el._html!==html){el.innerHTML=html;el._html=html}}
 const clockText=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).join(':')
 const hoursText=()=>clockText(s.hours[0])+' – '+clockText(s.hours[1])+(s.hours[1]<s.hours[0]?' 次日':'')
-function renderStoryHud(){
- // V2.0 PRD: Cut long narrative story popups; keep screen clean for hardcore first-person management!
- const gEl=$('#storyGuide'),cEl=$('#storyCelebrate')
- if(gEl)gEl.hidden=true
- if(cEl)cEl.hidden=true
+// A single non-modal line, with encounter history scoped to this shop.
+const encounters=[
+ ['苏掌柜','开门啦！第一位客人正等你收银。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
+ ['林小姐','想让街坊认识这里？先找一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
+ ['织造大师','橱窗里还缺一件你亲手设计的衣服。','设计','画好第一款，再请导购拿给客人看看。'],
+ ['春日街会长','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
+ ['苏掌柜','这家店越来越热闹了，准备扩店吧！','收银','扩好店，累计营业额达到 ¥1,200 就能挂金匾了。']
+]
+const storySession=new Set()
+let storyUntil=0,storyRetry=0,storyClaim=false,storyShop='',storyStart=0
+function storyLine(who,text){
+ const el=$('#storyGuide'),name=document.createElement('b')
+ name.textContent=who
+ el.replaceChildren(name,document.createTextNode(text))
+ el.setAttribute('role','status');el.hidden=false
+ storyUntil=performance.now()+4900
 }
+function storyFree(){
+ return s?.setup&&!s.closed&&!document.hidden&&!modal.open&&!editingControls&&!activeJob()&&!carrying()&&window.floor3d?.canTellStory()
+}
+function renderStoryHud(){
+ const el=$('#storyGuide'),now=performance.now()
+ if(!el||!s||!window.floor3d)return
+ const shop=[invite,d.at].join('.')
+ if(shop!==storyShop){storyShop=shop;storyStart=now;storyUntil=0;storyRetry=0}
+ const free=storyFree()
+ el.hidden=!free||now>=storyUntil
+ if(!free||now<storyUntil+850||now-storyStart<1800||storyClaim||busy)return
+ const ch=activeStoryIdx()
+ if(ch<0)return
+ const [npc,intro,place,line]=encounters[ch]
+ const near=nearTask(place)<2.15,ready=storyReadyLocal(ch)
+ const key='boutique.story.34.'+shop+'.'+ch+'.'
+ function once(event,text){
+  const id=key+event
+  if(storySession.has(id))return false
+  try{if(localStorage.getItem(id)){storySession.add(id);return false}
+   localStorage.setItem(id,'1')}catch{}
+  storySession.add(id);storyLine(npc,text);return true
+ }
+ if(once('intro',ready?'这一步做得漂亮，街坊们都看见了！':intro))return
+ if(ready&&now>=storyRetry){
+  storyClaim=true;storyRetry=now+15000
+  sync({...jobContext(),action:'story',chapter:ch,automatic:true}).finally(()=>{storyClaim=false})
+  return
+ }
+ if(!ready&&near&&once(place,line))return
+ if(ch===0&&s.sold>=1&&!ready&&!near&&!(s.cut||s.reviews))once('sold','第一单成交了！左后方还有一位客人等着改衣。')
+}
+setInterval(renderStoryHud,350)
 let showcaseAuto=false,inviteJoinTried=false
 function draw(){
  if(!window.floor3d)return
@@ -1096,16 +1140,16 @@ function draw(){
  if(!editingControls){
   if(!$('#head').dataset.built){
    $('#head').dataset.built='1'
-   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('people')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="B1 地下层活动" aria-label="地下层活动">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('people')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="B1 地下层活动" aria-label="地下层活动">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
   }
   $('#clkLed').classList.toggle('paused',spd===0)
-  set('#clkTxt','第 '+s.day+' 天　<b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+'　'+status)
+  set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
   set('#satTxt','¥ '+fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货 '+d.shortage+'%':''))
   const curF=s.currentFloor??1,fmList=Object.values(s.floorMeta||{})
   const curLbl=s.floorMeta?.[String(curF)]?.label||(curF===0?'B1':curF+'F')
-  set('#flTxt',window.singlePreview?'1F · 女装':curLbl)
-  set('#brTxt',(d.at===0?'总店':'分店'+d.at)+' · '+d.count+'/3')
-  set('#frTxt','🤝 好友'+(pendingSocial?' <em class="dot"></em>':''))
+  set('#flTxt',curLbl)
+  set('#brTxt',d.at===0?'总店':'分店'+d.at)
+  set('#frTxt',icon('people')+(pendingSocial?' <em class="dot"></em>':''))
   $('#audioBtn').classList.toggle('lit',!!bgmOn)
   $('#showBtn').classList.toggle('lit',(s.showUntil||0)>d.now)
  }
@@ -1537,7 +1581,7 @@ async function sync(p){
  let prev=s?.last
  d=data;s=d.shop;g=d.guest
  const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk']
- if((p&&!stayOpen.includes(p.action))||changed)modal.close()
+ if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
  draw()
@@ -1545,7 +1589,7 @@ async function sync(p){
  if(newArrival&&modal.open&&page==='task'&&$('#panel .transitList'))atTask('补货')
  if(modal.open&&stayOpen.includes(p?.action))openPage(page)
  if(settled){target='';if(window.floor3d){floor3d.work.close();floor3d.revert()}openPage('日报')}
- else if(prev&&prev!==s.last&&!modal.open&&!s.last.includes('成交')&&!s.last.includes('收入'))toast(s.last)
+ else if(!p?.automatic&&prev&&prev!==s.last&&!modal.open&&!s.last.includes('成交')&&!s.last.includes('收入'))toast(s.last)
  let sig=JSON.stringify([d.friends,d.friendRequests,d.incomingInvites,d.outgoingInvites,d.activeInvite,d.inviteLinks,d.notices])
  if(modal.open&&page=='联机'&&sig!==seen){
    const activeEl=document.activeElement
@@ -1613,6 +1657,12 @@ const online=!window.singlePreview&&location.protocol==='https:'
 const qs=new URLSearchParams(location.search)
 const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
+// New direct previews keep their own room, leaving prior demo links intact.
+if(!invite&&qs.get('v')==='34'&&(wantShowcase||wantStarter)){
+ const slot=wantShowcase?'flagship34':'starter34'
+ invite=localStorage.getItem(slot)||crypto.randomUUID().replaceAll('-','')
+ localStorage.setItem(slot,invite)
+}
 if(!/^[0-9a-f]{32}$/.test(invite))invite=wantShowcase?'f1a90000000000000000000000000003':wantStarter?'57a00000000000000000000000000001':localStorage.getItem('fleur-demo')||crypto.getRandomValues(new Uint8Array(3)).reduce((s,n)=>s+n.toString(16).padStart(2,'0'),'').padEnd(32,'0')
 if(!wantShowcase&&!wantStarter)localStorage.setItem('fleur-demo',invite)
 if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'?starter=1':'')+'#'+invite)

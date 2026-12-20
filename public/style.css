@@ -723,3 +723,28 @@ dialog .stepChip.ok svg,dialog .stepChip.ok em{color:#15523b}
 .cashEntry .income{color:#246754}.cashEntry .expense{color:#994531}
 .purchaseRow p{grid-column:1/-1;margin:0;color:#8c482c}
 .purchaseRow button{min-height:40px}
+
+/* In-store HUD. Preserve touch targets and allow longer text inside management panels. */
+#head .headLeft{gap:5px;max-width:calc(100vw - 96px)}
+#head .clock{height:36px;font-size:12px;padding:0 11px;background:#132f2bd9;box-shadow:0 2px 7px #112d271e}
+#head .clock svg{width:16px;height:16px}
+#head .iconChip,#head #friendBtn{min-width:36px;padding:0 9px}
+#head .spdPill{font-size:10px}
+#head #branchBtn,#head #staffBtn,#head #showBtn{display:none}
+#storyGuide{top:auto;left:50%;bottom:calc(13px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(440px,60vw);padding:9px 14px;border-radius:14px;border:1px solid #d8bc8155;background:#122f2af0;color:#fff9e9;font:500 13px/1.55 system-ui,sans-serif;box-shadow:0 3px 16px #152b241a;pointer-events:none}
+#storyGuide b{color:#f7d595;margin-right:10px;font-weight:600}
+#propHover,#thought,#queue,#toast{font-size:12px;line-height:1.45;padding:6px 10px}
+#toast{max-width:min(420px,68vw);bottom:19%;text-align:center}
+#service .context{font-size:13px}
+#panel h2{font-size:clamp(16px,2.2vw,20px)}
+#panel p,#panel button{font-size:13px;line-height:1.45}
+@media(max-width:640px),(max-height:480px){
+ #head{inset:9px 10px auto}
+ #head .clock{padding:0 8px;font-size:11px}
+ #head .headLeft{gap:3px;max-width:calc(100vw - 66px)}
+ #storyGuide{font-size:12px;padding:6px 10px;max-width:52vw}
+}
+@media(max-width:470px){
+ #head #audioBtn,#head #friendBtn,#head .spdPill{display:none}
+ #storyGuide{max-width:86vw;bottom:auto;top:calc(56px + env(safe-area-inset-top))}
+}

@@ -668,8 +668,6 @@ function addBay(){
  for(let x of [-5.96,5.96]){
  box(extension,wood,x,1.93,6.48,.12,3.86,3.1)
  for(let n=0;n<12;n++)box(extension,walnut,x*.985,1.8,5.14+n*.24,.08,3.6,.052)
- let badge=label(extension,'人 靠 衣 装',x*.97,2.26,6.52,2,.52,sage)
- badge.rotation.y=x<0?pi/2:-pi/2
  cyl(extraCeiling,lamp,x*.52,3.74,6.5,.31,.095)
  }
  mesh(extension2,plane,bayStone,0,0,9.5,12,3).rotation.x=-pi/2
@@ -677,8 +675,6 @@ function addBay(){
  for(let x of [-5.96,5.96]){
  box(extension2,wood,x,1.93,9.48,.12,3.86,3.1)
  for(let n=0;n<12;n++)box(extension2,gold,x*.985,1.8,8.14+n*.24,.06,3.6,.042)
- let badge=label(extension2,'F L A G S H I P',x*.97,2.26,9.52,2.1,.48,'#5c3522','#ffe6a6')
- badge.rotation.y=x<0?pi/2:-pi/2
  cyl(extraCeiling2,lamp,x*.52,3.74,9.5,.31,.095)
  }
  for(const [wing,mid] of [[extension,6.5],[extension2,9.5]]){
@@ -992,6 +988,15 @@ function room(){
  label(flyer,'🛍 签约·设施',0,.63,.06,.74,.16,sage,'#ffe6a6')
  const storyBoard=prop('剧情',-5.18,1.16,-3.05,pi/2)
  box(storyBoard,walnut,0,.25,0,.72,.52,.07)
+ const radio=prop('audio',5.12,1.26,.46,-pi/2)
+ box(radio,walnut,0,0,0,.73,.42,.20)
+ box(radio,gold,0,0,.105,.67,.36,.018)
+ box(radio,sage,0,0,.12,.63,.32,.02)
+ for(const x of [-.2,.2]){
+  const speaker=cyl(radio,'#30291e',x,0,.148,.18,.035)
+  speaker.rotation.x=pi/2
+ }
+ label(radio,'♫',0,.01,.16,.14,.18,'','#ffe9aa')
  const dimmer=prop('ambiance',5.18,1.38,-1.1,-pi/2)
  box(dimmer,walnut,0,0,0,.46,.56,.06)
  box(dimmer,gold,0,0,.035,.4,.5,.012)
@@ -1350,8 +1355,8 @@ function backdrop(t){
  const bpName=fm&&BD?.FLOOR_BLUEPRINTS?.[fm.zone]?.[fm.blueprint]?.name||''
  const subTitle=fl===1?('1F 女装 · '+th.name):(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
  const titleColor=fl!==0&&[3,6,9].includes(activeTheme)?ink:th.accent||'#ffedc0'
- label(structure,fl===0?'人 靠 衣 装  ·  B1 SHOW':'人 靠 衣 装',0,2.52,-4.772,3.04,.66,'',titleColor)
- label(structure,subTitle,0,1.98,-4.77,2.85,.32,'',titleColor)
+ label(structure,fl===0?'人 靠 衣 装  ·  B1 SHOW':'人 靠 衣 装',0,2.52,-4.772,2.35,.46,'',titleColor)
+ label(structure,subTitle,0,2.05,-4.77,2.2,.24,'',titleColor)
  for(const side of [-1,1]){
   for(let k=0;k<5;k++)box(structure,trimFinish,side*(1.767+k*.073),1.884,-4.776,.026,2.844-k*.146,.044)
   box(structure,lamp,side*1.701,1.884,-4.791,.019,2.844,.017)
@@ -2909,7 +2914,7 @@ function animatePeople(dt){
  setExpression(w,liveExpr)
  if(w.moodSprite){
  const mood=curMood
- const showMood=!!pitchRec||(!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy'))
+ const showMood=!w.speech&&Math.hypot(player.x-p.x,player.z-p.z)<3.8&&(!!pitchRec||(!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')))
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
  if(w.moodSprite.material!==moodMats[mood])w.moodSprite.material=moodMats[mood]
@@ -3495,7 +3500,7 @@ canvas.onpointerdown=e=>{
  if(edit&&i>=0){sel=i;updateEdit()}
 }
 const hoverBox=document.querySelector('#propHover')
-const hoverLabels={电脑:'🖥 店务电脑 · 选款订货与批发商',定价:'🏷 价签架 · 调整商品吊牌',联机:'🤝 好友邀请电话 · 仅限好友协作',经营:'📒 经营账本 · 五账库存与移速升级',日报:'🧾 小票机 · 营业日报对账',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 设施与工坊',edit:'🔨 装修箱 · 货架摆放与布局',分店:'🗺 全局分店地图 · 托管/调拨/开分店',推销:'📣 推销架 · 持衣推销宣传',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与8层楼',ambiance:'💡 光影氛围调节',时间:'🕰 门外营业牌 · 离线安全时钟',floors:'🛗 8层扩建 · B1活动层与7风格楼层',staff:'👥 员工管理 · 排班与原店托管',commissions:'📜 经营任务委托',fashion_show:'✨ B1 地下层活动 · 走秀/发布会/名人宣传',service_desk:'🛎 服务台 · 礼宾接待与安抚排队'}
+const hoverLabels={audio:'音乐与音效',剧情:'剧情回顾',电脑:'🖥 店务电脑 · 选款订货与批发商',定价:'🏷 价签架 · 调整商品吊牌',联机:'🤝 好友邀请电话 · 仅限好友协作',经营:'📒 经营账本 · 五账库存与移速升级',日报:'🧾 小票机 · 营业日报对账',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 设施与工坊',edit:'🔨 装修箱 · 货架摆放与布局',分店:'🗺 全局分店地图 · 托管/调拨/开分店',推销:'📣 推销架 · 持衣推销宣传',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与8层楼',ambiance:'💡 光影氛围调节',时间:'🕰 门外营业牌 · 离线安全时钟',floors:'🛗 8层扩建 · B1活动层与7风格楼层',staff:'👥 员工管理 · 排班与原店托管',commissions:'📜 经营任务委托',fashion_show:'✨ B1 地下层活动 · 走秀/发布会/名人宣传',service_desk:'🛎 服务台 · 礼宾接待与安抚排队'}
 function updateHover(e){
  if(!hoverBox)return
  if(e.pointerType==='touch'||edit||work.active()||pointer||editingControls||document.querySelector('dialog[open]')||!data){hoverBox.hidden=true;canvas.style.cursor='';return}
@@ -3515,7 +3520,7 @@ function updateHover(e){
  if(stHit&&stHit.distance<5.2){
   let rootObj=stHit.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
   const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
-  if(stFound)tip='👔 '+stFound.name+'（'+stFound.roleName+'）· 点击派去拿衣走向顾客推销'
+  if(stFound)tip=stFound.name+' · '+stFound.roleName
  }
  }
  if(!tip){
@@ -3545,7 +3550,7 @@ function updateHover(e){
  }
  }
  if(tip){
- hoverBox.hidden=false;hoverBox.textContent=tip
+ hoverBox.hidden=false;hoverBox.textContent=tip.split(' · ')[0]
  hoverBox.style.left=Math.min(innerWidth-120,Math.max(120,e.clientX))+'px'
  hoverBox.style.top=Math.max(58,e.clientY-24)+'px'
  canvas.style.cursor='pointer'
@@ -3596,6 +3601,8 @@ canvas.onpointerup=e=>{
   let rootObj=staffClick.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
   const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
   if(stFound){
+   if(stFound.role==='cashier'){window.station('收银');return}
+   if(stFound.role==='tailor'){window.station('裁剪');return}
    if(stFound.visit){window.feedback('正在接待顾客 · '+stFound.visit.kind);return}
    if(stFound.role!=='stylist'){
     const h=visitTargets().find(a=>a.role===stFound.role)
@@ -3617,6 +3624,7 @@ canvas.onpointerup=e=>{
   let obj=npcHit.object
   while(obj.parent&&obj.parent!==scene)obj=obj.parent
   const guest=people.find(a=>a.root===obj)
+  if(guest?.waiting&&guest===walkers.get(data.guest.n)){window.station('收银');return}
   if(guest){guest.greeting=performance.now()+2400;window.feedback('欢迎光临！')}
 
   return
@@ -3630,6 +3638,7 @@ canvas.onpointerup=e=>{
  if(!heldCargo()&&i<0){
  const device=objectAt(e)
  if(device){if(device==='service_desk')requestVisit({i:-1});return window.prop(device)}
+ if((data.shop.currentFloor??1)===1&&ray.intersectObjects(curtains.flat(),true).length)return window.station('整理')
  if(work.cartHit())return window.station('整理')
  }
  if(!heldCargo()&&work.studioHit()&&hitItem()<0)return window.station('设计')
@@ -3892,7 +3901,7 @@ function showStaffPitchBubble(stObj,sku){
  if(stObj.pitchBubble){stObj.pitchBubble.removeFromParent();stObj.pitchBubble=null}
  const nm=window.itemName?window.itemName(sku):(shortNames[sku%6]||'新品')
  const txt=PITCH_LINES[(stObj.stepCount+sku)%PITCH_LINES.length].replace('{name}',nm)
- stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.72,.30,'#6e3b24','#ffedc0')
+ stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.25,.20,'#6e3b24','#ffedc0')
 }
 function triggerStaffPitch(stObj,preferredSku=-1){
  if(stObj.visit||!['stylist','promoter'].includes(stObj.role))return false
@@ -4018,7 +4027,7 @@ function say(av,line){
  if(av.line!==line){
   av.speech?.removeFromParent()
   av.line=line
-  av.speech=line?label(av.root,line,0,2.33,0,1.56,.29,'#174a43','#fff0c5'):null
+  av.speech=line?label(av.root,line,0,2.33,0,1.08,.19,'#174a43','#fff0c5'):null
  }
  if(av.speech){
   av.speech.position.y=av.root.position.y<-.1?2.02:2.33
@@ -4621,6 +4630,33 @@ function render(t){
  work.frame(t,dt)
  if(grip)document.querySelector('#thought').hidden=true
  updateHands(t,dt,held)
+ // Keep only one nearby exchange readable. Hide plaques while people speak.
+ let speaker=null,best=5.5
+ const visibleLine=av=>{
+  const line=av.speech||av.pitchLine
+  if(!line)return
+  line.visible=false
+  if(!av.root.visible||work.active()||edit)return
+  const dist=player.distanceTo(av.root.position)
+  if(dist>=best||dist<1.35)return
+  const ndc=av.root.position.clone();ndc.y+=line.position.y;ndc.project(camera)
+  if(ndc.z<0||ndc.z>1||Math.abs(ndc.x)>.82||Math.abs(ndc.y)>.73)return
+  best=dist;speaker=line
+ }
+ for(const st of staffAvatars.values()){
+  st.av.pitchLine=st.pitchBubble
+  visibleLine(st.av)
+  if(st.badge)st.badge.visible=!st.av.speech&&!st.pitchBubble&&player.distanceTo(st.av.root.position)<2.7
+ }
+ for(const av of walkers.values())visibleLine(av)
+ for(const o of transitShoppers)visibleLine(o.av)
+ for(const o of upperShoppers)visibleLine(o.av)
+ if(speaker){
+  // Cap angular size as the camera approaches the speaker.
+  const height=Math.min(.21,26*best/(innerHeight*camera.projectionMatrix.elements[5]))
+  speaker.scale.set(height*6,height,1)
+  speaker.visible=true
+ }
  R.render(scene,camera)
  requestAnimationFrame(render)
 }
@@ -4630,6 +4666,7 @@ function exitEdit(){
  rebuild(data.shop.layout,data.shop.theme)
 }
 const actions={
+ canTellStory(){return !edit&&!ride&&!grip&&!work.active()&&(data?.shop?.currentFloor??1)===1},
  update(d){
  if(data&&(data.room!=d.room||data.shop.day!=d.shop.day)){
  stopMotion()
@@ -4719,7 +4756,7 @@ const actions={
    glbsLoaded:Object.keys(charGLBs).length+Object.keys(propGLBs).length
   }
  },
- debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ debug(){return {aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
