@@ -242,8 +242,8 @@ function flagshipShop(now){
   {id:'st2',name:'顾清辞',role:'stylist',level:7,xp:60,floor:1},
   {id:'st3',name:'林婉柔',role:'tailor',level:5,xp:20,floor:1},
   {id:'st4',name:'陆景明',role:'merchandiser',level:6,xp:30,floor:2},
-  {id:'st5',name:'苏星禾',role:'promoter',level:5,xp:50,floor:3},
-  {id:'st6',name:'温知夏',role:'barista',level:6,xp:70,floor:4}
+  {id:'st5',name:'苏星禾',role:'promoter',level:5,xp:50,floor:1},
+  {id:'st6',name:'温知夏',role:'barista',level:6,xp:70,floor:1}
  ],
  custodian:'st1',
  commissions:[],poster:{i:7,at:now},stories:[0,1,2],totalSales:3680,hours:[540,1260],
@@ -1061,7 +1061,8 @@ function applyCommand(world,u,p,now,live,pose){
  if(a==='self_checkout')check(s.layout.some(x=>x[0]===8&&near(x[1],x[2],2.2)),'请靠近自助收银机')
  if(a==='gacha')check(s.layout.some(x=>x[0]===9&&near(x[1],x[2],2.2)),'请靠近花间扭蛋机')
  if(a==='photo')check(s.layout.some(x=>x[0]===11&&near(x[1],x[2],2.2)),'请靠近花间打卡花墙')
- if(a==='serve_tea')check(s.layout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请靠近香氛茶歇吧台')
+ const serviceLayout=(s.currentFloor??1)===1?s.layout:(s.floorLayouts?.[s.currentFloor]||[])
+ if(a==='serve_tea')check(serviceLayout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请靠近香氛茶歇吧台')
  if(a==='service_desk')check(near(.68,-2.5,2.2)||s.layout.some(x=>x[0]===12&&near(x[1],x[2],2.2)),'请走到服务台或前台附近操作')
  if(a==='推销')check(near(0,0,3.6)||s.layout.some(x=>sku(x)>=0&&near(x[1],x[2],3.6)),'请在店内货架区推销')
  const debit=v=>{check(me.cash>=v,'可用金币不足（负债状态下禁止进货/扩建/雇佣，请先售货或清仓回笼）','E_INSUFFICIENT_FUNDS');me.cash=money(me.cash-v)}
@@ -1511,7 +1512,7 @@ function applyCommand(world,u,p,now,live,pose){
  s.sales=money(s.sales+20);s.totalSales=money(s.totalSales+20);s.profit=money(s.profit+20);me.cash=money(me.cash+20)
  s.last='花墙打卡留影完成 · 收益 +¥20，满意度 +3，预算 +4'
  }else if(a==='serve_tea'){
- check(s.layout.some(x=>x[0]===12),'请先购买并摆放香氛茶歇吧台')
+ check(serviceLayout.some(x=>x[0]===12),'请先购买并摆放香氛茶歇吧台')
  check(now>=s.teaAt,'现泡香氛茶正在冲煮，请稍候')
  s.teaAt=now+12;s.teaCount++;s.penalized=[];s.satisfaction=Math.min(100,s.satisfaction+6)
  s.last='奉上香氛茶歇 · 全场顾客舒缓满意（满意度 +6）'

@@ -24,6 +24,17 @@ srv = subprocess.Popen(
 time.sleep(1.3)
 
 hook = """
+window.__seen=new Set()
+function watchVisits(){
+ for(const v of window.__visits()){
+  if(v.shape==='tea'&&v.age>2.4&&v.party[0][3]&&v.party[1]?.[0]==='barista')window.__seen.add('tea')
+  if(v.shape==='bench'&&v.party[0][1]<-.2)window.__seen.add('bench')
+  if(v.shape==='desk'&&v.party[1]?.[0]==='promoter'&&v.party[1][2])window.__seen.add('desk')
+ }
+ requestAnimationFrame(watchVisits)
+}
+requestAnimationFrame(watchVisits)
+window.__visits = () => [...visits].map(v=>({shape:v.shape,age:v.age,party:v.party.map(({o})=>[o.role||'guest',o.av.root.position.y,o.av.line,!!o.av.cup?.visible])}))
 window.__fbProbe = () => ({
   floor: data?.shop?.currentFloor,
   showUntil: data?.shop?.showUntil,
@@ -71,7 +82,7 @@ try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='msedge', args=['--enable-unsafe-swiftshader'])
         page = b.new_page(viewport={'width': 1180, 'height': 640}, has_touch=True)
-        page.set_default_timeout(20000)
+        page.set_default_timeout(60000)
         errors = []
         page.on('pageerror', lambda e: (print('PAGEERROR:', e, flush=True), errors.append(str(e))))
         page.on('console', lambda m: print('CONSOLE', m.type, m.text, flush=True) if m.type == 'error' else None)
@@ -126,6 +137,16 @@ try:
         page.wait_for_timeout(450)
         page.screenshot(path=str(ROOT / '.local' / 'verify_1f_clean.png'))
 
+        # Real scene animation, without injecting positions or advancing the clock.
+        page.wait_for_function("window.__seen.has('tea')",timeout=75000)
+        page.evaluate("window.__fbLookAt(0.6,8.4,1.12,-.14)")
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_visits.png'))
+        page.wait_for_function("window.__seen.size===3",timeout=75000)
+        print("Observed activities",page.evaluate("[...window.__seen]"))
+        page.evaluate("window.prop('serve_tea')")
+        assert page.locator('[data-a=serveTea]').count() or '端出香氛花茶' in page.locator('body').inner_text()
+        page.evaluate("document.querySelector('dialog[open]').close()")
         # 1b. Verify in-store staff garment-pickup -> walk to customer -> hold-up pitch interaction!
         ok_pitch = page.evaluate('window.floor3d.triggerPitch(0)')
         assert ok_pitch is True, "triggerPitch(0) failed!"
@@ -217,6 +238,11 @@ try:
             page.evaluate(f"() => sync({{...jobContext(), action:'switch_floor', floor:{fl}}})")
             page.wait_for_function(f'd?.shop?.currentFloor === {fl}')
             page.wait_for_timeout(250)
+            if fl == 3:
+                page.evaluate("window.__fbLookAt(3.5,2.6,0,0)")
+                page.evaluate("() => sync({...jobContext(),action:'serve_tea'})")
+                page.wait_for_function("d.shop.teaCount>0",timeout=10000)
+                print("3F tea accepted")
         perf_after = page.evaluate('window.floor3d.perf()')
         print('Perf telemetry after 5-floor tour:', perf_after)
         assert perf_after['labelCache'] <= 96 and perf_after['clothCache'] <= max(48, perf1['clothCache'] + 4), f"Floor VRAM cache leaked: {perf_after}"

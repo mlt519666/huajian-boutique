@@ -570,7 +570,7 @@ window.prop=a=>{
  if(s.peak)return toast('高峰已开启')
  return workPanel('高峰铃','<div class="bell10">'+icon('call')+'<p>摇铃招揽更多客人！排队过久不会流失，但会让顾客皱眉生气并降低店铺满意度。</p></div>'+btn('摇铃迎客','rush','gold wide','call'))
  }
- if(['时间','日报','联机','经营','商城','分店','ambiance','audio','floors','staff','commissions','fashion_show','service_desk','gacha','photo'].includes(a))return openPage(a)
+ if(['时间','日报','联机','经营','商城','分店','ambiance','audio','floors','staff','commissions','fashion_show','service_desk','serve_tea','gacha','photo'].includes(a))return openPage(a)
  if(a==='edit'){if(!d.work&&!d.activeInvite&&!carrying())floor3d.edit();return}
  if(a==='电脑')return visit('电脑')
  window.station(a)
@@ -766,7 +766,7 @@ function deviceAction(a){
  if(a==='cancelSellBranch'){sellBranchIdx=null;sellBranchConfirm=false;openPage('分店');return true}
  if(a==='openShowcaseTab'){window.open(location.origin+location.pathname+'?showcase=1#f1a90000000000000000000000000003','_blank');return true}
  if(a==='openStarterTab'){window.open(location.origin+location.pathname+'?starter=1#57a00000000000000000000000000001','_blank');return true}
- if(['showcaseConfirm','ambiance','audio','floors','staff','commissions','fashion_show','service_desk'].includes(a)){openPage(a);return true}
+ if(['showcaseConfirm','ambiance','audio','floors','staff','commissions','fashion_show','service_desk','serve_tea'].includes(a)){openPage(a);return true}
  if(a.startsWith('pcDept:')){nextDelivery=a==='pcDept:-2';if(nextDelivery)a='pcDept:-1';pcDept=+a.slice(7);pcWsFilter='';openPage('电脑');return true}
  if(a.startsWith('filterWs:')){
   const wid=a.slice(9),first=(window.BOUTIQUE_DATA?.CATALOG_200||[]).find(x=>x.wholesaler===wid)
@@ -1257,8 +1257,8 @@ function openPage(a){
  const q=d.queueStatus?Object.keys(d.queueStatus).length:Math.max(0,s.arrivals.filter(t=>t+24<=d.now).length-g.n)
  html='<div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>现泡花间白桃乌龙 · 免费奉茶</b><small>当前排队 '+q+' 位 · 顾客心情 '+moodFace(g.mood==='happy'?90:g.mood==='neutral'?60:20)+'</small></div>'+
  '<div class="perkRow"><span>'+icon('star')+'+6 满意度</span><span>'+icon('tea')+'清空排队焦躁</span></div>'+
- '<small>累计奉茶 '+(s.teaCount||0)+' 轮 · 冲泡冷却 10 秒</small>'+
- btn(cd?'正在温杯冲泡 ('+cd+'s)':'端出香氛花茶安抚顾客','serveTea','gold wide','tea')+'</div>'
+ '<small>累计奉茶 '+(s.teaCount||0)+' 轮 · 冲泡冷却 12 秒</small>'+
+ ((s.currentFloor??1)===1?btn('礼宾接待','service_desk','wide','tea'):'')+btn(cd?'正在温杯冲泡 ('+cd+'s)':'端出香氛花茶安抚顾客','serveTea','gold wide','tea')+'</div>'
  }else if(a==='ambiance'){
  title='🎨 10 种装潢美学与 3D 灯光'
  const lm=s.lightMode??0,th=s.theme??0,themes=window.BOUTIQUE_DATA?.DECOR_THEMES||[]
@@ -1275,7 +1275,7 @@ function openPage(a){
  html='<div class="teaStage"><div class="teaCupBox">'+productIcon(16)+'<b>服务台咨询与茶歇安抚</b><small>当前排队 '+q+' 位 · 累计接待 '+(s.serviceDeskCount||0)+' 次</small></div>'+
  '<div class="perkRow"><span>'+icon('star')+'+5 满意度</span><span>'+icon('tea')+'清空排队焦躁</span><span>'+icon('coin')+'+¥15 礼宾小费</span></div>'+
  '<small>冷却 10 秒 · 邀请好友负责「服务台服务」也可在此协助接待！</small>'+
- btn(cd?'接待准备中 ('+cd+'s)':'执行服务台礼宾接待','runServiceDesk','gold wide','tea')+'</div>'
+ (s.layout.some(x=>x[0]===12)?btn('前往奉茶','serve_tea','wide','tea'):'')+btn(cd?'接待准备中 ('+cd+'s)':'执行服务台礼宾接待','runServiceDesk','gold wide','tea')+'</div>'
  }else if(a==='floors'){
  title='🏢 8 层立体扩建（B1 活动层 + 1F~7F 专属风格）'
  const BD=window.BOUTIQUE_DATA,cur=s.currentFloor??1,sc=s.scale||(s.expanded?1:0),tr=s.transit||{}

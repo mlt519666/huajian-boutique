@@ -21,6 +21,10 @@ def release(s,job):
     t=s.get('ticket')
     if t and t['job']==job:s['ticket']=None
 
+def service_layout(s):
+    level=s.get('currentFloor',1)
+    return s['layout'] if level==1 else s.get('floorLayouts',{}).get(str(level),[])
+
 def point(s,action,i=0):
     end=10.5 if s.get('scale',0)>=2 else (7.5 if s['expanded'] else 4.5)
     if action=='pickup':return [(-1.07,end-.94)]
@@ -32,7 +36,7 @@ def point(s,action,i=0):
     if action=='self_checkout':return [a[1:3] for a in s['layout'] if a[0]==8] or [(.68,-2.5)]
     if action=='gacha':return [a[1:3] for a in s['layout'] if a[0]==9] or [(0,0)]
     if action=='photo':return [a[1:3] for a in s['layout'] if a[0]==11] or [(0,0)]
-    if action=='serve_tea':return [a[1:3] for a in s['layout'] if a[0]==12] or [(.68,-2.5)]
+    if action=='serve_tea':return [a[1:3] for a in service_layout(s) if a[0]==12] or [(.68,-2.5)]
     if action=='service_desk':return [(.68,-2.5)]+[a[1:3] for a in s['layout'] if a[0]==12]
     if action=='推销':return [(0,0)]+[a[1:3] for a in s['layout'] if floor.sku(a)>=0]
     return [(.68,-2.5)]

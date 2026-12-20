@@ -915,6 +915,9 @@ function room(){
  box(archCounter,lamp,0,.952,-3,3.1,.018,.039)
  box(archCounter,trimFinish,0,.989,-3.48,3.345,.017,1.05)
  box(archCounter,cream,0,1.02,-3.48,3.31,.11,1.04)
+ const concierge=prop('service_desk',.52,1.08,-3.12)
+ box(concierge,gold,0,.02,0,.55,.04,.14)
+ label(concierge,'礼宾服务',0,.135,.02,.52,.20,'#174a43','#fff0c5')
  const pc=prop('电脑',.84,1.08,-3.42)
  box(pc,ink,0,.022,0,.42,.04,.25)
  cyl(pc,gold,0,.151,0,.039,.26)
@@ -2396,7 +2399,7 @@ function rebuild(items,t){
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
- hit.push({i,k:id,fixture:k,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk})
+ hit.push({i,k:id,fixture:k,turn:r*pi/2,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk})
  if(edit&&i===sel){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
@@ -2734,6 +2737,7 @@ function operateTerminal(w,lane,stage,now,s){
 function animatePeople(dt){
  if(!data)return
  let s=data.shop,g=data.guest,now=data.now+(performance.now()-stamp)/1000
+ for(const st of staffAvatars.values())if(st.role==='cashier'&&st.av.speech&&now%10>=2)say(st.av,'')
  const openings=[0,0]
  fitting.forEach(m=>m.visible=false)
  for(const w of walkers.values())if(w.cabinZ){w.root.position.z+=w.cabinZ;w.cabinZ=0}
@@ -2868,6 +2872,34 @@ function animatePeople(dt){
   w.head.rotation.y=.10*sin(now*2.4)
  }
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
+ let reply=''
+ if(!q&&phase==='排队'&&!distance&&w.root.visible){
+  const cashier=[...staffAvatars.values()].find(o=>o.role==='cashier')
+  if(cashier&&Math.hypot(p.x-cashier.av.root.position.x,p.z-cashier.av.root.position.z)<2.6){
+   cashier.av.arms[0].rotation.x=-.9+.15*sin(now*4)
+   const beat=now%10
+   say(cashier.av,beat<2?'您好，请出示商品':'')
+   if(beat>=2&&beat<4)reply='麻烦帮我装袋'
+  }
+ }
+ w.waiting=phase==='排队'&&!distance&&w.root.visible
+ if(w.waiting&&q>0){
+  const neighbor=walkers.get(id+(q===1?1:-1))
+  if((q===1||q===2)&&neighbor?.waiting&&neighbor.root.position.distanceTo(p)<1.65){
+   const beat=now%16
+   if(beat<5){
+    const np=neighbor.root.position
+    w.head.rotation.y=clamp(Math.atan2(np.x-p.x,np.z-p.z)-w.root.rotation.y,-.68,.68)
+    if(q===1&&beat<2.5)reply='你也选了这款？'
+    if(q===2&&beat>=2.5)reply='是呀，面料很软！'
+   }
+  }
+ }
+ if(pitchRec&&!distance&&!inside&&!depart&&pitchRec.until-performance.now()<2300)reply='好呀，我试试！'
+ if(w.waiting&&q<2&&performance.now()<serviceUntil){
+  reply='谢谢招待！';w.head.rotation.x=.18*sin(now*5)
+ }
+ if(!w.greeting)say(w,reply)
  const curMood=pitchRec?'happy':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now))
  // Dynamic live facial expressions synced to shopper emotions, browsing, try-on & staff pitches
  const liveExpr=(pitchRec||phase==='展示'||(depart&&w.bag?.visible))?'excited'
@@ -3494,7 +3526,8 @@ function updateHover(e){
  const idx=hitItem()
  if(idx>=0){
   const fk=hit[idx].fixture,fx=fk>=13?BD?.FIXTURES_60?.[fk-2]:null
-  if(fk===8)tip='自助收银机 · 点击查看机位状态'
+  if(fk===4||fk===5)tip=fk===4?'邀请顾客赏花':'邀请顾客坐下休息'
+  else if(fk===8)tip='自助收银机 · 点击查看机位状态'
   else if(fk===9)tip='🎁 花间扭蛋机 · 点击抽取幸运奖励'
   else if(fk===10)tip='🪞 艺术落地镜 · 提升试穿舒适度与耐心'
   else if(fk===11)tip='📷 打卡花墙 · 点击拍照留念吸引客流'
@@ -3549,6 +3582,45 @@ canvas.onpointerup=e=>{
  if(drag)return
  let v=cast(e)
  if(edit){if(i<0)moveItem(v);return}
+ // Pick the closest person only if a fixture or counter device is not in front.
+ let blocker=ray.intersectObjects(furnishings.filter(o=>o.visible),true)[0]?.distance??Infinity
+ if(i>=0&&hit[i]){
+  const a=hit[i],v=ray.ray.intersectBox(new T.Box3(new V(a.x-a.w,0,a.z-a.d),new V(a.x+a.w,a.h,a.z+a.d)),new V())
+  if(v)blocker=Math.min(blocker,v.distanceTo(camera.position))
+ }
+ const staffRoots=[...staffAvatars.values()].filter(st=>st.av.root.visible).map(st=>st.av.root)
+ const staffClick=staffRoots.length?ray.intersectObjects(staffRoots,true)[0]:null
+ const people=[...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]
+ const npcHit=ray.intersectObjects(people.filter(w=>w.root.visible).map(w=>w.root),true)[0]
+ if(staffClick&&staffClick.distance<Math.min(blocker,npcHit?.distance??Infinity)&&!heldCargo()){
+  let rootObj=staffClick.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
+  const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
+  if(stFound){
+   if(stFound.visit){window.feedback('正在接待顾客 · '+stFound.visit.kind);return}
+   if(stFound.role!=='stylist'){
+    const h=visitTargets().find(a=>a.role===stFound.role)
+    if(h)requestVisit(h)
+    else window.feedback(stFound.roleName+'正在值守')
+    return
+   }
+   if(triggerStaffPitch(stFound)){
+    window.sfx?.play('promo')
+    window.feedback('👔 已安排「'+stFound.name+'」去货架取衣，走向顾客持衣推销！')
+   }else{
+    window.feedback('👔 「'+stFound.name+'」正在岗值守（待有顾客进店后将自动持衣推销）')
+   }
+   return
+  }
+ }
+ // Click NPC customer/staff to interact directly!
+ if(npcHit&&npcHit.distance<blocker&&!heldCargo()){
+  let obj=npcHit.object
+  while(obj.parent&&obj.parent!==scene)obj=obj.parent
+  const guest=people.find(a=>a.root===obj)
+  if(guest){guest.greeting=performance.now()+2400;window.feedback('欢迎光临！')}
+
+  return
+ }
  const tag=ray.intersectObjects(allPriceTags,false)[0]
  if(tag&&!heldCargo()){
  if(tag.distance<=1.85)return window.editLabel(tag.object.userData.sku)
@@ -3557,7 +3629,7 @@ canvas.onpointerup=e=>{
  }
  if(!heldCargo()&&i<0){
  const device=objectAt(e)
- if(device)return window.prop(device)
+ if(device){if(device==='service_desk')requestVisit({i:-1});return window.prop(device)}
  if(work.cartHit())return window.station('整理')
  }
  if(!heldCargo()&&work.studioHit()&&hitItem()<0)return window.station('设计')
@@ -3570,11 +3642,14 @@ canvas.onpointerup=e=>{
   }
  }
  if(player.z>5.17+depth&&ray.intersectObject(noticeBoard,true).length){window.storeHours();return}
+ if(i>=0&&!heldCargo()&&hit[i].fixture!==8){
+  requestVisit(hit[i])
+  if([4,5,10].includes(hit[i].fixture))return
+ }
  if(i>=0&&hit[i].fixture===8&&!heldCargo()){window.station('self_checkout');return}
  if(i>=0&&hit[i].fixture===9&&!heldCargo()){window.prop('gacha');return}
- if(i>=0&&hit[i].fixture===10&&!heldCargo()){window.feedback('🪞 艺术落地镜 · 为试穿顾客提供更佳视野与额外排队耐心');return}
  if(i>=0&&hit[i].fixture===11&&!heldCargo()){window.prop('photo');return}
- if(i>=0&&hit[i].fixture===12&&!heldCargo()){window.station('service_desk');return}
+ if(i>=0&&hit[i].fixture===12&&!heldCargo()){window.prop('serve_tea');return}
  if(i>=0&&!heldCargo()&&hit[i].fixture>=13){
   const dist=Math.hypot(player.x-hit[i].x,player.z-hit[i].z)
   if(dist>2.65){window.feedback('请使用移动轮盘走近该货架/专柜后再互动（还差 '+(dist-2.2).toFixed(1)+'m）');return}
@@ -3585,28 +3660,6 @@ canvas.onpointerup=e=>{
  if(heldCargo())window.station('补货',hit[i].k)
  else window.feedback('请用移动轮盘走近货架后拖动拾取端详，或点价签调价')
  return
- }
- // Click a hired 3D staff member -> send them to grab a garment and pitch to a nearby customer!
- const staffRoots=[...staffAvatars.values()].filter(st=>st.av.root.visible).map(st=>st.av.root)
- const staffClick=staffRoots.length?ray.intersectObjects(staffRoots,true)[0]:null
- if(staffClick&&!heldCargo()){
-  let rootObj=staffClick.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
-  const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
-  if(stFound){
-   if(triggerStaffPitch(stFound)){
-    window.sfx?.play('promo')
-    window.feedback('👔 已安排「'+stFound.name+'」去货架取衣，走向顾客持衣推销！')
-   }else{
-    window.feedback('👔 「'+stFound.name+'」正在岗值守（待有顾客进店后将自动持衣推销）')
-   }
-   return
-  }
- }
- // Click NPC customer/staff to interact directly!
- const npcHit=ray.intersectObjects([...walkers.values()].filter(w=>w.root.visible).map(w=>w.root),true)[0]
- if(npcHit&&!heldCargo()){
-  window.feedback('💬 顾客正在挑选中 · 可前往服务台礼宾接待或到收银台结账')
-  return
  }
  let back=ray.ray.intersectPlane(new T.Plane(new V(0,0,1),3),new V())
  if(back&&back.y>=0&&back.y<1.8&&player.z<4.8+depth){
@@ -3787,6 +3840,7 @@ let velX=0,velZ=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function staffHome(role,idx){
  if(role==='cashier')return [-.45,-4.28,0]
  if(role==='tailor')return [-3.35,-2.35,pi]
+ if(role==='promoter'&&data?.shop?.currentFloor===1)return [1.55,-2.25,0]
  if(role==='barista')return [2.15,-2.15,0]
  return pickBrowseSpot(idx+3)
 }
@@ -3841,6 +3895,7 @@ function showStaffPitchBubble(stObj,sku){
  stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.72,.30,'#6e3b24','#ffedc0')
 }
 function triggerStaffPitch(stObj,preferredSku=-1){
+ if(stObj.visit||!['stylist','promoter'].includes(stObj.role))return false
  if(!data?.shop?.setup||data.shop.closed)return false
  const target=pickPitchCustomer(stObj.av.root.position)
  const rackSpot=pickPitchRack(stObj.idx+stObj.stepCount,preferredSku)
@@ -3854,19 +3909,42 @@ function triggerStaffPitch(stObj,preferredSku=-1){
  stObj.wait=0
  return true
 }
+// One shared atlas for up to twelve employee badges, including level changes.
+const badges=texture(512,12*96,()=>{})
+badges.generateMipmaps=false;badges.minFilter=T.LinearFilter
+const badgeMat=new T.MeshBasicMaterial({map:badges})
+const badgePlanes=[]
+function updateBadge(st,slot,title){
+ if(st.badgeTitle===title&&st.badgeSlot===slot&&st.badge?.parent===st.av.root)return
+ st.badge?.removeFromParent()
+ const ctx=badges.image.getContext('2d'),top=slot*96
+ ctx.fillStyle='#19493f';ctx.fillRect(0,top,512,96)
+ ctx.font='600 48px Microsoft YaHei, sans-serif';ctx.fillStyle='#ffedc0'
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,256,top+48,490)
+ badges.needsUpdate=true
+ if(!badgePlanes[slot]){
+  const g=plane.clone(),uv=g.attributes.uv
+  for(let j=0;j<uv.count;j++)uv.setY(j,1-(slot+.96-.92*uv.getY(j))/12)
+  badgePlanes[slot]=g
+ }
+ st.badge=mesh(st.av.root,badgePlanes[slot],badgeMat,0,st.av.demoType==='man'?2.04:1.94,0,1.16,.215,1)
+ st.badgeTitle=title;st.badgeSlot=slot
+}
 function syncStaff(s){
  const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
  const keep=new Set(list.map(st=>st.id))
- for(const [sid,stObj] of staffAvatars){if(!keep.has(sid)){scene.remove(stObj.av.root);staffAvatars.delete(sid)}}
+ for(const [sid,stObj] of staffAvatars){if(!keep.has(sid)){scene.remove(stObj.av.root);clear(stObj.av.root);staffAvatars.delete(sid)}}
  list.forEach((st,idx)=>{
   if(!staffAvatars.has(st.id)){
    const roleName=BD?.STAFF_ROLES?.find(r=>r.id===st.role)?.name||st.role
-   const av=person(20+idx,st.name+' · '+roleName+' Lv.'+st.level)
+   const av=person(20+idx,true,MALE_STAFF_NAMES.includes(st.name)?'man':'woman')
    const [hx,hz,ha]=staffHome(st.role,idx)
    av.root.position.set(hx,0,hz);av.root.rotation.y=ha
    const holdMount=group(av.elbows[0]||av.torso,.06,-.20,.22)
    staffAvatars.set(st.id,{av,id:st.id,name:st.name,roleName,role:st.role,idx,path:[],wait:st.role==='stylist'||st.role==='promoter'?2.2:4+idx*1.5,aim:ha,stepCount:0,holdMount,pitchPhase:'idle',pitchRack:null,pitchTarget:null,pitchTimer:0,heldSku:-1,pitchBubble:null})
   }
+  const entry=staffAvatars.get(st.id)
+  updateBadge(entry,idx,st.name+' · '+entry.roleName+' Lv.'+st.level)
  })
 }
 function burst(x,y,z,color='#ffd972'){
@@ -3877,6 +3955,204 @@ function burst(x,y,z,color='#ffd972'){
  }
 }
 const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
+// Visits use the existing ambient shoppers. Never divert a paid order or a fitting.
+const visits=new Set()
+let requestExpiry=0,retryVisitAt=0,visitKey='',rotationIndex=0,requestedStop=null,lastService='',serviceUntil=0
+const activities={
+ cabinet:['看陈列','看看这一层？','叠得好整齐'],
+ island:['选面料','摸摸这件吧','手感真柔软'],
+ pants_rack:['选裤装','试试直筒款？','这条长度刚好'],
+ kids_rack:['挑童装','这件很轻薄','穿起来很舒服'],
+ tower:['搭配配饰','要试试配饰吗？','很配我的外套'],
+ screen:['选发饰','这个颜色呢？','正好配裙子'],
+ glass_case:['赏陈列','看看这件？','细节真漂亮'],
+ duo_mannequin:['看套装','一起试试吗？','我喜欢这一套'],
+ table:['看展品','新品在这里','想试试同款'],
+ tea:['奉茶','请尝尝花茶','谢谢，真香！','barista'],
+ desk:['礼宾','试衣间在右边','谢谢指路！','promoter'],
+ bench:['休息','请坐一会儿','坐着真舒服'],
+ sofa:['试鞋','这双合脚吗？','鞋底很软呢'],
+ mirror:['照镜','看看侧面吧','这身很合适'],
+ photo:['合影','看镜头，笑一笑','拍得真好！'],
+ gacha:['扭蛋','试试手气吧','抽到喜欢的颜色！'],
+ plant:['赏花','这边好清新','好喜欢这盆绿植'],
+ jewelry_case:['试戴','试试这条项链','很衬肤色呢'],
+ shoe_rack:['选鞋','这双怎么样？','有我的尺码吗？'],
+ bag_rack:['试包','配这套刚好','喜欢这个包！'],
+ mannequin:['看搭配','这套很适合你','我想试试看'],
+ clearance_bin:['挑折扣款','这边有特价','找到好物了！'],
+ warehouse_rack:['盘货','正在清点库存','库存核对中','merchandiser'],
+ garment_cart:['理货','正在整理挂衣','按款式整理','merchandiser'],
+ fire_ext:['巡检','检查安全设备','检查通道','merchandiser'],
+ wrap:['包装','需要礼盒吗？','请系上丝带'],
+ supplies:['备袋','清点包装袋','补充耗材','merchandiser'],
+ clean:['清洁','整理清洁工具','检查用品','merchandiser'],
+ pickup:['取衣','试试改好的衣服','长度刚刚好','tailor'],
+ sign:['看活动','新品发布开始了','去看看吧！'],
+ rack:['挑选','你喜欢哪件？','这款颜色不错']
+}
+function describeStop(h){
+ const k=h.fixture,fx=BD?.FIXTURES_60?.[k-2]
+ const shape=({51:'sign',53:'wrap',54:'supplies',59:'pickup',60:'clean'})[k]||fx?.shape||'rack'
+ const [kind,ask,reply,role]=activities[shape]||activities.rack
+ return {...h,shape,kind,ask,reply,role}
+}
+function visitTargets(){
+ const list=hit.filter(h=>h.fixture!==8).map(describeStop)
+ if(data?.shop?.currentFloor===1)list.push({i:-1,x:.85,z:-3,w:.45,d:.4,turn:0,shape:'desk',kind:'礼宾',ask:activities.desk[1],reply:activities.desk[2],role:'promoter'})
+ const order=['tea','bench','sofa','desk','mirror','photo','gacha','plant']
+ const rank=h=>order.includes(h.shape)?order.indexOf(h.shape):10
+ return list.sort((a,b)=>rank(a)-rank(b))
+}
+function requestVisit(h){
+ const target=visitTargets().find(o=>o.i===h.i)
+ if(!target)return
+ if(target.role==='merchandiser'&&![...staffAvatars.values()].some(o=>o.role===target.role)){
+  window.feedback('请在本层安排理货员进行'+target.kind);return
+ }
+ requestedStop=target.i;retryVisitAt=0;requestExpiry=performance.now()+30000
+ window.feedback('已安排 · '+target.kind)
+}
+function say(av,line){
+ if((av.line||'')===line&&!line)return
+ if(av.line!==line){
+  av.speech?.removeFromParent()
+  av.line=line
+  av.speech=line?label(av.root,line,0,2.33,0,1.56,.29,'#174a43','#fff0c5'):null
+ }
+ if(av.speech){
+  av.speech.position.y=av.root.position.y<-.1?2.02:2.33
+  av.speech.quaternion.copy(av.root.quaternion).invert().multiply(camera.quaternion)
+ }
+}
+function approach(o,h,other){
+ const p=o.av.root.position
+ for(const a of [0,pi/2,-pi/2,pi,pi/4,-pi/4]){
+  const dx=sin(h.turn+a),dz=cos(h.turn+a),offset=other&&h.shape==="desk"?1:0
+  const x=Math.round((h.x+offset+dx*(h.w+.48))*4)/4,z=Math.round((h.z-.45*offset+dz*(h.d+.48))*4)/4
+  if(!free(x,z)||other&&Math.hypot(x-other.x,z-other.z)<.8)continue
+  const path=route(p.x,p.z,x,z),end=path.at(-1)||p
+  if(Math.hypot(end.x-x,end.z-z)<.18)return {o,x,z,path,aim:Math.atan2(-dx,-dz)}
+ }
+}
+function finishVisit(v){
+ for(const {o} of v.party){
+  say(o.av,'');o.visit=null;o.av.root.position.y=0
+  if(o.av.cup)o.av.cup.visible=false
+  o.path=[]
+  if(o.role){o.wait=.2;continue}
+  if(v.floor===1&&o.dir==='down'&&o.av.bag.visible){
+   o.phase='exit';o.path=route(o.av.root.position.x,o.av.root.position.z,0,7.55+depth)
+  }else{o.phase=v.floor===1?'pause_browse':'browse';o.timer=1.2}
+ }
+ visits.delete(v)
+}
+function startVisit(h,guests,floor){
+ const employee=[...staffAvatars.values()].find(o=>!o.visit&&o.pitchPhase==='idle'&&o.role===h.role)
+ const staffOnly=h.role==='merchandiser'
+ const lead=staffOnly?employee:guests[0]
+ if(!lead)return false
+ const first=approach(lead,h)
+ if(!first)return false
+ const party=[first]
+ const peer=['photo','rack','mirror','wrap','bag_rack','shoe_rack'].includes(h.shape)
+ const partner=staffOnly?null:employee||(peer?(guests[1]||(floor===1?transitShoppers:upperShoppers).find(o=>o!==lead&&!o.visit&&o.av.root.visible&&['pause_browse','browse'].includes(o.phase))):null)
+ const second=partner&&approach(partner,h,first)
+ if(second)party.push(second)
+ const v={...h,party,floor,age:0,travel:0}
+ for(const m of party)m.o.visit=v
+ visits.add(v)
+ return true
+}
+function playVisit(v,dt){
+ let ready=true
+ for(const m of v.party){
+  const av=m.o.av,p=av.root.position,x=p.x,z=p.z
+  const moved=walk(p,m.path,dt*1.65)
+  if(m.path.length)ready=false
+  av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.4
+  avatar(av,moved,dt,moved?Math.atan2(p.x-x,p.z-z):m.aim)
+ }
+ if(!ready){if((v.travel+=dt)>18)finishVisit(v);return}
+ const t=v.age+=dt
+ if(t>5.8){finishVisit(v);return}
+ const seated=v.shape==='bench'||v.shape==='sofa'
+ const ease=clamp(Math.min(t,5.8-t)*2,0,1)
+ for(const [i,m] of v.party.entries()){
+  const av=m.o.av,p=av.root.position,other=v.party[1-i]
+  if(other&&!seated)m.aim=Math.atan2(other.x-m.x,other.z-m.z)
+  setExpression(av,t<2?'curious':'excited')
+  av.head.rotation.x=.12*sin(t*5+i)
+  av.arms[0].rotation.x=-ease*(.88+.19*sin(t*4))
+  av.elbows[0].rotation.x=-.54*ease
+  if(seated){
+   const a=v.turn
+   m.aim=a
+   p.set(m.x+(v.x+.15*sin(a)-m.x)*ease,-.31*ease,m.z+(v.z+.15*cos(a)-m.z)*ease)
+   av.legs.forEach((leg,j)=>{leg.rotation.x=-1.45*ease;av.knees[j].rotation.x=1.4*ease})
+   av.head.rotation.x=v.shape==='sofa'?.35:.08
+  }else if(v.shape==='tea'){
+   if(!av.cup){
+    av.cup=group(av.elbows[0],0,-.27,.05)
+    cyl(av.cup,'#fff2dc',0,0,0,.13,.12)
+    cyl(av.cup,'#b46629',0,.062,0,.11,.006)
+   }
+   av.cup.visible=i?t<2.2:t>=2.2
+   av.arms[0].rotation.x=i?-1.25:-.75
+   av.elbows[0].rotation.x=!i&&t>2.4?-1.48:-.44
+  }else if(['tower','jewelry_case','screen'].includes(v.shape)){
+   av.elbows[0].rotation.x=-1.6*ease;av.head.rotation.x=.32
+  }else if(v.shape==='shoe_rack'||v.shape==='plant'){
+   av.head.rotation.x=.43*ease;av.elbows[0].rotation.x=-.35
+  }else if(v.shape==='photo'||v.shape==='mirror'){
+   av.arms[1].rotation.x=-1.8*ease
+   av.torso.rotation.y=.35*sin(t*2)
+  }else if(v.shape==='gacha')av.elbows[0].rotation.x=-.7+.36*sin(t*9)
+  if(!av.greeting)say(av,i?(t<2.3?v.ask:''):(t>=2.3||!other?v.reply:''))
+ }
+}
+function updateVisits(dt,floor){
+ const s=data?.shop,key=JSON.stringify([floor,layout])
+ const enabled=s?.setup&&!s.closed&&!edit&&!work.active()
+ if(!enabled||key!==visitKey){
+  if(key!==visitKey)for(const o of [...upperShoppers,...transitShoppers])o.timer=o.idx*.85
+  for(const v of visits)finishVisit(v)
+  if(key!==visitKey){
+   for(const o of upperShoppers)o.phase='wait'
+   for(const o of transitShoppers)o.phase='idle'
+  }
+  rotationIndex=0;requestedStop=null;visitKey=key
+  if(!enabled)return
+ }
+ const service=[s.teaCount,s.serviceDeskCount].join()
+ if(lastService&&service!==lastService){
+  const tea=service.split(',')[0]!==lastService.split(',')[0]
+  requestedStop=tea?hit.find(h=>h.fixture===12)?.i??null:-1
+  requestExpiry=performance.now()+30000;serviceUntil=performance.now()+3500
+ }
+ lastService=service
+ for(const v of visits){
+  if(v.party.some(m=>m.o.role&&staffAvatars.get(m.o.id)!==m.o))finishVisit(v)
+  else playVisit(v,dt)
+ }
+ if(performance.now()>requestExpiry)requestedStop=null
+ if(visits.size>=3)return
+ const guests=(floor===1?transitShoppers:upperShoppers).filter(o=>!o.visit&&o.av.root.visible&&['enter_browse','walk','ride_done'].includes(o.phase))
+ if(!guests.length&&requestedStop===null)return
+ if(requestedStop!==null&&performance.now()<retryVisitAt)return
+ const list=visitTargets()
+ if(requestedStop!==null){
+  const h=list.find(h=>h.i===requestedStop)
+  if(!h||[...visits].some(v=>v.i===h.i)||startVisit(h,guests,floor))requestedStop=null
+  else retryVisitAt=performance.now()+750
+  return
+ }
+ for(let n=0;n<list.length;n++){
+  const h=list[rotationIndex++%list.length]
+  if(![...visits].some(v=>v.i===h.i)&&startVisit(h,guests,floor))break
+ }
+}
+
 function render(t){
  if(contextLost)return
  const rawMs=t-last
@@ -4002,7 +4278,10 @@ function render(t){
  // Animate real 1F entry/exit + Escalator & Elevator riding shoppers (zero circling, zero moonwalk)
  const multiFloor=Object.keys(data?.shop?.floorMeta||{'1':1}).length>1&&(tr.escalator||tr.elevator)
  const showTransit=curFl===1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
+ updateVisits(dt,curFl)
  transitShoppers.forEach((ts,idx)=>{
+  if(ts.visit)return
+  if(ts.phase==='ride_done')ts.phase='exit'
   const activeSlot=showTransit&&(multiFloor||idx<2)
   if(!activeSlot){ts.av.root.visible=false;ts.phase='idle';return}
   const useEsc=tr.escalator&&(!tr.elevator||idx%2===0)
@@ -4044,7 +4323,7 @@ function render(t){
    if(ts.rideT>=1){
     const startX=useEsc?ESC_X:ELV_X,startZ=useEsc?escTz-1.35:elvTz-.85
     p.set(startX,0,startZ)
-    ts.phase='exit';ts.path=route(startX,startZ,-.45+(idx%2)*.9,7.55+depth);ts.aim=0
+    ts.phase='ride_done';ts.path=route(startX,startZ,-.45+(idx%2)*.9,7.55+depth);ts.aim=0
     return
    }
    if(useEsc){
@@ -4085,6 +4364,7 @@ function render(t){
  })
  // Animate upper-floor shoppers on 2F~7F & B1 (walk from escalator/elevator to racks, pause & browse, never orbit circles!)
  upperShoppers.forEach((us,idx)=>{
+  if(us.visit)return
   const vis=curFl!==1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
   if(!vis){us.av.root.visible=false;us.phase='wait';us.timer=idx*.9;return}
   const p=us.av.root.position
@@ -4128,6 +4408,7 @@ function render(t){
  const nowMs=performance.now()
  for(const [gid,rec] of staffPitchReact){if(nowMs>rec.until)staffPitchReact.delete(gid)}
  for(const stObj of staffAvatars.values()){
+  if(stObj.visit)continue
   const {av,role}=stObj,p=av.root.position
   const ox=p.x,oz=p.z
   const moved=walk(p,stObj.path,1.22*dt)
@@ -4215,7 +4496,7 @@ function render(t){
      }else if(role==='tailor'||role==='barista'){
       const [hx,hz,ha]=staffHome(role,stObj.idx)
       stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
-     }else if((role==='stylist'||role==='promoter')&&triggerStaffPitch(stObj)){
+     }else if((role==='stylist'||role==='promoter'&&curFl!==1)&&triggerStaffPitch(stObj)){
       // Autonomous garment-pickup & customer pitch started!
      }else{
       const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
@@ -4325,6 +4606,11 @@ function render(t){
  }
  showSpots();previewFrame(t)
  animatePeople(dt)
+ for(const a of [...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]){
+  if(!a.greeting)continue
+  if(performance.now()<a.greeting){say(a,'您好，想看看新款');a.head.rotation.x=.16*sin(t*.009)}
+  else{say(a,'');a.greeting=0}
+ }
  senseEntrance(dt)
  if(work.active()){
  for(let w of [...walkers.values(),...peers.values()]){
@@ -4490,7 +4776,8 @@ upgradeReadyCB=()=>{
    const sku=stObj.heldSku
    clearStaffGarment(stObj)
    const roleName=stObj.roleName
-   stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,stObj.name+' · '+roleName,stObj.av.demoType)
+   stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,true,stObj.av.demoType)
+   updateBadge(stObj,stObj.badgeSlot,stObj.badgeTitle)
    stObj.holdMount=group(stObj.av.elbows[0]||stObj.av.torso,.06,-.20,.22)
    if(sku>=0)mountStaffGarment(stObj,sku)
   }

@@ -163,6 +163,11 @@ const afterTea=full('serve_tea',{day:vip.shop.day,n:vip.guest.n,value:vip.shop.p
 assert.equal(afterTea.shop.teaCount,1)
 const afterSd=full('service_desk',{day:vip.shop.day,n:vip.guest.n,value:vip.shop.price[vip.guest.i],pos:[.68,-2.1]})
 assert.equal(afterSd.shop.serviceDeskCount,1)
+now+=13
+full('switch_floor',{floor:3})
+assert.throws(()=>full('serve_tea',{pos:[4.5,6]}),/靠近香氛茶歇/)
+assert.equal(full('serve_tea',{pos:[3.5,3.5]}).shop.teaCount,2)
+full('switch_floor',{floor:1})
 // V2.0 《人靠衣装》: 8-floor B1(3-of-1) + 1~7F(7 non-repeatable styles), invite-only friends, custody, transfer, crisis branch sale
 assert.equal(full('switch_floor',{floor:0}).shop.currentFloor,0)
 assert.equal(full('switch_floor',{floor:2}).shop.currentFloor,2)

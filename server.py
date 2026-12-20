@@ -96,8 +96,8 @@ def flagship_store(now):
             dict(id='st2',name='顾清辞',role='stylist',level=7,xp=60,floor=1),
             dict(id='st3',name='林婉柔',role='tailor',level=5,xp=20,floor=1),
             dict(id='st4',name='陆景明',role='merchandiser',level=6,xp=30,floor=2),
-            dict(id='st5',name='苏星禾',role='promoter',level=5,xp=50,floor=3),
-            dict(id='st6',name='温知夏',role='barista',level=6,xp=70,floor=4),
+            dict(id='st5',name='苏星禾',role='promoter',level=5,xp=50,floor=1),
+            dict(id='st6',name='温知夏',role='barista',level=6,xp=70,floor=1),
         ],
         custodian='st1',
         commissions=[],
@@ -1271,7 +1271,7 @@ def run(world,u,p,now):
         me['cash']=round(me['cash']+20,1)
         s['last']='花墙打卡留影完成 · 收益 +¥20，满意度 +3，预算 +4'
     elif a=='serve_tea':
-        check(any(x[0]==12 for x in s['layout']),'请先购买并摆放香氛茶歇吧台')
+        check(any(x[0]==12 for x in atelier.service_layout(s)),'请先购买并摆放香氛茶歇吧台')
         check(now>=s['teaAt'],'现泡香氛茶正在冲煮，请稍候')
         s['teaAt']=now+12
         s['teaCount']+=1
