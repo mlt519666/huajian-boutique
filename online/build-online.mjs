@@ -29,10 +29,10 @@ const gameJs = read('online/game.mjs')
   .replace("import branchesCfg from '../config/branches.json' with {type:'json'}", () => 'const branchesCfg=' + read('config/branches.json'))
 write('game.js', gameJs)
 
-// Bundle static client files
+// Bundle static client files + binary Blender GLB character models
 const staticNames = [
   'index.html', 'catalog.js', 'display.js', 'audio.js', 'app.js',
-  'tasks.js', 'scene.js', 'style.css', 'samples.js','workshop.js',
+  'tasks.js', 'scene.js', 'style.css', 'samples.js', 'glb.js', 'workshop.js',
   'three.core.min.js', 'three.module.min.js'
 ]
 const assets = {}
@@ -46,12 +46,16 @@ for (const name of staticNames) {
   assets['/' + name] = body
 }
 assets['/THREE-LICENSE.txt'] = read('THREE-LICENSE.txt')
-write('assets.js', `export const assets=${JSON.stringify(assets)}\n`)
+const binAssets = {}
+for (const m of ['char_woman.glb', 'char_man.glb', 'char_boy.glb', 'char_girl.glb']) {
+  binAssets['/models/' + m] = readFileSync(new URL('public/models/' + m, root)).toString('base64')
+}
+write('assets.js', `export const assets=${JSON.stringify(assets)}\nexport const binAssets=${JSON.stringify(binAssets)}\n`)
 
 // Authoritative Cloudflare Durable Object Worker
 const workerJs = `import {DurableObject} from 'cloudflare:workers'
 import {play} from './game.js'
-import {assets} from './assets.js'
+import {assets,binAssets} from './assets.js'
 
 const DEMO_ROOM='a2300000000000000000000000000001'
 const VIP_HOST='11111111-1111-4111-8111-111111111111'
@@ -89,6 +93,11 @@ export default {
   const assetKey=url.pathname==='/'?'/index.html':url.pathname
   if(Object.hasOwn(assets,assetKey)){
    return new Response(assets[assetKey],{headers:{'Content-Type':mime(assetKey)+'; charset=utf-8','Cache-Control':'no-cache'}})
+  }
+  if(Object.hasOwn(binAssets,assetKey)){
+   const raw=atob(binAssets[assetKey]),bytes=new Uint8Array(raw.length)
+   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+   return new Response(bytes,{headers:{'Content-Type':'model/gltf-binary','Cache-Control':'public, max-age=3600'}})
   }
   return new Response('Not found',{status:404})
  }

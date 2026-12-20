@@ -1559,7 +1559,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlsplit(self.path).path=='/api':
             return self.api(None)
-        if urlsplit(self.path).path not in ['/','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
+        req_path=urlsplit(self.path).path
+        if req_path not in ['/','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

@@ -32,6 +32,9 @@ window.__fbProbe = () => ({
   runwayRoll: runwayRoll,
   runwayModelsZ: runwayModels.map(m => Number(m.root.position.z.toFixed(3))),
   demos: [...walkers.values(), ...streetWalkers.map(x=>x.av), ...transitShoppers.map(x=>x.av)].map(w => w.demoType),
+  glbLoaded: Object.keys(charGLBs).sort(),
+  glbWalkers: [...walkers.values(), ...streetWalkers.map(x=>x.av)].every(w => !!w.isGLB),
+  staffPitch: [...staffAvatars.values()].map(s => ({name: s.name, role: s.role, phase: s.pitchPhase, heldSku: s.heldSku, bubble: !!s.pitchBubble, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
   staffPos: [...staffAvatars.values()].map(s => ({role: s.role, x: Number(s.av.root.position.x.toFixed(2)), z: Number(s.av.root.position.z.toFixed(2))})),
   pickables: displayItems.filter(a => a.label).map(a => a.label),
   visibleWalkers: [...walkers.values()].filter(w => w.root.visible).map(w => ({demo: w.demoType, z: Number(w.root.position.z.toFixed(2))}))
@@ -69,21 +72,42 @@ try:
         page.wait_for_function('d?.shop?.scale === 2 && d?.shop?.hasBasement')
         page.wait_for_timeout(1200)
 
-        # 1. Check 1F flagship: NO red carpet blocking cashier, cashier staff behind counter, diverse demographics
+        # 1. Check 1F flagship: NO red carpet blocking cashier, Blender GLBs active, diverse demographics
         p1 = page.evaluate('window.__fbProbe()')
-        print('1F flagship probe:', {k: p1[k] for k in ('floor', 'runwayVisible', 'staffPos')})
+        print('1F flagship probe:', {k: p1[k] for k in ('floor', 'runwayVisible', 'glbLoaded', 'glbWalkers', 'staffPos')})
         assert p1['floor'] == 1, p1
         assert p1['runwayVisible'] is False, f"Red carpet should NOT be visible on 1F load! {p1}"
+        assert p1['glbLoaded'] == ['boy', 'girl', 'man', 'woman'], f"Not all 4 Blender GLBs loaded! {p1['glbLoaded']}"
+        assert p1['glbWalkers'] is True, "Some avatars fell back from Blender GLB!"
         cashier_st = [s for s in p1['staffPos'] if s['role'] == 'cashier']
         assert cashier_st and cashier_st[0]['z'] < -3.8, f"Cashier staff should stand behind counter: {cashier_st}"
         demo_set = set(p1['demos'])
         print('Demographics present:', demo_set)
         assert {'woman', 'man', 'boy', 'girl'}.issubset(demo_set), f"Missing demographics: {demo_set}"
 
-        # Screenshot 1F counter view (clean aisle, no red carpet, diverse customers)
+        # Screenshot 1F counter view (clean aisle, Blender GLB characters!)
         page.evaluate('window.__fbLookAt(0.0, 1.8, 0.0, -0.10)')
         page.wait_for_timeout(450)
         page.screenshot(path=str(ROOT / '.local' / 'verify_1f_clean.png'))
+
+        # 1b. Verify in-store staff garment-pickup -> walk to customer -> hold-up pitch interaction!
+        ok_pitch = page.evaluate('window.floor3d.triggerPitch(0)')
+        assert ok_pitch is True, "triggerPitch(0) failed!"
+        pitched_state = None
+        for _ in range(35):
+            page.wait_for_timeout(350)
+            st = page.evaluate('window.__fbProbe().staffPitch')
+            active = [x for x in st if x['phase'] == 'pitching' and x['heldSku'] >= 0 and x['bubble']]
+            if active:
+                pitched_state = active[0]
+                break
+        print('Staff pitch state:', pitched_state)
+        assert pitched_state is not None, f"Staff did not reach pitching state with garment & bubble! {st}"
+        # Frame camera cleanly on the pitching staff & customer
+        sx, sz = pitched_state['x'], pitched_state['z']
+        page.evaluate(f'window.__fbLookAt({sx + 0.1}, {sz + 2.1}, 0.0, -0.08)')
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(ROOT / '.local' / 'verify_staff_pitch.png'))
 
         # Screenshot street view showing men, women, boys & girls
         page.evaluate('window.__fbLookAt(0.0, 11.4, 3.14, -0.06)')

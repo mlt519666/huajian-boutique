@@ -1,6 +1,14 @@
+import {loadGLB,cloneCharacterGLB} from './glb.js'
 import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
+// Non-blocking preload of Blender 4.2 stylized character GLB archetypes (upgrades live avatars cleanly once ready)
+const charGLBs={}
+let upgradeReadyCB=null
+Promise.all(['woman','man','boy','girl'].map(async k=>{
+ try{charGLBs[k]=await loadGLB(new URL('./models/char_'+k+'.glb',import.meta.url).href)}
+ catch(e){console.warn('GLB character load fallback:',k,e)}
+})).then(()=>{upgradeReadyCB?.()})
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 R.toneMapping=T.ACESFilmicToneMapping
 R.toneMappingExposure=1.0
@@ -1396,10 +1404,61 @@ function backdrop(t){
 }
 
 const MALE_STAFF_NAMES=['陆景明','周屿白','程慕远','江砚辞']
+function buildGLBPerson(id,staff,demoType){
+ const tmpl=charGLBs[demoType]
+ if(!tmpl)return null
+ const isKid=demoType==='boy'||demoType==='girl',isMan=demoType==='man'
+ const root=group(scene)
+ const {root:glbRoot,materials:matList}=cloneCharacterGLB(tmpl)
+ root.add(glbRoot)
+ const topPalette=staff?[sage]:isMan?['#2c3e52','#3b4d42','#5a463a','#2e323c','#496278','#7c6854']:isKid?['#e88b5a','#5998c5','#f2c14e','#e48ca5','#6db588','#8f7bc7']:['#d98490','#4f7588','#c26658','#e5c8a4','#6a856f','#9f789a']
+ const botPalette=isMan?['#222b36','#3b352f','#26384a','#4d453d']:isKid?['#385980','#5e4a3d','#96546a','#3d6658']:['#4e3b38','#2c3c4c','#5e4a44','#3b4a42']
+ const hairPalette=['#3d2820','#1f1818','#654032','#2a1e1a','#52372a']
+ const accPalette=staff?['#e6c57a']:['#d9b566','#b5463a','#e08a5a','#62a09a','#c97c98']
+ const topCol=topPalette[Math.abs(id)%topPalette.length]
+ const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
+ const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
+ const accCol=accPalette[Math.abs(id)%accPalette.length]
+ for(const m of matList){
+  if(m.name==='Mat_Hair')m.color.set(hairCol)
+  else if(m.name==='Mat_Top')m.color.set(topCol)
+  else if(m.name==='Mat_Bottom')m.color.set(botCol)
+  else if(m.name==='Mat_Accent')m.color.set(accCol)
+ }
+ const torso=glbRoot.getObjectByName('Torso')||glbRoot
+ const head=glbRoot.getObjectByName('Head')||torso
+ const body=glbRoot.getObjectByName('Body')||torso
+ const skirt=glbRoot.getObjectByName('Skirt')||null
+ const legs=[glbRoot.getObjectByName('Leg_L'),glbRoot.getObjectByName('Leg_R')].filter(Boolean)
+ const knees=[glbRoot.getObjectByName('Knee_L'),glbRoot.getObjectByName('Knee_R')].filter(Boolean)
+ const arms=[glbRoot.getObjectByName('Arm_L'),glbRoot.getObjectByName('Arm_R')].filter(Boolean)
+ const elbows=[glbRoot.getObjectByName('Elbow_L'),glbRoot.getObjectByName('Elbow_R')].filter(Boolean)
+ const sleeves=[glbRoot.getObjectByName('Sleeve_L'),glbRoot.getObjectByName('Sleeve_R')].filter(Boolean)
+ const lids=[glbRoot.getObjectByName('Lid_L'),glbRoot.getObjectByName('Lid_R')].filter(Boolean)
+ for(const l of lids)l.visible=false
+ // Subtle organic height variety while keeping Blender proportions crisp
+ const sc=isKid?([.96,1.0,1.04][Math.abs(id)%3]):([.97,1.0,1.03][Math.abs(id)%3])
+ glbRoot.scale.setScalar(sc)
+ shade(root,0,0,isKid?.66:.88,isKid?.54:.66)
+ const bagHost=elbows[1]||torso
+ const bag=group(bagHost,.075,isKid?-.22:-.32,.04)
+ box(bag,'#c89964',0,-.115,0,.16,.285,.32)
+ for(const a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
+ label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
+ bag.visible=false
+ if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.85,.26,'#19493f')
+ root.userData.blink=id*.623
+ let moodSprite=null
+ if(!staff){
+  moodSprite=new T.Sprite(moodMats.happy)
+  moodSprite.position.set(0,isKid?1.48:isMan?2.08:1.98,0)
+  moodSprite.scale.set(.44,.44,1);moodSprite.visible=false
+  root.add(moodSprite)
+ }
+ shadows(root)
+ return {root,glbRoot,lids,moodSprite,legs,arms,body,bag,head,torso,knees,elbows,sleeves,skirt,demoType,isGLB:true,step:0}
+}
 function person(id,staff,forcedType){
- const root=group(scene),torso=group(root)
- const skin=['#ca906f','#e7b994','#ad7151','#e9b490','#d9a682'][id%5]
- const hair=['#382720','#1f1818','#674032','#291d18','#4c3328'][id%5]
  let demoType=forcedType
  if(!demoType){
   if(staff){
@@ -1410,6 +1469,11 @@ function person(id,staff,forcedType){
    demoType=['woman','man','woman','boy','man','girl','woman','man'][Math.abs(id)%8]
   }
  }
+ const glbAv=buildGLBPerson(id,staff,demoType)
+ if(glbAv)return glbAv
+ const root=group(scene),torso=group(root)
+ const skin=['#ca906f','#e7b994','#ad7151','#e9b490','#d9a682'][id%5]
+ const hair=['#382720','#1f1818','#674032','#291d18','#4c3328'][id%5]
  const isKid=demoType==='boy'||demoType==='girl'
  const female=demoType==='woman'||demoType==='girl'
  const isMan=demoType==='man'
@@ -2395,9 +2459,11 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  garment(held,kind,color,0,design)
  held.scale.setScalar(.71)
  held.rotation.y=-.52
- const worn=group(w.torso,0,kind===1?.99:1.367,0)
+ const wornY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?(kind===1?.64:.92):w.demoType==='man'?(kind===1?1.02:1.45):(kind===1?.98:1.35)):(kind===1?.99:1.367)
+ const worn=group(w.torso,0,wornY,0)
  garment(worn,kind,color,0,design,true)
- worn.scale.set(kind===1?1.055:1.032,kind===2?.91:.94,kind===1?1.31:1.58)
+ const wornScale=w.isGLB&&(w.demoType==='boy'||w.demoType==='girl')?.68:1
+ worn.scale.set((kind===1?1.055:1.032)*wornScale,(kind===2?.91:.94)*wornScale,(kind===1?1.31:1.58)*wornScale)
  const bundle=group(w.torso,-.245,1.127,.238)
  extras.forEach((j,n)=>{
  const q=s.designs[j]
@@ -2668,15 +2734,24 @@ function animatePeople(dt){
  }
  }
  if(phase==='展示'){w.head.rotation.x=.22+.08*sin(now*2.1);w.head.rotation.y=.22*sin(now*1.8);w.elbows[1].rotation.x=-.87;w.arms[1].rotation.z=.3}
- else w.arms[1].rotation.z=.071
+ else w.arms[1].rotation.z=w.isGLB?0:.071
+ const pitchRec=staffPitchReact.get(id)
+ if(pitchRec&&!distance&&!inside&&!depart){
+  const toStaff=Math.atan2(pitchRec.x-p.x,pitchRec.z-p.z)
+  const dAng=toStaff-w.root.rotation.y
+  w.root.rotation.y+=Math.atan2(sin(dAng),cos(dAng))*Math.min(1,elapsed*6)
+  w.head.rotation.x=.06+.10*sin(now*5.0)
+  w.head.rotation.y=.10*sin(now*2.4)
+ }
  if(phase=='排队'&&!distance){w.head.rotation.y=sin(now*1.3+id)*.25;w.elbows[1].rotation.x=q===0?-1.16:-.35}
  if(w.moodSprite){
- const mood=data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now)
- const showMood=!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')
+ const mood=pitchRec?'happy':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now))
+ const showMood=!!pitchRec||(!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy'))
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
  if(w.moodSprite.material!==moodMats[mood])w.moodSprite.material=moodMats[mood]
- w.moodSprite.position.y=2.08+.04*sin(now*3.4+id)
+ const baseMoodY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?1.48:w.demoType==='man'?2.08:1.98):2.08
+ w.moodSprite.position.y=baseMoodY+.04*sin(now*3.4+id)
  }
  }
  }
@@ -3270,6 +3345,15 @@ function updateHover(e){
  if(!tip&&baySign.visible&&ray.intersectObject(baySign,true).length)tip='📦 收货区 · 点击扛箱上架'
  if(!tip&&deliveries.some(m=>m.visible&&ray.intersectObject(m,true).length))tip='📦 待上架纸箱 · 走近点击搬运'
  if(!tip){
+ const staffMeshList=[...staffAvatars.values()].filter(st=>st.av.root.visible).map(st=>st.av.root)
+ const stHit=staffMeshList.length?ray.intersectObjects(staffMeshList,true)[0]:null
+ if(stHit&&stHit.distance<5.2){
+  let rootObj=stHit.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
+  const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
+  if(stFound)tip='👔 '+stFound.name+'（'+stFound.roleName+'）· 点击派去拿衣走向顾客推销'
+ }
+ }
+ if(!tip){
  const pickHover=garmentAt()
  if(pickHover?.label)tip='✋ 拖动拿起端详 · '+pickHover.label
  }
@@ -3369,6 +3453,22 @@ canvas.onpointerup=e=>{
  else window.feedback('请用移动轮盘走近货架后拖动拾取端详，或点价签调价')
  return
  }
+ // Click a hired 3D staff member -> send them to grab a garment and pitch to a nearby customer!
+ const staffRoots=[...staffAvatars.values()].filter(st=>st.av.root.visible).map(st=>st.av.root)
+ const staffClick=staffRoots.length?ray.intersectObjects(staffRoots,true)[0]:null
+ if(staffClick&&!heldCargo()){
+  let rootObj=staffClick.object;while(rootObj.parent&&rootObj.parent!==scene)rootObj=rootObj.parent
+  const stFound=[...staffAvatars.values()].find(st=>st.av.root===rootObj)
+  if(stFound){
+   if(triggerStaffPitch(stFound)){
+    window.sfx?.play('promo')
+    window.feedback('👔 已安排「'+stFound.name+'」去货架取衣，走向顾客持衣推销！')
+   }else{
+    window.feedback('👔 「'+stFound.name+'」正在岗值守（待有顾客进店后将自动持衣推销）')
+   }
+   return
+  }
+ }
  // Click NPC customer/staff to interact directly!
  const npcHit=ray.intersectObjects([...walkers.values()].filter(w=>w.root.visible).map(w=>w.root),true)[0]
  if(npcHit&&!heldCargo()){
@@ -3463,13 +3563,18 @@ const runwayOutfits=[
  [5,'#2a6a61',{sleeve:2,trim:2}]
 ]
 runwayModels.forEach((m,i)=>{
- const keep=new Set([m.head,...m.arms])
- m.torso.children.forEach(ch=>{if(!keep.has(ch)&&!(ch.isMesh&&ch.position.y>1.4))ch.visible=false})
- m.sleeves.forEach(s=>{s.visible=false})
+ if(m.isGLB){
+  const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
+  m.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
+ }else{
+  const keep=new Set([m.head,...m.arms])
+  m.torso.children.forEach(ch=>{if(!keep.has(ch)&&!(ch.isMesh&&ch.position.y>1.4))ch.visible=false})
+  m.sleeves.forEach(s=>{s.visible=false})
+ }
  if(m.skirt)m.skirt.visible=false
  const [kind,col,spec]=runwayOutfits[i]
- const couture=garment(m.torso,kind,col,1.46,spec,true)
- couture.scale.setScalar(1.03)
+ const couture=garment(m.torso,kind,col,m.demoType==='man'?1.44:1.36,spec,true)
+ couture.scale.setScalar(m.demoType==='man'?1.06:1.02)
  m.root.scale.multiplyScalar(1.04)
  runwayGroup.add(m.root)
  m.root.position.set(0,0,-2.4)
@@ -3552,6 +3657,70 @@ function staffHome(role,idx){
  if(role==='barista')return [2.15,-2.15,0]
  return pickBrowseSpot(idx+3)
 }
+const PITCH_LINES=[
+ '这款「{name}」很衬您的气质！',
+ '新到「{name}」，面料很舒适~',
+ '为您推荐「{name}」，欢迎试穿！',
+ '这件「{name}」今天超受欢迎！'
+]
+const staffPitchReact=new Map() // guestId -> {x,z,until}
+function pickPitchRack(seed,preferredSku=-1){
+ const racks=hit.filter(h=>h.k>=0&&(!data?.shop?.shelf||data.shop.shelf[h.k]>0))
+ const pool=preferredSku>=0?racks.filter(r=>r.k===preferredSku):racks
+ const chosen=(pool.length?pool:racks)[Math.abs(seed)%Math.max(1,(pool.length?pool:racks).length)]
+ if(!chosen)return null
+ for(const [ox,oz] of [[0,.82],[0,-.82],[.82,0],[-.82,0]]){
+  if(free(chosen.x+ox,chosen.z+oz))return {x:chosen.x+ox,z:chosen.z+oz,aim:Math.atan2(chosen.x-(chosen.x+ox),chosen.z-(chosen.z+oz)),sku:chosen.k,rx:chosen.x,rz:chosen.z}
+ }
+ return {x:0,z:0,aim:0,sku:chosen.k,rx:chosen.x,rz:chosen.z}
+}
+function pickPitchCustomer(fromPos){
+ const fl=data?.shop?.currentFloor??1
+ if(fl===1){
+  const cands=[...walkers.entries()].filter(([,w])=>w.root.visible&&w.root.position.z>-2.2&&w.root.position.z<4.6+depth&&!w.cabinZ&&!w.exiting)
+  if(!cands.length)return null
+  cands.sort((a,b)=>a[1].root.position.distanceTo(fromPos)-b[1].root.position.distanceTo(fromPos))
+  return {kind:'walker',id:cands[0][0],av:cands[0][1]}
+ }
+ const cands=upperShoppers.filter(u=>u.av.root.visible&&u.phase!=='leave'&&u.phase!=='wait')
+ if(!cands.length)return null
+ cands.sort((a,b)=>a.av.root.position.distanceTo(fromPos)-b.av.root.position.distanceTo(fromPos))
+ return {kind:'upper',id:cands[0].idx,av:cands[0].av}
+}
+function clearStaffGarment(stObj){
+ if(stObj.holdMount)clear(stObj.holdMount)
+ if(stObj.pitchBubble){stObj.pitchBubble.removeFromParent();stObj.pitchBubble=null}
+ stObj.heldSku=-1
+}
+function mountStaffGarment(stObj,sku){
+ clearStaffGarment(stObj)
+ const s=data?.shop
+ const spec=s?.designs?.[sku]
+ const col=spec?.color||palettes[sku%6]?.[0]||'#d77d68'
+ const g=garment(stObj.holdMount,spec?.kind??(sku%6),col,0,spec)
+ g.scale.setScalar(.74)
+ stObj.heldSku=sku
+}
+function showStaffPitchBubble(stObj,sku){
+ if(stObj.pitchBubble){stObj.pitchBubble.removeFromParent();stObj.pitchBubble=null}
+ const nm=window.itemName?window.itemName(sku):(shortNames[sku%6]||'新品')
+ const txt=PITCH_LINES[(stObj.stepCount+sku)%PITCH_LINES.length].replace('{name}',nm)
+ stObj.pitchBubble=label(stObj.av.root,txt,0,stObj.av.demoType==='man'?2.34:2.24,0,1.72,.30,'#6e3b24','#ffedc0')
+}
+function triggerStaffPitch(stObj,preferredSku=-1){
+ if(!data?.shop?.setup||data.shop.closed)return false
+ const target=pickPitchCustomer(stObj.av.root.position)
+ const rackSpot=pickPitchRack(stObj.idx+stObj.stepCount,preferredSku)
+ if(!target||!rackSpot)return false
+ clearStaffGarment(stObj)
+ stObj.pitchPhase='to_rack'
+ stObj.pitchRack=rackSpot
+ stObj.pitchTarget=target
+ stObj.path=route(stObj.av.root.position.x,stObj.av.root.position.z,rackSpot.x,rackSpot.z)
+ stObj.aim=rackSpot.aim
+ stObj.wait=0
+ return true
+}
 function syncStaff(s){
  const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
  const keep=new Set(list.map(st=>st.id))
@@ -3562,7 +3731,8 @@ function syncStaff(s){
    const av=person(20+idx,st.name+' · '+roleName+' Lv.'+st.level)
    const [hx,hz,ha]=staffHome(st.role,idx)
    av.root.position.set(hx,0,hz);av.root.rotation.y=ha
-   staffAvatars.set(st.id,{av,role:st.role,idx,path:[],wait:3+idx*1.7,aim:ha,stepCount:0})
+   const holdMount=group(av.elbows[0]||av.torso,.06,-.20,.22)
+   staffAvatars.set(st.id,{av,id:st.id,name:st.name,roleName,role:st.role,idx,path:[],wait:st.role==='stylist'||st.role==='promoter'?2.2:4+idx*1.5,aim:ha,stepCount:0,holdMount,pitchPhase:'idle',pitchRack:null,pitchTarget:null,pitchTimer:0,heldSku:-1,pitchBubble:null})
   }
  })
 }
@@ -3816,27 +3986,103 @@ function render(t){
   }
  })
  decor.traverse(o=>{if(o.userData.steam!==undefined){const ph=(t*.0012+o.userData.steam/3)%1;o.position.y=1.16+ph*.48;o.scale.setScalar(.03+ph*.043);o.material.opacity=Math.max(0,.62-ph*.62)}})
- // Animate 3D Hired Staff (role-anchored workstations & calm rack-to-rack patrols with pauses; zero circular spinning!)
+ // Animate 3D Hired Staff: workstation roles + lively garment-pickup -> walk to customer -> pitch -> return interaction!
+ const nowMs=performance.now()
+ for(const [gid,rec] of staffPitchReact){if(nowMs>rec.until)staffPitchReact.delete(gid)}
  for(const stObj of staffAvatars.values()){
   const {av,role}=stObj,p=av.root.position
   const ox=p.x,oz=p.z
-  const moved=walk(p,stObj.path,1.18*dt)
+  const moved=walk(p,stObj.path,1.22*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   avatar(av,moved,dt,heading)
   av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
+  // Hold garment pose while carrying or presenting!
+  if(stObj.heldSku>=0){
+   if(stObj.pitchPhase==='pitching'){
+    av.arms[0].rotation.x=-1.08+.08*sin(t*.0045)
+    av.elbows[0].rotation.x=-.48
+    if(av.arms[1]){av.arms[1].rotation.x=-.68+.06*cos(t*.004);av.elbows[1].rotation.x=-.62}
+    stObj.holdMount.rotation.y=.32*sin(t*.0032)
+   }else{
+    av.arms[0].rotation.x=-.78
+    av.elbows[0].rotation.x=-.62
+    stObj.holdMount.rotation.y=.08*sin(t*.004)
+   }
+  }
   if(!stObj.path.length){
-   stObj.wait-=dt
-   if(stObj.wait<=0){
-    stObj.stepCount++
-    if(role==='cashier'){
-     const tx=stObj.stepCount%2?-.48:.48,tz=-4.28
-     stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
-    }else if(role==='tailor'||role==='barista'){
-     const [hx,hz,ha]=staffHome(role,stObj.idx)
-     stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
+   if(stObj.pitchPhase==='to_rack'){
+    // Reached rack: pick up real 3D garment into hand, then walk to nearby customer!
+    stObj.pitchPhase='pick_garment';stObj.pitchTimer=.75
+    stObj.aim=stObj.pitchRack.aim
+   }else if(stObj.pitchPhase==='pick_garment'){
+    av.arms[0].rotation.x=-.95;av.elbows[0].rotation.x=-.35
+    stObj.pitchTimer-=dt
+    if(stObj.pitchTimer<=0){
+     mountStaffGarment(stObj,stObj.pitchRack.sku)
+     const tgt=stObj.pitchTarget?.av?.root?.visible?stObj.pitchTarget:pickPitchCustomer(p)
+     if(tgt){
+      stObj.pitchTarget=tgt
+      const gp=tgt.av.root.position
+      let tx=gp.x+.86,tz=gp.z+.32
+      for(const [dx,dz] of [[.86,.28],[-.86,.28],[0,.92],[0,-.92],[.68,.68],[-.68,.68]]){
+       if(free(gp.x+dx,gp.z+dz)){tx=gp.x+dx;tz=gp.z+dz;break}
+      }
+      stObj.path=route(p.x,p.z,tx,tz)
+      stObj.aim=Math.atan2(gp.x-tx,gp.z-tz)
+      stObj.pitchPhase='to_customer'
+     }else{
+      clearStaffGarment(stObj);stObj.pitchPhase='idle';stObj.wait=4
+     }
+    }
+   }else if(stObj.pitchPhase==='to_customer'){
+    // Arrived beside customer: face them, present garment & display pitch speech bubble!
+    const tgt=stObj.pitchTarget
+    if(tgt?.av?.root?.visible){
+     const gp=tgt.av.root.position
+     stObj.aim=Math.atan2(gp.x-p.x,gp.z-p.z)
+     stObj.pitchPhase='pitching';stObj.pitchTimer=4.6
+     showStaffPitchBubble(stObj,stObj.heldSku)
+     burst((p.x+gp.x)*.5,1.45,(p.z+gp.z)*.5,'#ffe28a')
+     if(tgt.kind==='walker')staffPitchReact.set(tgt.id,{x:p.x,z:p.z,until:nowMs+4700})
     }else{
-     const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
-     stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=5.5+(stObj.stepCount%3)*1.6
+     stObj.pitchPhase='return_rack'
+     stObj.path=route(p.x,p.z,stObj.pitchRack.x,stObj.pitchRack.z)
+     stObj.aim=stObj.pitchRack.aim
+    }
+   }else if(stObj.pitchPhase==='pitching'){
+    const tgt=stObj.pitchTarget
+    if(tgt?.av?.root?.visible){
+     const gp=tgt.av.root.position
+     stObj.aim=Math.atan2(gp.x-p.x,gp.z-p.z)
+     if(tgt.kind==='walker')staffPitchReact.set(tgt.id,{x:p.x,z:p.z,until:nowMs+600})
+    }
+    stObj.pitchTimer-=dt
+    if(stObj.pitchTimer<=0){
+     if(stObj.pitchBubble){stObj.pitchBubble.removeFromParent();stObj.pitchBubble=null}
+     stObj.pitchPhase='return_rack'
+     stObj.path=route(p.x,p.z,stObj.pitchRack.x,stObj.pitchRack.z)
+     stObj.aim=stObj.pitchRack.aim
+    }
+   }else if(stObj.pitchPhase==='return_rack'){
+    clearStaffGarment(stObj)
+    stObj.pitchPhase='idle';stObj.pitchTarget=null;stObj.pitchRack=null
+    stObj.wait=6.5+(stObj.idx%3)*1.8;stObj.stepCount++
+   }else{
+    stObj.wait-=dt
+    if(stObj.wait<=0){
+     stObj.stepCount++
+     if(role==='cashier'){
+      const tx=stObj.stepCount%2?-.48:.48,tz=-4.28
+      stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
+     }else if(role==='tailor'||role==='barista'){
+      const [hx,hz,ha]=staffHome(role,stObj.idx)
+      stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
+     }else if((role==='stylist'||role==='promoter')&&triggerStaffPitch(stObj)){
+      // Autonomous garment-pickup & customer pitch started!
+     }else{
+      const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
+      stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=5.5+(stObj.stepCount%3)*1.6
+     }
     }
    }
   }
@@ -4022,6 +4268,11 @@ const actions={
  remove(){if(sel>=0){draft.splice(sel,1);sel=-1;updateEdit()}},
  theme(){theme=(theme+1)%10;updateEdit()},
  burst,
+ triggerPitch(sku=-1){
+  const list=[...staffAvatars.values()]
+  const chosen=list.find(st=>st.role==='stylist'||st.role==='promoter')||list.find(st=>st.role!=='cashier')||list[0]
+  return chosen?triggerStaffPitch(chosen,sku):false
+ },
  revert:exitEdit,
  payload(){return {action:'layout',items:draft,theme,revision:actions.rev}},
  debug(){return {aligning:focusMove?.name||null,computer:furnishings[0].localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
@@ -4031,4 +4282,54 @@ const actions={
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
 window.floor3d=actions
+function swapAvatarGLB(oldAv,id,staff,forcedType){
+ if(!oldAv||oldAv.isGLB||!charGLBs[forcedType||oldAv.demoType])return oldAv
+ const parent=oldAv.root.parent||scene
+ const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible
+ const next=person(id,staff,forcedType||oldAv.demoType)
+ if(parent!==scene)parent.add(next.root)
+ next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
+ if(next.bag)next.bag.visible=bagVis
+ parent.remove(oldAv.root);clear(oldAv.root)
+ return next
+}
+upgradeReadyCB=()=>{
+ // Upgrade street pedestrians, transit shoppers, upper-floor shoppers, runway models, walkers & hired staff in-place!
+ streetWalkers.forEach((sw,i)=>{sw.av=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType)})
+ transitShoppers.forEach((ts,i)=>{ts.av=swapAvatarGLB(ts.av,60+i,null,ts.av.demoType)})
+ upperShoppers.forEach((us,i)=>{us.av=swapAvatarGLB(us.av,42+i,null,us.av.demoType)})
+ runwayModels.forEach((m,i)=>{
+  const labels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],types=['woman','man','woman']
+  const next=swapAvatarGLB(m,11+i*2,labels[i],types[i])
+  if(next!==m){
+   const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
+   next.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
+   if(next.skirt)next.skirt.visible=false
+   const [kind,col,spec]=runwayOutfits[i]
+   const couture=garment(next.torso,kind,col,next.demoType==='man'?1.44:1.36,spec,true)
+   couture.scale.setScalar(next.demoType==='man'?1.06:1.02)
+   next.root.scale.multiplyScalar(1.04)
+   next.posedCycle=-1
+   runwayModels[i]=next
+  }
+ })
+ for(const [wid,w] of walkers){
+  if(!w.isGLB&&charGLBs[w.demoType]){
+   const next=swapAvatarGLB(w,wid,null,w.demoType)
+   next.routeKey='';next.path=[];next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
+   walkers.set(wid,next)
+  }
+ }
+ for(const stObj of staffAvatars.values()){
+  if(!stObj.av.isGLB&&charGLBs[stObj.av.demoType]){
+   const sku=stObj.heldSku
+   clearStaffGarment(stObj)
+   const roleName=stObj.roleName
+   stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,stObj.name+' · '+roleName,stObj.av.demoType)
+   stObj.holdMount=group(stObj.av.elbows[0]||stObj.av.torso,.06,-.20,.22)
+   if(sku>=0)mountStaffGarment(stObj,sku)
+  }
+ }
+}
+if(Object.keys(charGLBs).length===4)upgradeReadyCB()
 window.dispatchEvent(new Event('floorready'))
