@@ -184,3 +184,10 @@ python verify_m1.py single
 使用 node online/build-pages.mjs 生成 mobile.html、client.js 和 shop.js。把这三份产物放在 Nginx 的站点根目录，保留 models、lessons 和原有静态资源。/mobile 使用相同来源的账号和游戏接口。云端与独立 SQLite 部署使用不同存档，未进行合并。部署配置只监听回环地址。上线前需分别检查公网接入要求、TLS、账号隔离和移动网络下的脚本加载。
 
 本轮线上测试覆盖新账号、跨浏览器恢复、游客绑定及两人邀请结算。本机新版 Nginx 验证了页面及 API，隔离数据库复测三账号并发。另一路临时托管未通过写请求来源校验，未采用。[分发和验收案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/mobile-trial-delivery.md)
+## M4.8　弱网进店与重连
+
+[手机联机入口](https://yizhuang-play43.pages.dev/go) · [验收记录](https://github.com/mlt519666/engineering-playbook/blob/9cbbee5/cases/mobile-boot-retry.md)
+
+Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐份校验、缓存和重试。旧浏览器缺少解压能力时保留 /mobile 入口。账号和存档先于 3D 模型读取，连接失败只重试只读请求，游戏动作不自动重放。玩家可直接看到当前阶段。站点本身无法连接时，客户端无法启动自救。
+
+本地运行 node online/build-pages.mjs 后使用 python verify_resume.py，公网使用 python verify_resume.py --remote。测试以触控模拟破坏和中断各一份资源，首次账号、游戏请求分别中断，确认可恢复并保留玩家身份。使用同一浏览器原有地址的账号存档，不更改数据库。

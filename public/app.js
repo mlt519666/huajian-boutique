@@ -954,10 +954,10 @@ function refreshAuthUi(){
  if(page==='account')openPage('account')
 }
 
-async function fetchAuthMe(){
+async function fetchAuthMe(start=false){
  if(window.singlePreview)return null
  try{
-  const r=await fetch('/auth/me',{credentials:'same-origin'})
+  const r=start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin'})
   if(!r.ok)return null
   const res=await r.json()
   authUser=res.loggedIn?res.user:null
@@ -2030,7 +2030,7 @@ async function sync(p,force=false){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders})
+ let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
  let data=await r.json()
  if(r.status===401){
   if(await fetchAuthMe()){location.reload();return}
@@ -2155,22 +2155,23 @@ if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'
 const demoHeaders={'X-Boutique':invite}
 ;(async()=>{
  if(!window.singlePreview){
-  const u=await fetchAuthMe()
+  const u=await fetchAuthMe(true)
   if(u&&online&&!wantInviteToken&&!wantShowcase&&!wantStarter&&/^[0-9a-f]{32}$/.test(u.room||'')){
    invite=u.room;demoHeaders['X-Boutique']=invite
    localStorage.setItem('fleur-demo',invite)
    history.replaceState(null,'','#'+invite)
   }
   await sync()
+  if(window.gameStartup)window.gameStartup.ready()
  }
  setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},online?850:360)
 })()
 document.addEventListener('visibilitychange',()=>{
  window.sfx?.setPaused?.(document.hidden)
- if(!document.hidden)sync()
+ if(!document.hidden&&(!window.gameStartup||d))sync()
 })
 addEventListener('pagehide',()=>{window.sfx?.setPaused?.(true)})
-addEventListener('pageshow',()=>{if(!document.hidden){window.sfx?.setPaused?.(false);sync()}})
+addEventListener('pageshow',()=>{if(!document.hidden){window.sfx?.setPaused?.(false);if(!window.gameStartup||d)sync()}})
 // TapTap H5 Host Bridge (privacy-gated rewarded ad registration + iOS error normalization + perf telemetry)
 let tapPrivacyConsented=false
 window.taptapBridge={
