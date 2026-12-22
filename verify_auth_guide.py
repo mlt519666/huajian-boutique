@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 REMOTE = '--remote' in sys.argv
 WORKER = '--worker-local' in sys.argv
 SHOTS = '--screenshots' in sys.argv
-BASE = ('https://yizhuang-m42-mobile.pig-ong.workers.dev' if '--mobile' in sys.argv else 'https://yizhuang-m41-play.pig-ong.workers.dev') if REMOTE else 'http://127.0.0.1:18792'
+BASE = 'https://yizhuang-play43.pages.dev' if REMOTE else 'http://127.0.0.1:18792'
 
 
 if WORKER: BASE = 'http://127.0.0.1:18796'

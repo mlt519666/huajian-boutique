@@ -155,3 +155,10 @@ python verify_m1.py single
 ```
 
 > 历史开发里程碑与架构决策记录保存在 [docs/](docs/) 与 [工程经验库](https://github.com/mlt519666/engineering-playbook)。
+## M4.3 网页试玩验收
+
+[在线试玩](https://yizhuang-play43.pages.dev/) · [产品需求和验收边界](docs/PRD-V2.1.md) · [分地区验证与备用入口案例](https://github.com/mlt519666/engineering-playbook/blob/6de54a9/cases/preview-region-checks.md)
+
+在项目根目录提供 esbuild 后运行 node online/build-pages.mjs，发布目录为 .local/pages43。Pages 需要将 GAME 服务绑定到现有游戏 Worker。分别检查首页、账号接口、核心模块、备用场景和完整读档。共享线上环境不要运行重置演示房间的脚本。
+
+本轮修复滚轮及双指缩放、三组预览重复、测试端口冲突与场景下载失败恢复。Edge 触控模拟和公网协议分开验证。广州线路仍有超时，旧 UI 和私有版回放尚未完成迁移。

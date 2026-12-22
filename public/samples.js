@@ -146,6 +146,7 @@ export function sampleModel(parent,item,key){
    block(c,s*.167,y+.032,.108,.026,.081,.026)
    cord(thread,.006,[[s*.12,y+.06,.126],[s*.19,y+.135,.13],[s*.27,y+.144,.094]],false,true)
    if(jeans){ell(brass,s*.12,y+.068,.132,.008);pocket(s*.146,y+.103,-.145,.077)}
+   if(has(/加绒保暖裤/))block(ivory,s*(width+.037),end-.028,0,width*1.94,.054,.21)
    if(cargo){pocket(s*.23,y+.32,.122,.092,light);if(i===110)pocket(s*.21,y+.59,.116,.068)}
    if(has(/运动|瑜伽|西裤|烟管|通勤|西装裤/))cord(has(/运动/)?ivory:edge,has(/运动/)?.011:.004,rows.map(([h,w,d,x])=>[x,h,d+.006]),false,true)
    if(i===173)ell(edge,s*.17,y+.72,.128,.089,.102,.012)
@@ -247,6 +248,8 @@ export function sampleModel(parent,item,key){
    loft(edge,[[.507,.351,.179],[.578,.348,.184]],{trim:thread})
    block(brass,0,.54,.198,.124,.082,.024);block(c,0,.54,.217,.086,.05,.012)
   }
+  if(has(/男士基础白衬衫/))pocket(.147,.29,.175,.093,'#aebecf')
+  if(has(/儿童冲锋衣/))for(const s of [-1,1])cord('#ffcc47',.019,[[s*.035,.31,.185],[s*.238,.218,.167]])
   if(has(/牛仔|中山|派克|小香风|飞行|工装|牛津|免烫/)&&!dress)for(const s of [-1,1])pocket(s*.157,.278,.163,.073)
   if(has(/卫衣/)&&!dress)panel(edge,[[-.17,end-.067,.177],[-.121,end-.232,.173],[.121,end-.232,.173],[.17,end-.067,.177]])
   if(has(/桃花|刺绣|绣|星光|童趣|卡通|云朵|印花|棒球|披风/)||i===29)flower(.116,.318,.177,.067)

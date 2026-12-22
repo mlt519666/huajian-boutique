@@ -29,13 +29,15 @@ try:
    print('Touch directions OK',flush=True)
 
    assert a.evaluate("floor3d.fov()===70 && !document.querySelector('[data-a=缩放]')")
-   a.mouse.wheel(0,-2000)
+   a.mouse.move(430,140)
+   a.mouse.wheel(0,2000)
+   a.wait_for_function("floor3d.zoom()===.7")
    def touches(kind,points):
     session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(x=x,y=y,id=n) for n,(x,y) in enumerate(points)]))
    touches('touchStart',[(430,140),(530,140)])
    touches('touchMove',[(300,140),(650,140)])
    touches('touchEnd',[])
-   assert a.evaluate("floor3d.fov()===70 && Math.abs(+floor3d.pose()[2])<.001")
+   assert a.evaluate("floor3d.zoom()===1.3 && floor3d.fov()===70 && Math.abs(+floor3d.pose()[2])<.001")
    pad=a.locator('#pad').bounding_box()
    x=pad['x']+pad['width']/2
    z=pad['y']+pad['height']/2

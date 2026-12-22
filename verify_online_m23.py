@@ -42,6 +42,8 @@ def main():
             a.evaluate('''async () => {
                 await sync({...jobContext(), action: 'preview_floor', styleId: 'f_jewel_versailles', template: 'T02'});
                 for (const sid of ['f_jewel_versailles', 'f_general_milan', 'f_general_liuli']) {
+                    // Do not fire all three construction requests inside the 25 ms action throttle.
+                    await new Promise(resolve => setTimeout(resolve, 100))
                     await sync({...jobContext(), action: 'build_floor', styleId: sid, confirmLock: true});
                 }
             }''')
@@ -55,7 +57,7 @@ def main():
             a.wait_for_function("d.inviteLinks && d.inviteLinks.length >= 1")
             token = a.evaluate("d.inviteLinks[0].token")
             room_hash = a.evaluate("location.hash")
-            print('Host created invite link token:', token, flush=True)
+            print('Host created invite link OK', flush=True)
 
             # Friend signs into demo friend account, then visits Host's invite link
             b.goto(BASE + '/demo/vip-friend')

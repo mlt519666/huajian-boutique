@@ -71,6 +71,7 @@ with sync_playwright() as pw:
         import base64
         Path(f'.local/samples-{first}.png').write_bytes(base64.b64decode(res['src'].split(',')[1]))
         print(first,res['matches'],flush=True)
+        assert not res['matches'],res['matches']
     assert not errors,errors
     b.close()
 http.shutdown()

@@ -3,7 +3,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(channel='msedge')
  p=b.new_page(viewport=dict(width=360,height=780))
  p.on('pageerror',lambda e:print(str(e)))
- p.goto('https://yizhuang-m41-play.pig-ong.workers.dev/manual.html#checkout',wait_until='domcontentloaded',timeout=60000)
+ p.goto('https://yizhuang-play43.pages.dev/manual.html#checkout',wait_until='domcontentloaded',timeout=60000)
  p.wait_for_selector('#fSelect')
  sizes=p.evaluate("""async()=>{let items=Array.from(document.querySelectorAll('#fSelect option'));return await Promise.all(items.map(async opt=>{let sel=document.querySelector('#fSelect');sel.value=opt.value;sel.dispatchEvent(new Event('change',{bubbles:true}));let img=document.querySelector('.fImage img');let i=new Image();i.src=img.src;try{await i.decode();return i.naturalWidth}catch{return img.src}}))}""")
  assert len(sizes)==42 and all(isinstance(n,int) and n>0 for n in sizes),sizes

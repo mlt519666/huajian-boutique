@@ -3230,7 +3230,7 @@ function showSpots(){
  if(sel>=0){
  const a=hit[sel],q=new V(a.x,1,a.z)
  camera.worldToLocal(q)
- const arrow=q.z>0||Math.abs(q.x)>-q.z*camera.aspect*Math.tan(camera.fov*pi/360)?(q.x>0?'向右转 →':'← 向左转'):''
+ const arrow=q.z>0||Math.abs(q.x)>-q.z*camera.aspect*Math.tan(camera.fov*pi/360)/camera.zoom?(q.x>0?'向右转 →':'← 向左转'):''
  const hint=document.querySelector('#choice')
  if(arrow)hint.textContent=arrow+' · 查看摆放'
  else if(hint.textContent.includes('查看摆放'))hint.textContent='拖动实物或点金色落位'
@@ -3614,14 +3614,26 @@ function updateHands(t,dt,held){
 function roll(angle){if(grip){grip.angle+=angle;grip.v+=angle*.65}}
 addEventListener('wheel',e=>{
  if(grip&&!document.querySelector('dialog[open]')){e.preventDefault();roll(Math.sign(e.deltaY)*.22)}
+ else if(e.target===canvas&&!e.ctrlKey&&!edit&&!editingControls&&!work.active()&&data){
+  e.preventDefault()
+  setZoom(camera.zoom*Math.exp(-e.deltaY*.001))
+ }
 },{passive:false})
-const multiTouch=new Set()
+function setZoom(value){
+ camera.zoom=Math.max(.7,Math.min(1.3,value))
+ camera.updateProjectionMatrix()
+}
+const multiTouch=new Map()
+function span(){
+ const [a,b]=multiTouch.values()
+ return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+}
 canvas.onpointerdown=e=>{
  if(watching){watchEmployee(null);return}
  if(!grip&&e.pointerType==='touch'&&(multiTouch.size||pointer&&pointer.id!==e.pointerId)){
   canvas.setPointerCapture(e.pointerId)
-  if(pointer)multiTouch.add(pointer.id)
-  multiTouch.add(e.pointerId);pointer=null;return
+  if(pointer)multiTouch.set(pointer.id,pointer)
+  multiTouch.set(e.pointerId,{x:e.clientX,y:e.clientY});pointer=null;return
  }
  if(grip&&pointer&&e.pointerId!==pointer.id){
  canvas.setPointerCapture(e.pointerId)
@@ -3702,7 +3714,13 @@ function updateHover(e){
  }else{hoverBox.hidden=true;canvas.style.cursor=''}
 }
 canvas.onpointermove=e=>{
- if(multiTouch.has(e.pointerId))return
+ if(multiTouch.has(e.pointerId)){
+  const zoomable=multiTouch.size===2&&!edit&&!editingControls&&!work.active()
+  const old=zoomable?span():1
+  multiTouch.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(zoomable)setZoom(camera.zoom*span()/old)
+  return
+ }
  if(twist?.id===e.pointerId){grip.angle=twist.start+Math.atan2(e.clientY-grip.y,e.clientX-grip.x)-twist.a;return}
  if(work.active()&&!pointer)return work.move(e)
  if(!pointer){updateHover(e);return}
@@ -5022,7 +5040,7 @@ const actions={
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
- fov:()=>camera.fov,
+ fov:()=>camera.fov,zoom:()=>camera.zoom,
  edit(){document.querySelector('#merch').innerHTML=stockOptions();edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
  rotate(){if(sel>=0){draft[sel][3]=(draft[sel][3]+1)%4;updateEdit()}},
  assign(id){

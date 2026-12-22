@@ -3,9 +3,13 @@ from playwright.sync_api import sync_playwright
 import sys, os, tempfile, subprocess, time
 width,height=map(int,sys.argv[1].split('x'))
 remote='--remote' in sys.argv
-base='https://yizhuang-m42-mobile.pig-ong.workers.dev' if remote else 'http://127.0.0.1:18819'
+import socket
+with socket.socket() as probe:
+ probe.bind(('127.0.0.1',0))
+ port=str(probe.getsockname()[1])
+base='https://yizhuang-play43.pages.dev' if remote else 'http://127.0.0.1:'+port
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
- srv=None if remote else subprocess.Popen([sys.executable,'server.py','--port','18819'],env=dict(os.environ,SHOP_DB=tmp+'/test.sqlite'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ srv=None if remote else subprocess.Popen([sys.executable,'server.py','--port',port],env=dict(os.environ,SHOP_DB=tmp+'/test.sqlite'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
   browser=pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
   p=browser.new_page(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)

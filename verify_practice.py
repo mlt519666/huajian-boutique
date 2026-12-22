@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import sys, os, tempfile, subprocess, time
 remote='--remote' in sys.argv
-base='https://yizhuang-m41-play.pig-ong.workers.dev' if remote else 'http://127.0.0.1:18819'
+base='https://yizhuang-play43.pages.dev' if remote else 'http://127.0.0.1:18819'
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  srv=None if remote else subprocess.Popen([sys.executable,'server.py','--port','18819'],env=dict(os.environ,SHOP_DB=tmp+'/test.sqlite'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
