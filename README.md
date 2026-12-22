@@ -162,3 +162,10 @@ python verify_m1.py single
 在项目根目录提供 esbuild 后运行 node online/build-pages.mjs，发布目录为 .local/pages43。Pages 需要将 GAME 服务绑定到现有游戏 Worker。分别检查首页、账号接口、核心模块、备用场景和完整读档。共享线上环境不要运行重置演示房间的脚本。
 
 本轮修复滚轮及双指缩放、三组预览重复、测试端口冲突与场景下载失败恢复。Edge 触控模拟和公网协议分开验证。广州线路仍有超时，旧 UI 和私有版回放尚未完成迁移。
+## M4.4 店长实训
+
+[打开游戏](https://yizhuang-play43.pages.dev/) · [独立实训](https://yizhuang-play43.pages.dev/manual.html#practice) · [教学隔离与触控验收案例](https://github.com/mlt519666/engineering-playbook/blob/fbf5179/cases/isolated-practice.md)
+
+十步开店后点「继续店长实训」，或从玩法说明书进入。新增 20 步分为收银 7 步、打烊 4 步、招聘 4 步和扩建 5 步。教学只更新本地练习状态，按玩家和门店区分。独立说明书单独存进度。店内练习时仍会营业，建议独立预习后再开店。实训不会完成实际交易、日结或建设。
+
+用 verify_touch.py 360x740、390x844、844x390 回放开店和练习，用 verify_practice44.py 检查跳章、刷新和恢复。公网测试在命令后加 --remote。小屏投放区曾因 CSS 重名覆盖暂停键，改用专用样式并实测拖动和轻点。

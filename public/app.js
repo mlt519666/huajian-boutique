@@ -1052,6 +1052,7 @@ function startPractice(){
 }
 function coachMove(a){
  if(!coach)return
+ if(a==='lab')return fieldBook.rehearse(true)
  if(a==='route'){
   const destName=coach.step<5?'电脑':coach.step<7?'补货':'rack'
   if(destName==='rack'&&!carrying())return
@@ -1108,7 +1109,7 @@ function renderOnboardPopup(){
  ['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
  ['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
  ['看看补货结果','点顶部「经营」，核对在架数量、缺码和顾客预算。','finance','#head [data-a="经营"]'],
- ['准备第一笔成交','等顾客到收银台，打开地图选收银。按住扫码枪对准条码到变绿，再付款装袋。','checkout','#head .round']]
+ ['准备第一笔成交','练收银、打烊、招聘与扩建。实训不扣款，营业继续计时。','checkout','#head .round']]
  let [title,hint,pic,selector]=lines[step]
  const route=[3,4,5,6,7].includes(step)
  const touch=touchPlay()
@@ -1123,7 +1124,7 @@ function renderOnboardPopup(){
    '点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
    '点「带我过去」到衣架旁，上划挂一件，或点整箱上货。',
    '点顶部显示 ¥ 的余额键，看刚补好的款式和剩余尺码。',
-   '顾客到柜台后点地图选收银。先用收银图解练找零。'
+   '练收银、打烊、招聘与扩建。实训不扣款，营业继续计时。'
   ][step]
  }
  const ready=route&&(step===7?floor3d.byRack(carrying().i):nearTask(step<5?'电脑':'补货')<.67)
@@ -1159,7 +1160,7 @@ function renderOnboardPopup(){
  const action=(name,label)=>'<button data-a="practice:'+name+'">'+label+'</button>'
  el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+(step+1)+' / 10　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
  (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)*10)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
- '<div class="coachActions"><button data-a="dismissOnboard">'+(step===9?'完成练习':'跳过教学')+'</button>'+action('book',step===9?'收银图解':'看图解')+(route&&!ready?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
+ '<div class="coachActions"><button data-a="dismissOnboard">'+(step===9?'先去经营':'跳过教学')+'</button>'+(step===9?action('lab','继续店长实训'):action('book','看图解'))+(route&&!ready?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
 }
 
 function guideManualHtml(){return fieldBook.render()}
