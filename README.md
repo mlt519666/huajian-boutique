@@ -174,3 +174,8 @@ python verify_m1.py single
 [直达游戏](https://yizhuang-play43.pages.dev/play) · [回归记录](docs/M45-QA.md) · [真实工位教学经验](https://github.com/mlt519666/engineering-playbook/blob/e694327/cases/live-station-guide.md)
 
 原十步开店流程延伸到真实成交、日结、次日开门、招人和面积扩建。账号已有进度时从说明书选择「回店实操」。练习资金和独立问答已移除。运行 node online/build-pages.mjs 同时生成常规入口和合并脚本的 /play。运行 node online/private-build.mjs 再运行 node online/pack45.mjs --offline 可构建本机单文件版，需提供 esbuild。离线版仅保存本机进度。
+## 手机端区域试玩
+
+在项目根目录依次运行 node online/private-build.mjs 和 node online/build-mobile-preview.mjs。需要 esbuild。仅上传 .local/mobile46 内的静态文件，勿上传父目录、浏览器状态、预览令牌或认领信息。此版本不调用云端账号与联机接口。进度保存在当前浏览器和站点，切换站点不会自动迁移。
+
+本轮从广州验证带签名访问的首页和同会话下的规则、场景、图解及模型，另用触屏浏览器模拟验证开店、刷新读档。匿名站点有访问和时效限制，不能当成正式发布地址。[工程经验与验收说明](https://github.com/mlt519666/engineering-playbook/blob/e88bc35/cases/mobile-trial-delivery.md)
