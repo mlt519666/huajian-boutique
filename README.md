@@ -179,3 +179,8 @@ python verify_m1.py single
 在项目根目录依次运行 node online/private-build.mjs 和 node online/build-mobile-preview.mjs。需要 esbuild。仅上传 .local/mobile46 内的静态文件，勿上传父目录、浏览器状态、预览令牌或认领信息。此版本不调用云端账号与联机接口。进度保存在当前浏览器和站点，切换站点不会自动迁移。
 
 本轮从广州验证带签名访问的首页和同会话下的规则、场景、图解及模型，另用触屏浏览器模拟验证开店、刷新读档。匿名站点有访问和时效限制，不能当成正式发布地址。[工程经验与验收说明](https://github.com/mlt519666/engineering-playbook/blob/e88bc35/cases/mobile-trial-delivery.md)
+## M4.7 联机版入口与本机反向代理
+
+使用 node online/build-pages.mjs 生成 mobile.html、client.js 和 shop.js。把这三份产物放在 Nginx 的站点根目录，保留 models、lessons 和原有静态资源。/mobile 使用相同来源的账号和游戏接口。云端与独立 SQLite 部署使用不同存档，未进行合并。部署配置只监听回环地址。上线前需分别检查公网接入要求、TLS、账号隔离和移动网络下的脚本加载。
+
+本轮线上测试覆盖新账号、跨浏览器恢复、游客绑定及两人邀请结算。本机新版 Nginx 验证了页面及 API，隔离数据库复测三账号并发。另一路临时托管未通过写请求来源校验，未采用。[分发和验收案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/mobile-trial-delivery.md)

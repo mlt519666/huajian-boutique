@@ -40,3 +40,5 @@ writeFileSync(dir+'/_worker.js',`export default {
 }`)
 
 await import('./pack45.mjs')
+import {buildConnected} from './build-connected.mjs'
+buildConnected(dir)
