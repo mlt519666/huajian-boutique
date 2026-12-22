@@ -1050,9 +1050,77 @@ function startPractice(){
  coach={key:tourKey(),step:0,start:floor3d.pose().map(Number)}
  coachSave();renderOnboardPopup()
 }
+function continueStoreLesson(){
+ if(!s?.setup||activeJob())return toast('请先开店并结束协作')
+ if(modal.open)modal.close()
+ onboardDismissed=false
+ if(!coach||coach.step<9)coach={key:tourKey(),step:s.closed?11:9}
+ coachSave();renderOnboardPopup()
+}
+function storeLesson(el){
+ const floor=s.scale??(s.expanded?1:0),members=s.staff||[]
+ const fee=floor===0?360:680
+ const step=coach.step
+ const available=g?.ok&&s.arrivals[g.n]+24<=d.now
+ const atCounter=nearTask('收银')<.75
+ const short=step===9&&carrying()
+ const wait=step===9&&!available
+ const lessons={
+  9:['完成第一笔收银',short?'先把货上架或退箱，空手再去收银。':!atCounter?'去收银台。顾客到柜台后，点「开始收银」。':wait?(g?.ok?'顾客正在走来，请在柜台等候。':'顾客还没选好。查看缺码、库存与预算，补货或调整售价。'):'拖商品到柜台，再把扫码枪拖到条码，停到变绿。','checkout',short?'经营':!atCounter?'walk':wait?'经营':'till',short?'查看库存':!atCounter?'带我过去':wait?'查看经营':'开始收银'],
+  10:['核对订单再打烊','已成交 '+s.sold+' 单。先处理在手订单。打烊将结算租金与工资，可先继续营业。','clock','关店','预览打烊'],
+  11:['查看日结小票','读收入、成本、日租和净利润，检查库存是否平衡，再开门。','receipt','日报','看日报'],
+  12:['招聘第一位员工','现有 ¥'+fmt(d.cash)+'。收银专员招募 ¥180，日薪 ¥80。选择岗位会实际扣款。','staff','staff','员工管理'],
+  13:['扩大营业面积','先看可用资金和明日开支。扩建费 ¥'+fee+'，确认后不能撤销。','floor','floors','查看扩建'],
+  14:['店长上手了','已完成收银、日结、招聘与扩建。接下来检查货架动线和员工排班。','layout','finish','完成教学']
+ }
+ const [title,hint,pic,op,label]=lessons[step]
+ const work=floor3d.work.active()
+ if(work){
+  el.hidden=true;clearPulse()
+  if(work==='收银'&&step===10&&!s.ticket&&$('#cue').textContent.includes('等待下一位'))$('#cue').textContent='已成交！点「离开工位」后可预览打烊。'
+  return
+ }
+ if(modal.open){
+  el.hidden=true
+  if(['guide','帮助','account'].includes(page)){clearPulse();return}
+  let tip='关闭面板，继续「'+title+'」。',focus='exit'
+  if(step===9&&page==='经营')tip='看看缺货、顾客预算和在架数量。调整后回收银台。'
+  if(step===10&&page==='关店'){tip='核对营业额与租金。确定今天不再接单，再拉下卷帘门。';focus='close'}
+  if(step===11&&page==='日报'){tip='净利润 ¥'+fmt(s.bill?.net??0)+'。检查五账和员工日薪，再开门营业。';focus='open'}
+  if(step===12&&page==='staff'){
+   tip=d.cash<180?'资金紧张，关闭面板继续赚钱。':'下滑到招募岗位，点收银专员立即入职当前楼层。招募 ¥180，另计日薪 ¥80。'
+   if(d.cash>=180)focus='hireStaff:cashier'
+  }
+  if(step===13&&page==='staff')tip='已入职 '+members.length+' 人。核对楼层和日薪，关闭面板去扩建。'
+  if(step===13&&page==='floors'){
+   const enough=d.cash>=fee
+   tip=enough?'选择扩建至 '+(floor===0?156:220)+'㎡，点击即扣 ¥'+fee+'。先留足租金和日薪，暂不建设可关闭。':'还差 ¥'+fmt(fee-d.cash)+'。先关闭面板继续经营。'
+   if(enough)focus='expandScale'
+  }
+  if(step===14&&page==='floors')tip='扩建已生效。核对新面积，关闭面板完成教学。'
+  const node=$('#panel [data-a="'+focus+'"]')
+  if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
+  if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
+  $('#coachLine').textContent=tip
+  return
+ }
+ if($('#coachLine')||el.dataset.step!==String(step))clearPulse()
+ el.hidden=false;el.dataset.step=step
+ const sig=[coach.key,step,hint,op,coach.fold].join('|')
+ if(el.dataset.rendered===sig)return
+ el.dataset.rendered=sig;el.classList.toggle('folded',!!coach.fold)
+ const action=(a,t)=>'<button data-a="practice:'+a+'">'+t+'</button>'
+ el.innerHTML='<div class="coachTop"><b>'+(step+1)+' / 15　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+(coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="查看图解"><img src="'+fieldBook.src(pic)+'" alt=""></button><span>'+hint+'</span></div><div class="coachActions"><button data-a="dismissOnboard">结束引导</button>'+action(op,label)+'</div>')
+}
+
 function coachMove(a){
  if(!coach)return
- if(a==='lab')return fieldBook.rehearse(true)
+ if(coach.step>=9){
+  if(a==='walk'){target='收银';floor3d.goto(...dest(target));return}
+  if(a==='till')return visit('收银')
+  if(['经营','关店','日报','staff','floors'].includes(a))return openPage(a)
+  if(a==='book'){fieldBook.choose(['checkout','clock','receipt','staff','floor','layout'][coach.step-9]);return openPage('guide')}
+ }
  if(a==='route'){
   const destName=coach.step<5?'电脑':coach.step<7?'补货':'rack'
   if(destName==='rack'&&!carrying())return
@@ -1078,6 +1146,16 @@ function renderOnboardPopup(){
  const key=tourKey()
  if(coach&&coach.key!==key){coach=null;clearPulse()}
  if(!coach&&s?.setup)try{const old=JSON.parse(localStorage.getItem(key));if(old?.key===key)coach=old}catch{}
+ if(coach?.step>=9&&s?.setup&&!activeJob()&&!editingControls){
+  const n=coach.step
+  if(s.closed&&n===9)coach.resumeCheckout=true
+  if(s.closed&&n<=10)coach.step=11
+  if(!s.closed&&n===11){coach.step=coach.resumeCheckout?9:12;delete coach.resumeCheckout}
+  if(coach.step===12&&s.staff?.length)coach.step=13
+  if(coach.step===13&&(s.scale||s.expanded))coach.step=14
+  if(n!==coach.step){coach.fold=false;coachSave()}
+  return storeLesson(el)
+ }
  let seen=false
  try{seen=localStorage.getItem('rk_guide_seen_'+d.pid)==='1'}catch{}
  const eligible=(!window.singlePreview||touchPlay())&&!editingControls&&s?.setup&&!s.closed&&!activeJob()&&!floor3d.work.active()&&
@@ -1098,6 +1176,7 @@ function renderOnboardPopup(){
  if(coach.step===7&&!carrying())coach.step=s.shelf[coach.sku]>coach.qty?8:stock>=0?6:4
  if(coach.step===8&&modal.open&&page==='经营')coach.step=9
  if(prior!==coach.step){coach.fold=false;coachSave()}
+ if(coach.step>=9)return storeLesson(el)
  let step=coach.step
  const lines=[
  ['向前走两步','推左下轮盘，或按住 W。走动后自动进入下一步。','walk','#pad'],
@@ -1109,7 +1188,7 @@ function renderOnboardPopup(){
  ['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
  ['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
  ['看看补货结果','点顶部「经营」，核对在架数量、缺码和顾客预算。','finance','#head [data-a="经营"]'],
- ['准备第一笔成交','练收银、打烊、招聘与扩建。实训不扣款，营业继续计时。','checkout','#head .round']]
+]
  let [title,hint,pic,selector]=lines[step]
  const route=[3,4,5,6,7].includes(step)
  const touch=touchPlay()
@@ -1124,7 +1203,7 @@ function renderOnboardPopup(){
    '点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
    '点「带我过去」到衣架旁，上划挂一件，或点整箱上货。',
    '点顶部显示 ¥ 的余额键，看刚补好的款式和剩余尺码。',
-   '练收银、打烊、招聘与扩建。实训不扣款，营业继续计时。'
+
   ][step]
  }
  const ready=route&&(step===7?floor3d.byRack(carrying().i):nearTask(step<5?'电脑':'补货')<.67)
@@ -1158,9 +1237,9 @@ function renderOnboardPopup(){
  if(el.dataset.rendered===sig)return
  el.dataset.rendered=sig
  const action=(name,label)=>'<button data-a="practice:'+name+'">'+label+'</button>'
- el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+(step+1)+' / 10　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
- (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)*10)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
- '<div class="coachActions"><button data-a="dismissOnboard">'+(step===9?'先去经营':'跳过教学')+'</button>'+(step===9?action('lab','继续店长实训'):action('book','看图解'))+(route&&!ready?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
+ el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+(step+1)+' / 15　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
+ (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
+ '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+(route&&!ready?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
 }
 
 function guideManualHtml(){return fieldBook.render()}
@@ -1965,6 +2044,9 @@ async function sync(p,force=false){
  let settled=!s?.closed&&data.shop.closed&&!data.work&&!data.activeInvite
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
+ if(coach?.step===9&&coach.key===tourKey()&&p?.action==='收银'&&p.gesture==='bag'&&data.shop.sold>s.sold){
+  coach.step=10;coach.fold=false;coachSave()
+ }
  d=data;s=d.shop;g=d.guest
  const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo']
  if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()

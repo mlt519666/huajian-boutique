@@ -3619,8 +3619,9 @@ addEventListener('wheel',e=>{
   setZoom(camera.zoom*Math.exp(-e.deltaY*.001))
  }
 },{passive:false})
+let shopZoom=1
 function setZoom(value){
- camera.zoom=Math.max(.7,Math.min(1.3,value))
+ shopZoom=camera.zoom=Math.max(.7,Math.min(1.3,value))
  camera.updateProjectionMatrix()
 }
 const multiTouch=new Map()
@@ -4946,6 +4947,9 @@ function render(t){
  if(loc.z> -1.8&&Math.abs(loc.x)<1.1)w.root.visible=false
  }
  }
+ // Fit the scanner, paper bag and customer in portrait, then restore the player's zoom.
+ const deskZoom=work.active()==='收银'?Math.min(1,camera.aspect*1.28):shopZoom
+ if(camera.zoom!==deskZoom){camera.zoom=deskZoom;camera.updateProjectionMatrix()}
  work.frame(t,dt)
  if(grip)document.querySelector('#thought').hidden=true
  updateHands(t,dt,held)

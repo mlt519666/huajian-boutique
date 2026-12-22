@@ -7,6 +7,11 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a=browser.new_page(viewport={'width':1024,'height':680})
     a.set_default_timeout(12000)
     a.on('pageerror',lambda x:print('error',x))
+    import socket
+    for _ in range(100):
+        try:
+            with socket.create_connection(('127.0.0.1',18768),timeout=.25):break
+        except OSError:time.sleep(.1)
     a.goto('http://127.0.0.1:18768')
     a.locator('[data-a=setup]').click()
     a.wait_for_function('s.setup')

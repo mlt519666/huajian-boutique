@@ -169,3 +169,8 @@ python verify_m1.py single
 十步开店后点「继续店长实训」，或从玩法说明书进入。新增 20 步分为收银 7 步、打烊 4 步、招聘 4 步和扩建 5 步。教学只更新本地练习状态，按玩家和门店区分。独立说明书单独存进度。店内练习时仍会营业，建议独立预习后再开店。实训不会完成实际交易、日结或建设。
 
 用 verify_touch.py 360x740、390x844、844x390 回放开店和练习，用 verify_practice44.py 检查跳章、刷新和恢复。公网测试在命令后加 --remote。小屏投放区曾因 CSS 重名覆盖暂停键，改用专用样式并实测拖动和轻点。
+## M4.5 店内实操（替代 M4.4 独立练习）
+
+[直达游戏](https://yizhuang-play43.pages.dev/play) · [回归记录](docs/M45-QA.md) · [真实工位教学经验](https://github.com/mlt519666/engineering-playbook/blob/e694327/cases/live-station-guide.md)
+
+原十步开店流程延伸到真实成交、日结、次日开门、招人和面积扩建。账号已有进度时从说明书选择「回店实操」。练习资金和独立问答已移除。运行 node online/build-pages.mjs 同时生成常规入口和合并脚本的 /play。运行 node online/private-build.mjs 再运行 node online/pack45.mjs --offline 可构建本机单文件版，需提供 esbuild。离线版仅保存本机进度。

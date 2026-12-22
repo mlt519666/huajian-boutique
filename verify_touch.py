@@ -22,9 +22,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   p=browser.new_page(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
   p.set_default_timeout(48000)
   errors=[]
-  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.on('pageerror',lambda e:(print(e,flush=True),errors.append(str(e))))
   p.on('response',lambda r:print(r.status,r.url.split('?')[0],flush=True) if r.status>=400 else None)
-  p.goto(base+'/',wait_until='domcontentloaded',timeout=60000)
+  p.goto(base+('/play' if remote else '/'),wait_until='domcontentloaded',timeout=60000)
   wait=p.wait_for_function
   def click(a):
    p.locator('[data-a="'+a+'"]:visible').first.tap()
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    for i in range(7):
     c.send('Input.dispatchTouchEvent',dict(type='touchStart' if not i else 'touchMove',touchPoints=[dict(x=x+dx*i/6,y=y+dy*i/6,id=1)]))
     p.wait_for_timeout(45)
-   p.wait_for_timeout(420)
+   p.wait_for_timeout(920)
    c.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
   p.wait_for_timeout(500)
   p.screenshot(path=f'.local/coach-{width}.png')
@@ -72,36 +72,49 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   click('bulk');step(8)
   click('经营');step(9)
   click('exit')
-  click('practice:lab')
-  box=p.locator('#rehearsal')
-  def lab(a):
-   box.locator('[data-lab="'+a+'"]').tap()
-  lab('wrong')
-  assert box.locator('[role=status]').inner_text()
-  lab('ok')
-  lab('pause')
-  p.wait_for_selector('#rehearsal',state='detached')
-  click('practice:lab')
-  for n in range(1,20):
-   assert f'{n+1} / 20' in box.inner_text(),(n,box.inner_text())
-   assert box.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
-   if n in [1,3,8,13,18]:p.screenshot(path=f'.local/lab-{width}-{n}.png')
-   if n in [1,2,4,5]:
-    if n==1:
-     a,b=[box.locator('[data-lab='+x+']').bounding_box() for x in ['source','target']]
-     x,y=a['x']+a['width']/2,a['y']+a['height']/2
-     swipe(x,y,b['x']+b['width']/2-x,b['y']+b['height']/2-y)
-    else:lab('source');lab('target')
-    continue
-   if n==3:
-    for v in ['20','20','reset','20','10','1','1']:lab(v)
-   if n==6:
-    box.locator('input').fill('68');lab('ok')
-    box.locator('input').fill('86')
-   lab('ok')
-  assert '四课练习完成' in box.inner_text()
-  lab('done');wait("d.guideSeen")
-  print('20 management drills OK',flush=True)
+  click('practice:walk')
+  wait("nearTask('收银')<.75")
+  p.locator('[data-a="practice:till"]').wait_for()
+  click('practice:till')
+  wait("floor3d.work.active()==='收银' && !floor3d.debug().aligning")
+  def drag(scan=False):
+   p.wait_for_timeout(500)
+   def point(sel):
+    node=p.locator(sel).first
+    node.wait_for(state='visible',timeout=12000)
+    rect=node.bounding_box()
+    return rect['x']+rect['width']/2,rect['y']+rect['height']/2
+   x,y=point('.pickRing')
+   def touch(kind,x,y):c.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(x=x,y=y,id=1)]))
+   touch('touchStart',x,y)
+   touch('touchMove',x+5,y-2)
+   u,v=point('.dropRing')
+   assert 0<u<width and 0<v<height,(u,v)
+   for f in range(1,8):touch('touchMove',x+(u-x)*f/7,y+(v-y)*f/7)
+   p.wait_for_timeout(1100 if scan else 260)
+   c.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+   p.wait_for_timeout(500)
+  print('basket',p.evaluate('g.basket'),flush=True)
+  for n in range(p.evaluate('g.basket.length')):
+   drag();drag(True)
+   wait('s.ticket?.scanned>='+str(n+1))
+  p.locator('#terminal input').fill(str(p.evaluate('s.ticket.value')))
+  p.locator('#terminal .gold').tap()
+  wait("document.querySelector('#cue').innerText.includes('装袋')")
+  for n in range(p.evaluate('g.basket.length')):
+   drag();wait('s.ticket?.packed>='+str(n+1))
+  drag();step(10)
+  p.locator('#leaveDesk').tap()
+  click('practice:关店');click('close');step(11)
+  wait("modal.open&&page==='日报'&&s.closed")
+  click('open');step(12)
+  click('practice:staff');click('hireStaff:cashier');step(13)
+  wait('s.staff.length===1')
+  click('exit');click('practice:floors');click('expandScale');step(14)
+  wait('s.scale===1')
+  click('exit');click('practice:finish');wait("d.guideSeen")
+  assert p.evaluate("s.day===2&&s.bill.sold>=1&&s.staff.length===1&&s.scale===1")
+  print('Real checkout, closing, next day, hiring and expansion OK',flush=True)
   assert not errors,errors
   print('Guided first order OK',flush=True)
  finally:

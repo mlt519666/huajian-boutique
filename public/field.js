@@ -47,26 +47,6 @@ const data=`0|login|开第一家店|33,48|切到新用户注册，填写账号�
 let index=0,paused=false
 const styles=document.createElement('style')
 styles.textContent=`
-#rehearsal{position:fixed;inset:0;margin:auto;width:min(760px,96vw);max-width:96vw;height:fit-content;max-height:94dvh;overflow:auto;padding:clamp(10px,2vw,20px);border:1px solid #e1ceaa;border-radius:19px;background:#fffbf1;box-shadow:0 14px 50px #142a2444;overscroll-behavior:contain}
-#rehearsal::backdrop{background:#112c29b8}
-#rehearsal .labHead,#rehearsal footer,#rehearsal .labTabs,#rehearsal .labOps{display:flex;align-items:center;justify-content:space-between;gap:6px}
-#rehearsal .labTabs{margin:9px 0}
-#rehearsal .labTabs button{flex:1;padding:6px 2px}
-#rehearsal button{font-size:14px;min-height:43px;white-space:normal;line-height:1.3;touch-action:manipulation}
-#rehearsal .labGrid{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:center}
-#rehearsal .fImage{cursor:auto;border-radius:12px}
-#rehearsal .labOps{flex-wrap:wrap;justify-content:center}
-#rehearsal .labOps button{flex:auto;font-weight:bold}
-#rehearsal [data-lab=source]{touch-action:none;position:relative;z-index:2}
-#rehearsal .labDrop{border:2px dashed #317861;background:#e1f2e8}
-#rehearsal input{width:115px;padding:10px;background:white;color:#183c34;border:1px solid #998864;border-radius:8px;font:16px system-ui}
-#rehearsal h3{color:#185344;font-size:19px;margin:0}
-#rehearsal p{margin:7px 0;font-size:14px;line-height:1.5}
-#rehearsal [role=status]{color:#a13e14;font-weight:600}
-#rehearsal footer{margin-top:9px;color:#516d62}
-@media(max-width:590px){#rehearsal .labGrid{grid-template-columns:1fr;gap:9px}#rehearsal .fImage{width:min(100%,43vh);margin:auto}}
-@media(max-height:480px){#rehearsal{padding:8px 12px}#rehearsal .labTabs{margin:4px 0}#rehearsal button{min-height:36px}#rehearsal .fImage{max-width:37vw;margin:auto}#rehearsal .labGrid{grid-template-columns:2fr 3fr}}
-
 .field{color:#213e35;font:14px/1.55 system-ui,sans-serif;text-align:left;min-width:0}
 .field *{box-sizing:border-box}
 .field button,.field select,.field a{font:inherit;color:inherit;background:#f3eddf;border:1px solid #dcd1bb;padding:7px 10px;border-radius:9px;cursor:pointer;text-decoration:none;min-height:36px;max-width:100%}
@@ -88,16 +68,6 @@ styles.textContent=`
 .field .fIndex button{display:block;white-space:normal;width:100%;padding:5px;overflow:hidden;font-size:13px}
 .fIndex img{display:block;width:100%;aspect-ratio:1.7;object-fit:contain;margin-bottom:4px}
 .fBar select{flex:1;min-width:115px}
-.till{background:#e7f1ea;padding:10px 15px;border-radius:13px;margin:12px 0}
-.field .till button{background:#185445;color:white}
-.scanTag{display:inline-block;position:relative;background:white;padding:5px 14px;margin:5px 12px 5px 0;vertical-align:middle}
-.scanTag i{display:block;height:26px;background:repeating-linear-gradient(90deg,#143c32 0 2px,white 2px 4px,#143c32 4px 5px,white 5px 8px)}
-.scanTag:after{content:"";height:3px;background:#ff5936;position:absolute;bottom:6px;left:4px;right:4px;animation:scanMove 2s infinite}
-.packDemo{display:inline-block;font:30px system-ui;padding:0 15px 0 84px}
-.packDemo i{display:inline-block;animation:packMove 2s infinite}
-@keyframes scanMove{50%{transform:translateY(-22px)}85%,100%{background:#0ca658}}
-@keyframes packMove{0%{transform:translate(-72px,0)}50%{transform:translate(0,-14px)}90%,100%{transform:translate(33px,4px) scale(.45);opacity:0}}
-@media(prefers-reduced-motion:reduce){.packDemo i,.scanTag:after{animation:none}}
 .fZoom{width:96vw;max-width:96vw;max-height:92dvh;overflow:auto;padding:8px;background:#173f37;border:none}
 .fZoom img{display:block;max-width:none;width:max(100%,950px)}
 .fZoom button{position:sticky;left:6px;top:0;background:white;color:#173f37;padding:9px;border-radius:9px}
@@ -106,142 +76,16 @@ styles.textContent=`
 `
 document.head.append(styles)
 const src=k=>base+k+'.webp'
-// A self-contained practice till. No requests or changes to a live order.
-let phase=0,notes=[]
-// A rehearsal is isolated from the store. It never submits game commands.
-function rehearse(fromCoach=false){
- if(document.querySelector('#rehearsal'))return
- const box=document.createElement('dialog')
- box.id='rehearsal'
- box.className='field'
- box.setAttribute('aria-label','店长实训')
- const chapters=['收银','打烊','招聘','扩建']
- const steps=[
- ['map','找到收银台','顾客已排队。打开地图，选收银台，走近后点互动键。','收银台','店务电脑','电脑用于进货。找标有收银的工位。'],
- ['checkout','摆好商品','把顾客的衣服从左侧移到扫码区。','短衫','扫码区','drag'],
- ['checkout','扫吊牌','把扫码枪拖到条码。实店要对准到变绿，每件都要扫。','扫码枪','▎▌▏▍ 条码','drag'],
- ['cash','找回零钱','衣服 ¥68，收到 ¥100。用面额凑齐找零，再交给顾客。','交付找零'],
- ['bagging','装入纸袋','收款成功！把已付款的衣服放进右侧纸袋。','短衫','纸袋','drag'],
- ['bagging','完成第一单','把纸袋递给顾客，看到成交记录再接下一单。','纸袋','顾客','drag'],
- ['payment','练习另一种付款','第二单选择刷卡或扫码。输入应收金额 ¥86，确认收款后再装袋。','确认收款'],
- ['clock','检查收尾工作','从地图打开打烊预览。柜台还有一笔已付订单，先处理哪件事？','装袋并交付','直接打烊','先交付已收款的订单，避免顾客还在等。'],
- ['clock','核对营业预览','最后一单已交付。核对今天的成交和租金。未验收的货物可留到明天。','拉下卷帘门并打印账单'],
- ['receipt','读懂日结小票','今天营收 ¥320，售出成本 ¥140，日租 ¥80，无工资支出。净利润是多少？','¥100','¥320','营收减去售出成本和日租，剩余才是净利润。'],
- ['report','核对库存再开门','入库 10 件，仓库 2、在架 3、试衣 1、预留 1、已售 3。合计相符，明天优先补缺码款。','开门迎客'],
- ['staff','选对岗位','从店铺进入员工管理。收银队伍太长，哪个岗位能直接分担？','收银专员','陈列理货员','理货员负责货架和试衣整理，收银员能分流结账。'],
- ['staff','留足日薪','招聘费 ¥180，日薪 ¥80。只算招聘及首日工资，至少准备多少？','¥260','¥180','招聘费只付一次，日薪要另外预留。'],
- ['staff','确认招聘','预算已留足。在员工面板核对岗位、费用和所在楼层，再确认。','招聘收银专员 · ¥180'],
- ['staff','安排岗位','一楼收银台排队。派到对应楼层，随后点观察，检查接单和服务次数。','派到 1F 收银台','派到 B1 活动层','排队发生在一楼，先把人派到一楼。'],
- ['floor','选择扩建用途','打开楼层面板。准备办走秀，地上七层用于商品经营，活动场地选哪里？','B1 活动层','2F 商品层','活动场地建在地下层，每间店最多一个 B1。'],
- ['floor','选风格和模板','选择霓裳红毯秀场和 T05 模板，先查看布局、造价与工期。','预览 T05 秀场'],
- ['floor','检查可用资金','练习金 ¥1,500，建造费 ¥1,280，明日预留 ¥300。现在开工会影响周转吗？','先多赚 ¥80','马上开工','¥1,500 减去 ¥1,280 只剩 ¥220，离预留目标还差 ¥80。'],
- ['floor','确认风格锁定','模拟资金已达 ¥1,580。核对 B1、180㎡、工期 120 秒。实店确认后风格不可撤回。','确认锁定并模拟开工'],
- ['floor','完工后检查','练习已快进至完工。前往 B1 检查动线和活动入口。商品层还要配架、派员和补货。','前往 B1 检查']
- ]
- const starts=[0,7,11,15,steps.length]
- const key='practice44:'+(document.querySelector('#world')?d?.pid+':'+d?.at:'manual')
- let i=0,change=0,armed=false,passed=0
- try{const [n,mask]=JSON.parse(localStorage.getItem(key)||"[0,0]");passed=mask|0;if(Number.isInteger(n)&&n>=0&&n<steps.length)i=n}catch{}
- const button=(a,label,cls='')=>'<button class="'+cls+'" data-lab="'+a+'">'+label+'</button>'
- function tell(t){box.querySelector('[role=status]').textContent=t}
- function show(n){
-  i=n;change=0;armed=false
-  try{if(i===steps.length)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify([i,passed]))}catch{}
-  const ch=starts.findLastIndex(x=>x<=i)
-  const [pic,title,tip,ok,other,why]=steps[i]||['receipt','四课练习完成','回到卖场，等顾客排队后再去收银。打烊前先清单，招聘和扩建前先预留明天的开支。']
-  let controls=''
-  if(why==='drag')controls=button('source',ok,'selected')+'<span>→</span>'+button('target',other,'labDrop')
-  else if(i===3)controls=[20,10,5,1].map(v=>button(v,'¥'+v)).join('')+button('reset','清空')+'<strong id="due">已选 ¥0</strong>'+button('ok',ok,'selected')
-  else if(i===6)controls='<input inputmode="numeric" maxlength="4" aria-label="应收金额" placeholder="应收金额">'+button('ok',ok,'selected')
-  else if(i===steps.length)controls=button('done',fromCoach?'完成教学，返回卖场':'结束练习','selected')
-  else{
-   const yes=button('ok',ok,other?'':'selected'),no=other?button('wrong',other):''
-   controls=i%2?no+yes:yes+no
-  }
-  const row=data.find(r=>r[1]===pic),[x,y]=row[3].split('>')[0].split(',')
-  box.innerHTML='<div class="labHead"><b>店长实训 · '+Math.min(i+1,steps.length)+' / '+steps.length+'</b>'+button('pause','稍后继续')+'</div>'+
-   '<div class="labTabs">'+chapters.map((v,j)=>button('c'+j,v,j===ch?'selected':'')).join('')+'</div>'+
-   '<div class="labGrid"><div class="fImage"><img src="'+src(pic)+'" alt="'+row[2]+'"><i class="fPin" style="--x:'+x+'%;--y:'+y+'%;--u:'+x+'%;--v:'+y+'%"></i></div>'+
-   '<section><h3>'+title+'</h3><p>'+tip+'</p><div class="labOps">'+controls+'</div><p role="status">'+(why==='drag'?'拖动，或依次轻点左右两项。':'')+'</p></section></div>'+
-   '<footer>'+ (i?button('back','上一步'):'')+'<small>模拟练习 · 不扣店铺资金'+(document.querySelector('#world')&&s?.setup&&!s.closed?' · 营业继续计时':'')+'</small></footer>'
-  box.scrollTop=0
- }
- box.onclick=e=>{
-  const a=e.target.closest('[data-lab]')?.dataset.lab
-  if(!a)return
-  if(a==='pause')return box.close()
-  if(a==='done'){box.close();if(fromCoach)dismissOnboard(false);return}
-  if(a==='back')return show(i-1)
-  if(/^c[0-3]$/.test(a))return show(starts[+a[1]])
-  if(a==='wrong')return tell(steps[i][5])
-  if(a==='source'){armed=true;tell('已拿起，点右边的目标。');return}
-  if(a==='target'&&!armed)return tell('先拿起左侧物品。')
-  if(i===3){
-   if(a!=='ok'){
-    change=a==='reset'?0:change+Number(a)
-    box.querySelector('#due').textContent='已选 ¥'+change
-    return tell(change>32?'找多了，请清空重选。':change===32?'正好，交付找零。':'还差 ¥'+(32-change))
-   }
-   if(change!==32)return tell('应找 ¥32。试试 20、10、1、1。')
-  }
-  if(i===6&&box.querySelector('input').value.trim()!=='86')return tell('输入应收金额 86。')
-  if(a==='ok'||a==='target'){
-   passed|=1<<i
-   const next=i+1===steps.length?steps.findIndex((_,j)=>!(passed&(1<<j))):i+1
-   show(next<0?steps.length:next)
-  }
- }
- box.onpointerdown=e=>{
-  const item=e.target.closest('[data-lab=source]')
-  if(!item)return
-  const step=i
-  item.setPointerCapture(e.pointerId)
-  item.onpointermove=m=>{item.style.transform='translate('+(m.clientX-e.clientX)+'px,'+(m.clientY-e.clientY)+'px)'}
-  item.onpointercancel=()=>{item.style.transform='';item.onpointermove=null}
-  item.onpointerup=m=>{
-   item.onpointercancel()
-   const r=box.querySelector('.labDrop').getBoundingClientRect()
-   if(step===i&&m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom){armed=true;box.querySelector('.labDrop').click()}
-  }
- }
- box.onclose=()=>box.remove()
- document.body.append(box);show(i);box.showModal()
-}
-
-function practiceTill(){
- const total=notes.reduce((a,b)=>a+b,0)
- const button=(act,label)=>'<button type="button" data-demo="'+act+'">'+label+'</button>'
- const display=[
-  '<div class="scanTag">桃花短衫　¥68<i></i></div>'+button('scan','对准条码 · 模拟扫码'),
-  '<b>顾客给了 ¥100，应收 ¥68</b><div class="fBar">'+[50,20,10,5,1].map(v=>button(v,'¥'+v)).join('')+button('undo','撤回')+'</div><output aria-live="polite">'+(total>32?'多了 ¥'+(total-32)+'，请撤回':total===32?'金额正确，可以交付':'已选 ¥'+total+'，还要找 ¥'+(32-total))+'</output> '+(total===32?button('paid','交付找零'):''),
-  '<div class="packDemo"><i>👚</i>🛍️</div>'+button('bag','放进纸袋'),
-  '<b>✓ 完成一笔模拟交易！</b> 应收 ¥68，找零 ¥32。现在可以在柜台操作了。'
- ]
- return '<div class="till"><div class="fBar"><strong>收银练习 · '+(phase+1)+' / 4</strong> 不扣金币，不改存档 '+button('reset','重来')+'</div>'+display[phase]+'</div>'
-}
-document.addEventListener('click',e=>{
- const btn=e.target.closest('[data-demo]')
- if(!btn)return
- const cmd=btn.dataset.demo
- if(cmd==='reset'){phase=0;notes=[]}
- else if(cmd==='undo')notes.pop()
- else if(+cmd)notes.push(+cmd)
- else if(cmd==='scan')phase=1
- else if(cmd==='paid')phase=2
- else if(cmd==='bag')phase=3
- btn.closest('.till').outerHTML=practiceTill()
-})
-
 const render=()=>{
  const [g,key,title,xy,...steps]=data[index]
  const [a,b=a]=xy.split('>'),[x,y]=a.split(','),[u,v]=b.split(',')
  const game=!!document.querySelector('#world')
- return '<section class="field"><button class="selected" style="width:100%" data-field="lab">店长实训 · 收银 / 打烊 / 招聘 / 扩建</button><div class="fTabs">'+groups.map((name,i)=>'<button class="'+(g==i?'selected':'')+'" data-a="guideTab:'+i+'" data-group-id="'+i+'">'+name+'</button>').join('')+
+ return '<section class="field">'+(game&&s?.setup?'<button class="selected" style="width:100%" data-field="store">回店实操 · 收银 / 打烊 / 招聘 / 扩建</button>':'')+'<div class="fTabs">'+groups.map((name,i)=>'<button class="'+(g==i?'selected':'')+'" data-a="guideTab:'+i+'" data-group-id="'+i+'">'+name+'</button>').join('')+
  '</div><div class="fBar"><button data-field="prev">上一页</button><select aria-label="选择图解章节" id="fSelect">'+data.map((r,i)=>'<option value="'+i+'" '+(index===i?'selected':'')+'>'+(i+1)+' · '+r[2]+'</option>').join('')+'</select><button data-field="next">下一页</button></div>'+
  '<div class="fBody"><div><button class="fImage '+(paused?'fStill':'')+'" data-field="zoom" aria-label="放大截图"><img src="'+src(key)+'" alt="'+title+'实机截图"><i class="fPin" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"></i></button>'+
  '<div class="fBar"><button data-field="pause">'+(paused?'播放指示':'暂停指示')+'</button><button data-field="zoom">放大图解</button>'+(game?'<a href="/manual.html#'+key+'" target="_blank" rel="noopener">独立阅读 ↗</a>':'<a href="/#">进入游戏</a>')+'</div></div>'+
  '<div><h3>'+title+'</h3><div class="fSteps">'+steps.map((s,i)=>'<div><b>'+(i+1)+'</b><span>'+s+'</span></div>').join('')+'</div></div></div>'+
- (['cash','checkout','payment','bagging'].includes(key)?practiceTill():'')+
+
  (game&&s?.setup?'<div class="fBar"><button class="selected" data-field="train">重练首箱进货</button><button data-field="close">返回店铺</button></div>':'')+
  '<h4>'+groups[g]+' · 点图切换</h4><div class="fIndex">'+data.map((r,i)=>r[0]===g?'<button data-field="'+i+'" class="'+(i===index?'selected':'')+'"><img loading="lazy" alt="" src="'+src(r[1])+'">'+r[2]+'</button>':'').join('')+'</div></section>'
 }
@@ -267,7 +111,7 @@ document.addEventListener('click',e=>{
   document.body.append(z);z.onclose=()=>z.remove();z.onclick=e=>{if(e.target.tagName!=='IMG')z.close()};z.showModal();return
  }
  if(a==='close'){modal.close();return}
- if(a==='lab'){rehearse();return}
+ if(a==='store'){continueStoreLesson();return}
  if(a==='train'){startPractice();return}
  if(a==='pause'){paused=!paused;el.textContent=paused?'播放指示':'暂停指示';document.querySelector('.fImage').classList.toggle('fStill',paused);return}
  if(!a){e.stopImmediatePropagation();update(data.findIndex(r=>r[0]===el.dataset.groupId));return}
@@ -276,7 +120,7 @@ document.addEventListener('click',e=>{
 if(document.querySelector('#book')){
  choose(location.hash.slice(1))
  document.querySelector('#book').innerHTML=render()
- if(location.hash==='#practice')rehearse()
+
 }
-return {render,choose,src,rehearse}
+return {render,choose,src}
 })()

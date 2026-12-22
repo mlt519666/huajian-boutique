@@ -544,10 +544,10 @@ export function createWorkshop(lib){
  function next(slot){
  const id=g.basket[slot],item=pieces[slot],progress=(slot+1)+' / '+pieces.length+'　'+window.itemName(id)
  const total=ticket?'　已扫 ¥'+ticket.value:''
- carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),progress+' · 拖至柜台'+total,async()=>{
+ carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),progress+' · 按住商品拖到柜台光圈'+total,async()=>{
  item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
  const tag=pos(-.233,.148,.24)
- carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码'+total,async()=>{
+ carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码，停到变绿'+total,async()=>{
  if(!await submit('scan',{gesture:'barcode',slot,sku:id,token:ticket?.token}))return
  window.sfx?.play('scan')
  ticket=data.shop.ticket
@@ -595,6 +595,7 @@ export function createWorkshop(lib){
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
  window.sfx?.play('cash')
  if(key!==serial||action!=='收银')return
+ if(typeof coach!=='undefined'&&coach?.step===10){cue('已成交！点右上角 × 离开工位，核对营业额。');return}
  notify('本单完成 · 继续接待下一位（点「离开工位」退出收银）')
  await sleep(260)
  if(key===serial&&action==='收银')checkout()

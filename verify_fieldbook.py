@@ -17,9 +17,6 @@ with sync_playwright() as pw:
  p.locator('.fZoom button').click()
  p.locator('[data-field=pause]').click()
  print('zoom/pause ok')
- p.select_option('#fSelect',label='14 · 收银与扫码')
- def tap(a):p.locator('[data-demo="'+a+'"]').click()
- for a in ['scan','50','undo','20','10','1','1','paid','bag']:tap(a)
- assert '完成一笔模拟交易' in p.locator('.till').inner_text()
- print('cash drill OK')
+ assert p.locator('[data-demo], [data-field=lab]').count()==0
+ print('No simulated lessons')
  b.close()

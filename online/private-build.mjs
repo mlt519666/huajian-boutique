@@ -31,6 +31,7 @@ return navigator.locks? navigator.locks.request(key,update):update()
 `
 let app=readFileSync(client('app.js'),'utf8').replace("const online=!window.singlePreview&&location.protocol==='https:'","const online=false").replace("await (window.singlePreview?window.previewRequest:fetch)(url,","await privateGame(url,")
 app=app.replace("title='春日街 · 互助大厅'","title='私人试玩 · 单人经营';workPanel(title,'<p>本页的进度只存在当前浏览器。真人联机请使用本地服务版，连接同一台主机。</p>');return")
+app=app.replace('if(window.singlePreview)return null','return null').replace('if(window.singlePreview){','if(true){').replace("window.singlePreview?setupCol","true?setupCol").replace("window.singlePreview?'存档':'登录'","'本机'").replace('游客可先玩，换设备前请注册绑定','离线单人版 · 进度仅保存在本机')
 file('app.js',local+app.replace("['招工 / 打工'","['试玩说明'"))
 file('tasks.js',readFileSync(client('tasks.js'),'utf8').replace("'招工 / 打工'","'试玩说明'"))
 

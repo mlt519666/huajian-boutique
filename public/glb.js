@@ -13,7 +13,7 @@ const COMP_TYPE = {
 const ELEM_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }
 
 export async function loadGLB(url) {
-  const res = await fetch(url)
+  const res = await fetch(window.packedModels?.[url.split('/').pop().split('?')[0]]||url)
   if (!res.ok) throw new Error(`GLB HTTP ${res.status}: ${url}`)
   const buf = await res.arrayBuffer()
   const dv = new DataView(buf)

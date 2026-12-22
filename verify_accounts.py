@@ -2,7 +2,7 @@
 import uuid,time
 from playwright.sync_api import sync_playwright
 
-base='https://yizhuang-m23-online.pig-ong.workers.dev'
+base='https://yizhuang-play43.pages.dev'
 room=uuid.uuid4().hex
 def request(page, action=None, error=False, **fields):
     time.sleep(.12)
