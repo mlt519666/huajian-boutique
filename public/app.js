@@ -724,7 +724,7 @@ function deviceAction(a){
  if(a==='runServiceDesk'){sync({...jobContext(),action:'service_desk'});return true}
  if(a==='upgradeSpeed'){sync({...jobContext(),action:'upgrade_speed'});return true}
  if(a==='copyMyPid'){
-  navigator.clipboard.writeText(d.pid||'').then(()=>toast('玩家 ID '+d.pid+' 已复制')).catch(()=>toast('你的玩家 ID：'+d.pid))
+  copyText(d.pid||'','玩家 ID '+d.pid+' 已复制','你的玩家 ID：'+d.pid)
   return true
  }
  if(a==='sendFriendReq'){
@@ -757,7 +757,7 @@ function deviceAction(a){
  }
  if(a.startsWith('copyInviteLink:')){
   const tk=a.slice(15),u=location.origin+location.pathname+'?invite='+tk+'#'+invite
-  navigator.clipboard.writeText(u).then(()=>toast('专属邀请链接已复制，好友打开即可进店协作')).catch(()=>toast('链接：'+u))
+  copyText(u,'专属邀请链接已复制，好友打开即可进店协作','链接：'+u)
   return true
  }
  if(a.startsWith('pickFloorTab:')){floorBuildTab=a.slice(13);floorLockConfirm=false;openPage('floors');return true}
@@ -873,7 +873,7 @@ function deviceAction(a){
  if(a.startsWith('claimStory')){sync({...jobContext(),action:'story',chapter:+a.slice(10)});return true}
  if(a==='copyCode'){
  const code=invite.slice(0,6).toUpperCase()
- navigator.clipboard.writeText(code).then(()=>toast('房间口令 '+code+' 已复制')).catch(()=>toast('房间口令：'+code))
+ copyText(code,'房间口令 '+code+' 已复制','房间口令：'+code)
  return true
  }
  if(a==='joinRoom'){
@@ -1029,6 +1029,46 @@ async function doLogout(){
  if(modal.open)modal.close()
  await sync(null,true)
  toast('已安全退出登录，原账号进度已妥善保存在云端')
+}
+
+async function doDeleteAccount(){
+ const passEl=$('#delAccPass'),msgEl=$('#delAccMsg')
+ const password=passEl?.value||''
+ if(!password){if(msgEl){msgEl.className='authMsg err';msgEl.textContent='请输入当前账号密码以确认注销'};return}
+ if(!confirm('确认永久注销账号 @'+(authUser?.username||'')+' 并清除全部云端存档？此操作不可撤销！'))return
+ await waitIdle()
+ busy=true
+ try{
+  const r=await fetch('/auth/delete',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})})
+  const res=await r.json().catch(()=>({}))
+  if(!r.ok||!res.ok){
+   if(msgEl){msgEl.className='authMsg err';msgEl.textContent=res.error||'注销失败，请检查密码后重试'}
+   return
+  }
+ }catch{
+  if(msgEl){msgEl.className='authMsg err';msgEl.textContent='网络异常，注销未完成，请稍后重试'}
+  return
+ }finally{busy=false}
+ authUser=null;authMsg='';authErr=false;authSwitchOpen=false;onboardDismissed=false;userCompletedSetup=false
+ try{localStorage.removeItem('fleur-ad-consent')}catch{}
+ window.taptapBridge?.setPrivacyConsent?.(false)
+ if(modal.open)modal.close()
+ await sync(null,true)
+ toast('账号已永久注销，云端存档与关联记录已清除')
+}
+
+function clearLocalData(){
+ if(!confirm('确认清除本机全部单店存档与隐私授权记录？清除后将重新从第 1 天开始。'))return
+ try{
+  const keys=[]
+  for(let i=0;i<localStorage.length;i++){
+   const k=localStorage.key(i)
+   if(k&&/^(fleur-|rk_|practice|boutique|singlePreview)/i.test(k))keys.push(k)
+  }
+  for(const k of keys)localStorage.removeItem(k)
+ }catch{}
+ window.taptapBridge?.setPrivacyConsent?.(false)
+ location.reload()
 }
 
 function dismissOnboard(openGuide=false){
@@ -1244,9 +1284,48 @@ function renderOnboardPopup(){
 
 function guideManualHtml(){return fieldBook.render()}
 
+let legalTab=0
+function legalDocHtml(tab=legalTab){
+ const tabs=['隐私政策','用户协议','第三方清单','未成年与注销']
+ const bodies=[
+  '<div class="legalDoc"><b>一、隐私政策（生效日期：2026-12-23）</b>'+
+  '<p>1. <b>最小必要收集</b>：单店 H5 模式仅将店铺存档与授权偏好保存在本机浏览器 <code>localStorage</code>，不上传个人身份信息。联机模式注册账号时仅保存您填写的用户名、昵称与加盐哈希密码（不存明文）及游戏经营/好友协作存档。</p>'+
+  '<p>2. <b>绝不收集</b>：本游戏不申请也不收集通讯录、相册、摄像头、麦克风或精确 GPS 位置信息。</p>'+
+  '<p>3. <b>随时撤回</b>：您可随时在「账号 → 隐私授权与激励广告」关闭授权；拒绝或关闭授权不影响任何正常游玩与通关。</p></div>',
+  '<div class="legalDoc"><b>二、用户协议</b>'+
+  '<p>1. <b>无内购声明</b>：《人靠衣装》当前版本不包含任何充值、付费货币、付费抽奖或应用内购买项目。</p>'+
+  '<p>2. <b>自愿激励视频</b>：施工加速、周转援助、日报补贴、免费扭蛋、客流宣传 5 项激励位均由玩家主动点击触发；中途关闭或无广告填充不扣减任何虚拟资产。</p>'+
+  '<p>3. <b>开源组件</b>：内置 Three.js 渲染引擎遵循 MIT 开源许可（详见 <code>THREE-LICENSE.txt</code>）。</p></div>',
+  '<div class="legalDoc"><b>三、第三方信息共享与 SDK 清单</b>'+
+  '<p>遵循「未经同意不初始化」原则：未同意隐私授权前绝不初始化任何第三方广告 SDK。</p>'+
+  '<p>· <b>组件名称</b>：TapTap 小游戏激励视频接口（<code>window.tap.createRewardedVideoAd</code>）<br>· <b>运营方</b>：易玩（上海）网络科技有限公司（TapTap）<br>· <b>触发条件</b>：仅在 TapTap 宿主环境且玩家明确同意隐私授权后按需初始化<br>· <b>用途</b>：玩家主动点击激励视频按钮时展示广告并回调发放游戏内虚拟奖励。</p></div>',
+  '<div class="legalDoc"><b>四、未成年人保护与账号注销</b>'+
+  '<p>1. <b>适龄与防沉迷</b>：适龄提示 8+，无付费诱导；TapTap 小游戏平台运行期间由平台统一提供实名认证与未成年人防沉迷管控。</p>'+
+  '<p>2. <b>账号注销 / 数据清除</b>：云端账号可在「账号」页面输入密码立即永久注销并清除全部云端存档；单店 H5 版可在「账号」页面一键清除本机存档与授权记录。</p>'+
+  '<p>3. <b>客服反馈</b>：可通过 TapTap 游戏详情页官方客服/论坛联系开发者，15 个工作日内响应处理。</p></div>'
+ ]
+ const legalUrl=window.singlePreview?'../legal.html':'/legal.html'
+ return '<div class="legalTabs">'+tabs.map((t,i)=>'<button type="button" data-a="legalTab:'+i+'" class="'+(tab===i?'picked':'')+'">'+t+'</button>').join('')+'</div>'+
+  bodies[tab]+
+  '<div class="actRow left" style="margin-top:8px"><a class="legalExt" href="'+legalUrl+'" target="_blank" rel="noopener">在新页面查看完整版合规文档 ↗</a>'+btn('返回账号与授权','account','btnSoft')+'</div>'
+}
+
+function adPrivacyCardHtml(){
+ const consented=window.taptapBridge?.isPrivacyConsented?.()||false
+ const ready=!!window.rewardedConstruction?.available?.()
+ const inTap=!!window.taptapBridge?.isTapHost?.()
+ const leftStr=d?('施工加速 · 周转 '+(d.adReliefLeftToday??3)+'/3 · 日报 '+(d.adBonusLeftToday??1)+'/1 · 扭蛋 '+(d.adGachaLeftToday??2)+'/2 · 宣传 '+(d.adRushLeftToday??2)+'/2'):'5 项自愿激励位已预留'
+ return '<div class="cleanCard"><div class="secHead"><b>隐私授权与激励广告（TapTap）</b><span class="pillTag'+(consented?' gold':'')+'">'+(consented?(ready?'已授权 · 广告就绪':'已授权 · 入口已预留'):'未开启广告')+'</span></div>'+
+  '<small>本游戏无内购、无开屏/插屏强制广告；所有激励视频仅在您主动点击奖励按钮时触发，拒绝或关闭授权不影响任何正常经营与通关。</small>'+
+  '<small>已预留激励位：'+leftStr+(inTap?' · TapTap 宿主已识别':' · 网页预览环境')+'</small>'+
+  '<div class="actRow left">'+btn(consented?'关闭广告隐私授权':'同意隐私并开启可选激励位','toggleAdConsent',consented?'btnSoft':'gold')+btn('隐私政策与用户协议','legal','btnSoft')+'</div></div>'
+}
+
 function accountPanelHtml(){
  if(window.singlePreview){
-  return '<div class="cleanCard accent"><b>单店 H5 本机存档模式</b><small>当前为轻量单店离线试玩版，进度自动保存在当前浏览器本机存储中。如需跨设备云端账号存档与好友联机，请打开多楼层联机版。</small></div>'
+  return '<div class="cleanCard accent"><b>单店 H5 本机存档模式</b><small>当前为轻量单店离线试玩版，进度自动保存在当前浏览器本机存储中。如需跨设备云端账号存档与好友联机，请打开多楼层联机版。</small></div>'+
+   adPrivacyCardHtml()+
+   '<div class="cleanCard"><b>本机数据清除与合规说明</b><small>您可随时查看完整隐私政策、用户协议，或一键清除本机全部存档与授权记录。</small><div class="actRow left">'+btn('隐私政策与用户协议','legal','btnSoft')+btn('清除本机存档与授权记录','clearLocalData','btnDanger')+'</div></div>'
  }
  if(authUser&&!authSwitchOpen){
   const fmCnt=Object.keys(s.floorMeta||{1:1}).length
@@ -1254,15 +1333,17 @@ function accountPanelHtml(){
    '<div class="authBanner"><div><b>'+escHtml(authUser.displayName)+'</b><small>登录账号：@'+escHtml(authUser.username)+' · 玩家 ID：'+(d.pid||'RK-000000')+'</small></div><span class="pillTag gold">云端已同步</span></div>'+
    '<div class="kpiStrip k4"><div class="kpiMini"><b>¥'+fmt(d.cash)+'</b><small>可用资金</small></div><div class="kpiMini"><b>第 '+s.day+' 天</b><small>经营天数</small></div><div class="kpiMini"><b>'+fmCnt+'/8 层</b><small>当前门店</small></div><div class="kpiMini"><b>'+(d.count||1)+' 间</b><small>连锁门店</small></div></div>'+
    '<div class="cleanCard"><b>存档保护说明</b><small>当前所有操作均已实时写入你的云端账号存档。退出登录后，本地浏览器会自动切换为全新游客会话，原账号进度安全保留在服务器，随时重新登录即可恢复。</small></div>'+
+   '<div class="cleanCard"><b>账号注销与数据管理</b><small>如需永久删除当前账号及全部云端存档，请输入当前密码确认注销（即时生效，不可恢复）。</small><div class="formBar"><input id="delAccPass" type="password" maxlength="64" placeholder="输入当前密码确认注销" aria-label="确认注销密码">'+btn('永久注销账号','authDelete','btnDanger')+'</div><div id="delAccMsg"></div></div>'+
   '</div><div class="splitCol">'+
-   '<div class="cleanCard"><b>账号操作</b><small>需要切换其他账号或退出当前登录？</small><div class="actRow left">'+btn('切换账号登录','authSwitch','green')+btn('安全退出登录','authLogout','btnDanger')+'</div></div>'+
+   '<div class="cleanCard"><b>账号操作</b><small>需要切换其他账号或退出当前登录？</small><div class="actRow left">'+btn('切换账号登录','authSwitch','green')+btn('安全退出登录','authLogout','btnSoft')+'</div></div>'+
+   adPrivacyCardHtml()+
    '<div class="cleanCard"><b>新手与玩法指南</b><small>随时重温完整操作速查、员工收益机制与 8 层扩建说明。</small><div class="actRow left">'+btn('打开玩法说明书','guide','btnSoft','sign')+'</div></div>'+
   '</div></div>'
  }
  const headNotice=authUser?'<div class="cleanCard warn"><div class="row"><div><b>当前已登录 @'+escHtml(authUser.username)+'</b><small>登录新账号将自动保存当前账号并切换至目标账号存档。</small></div>'+btn('返回当前账号','authSwitchCancel','btnSoft')+'</div></div>':''
  return headNotice+'<div class="split2">'+
   '<div class="splitCol"><div class="cleanCard"><div class="secHead"><b>新用户注册</b><span class="pillTag gold">云端存档</span></div>'+authFormHtml('register','accReg',!authUser)+'</div></div>'+
-  '<div class="splitCol"><div class="cleanCard"><div class="secHead"><b>已有账号登录</b><span class="pillTag">恢复进度</span></div>'+authFormHtml('login','accLog',false)+'</div></div>'+
+  '<div class="splitCol"><div class="cleanCard"><div class="secHead"><b>已有账号登录</b><span class="pillTag">恢复进度</span></div>'+authFormHtml('login','accLog',false)+'</div>'+adPrivacyCardHtml()+'</div>'+
  '</div>'
 }
 
@@ -1291,7 +1372,8 @@ function opening(){
   '<div class="openActions">'+btn('开门迎客（初心店 ¥880 起步）','setup','green wide','shop')+
   '<button type="button" class="gold wide vipBtn" data-a="showcase">'+icon('crown')+'一键体验高配旗舰馆（5层 B1–4F · 3店连锁）</button></div></div>'
  $('#panel').innerHTML='<div class="first"><div class="crest">✧　人 靠 衣 装 · 3D 精品女装店　✧</div><h2>欢迎来到春日街 · 开启你的精品服装店</h2><p>第一人称 3D 硬核经营 · 全岗位员工自主创收 · 8层扩建与严格邀请制好友协作</p></div>'+
- (window.singlePreview?setupCol:'<div class="openLayout"><div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+setupCol+'</div>')+'<div id="warn"></div>'
+ (window.singlePreview?setupCol:'<div class="openLayout"><div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+setupCol+'</div>')+
+ '<div class="legalFootLink"><small>无内购 · 适龄 8+ · 可选激励视频需授权后启用</small><div>'+btn('隐私政策与用户协议','legal','btnSoft')+'</div></div><div id="warn"></div>'
  if(touchPlay()){
   $('#panel .first h2').textContent='今天，开一家自己的店'
   $('#panel .first p').textContent='新手跟练 · 走动、订货、上架和收银'
@@ -1306,6 +1388,7 @@ function opening(){
  }
  modal.classList.toggle('wideModal',!window.singlePreview)
  if(!modal.open)modal.showModal()
+ if(window.taptapBridge?.needsFirstConsent?.())window.taptapBridge.showConsentGate()
 }
 modal.onclose=()=>{if(!modal.open){modal.classList.remove('showMarket','pcMode','mapMode','wideModal');if(d&&!s?.setup&&!d.activeInvite){opening();return}renderStoryHud();renderOnboardPopup()}}
 modal.oncancel=e=>{if(!s?.setup)e.preventDefault()}
@@ -1906,6 +1989,9 @@ function openPage(a){
  }else if(a==='account'){
  title=authUser?'账号与云端存档':'登录 / 注册账号'
  html=accountPanelHtml()
+ }else if(a==='legal'){
+ title='隐私政策、用户协议与账号注销'
+ html=legalDocHtml(legalTab)
  }else if(a==='经营'){
  title='经营总览'
  html=manage()
@@ -2080,13 +2166,24 @@ document.onclick=e=>{
  if(a.startsWith('practice:')){coachMove(a.slice(9));return}
  if(a==='dismissOnboard'){dismissOnboard(false);return}
  if(a==='openGuideFromOnboard'){dismissOnboard(true);return}
- if(a==='account'||a==='guide'){openPage(a);return}
+ if(a==='account'||a==='guide'||a==='legal'){openPage(a);return}
+ if(a.startsWith('legalTab:')){legalTab=+a.slice(9);if(modal.open&&page==='legal')openPage('legal');return}
+ if(a==='authDelete'){doDeleteAccount();return}
+ if(a==='clearLocalData'){clearLocalData();return}
 
  if(a==='authTab:login'||a==='authTab:register'){authMode=a.slice(8);authMsg='';authErr=false;refreshAuthUi();return}
  if(a==='authSubmit:login'||a==='authSubmit:register'){submitAuth(a.slice(11));return}
  if(a==='authLogout'){doLogout();return}
  if(a==='authSwitch'){authSwitchOpen=true;authMsg='';authErr=false;openPage('account');return}
  if(a==='authSwitchCancel'){authSwitchOpen=false;openPage('account');return}
+ if(a==='toggleAdConsent'){
+  const next=!window.taptapBridge?.isPrivacyConsented?.()
+  window.taptapBridge?.setPrivacyConsent?.(next)
+  try{localStorage.setItem('fleur-ad-consent',next?'1':'0')}catch{}
+  toast(next?'已同意隐私授权，可选激励视频入口已就绪':'已关闭广告授权，不影响任何正常游玩')
+  if(modal.open&&page==='account')openPage('account')
+  return
+ }
  if(a==='openGuideFromOpen'){openPage('guide');return}
  if(a.startsWith('observe:')){modal.close();floor3d.watchEmployee(a.slice(8));return}
  if(a==='backDesk')return openPage('电脑')
@@ -2099,7 +2196,7 @@ document.onclick=e=>{
   return
  }
  if(deviceAction(a)||handleStore(a))return
- if(a=='copy'){navigator.clipboard.writeText(location.href).then(()=>toast('已复制 · 同一链接可加入本房间')).catch(()=>toast('请直接复制地址栏完整链接'));return}
+ if(a=='copy'){copyText(location.href,'已复制 · 同一链接可加入本房间','请直接复制地址栏完整链接');return}
  if(a=='exit')return modal.close()
  if(a==='bulk')return window.stockUp('bulk')
  if(a.startsWith('accept:')){
@@ -2138,8 +2235,26 @@ document.addEventListener('keydown',e=>{
   if(btnEl){e.preventDefault();btnEl.click()}
  }
 })
+function copyText(text,okMsg,fallbackMsg){
+ if(navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
+  navigator.clipboard.writeText(text).then(()=>toast(okMsg)).catch(()=>fallbackCopyText(text,okMsg,fallbackMsg))
+  return
+ }
+ fallbackCopyText(text,okMsg,fallbackMsg)
+}
+function fallbackCopyText(text,okMsg,fallbackMsg){
+ try{
+  const ta=document.createElement('textarea')
+  ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0'
+  document.body.appendChild(ta);ta.focus();ta.select()
+  const ok=document.execCommand&&document.execCommand('copy')
+  ta.remove()
+  toast(ok?okMsg:fallbackMsg)
+ }catch{toast(fallbackMsg)}
+}
 addEventListener('floorready',()=>{if(d)draw();void 0})
 const online=!window.singlePreview&&location.protocol==='https:'
+const isRemoteHost=!window.singlePreview&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
 const qs=new URLSearchParams(location.search)
 const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
@@ -2164,7 +2279,7 @@ const demoHeaders={'X-Boutique':invite}
   await sync()
   if(window.gameStartup)window.gameStartup.ready()
  }
- setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},online?850:360)
+ setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},isRemoteHost?950:360)
 })()
 document.addEventListener('visibilitychange',()=>{
  window.sfx?.setPaused?.(document.hidden)
@@ -2176,9 +2291,18 @@ addEventListener('pageshow',()=>{if(!document.hidden){window.sfx?.setPaused?.(fa
 let tapPrivacyConsented=false
 window.taptapBridge={
  isTapHost:()=>!!window.tap||document.documentElement.classList.contains('tap'),
+ isPrivacyConsented:()=>tapPrivacyConsented,
+ needsFirstConsent:()=>{
+  if(!window.taptapBridge.isTapHost())return false
+  try{return localStorage.getItem('fleur-ad-consent')===null}catch{return true}
+ },
  slots:['skip_build','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo'],
  setPrivacyConsent(ok){
   tapPrivacyConsented=!!ok
+  if(!tapPrivacyConsented){
+   if(window.rewardedConstruction?.__tapManaged)delete window.rewardedConstruction
+   return false
+  }
   if(tapPrivacyConsented&&window.tap?.createRewardedVideoAd&&!window.rewardedConstruction){
    window.taptapBridge.registerRewardedAd(window.taptapBridge.createTapRewardedProvider())
   }
@@ -2186,8 +2310,15 @@ window.taptapBridge={
  },
  createTapRewardedProvider(){
   let ad=null
-  const ensure=()=>ad||(tapPrivacyConsented&&window.tap?.createRewardedVideoAd?ad=window.tap.createRewardedVideoAd():null)
+  const ensure=()=>{
+   if(ad)return ad
+   if(!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd))return null
+   const cfg=window.TAPTAP_AD_CONFIG||{}
+   ad=cfg.adUnitId?window.tap.createRewardedVideoAd({adUnitId:cfg.adUnitId}):window.tap.createRewardedVideoAd()
+   return ad
+  }
   return {
+   __tapManaged:true,
    available:()=>!!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd),
    request:(ctx)=>new Promise(resolve=>{
     const inst=ensure()
@@ -2208,6 +2339,42 @@ window.taptapBridge={
   return false
  },
  clearRewardedAd(){delete window.rewardedConstruction},
+ showConsentGate(force=false){
+  if(!force&&!window.taptapBridge.needsFirstConsent())return false
+  let dlg=document.getElementById('tapConsentGate')
+  if(!dlg){
+   dlg=document.createElement('dialog')
+   dlg.id='tapConsentGate'
+   dlg.setAttribute('aria-label','隐私保护与激励广告授权提示')
+   document.body.append(dlg)
+  }
+  let view='main'
+  const render=()=>{
+   const body=view==='main'
+    ?'<p>欢迎体验《人靠衣装》！我们承诺<strong>无内购、无开屏/插屏强制广告</strong>，仅按最小必要原则保存游戏进度。</p>'+
+     '<p>如果您同意隐私授权，将在您主动点击奖励按钮时启用 TapTap 激励视频（施工加速、周转援助、日报补贴、幸运扭蛋、客流宣传）；<strong>若选择「仅基础游玩」，绝不初始化任何广告 SDK，且不影响任何正常经营与通关。</strong></p>'+
+     '<div class="consentLinks"><button type="button" data-c="p">《隐私政策》</button><button type="button" data-c="t">《用户协议》</button><button type="button" data-c="s">《第三方 SDK 清单》</button></div>'+
+     '<div class="consentBtns"><button type="button" class="btnSoft" data-c="decline">仅基础游玩（不开启广告）</button><button type="button" class="gold" data-c="accept">同意并开启可选激励位</button></div>'
+    :legalDocHtml(view==='p'?0:view==='t'?1:2).replace(/<div class="actRow left"[\s\S]*$/,'<div class="consentBtns"><button type="button" class="gold" data-c="back">返回授权提示</button></div>')
+   dlg.innerHTML='<div class="consentBox"><h3>隐私保护与激励广告提示</h3>'+body+'</div>'
+   dlg.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+    const c=b.dataset.c
+    if(c==='p'||c==='t'||c==='s'){view=c;render();return}
+    if(c==='back'){view='main';render();return}
+    const ok=c==='accept'
+    try{localStorage.setItem('fleur-ad-consent',ok?'1':'0')}catch{}
+    window.taptapBridge.setPrivacyConsent(ok)
+    dlg.close()
+    toast(ok?'已同意隐私授权，可选激励视频入口已就绪':'已进入基础游玩模式（未开启广告），随时可在「账号」调整')
+   })
+  }
+  render()
+  if(dlg.open)dlg.close()
+  dlg.showModal()
+  return true
+ },
  perf:()=>window.floor3d?.perf?.()||null,
 }
+try{if(localStorage.getItem('fleur-ad-consent')==='1')window.taptapBridge.setPrivacyConsent(true)}catch{}
+setTimeout(()=>{if(window.taptapBridge.needsFirstConsent()&&!document.querySelector('#tapConsentGate[open]'))window.taptapBridge.showConsentGate()},350)
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)

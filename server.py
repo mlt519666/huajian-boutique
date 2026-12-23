@@ -1,6 +1,6 @@
 """人靠衣装 • trusted local server V2.0 (8-floor B1+7F, 7 non-repeatable styles, invite-only friend co-op, 2 branches with custody & crisis sale)."""
 from contextlib import closing
-import json, os, secrets, shutil, sqlite3, time, uuid, argparse
+import atexit, json, os, secrets, shutil, signal, sqlite3, time, uuid, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
@@ -9,6 +9,63 @@ import floor, atelier, catalog, hashlib, hmac, re, threading
 from math import ceil, hypot
 positions={}
 position_lock=threading.Lock()
+state_lock=threading.RLock()
+_serving=False
+_state_cache={'db':None,'conn':None,'world':None,'saved_json':None,'data_ver':None,'dirty':False,'last_flush':0.0}
+
+def _close_cache_locked():
+    conn=_state_cache['conn']
+    if conn is not None:
+        try:
+            if _state_cache['dirty'] and _state_cache['world'] is not None:
+                data=json.dumps(_state_cache['world'],ensure_ascii=False)
+                if data!=_state_cache['saved_json']:
+                    conn.execute('BEGIN IMMEDIATE')
+                    conn.execute('update state set data=?',(data,))
+                    conn.commit()
+        except Exception:
+            pass
+        try:
+            conn.close()
+        except Exception:
+            pass
+    _state_cache.update({'db':None,'conn':None,'world':None,'saved_json':None,'data_ver':None,'dirty':False,'last_flush':0.0})
+
+def _flush_locked():
+    conn=_state_cache['conn']
+    if conn is None or not _state_cache['dirty'] or _state_cache['world'] is None:
+        return
+    data=json.dumps(_state_cache['world'],ensure_ascii=False)
+    if data!=_state_cache['saved_json']:
+        conn.execute('BEGIN IMMEDIATE')
+        conn.execute('update state set data=?',(data,))
+        conn.commit()
+        _state_cache['saved_json']=data
+    _state_cache['dirty']=False
+    _state_cache['last_flush']=time.monotonic()
+    _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
+
+def _load_state_locked():
+    if _state_cache['db']!=DB or _state_cache['conn'] is None:
+        _close_cache_locked()
+        conn=sqlite3.connect(DB,timeout=10,check_same_thread=False)
+        conn.execute('PRAGMA busy_timeout=10000')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        saved=conn.execute('select data from state').fetchone()[0]
+        ver=conn.execute('PRAGMA data_version').fetchone()[0]
+        _state_cache.update({'db':DB,'conn':conn,'world':json.loads(saved),'saved_json':saved,'data_ver':ver,'dirty':False,'last_flush':time.monotonic()})
+        return conn,_state_cache['world']
+    conn=_state_cache['conn']
+    ver=conn.execute('PRAGMA data_version').fetchone()[0]
+    if ver!=_state_cache['data_ver'] or _state_cache['world'] is None:
+        saved=conn.execute('select data from state').fetchone()[0]
+        _state_cache['world']=json.loads(saved)
+        _state_cache['saved_json']=saved
+        _state_cache['data_ver']=ver
+        _state_cache['dirty']=False
+    return conn,_state_cache['world']
+
+atexit.register(lambda: _close_cache_locked())
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DB=ROOT/'boutique-save.sqlite'
@@ -1985,26 +2042,83 @@ def run(world,u,p,now):
         finish(w,True)
     return dict(view(),offerResult=offer_result) if offer_result else view()
 
-def request(u,p,pose=None,session_token=None):
-    db=sqlite3.connect(DB,timeout=10)
-    try:
-        db.execute('PRAGMA busy_timeout=10000')
-        db.execute('BEGIN IMMEDIATE')
-        if session_token is not None and db.execute('SELECT 1 FROM accounts WHERE uid=?',(u,)).fetchone():
-            if not db.execute('SELECT 1 FROM sessions WHERE uid=? AND token=?',(u,session_token)).fetchone():
+def request(u,p,pose=None,session_token=None,_as_json=False):
+    if not _serving:
+        db=sqlite3.connect(DB,timeout=10)
+        try:
+            db.execute('PRAGMA busy_timeout=10000')
+            db.execute('BEGIN IMMEDIATE')
+            if session_token is not None and db.execute('SELECT 1 FROM accounts WHERE uid=?',(u,)).fetchone():
+                if not db.execute('SELECT 1 FROM sessions WHERE uid=? AND token=?',(u,session_token)).fetchone():
+                    raise PermissionError
+            world=json.loads(db.execute('select data from state').fetchone()[0])
+            raw=json.dumps(p,sort_keys=True)
+            if p:
+                key=p['key']
+                check(isinstance(key,str) and len(key)<=80 and key)
+                old=db.execute('select body from receipts where actor=? and id=?',(u,key)).fetchone()
+                if old:
+                    check(old[0]==raw,'重复编号的参数不一致','E_REPLAY')
+                    p=None
+                else:
+                    db.execute('insert into receipts values(?,?,?)',(u,key,raw))
+            result=run(world,u,p,time.time())
+            members=result.pop('_members')
+            room=result['room']
+            with position_lock:
+                if pose and pose[0]==room:
+                    positions[u]=(room,time.monotonic(),pose[1:])
+                result['peers']=[dict(role=members[m],pos=positions[m][2]) for m in members
+                                 if m!=u and m in positions and positions[m][0]==room
+                                 and time.monotonic()-positions[m][1]<4]
+            data=json.dumps(world,ensure_ascii=False)
+            db.execute('update state set data=? where data<>?',(data,data))
+            db.commit()
+            return json.dumps(result).encode() if _as_json else result
+        finally:
+            db.close()
+    with state_lock:
+        conn,world=_load_state_locked()
+        if session_token is not None and conn.execute('SELECT 1 FROM accounts WHERE uid=?',(u,)).fetchone():
+            if not conn.execute('SELECT 1 FROM sessions WHERE uid=? AND token=?',(u,session_token)).fetchone():
                 raise PermissionError
-        world=json.loads(db.execute('select data from state').fetchone()[0])
+        is_new_user=u not in world.get('users',{})
         raw=json.dumps(p,sort_keys=True)
+        replayed=False
+        key=None
         if p:
+            if _state_cache['dirty']:
+                _flush_locked()
             key=p['key']
             check(isinstance(key,str) and len(key)<=80 and key)
-            old=db.execute('select body from receipts where actor=? and id=?',(u,key)).fetchone()
+            old=conn.execute('select body from receipts where actor=? and id=?',(u,key)).fetchone()
             if old:
                 check(old[0]==raw,'重复编号的参数不一致','E_REPLAY')
-                p=None
-            else:
-                db.execute('insert into receipts values(?,?,?)',(u,key,raw))
-        result=run(world,u,p,time.time())
+                replayed=True
+        if p and not replayed:
+            try:
+                conn.execute('BEGIN IMMEDIATE')
+                conn.execute('insert into receipts values(?,?,?)',(u,key,raw))
+                result=run(world,u,p,time.time())
+                data=json.dumps(world,ensure_ascii=False)
+                if data!=_state_cache['saved_json']:
+                    conn.execute('update state set data=?',(data,))
+                    _state_cache['saved_json']=data
+                conn.commit()
+                _state_cache['dirty']=False
+                _state_cache['last_flush']=time.monotonic()
+                _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                _state_cache['world']=json.loads(_state_cache['saved_json'])
+                raise
+        else:
+            result=run(world,u,None,time.time())
+            _state_cache['dirty']=True
+            now_m=time.monotonic()
+            if is_new_user or (now_m-_state_cache['last_flush']>=1.5):
+                _flush_locked()
         members=result.pop('_members')
         room=result['room']
         with position_lock:
@@ -2013,34 +2127,37 @@ def request(u,p,pose=None,session_token=None):
             result['peers']=[dict(role=members[m],pos=positions[m][2]) for m in members
                              if m!=u and m in positions and positions[m][0]==room
                              and time.monotonic()-positions[m][1]<4]
-        data=json.dumps(world,ensure_ascii=False)
-        db.execute('update state set data=? where data<>?',(data,data))
-        db.commit()
-        return result
-    finally:
-        db.close()
+        return json.dumps(result).encode() if _as_json else result
 
 def _hash_password(password, salt_hex):
     return hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), bytes.fromhex(salt_hex), 100000).hex()
 
+class BoutiqueHTTPServer(ThreadingHTTPServer):
+    request_queue_size=256
+    daemon_threads=True
+    allow_reuse_address=True
+
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
     def log_message(self,*args): pass
     def _send_json(self, data, status=200, cookies=None):
+        body=json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         for ck in (cookies or []):
             self.send_header('Set-Cookie', ck)
         self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
         self.end_headers()
-        self.wfile.write(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+        self.wfile.write(body)
     def _auth_me(self):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
         if not tok:
             return self._send_json({'loggedIn': False})
-        with closing(sqlite3.connect(DB, timeout=10)) as db:
-            db.execute('PRAGMA busy_timeout=10000')
-            row=db.execute('SELECT s.username, s.uid, a.display_name FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
+        with state_lock:
+            conn,_=_load_state_locked()
+            row=conn.execute('SELECT s.username, s.uid, a.display_name FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
         if not row:
             return self._send_json({'loggedIn': False})
         return self._send_json({'loggedIn': True, 'user': {'username': row[0], 'uid': row[1], 'displayName': row[2], 'room': 'local'}})
@@ -2059,29 +2176,36 @@ class Handler(SimpleHTTPRequestHandler):
         ph=_hash_password(password, salt)
         tok=secrets.token_hex(32)
         now=time.time()
-        db=sqlite3.connect(DB, timeout=10)
-        try:
-            db.execute('PRAGMA busy_timeout=10000')
-            db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT 1 FROM accounts WHERE username=?', (username,)).fetchone():
-                db.rollback()
-                return self._send_json({'error':'该账号已被注册，请直接登录或更换账号'}, 409)
-            uid=secrets.token_hex(24)
-            migrated=False
-            world=json.loads(db.execute('SELECT data FROM state').fetchone()[0])
-            if bind_cur and guest_u and guest_u in world.get('users', {}):
-                if not db.execute('SELECT 1 FROM accounts WHERE uid=?', (guest_u,)).fetchone():
-                    uid=guest_u
-                    migrated=True
-            if uid in world.get('users', {}):
-                world['users'][uid]['name']=display_name
-                data=json.dumps(world, ensure_ascii=False)
-                db.execute('UPDATE state SET data=?', (data,))
-            db.execute('INSERT INTO accounts VALUES(?,?,?,?,?,?)', (username, salt, ph, uid, display_name, now))
-            db.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, uid, now))
-            db.commit()
-        finally:
-            db.close()
+        with state_lock:
+            conn,world=_load_state_locked()
+            if _state_cache['dirty']:
+                _flush_locked()
+            try:
+                conn.execute('BEGIN IMMEDIATE')
+                if conn.execute('SELECT 1 FROM accounts WHERE username=?', (username,)).fetchone():
+                    conn.rollback()
+                    return self._send_json({'error':'该账号已被注册，请直接登录或更换账号'}, 409)
+                uid=secrets.token_hex(24)
+                migrated=False
+                if bind_cur and guest_u and guest_u in world.get('users', {}):
+                    if not conn.execute('SELECT 1 FROM accounts WHERE uid=?', (guest_u,)).fetchone():
+                        uid=guest_u
+                        migrated=True
+                if uid in world.get('users', {}):
+                    world['users'][uid]['name']=display_name
+                    data=json.dumps(world, ensure_ascii=False)
+                    conn.execute('UPDATE state SET data=?', (data,))
+                    _state_cache['saved_json']=data
+                conn.execute('INSERT INTO accounts VALUES(?,?,?,?,?,?)', (username, salt, ph, uid, display_name, now))
+                conn.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, uid, now))
+                conn.commit()
+                _state_cache['dirty']=False
+                _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                _state_cache['world']=json.loads(_state_cache['saved_json'])
+                raise
         return self._send_json(
             {'ok': True, 'migrated': migrated, 'user': {'username': username, 'displayName': display_name, 'uid': uid, 'room': 'local'}},
             200,
@@ -2095,17 +2219,15 @@ class Handler(SimpleHTTPRequestHandler):
         password=str(body.get('password',''))
         if not username or not password:
             return self._send_json({'error':'请输入账号和密码'}, 400)
-        db=sqlite3.connect(DB, timeout=10)
-        try:
-            db.execute('PRAGMA busy_timeout=10000')
-            row=db.execute('SELECT salt, passhash, uid, display_name FROM accounts WHERE username=?', (username,)).fetchone()
+        with state_lock:
+            conn,_=_load_state_locked()
+            row=conn.execute('SELECT salt, passhash, uid, display_name FROM accounts WHERE username=?', (username,)).fetchone()
             if not row or not hmac.compare_digest(_hash_password(password, row[0]), row[1]):
                 return self._send_json({'error':'账号或密码错误'}, 401)
             tok=secrets.token_hex(32)
-            db.execute('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
-            db.commit()
-        finally:
-            db.close()
+            conn.execute('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
+            conn.commit()
+            _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
         return self._send_json(
             {'ok': True, 'user': {'username': username, 'displayName': row[3], 'uid': row[2], 'room': 'local'}},
             200,
@@ -2118,12 +2240,75 @@ class Handler(SimpleHTTPRequestHandler):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
         if tok:
-            with closing(sqlite3.connect(DB, timeout=10)) as db, db:
-                db.execute('PRAGMA busy_timeout=10000')
-                db.execute('DELETE FROM sessions WHERE token=?', (tok,))
+            with state_lock:
+                conn,_=_load_state_locked()
+                conn.execute('DELETE FROM sessions WHERE token=?', (tok,))
+                conn.commit()
+                _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
         fresh_u=secrets.token_hex(24)
         return self._send_json(
             {'ok': True},
+            200,
+            [
+                'shop_sess=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0',
+                f'shop={fresh_u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+            ]
+        )
+    def _auth_delete(self, body):
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
+        password=str(body.get('password',''))
+        if not tok:
+            return self._send_json({'error':'请先登录后再注销账号'}, 401)
+        if not password:
+            return self._send_json({'error':'请输入当前账号密码以确认注销'}, 400)
+        with state_lock:
+            conn,world=_load_state_locked()
+            if _state_cache['dirty']:
+                _flush_locked()
+            row=conn.execute('SELECT a.username, a.salt, a.passhash, a.uid FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
+            if not row:
+                return self._send_json({'error':'登录已失效，请重新登录'}, 401)
+            username, salt, passhash, uid = row
+            if not hmac.compare_digest(_hash_password(password, salt), passhash):
+                return self._send_json({'error':'密码不正确，无法注销账号'}, 401)
+            try:
+                conn.execute('BEGIN IMMEDIATE')
+                conn.execute('DELETE FROM sessions WHERE username=? OR uid=?', (username, uid))
+                conn.execute('DELETE FROM accounts WHERE username=?', (username,))
+                conn.execute('DELETE FROM receipts WHERE actor=?', (uid,))
+                users=world.get('users', {})
+                if uid in users:
+                    del users[uid]
+                    for other in users.values():
+                        if isinstance(other, dict):
+                            for k in ('friends', 'blocked'):
+                                if isinstance(other.get(k), dict):
+                                    other[k].pop(uid, None)
+                                elif isinstance(other.get(k), list):
+                                    other[k]=[x for x in other[k] if x!=uid]
+                            if isinstance(other.get('friendRequests'), list):
+                                other['friendRequests']=[r for r in other['friendRequests'] if r.get('from')!=uid]
+                if isinstance(world.get('jobs'), list):
+                    world['jobs']=[j for j in world['jobs'] if j.get('owner')!=uid and j.get('worker')!=uid]
+                if isinstance(world.get('invites'), list):
+                    world['invites']=[inv for inv in world['invites'] if inv.get('owner')!=uid and inv.get('to')!=uid]
+                data=json.dumps(world, ensure_ascii=False)
+                conn.execute('UPDATE state SET data=?', (data,))
+                _state_cache['saved_json']=data
+                conn.commit()
+                _state_cache['dirty']=False
+                _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                _state_cache['world']=json.loads(_state_cache['saved_json'])
+                raise
+        with position_lock:
+            positions.pop(uid, None)
+        fresh_u=secrets.token_hex(24)
+        return self._send_json(
+            {'ok': True, 'deleted': username},
             200,
             [
                 'shop_sess=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0',
@@ -2138,14 +2323,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self._auth_me()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
             return super().do_GET()
-        if req_path not in ['/','/field.js','/manual.html','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
+        if req_path not in ['/','/field.js','/manual.html','/legal.html','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):
         req_path=urlsplit(self.path).path
         if req_path=='/auth/logout':
             return self._auth_logout()
-        if req_path in ('/auth/register','/auth/login'):
+        if req_path in ('/auth/register','/auth/login','/auth/delete'):
             if self.headers.get('Content-Type')!='application/json':
                 return self.send_error(400)
             try:
@@ -2155,12 +2340,16 @@ class Handler(SimpleHTTPRequestHandler):
                 check(isinstance(body,dict))
             except Exception:
                 return self.send_error(400)
-            return self._auth_register(body) if req_path=='/auth/register' else self._auth_login(body)
+            if req_path=='/auth/register':
+                return self._auth_register(body)
+            if req_path=='/auth/login':
+                return self._auth_login(body)
+            return self._auth_delete(body)
         if self.path!='/api' or self.headers.get('Content-Type')!='application/json':
             return self.send_error(400)
         try:
             n=int(self.headers['Content-Length'])
-            check(0<n<4096)
+            check(0<n<65536)
             p=json.loads(self.rfile.read(n))
             check(isinstance(p,dict) and p)
         except Exception:
@@ -2170,6 +2359,7 @@ class Handler(SimpleHTTPRequestHandler):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         has_cookie='shop' in cookie
         u=cookie['shop'].value if has_cookie else secrets.token_hex(24)
+        status=200
         try:
             q=parse_qs(urlsplit(self.path).query)
             pose=None
@@ -2177,22 +2367,26 @@ class Handler(SimpleHTTPRequestHandler):
                 coords=[float(q[k][0]) for k in ('x','z','yaw')]
                 check(all(abs(v)<=100 for v in coords))
                 pose=[q['room'][0],*coords]
-            data=request(u,p,pose,cookie['shop_sess'].value if 'shop_sess' in cookie else '')
-            self.send_response(200)
+            body=request(u,p,pose,cookie['shop_sess'].value if 'shop_sess' in cookie else '',_as_json=True)
         except PermissionError:
             return self._send_json({'error':'登录已失效，请重新登录'},401)
         except (KeyError,ValueError,TypeError,IndexError) as e:
             data={'error':str(e)}
             if getattr(e,'code',None):data['code']=e.code
-            self.send_response(409)
+            body=json.dumps(data).encode()
+            status=409
+        self.send_response(status)
         if not has_cookie:
             self.send_header('Set-Cookie',f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
         self.end_headers()
-        self.wfile.write(json.dumps(data).encode())
+        self.wfile.write(body)
 
 def init():
+    with state_lock:
+        _close_cache_locked()
     if DB==str(DEFAULT_DB) and not DEFAULT_DB.exists():
         for old in ('boutique-v11.sqlite','boutique-v10.sqlite','boutique-v09.sqlite'):
             src=ROOT/old
@@ -2213,6 +2407,15 @@ if __name__=='__main__':
     parser.add_argument('--port',type=int,default=8774)
     opt=parser.parse_args()
     init()
+    _serving=True
     os.chdir(ROOT/'public')
+    srv=BoutiqueHTTPServer((opt.host,opt.port),Handler)
+    def _graceful_stop(*_):
+        with state_lock:
+            _close_cache_locked()
+        raise SystemExit(0)
+    for sig in (signal.SIGTERM,signal.SIGINT):
+        try: signal.signal(sig,_graceful_stop)
+        except Exception: pass
     print(f'http://{opt.host}:{opt.port}',flush=True)
-    ThreadingHTTPServer((opt.host,opt.port),Handler).serve_forever()
+    srv.serve_forever()

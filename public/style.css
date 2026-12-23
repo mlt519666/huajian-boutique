@@ -1080,3 +1080,25 @@ dialog[data-screen="时间"] #panel .panelTitle button{background:#ffffff1a;colo
  .pcMode:has(#coachLine) #coachLine{margin-right:50px;min-height:44px}
  #toast{bottom:8%;max-width:40vw}
 }
+
+
+/* Compliance legal docs & TapTap first-launch privacy consent gate */
+.legalFootLink{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #eadcc2}
+.legalFootLink small{margin:0;color:#6c5e4a;font-size:12px}
+.legalTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.legalTabs button{min-height:34px;padding:6px 12px;border-radius:10px;background:#f3ecde;color:#2b443b;border:1px solid #dfd2b8;font-size:12.5px;font-weight:600}
+.legalTabs button.picked{background:#1b4d41;color:#fff4d6;border-color:#1b4d41}
+.legalDoc{background:#fffdf8;border:1px solid #e2d5bc;border-radius:12px;padding:13px 15px;font-size:13px;line-height:1.68;color:#253730;max-height:48dvh;overflow-y:auto}
+.legalDoc b{color:#174236}
+.legalDoc p{margin:7px 0}
+.legalExt{color:#1b5546;font-size:12.5px;font-weight:600;text-decoration:underline;padding:6px 4px}
+dialog#tapConsentGate{width:min(480px,92vw);max-width:92vw;border:2px solid #d5bc8d;border-radius:18px;padding:0;background:#fffdf8;color:#1e352d;box-shadow:0 24px 64px #0b201980}
+dialog#tapConsentGate::backdrop{background:rgba(12,30,24,.64);backdrop-filter:blur(3px)}
+.consentBox{padding:18px 20px;display:grid;gap:10px}
+.consentBox h3{margin:0;font-size:17px;color:#184539}
+.consentBox p{margin:0;font-size:13.5px;line-height:1.62;color:#2e423b}
+.consentLinks{display:flex;flex-wrap:wrap;gap:6px}
+.consentLinks button{background:#eef5f1;color:#1a5243;border:1px solid #cbe0d4;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;min-height:32px}
+.consentBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.consentBtns button{min-height:44px;font-size:13.5px;font-weight:700;border-radius:12px}
+@media(max-width:460px){.consentBtns{grid-template-columns:1fr}}
