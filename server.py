@@ -767,6 +767,8 @@ def run(world,u,p,now):
                     friends=friends_list,friendRequests=me['friendRequests'],
                     incomingInvites=incoming_invites,outgoingInvites=outgoing_invites,
                     activeInvite=vis_invite(fi) if fi else None,inviteLinks=my_links,
+                    v2=me.get('v2'),
+                    v2Room=world.get('v2Rooms',{}).get(me.get('v2Room','')),
                     notices=me['notices'][-6:],
                     queueStatus=floor.queue_status(s,now),
                     inventoryAudit=floor.inventory_audit(s),
@@ -939,6 +941,44 @@ def run(world,u,p,now):
         me['cash']=round(me['cash']-nxt['cost'],1)
         me['speedLevel']=nxt['level']
         room['last']=f'👟 移动速度升级至 Lv.{nxt["level"]}（{nxt["name"]} · {nxt["speed"]} m/s）！'
+        return view()
+    if a=='v2_save':
+        st=p.get('state')
+        check(isinstance(st,dict) and len(json.dumps(st,ensure_ascii=False))<48000,'存档数据格式无效')
+        st['savedAt']=now
+        me['v2']=st
+        room['setup']=True
+        if isinstance(st.get('cash'),(int,float)):
+            me['cash']=round(max(0.0,float(st['cash'])),1)
+        if isinstance(st.get('day'),int) and st['day']>=1:
+            room['day']=st['day']
+        room['last']='云端已同步法式实景店铺进度'
+        return view()
+    if a=='v2_coop_join':
+        code=str(p.get('code') or '').strip().upper()
+        if not code:
+            code='FLEUR-'+secrets.token_hex(2).upper()
+        check(re.fullmatch(r'[A-Z0-9-]{4,16}',code),'房号需为 4–16 位字母数字')
+        rooms=world.setdefault('v2Rooms',{})
+        rm=rooms.setdefault(code,dict(code=code,host=me['name'],members=[],helps=[],createdAt=now))
+        if not any(m.get('uid')==u for m in rm['members']):
+            rm['members'].append(dict(uid=u,name=me['name'],pid=me['pid'],joinedAt=now))
+            rm['members']=rm['members'][-6:]
+        me['v2Room']=code
+        room['last']=f'已加入好友协作沙龙 {code}'
+        return view()
+    if a=='v2_coop_help':
+        code=me.get('v2Room') or str(p.get('code') or '').strip().upper()
+        rooms=world.setdefault('v2Rooms',{})
+        rm=rooms.get(code)
+        check(rm,'请先创建或加入好友协作房号')
+        kind=str(p.get('kind') or 'restock')
+        msg='好友协理补货 +2 件' if kind=='restock' else '好友联名宣传 +¥80'
+        rm['helps'].append(dict(by=me['name'],kind=kind,msg=msg,at=now))
+        rm['helps']=rm['helps'][-10:]
+        if kind!='restock':
+            me['cash']=round(me['cash']+80,1)
+        room['last']=f'好友协作：{msg}'
         return view()
     check(room['setup'] or a=='setup','请先布置新店')
     if a in ('accept','match'):
@@ -2439,9 +2479,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.api(None)
         if req_path=='/auth/me':
             return self._auth_me()
+        if req_path=='/mobile':
+            self.path='/mobile.html'
+            return super().do_GET()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
             return super().do_GET()
-        if req_path not in ['/','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
+        if re.fullmatch(r'/assets/(?:thumbs/)?[A-Za-z0-9_-]+[.]webp',req_path):
+            return super().do_GET()
+        if req_path not in ['/','/index.html','/mobile.html','/engine.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

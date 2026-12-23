@@ -1,11 +1,114 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="viewport-fit=cover,width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="screen-orientation" content="landscape"><meta name="x5-orientation" content="landscape"><meta name="full-screen" content="yes"><meta name="x5-fullscreen" content="true"><link rel="manifest" href="manifest.json"><link rel="icon" href="data:,"><title>人靠衣装</title><link rel="stylesheet" href="style.css">
-<canvas id="world"></canvas><div id="load">正在布置《人靠衣装》精品店…</div>
-<div class="play"><header id="head"></header><div id="guide"></div><aside id="storyGuide" hidden></aside><aside id="storyCelebrate" hidden></aside><aside id="onboardPopup" hidden role="dialog" aria-label="新手玩法与操作指引"></aside><div id="propHover" hidden></div><div id="queue"></div><div id="tools"></div>
-<div id="pad" title="单轮盘移动（拖动行走）"><i></i><span>移动</span></div><div id="focus"></div><div id="service"></div><nav id="nav"></nav></div>
-<section hidden id="controlEdit"><strong>拖动移动轮盘、地图和互动键</strong><div><label>轮盘大小 <input type="range" id="diameter" min="84" max="178" step="2"><output id="wheelSize">116px</output></label><button data-a="resetControls">重置</button><button class="gold" data-a="saveControls">完成</button></div></section>
-<div id="builder"><select hidden id="furniture"></select><select hidden id="merch"></select>
-<div id="spots"></div><div class="bar" id="tools9"></div><div class="bar bench"><small id="choice"></small><div id="fixtures"></div><div id="goods"></div></div></div>
-<button id="thought" hidden></button>
-<div id="work"><div id="cue"></div><button id="leaveDesk">离开工位</button><div id="pins"></div><div id="choices"></div></div>
-<dialog><div id="panel"></div></dialog><div id="toast" role="status"></div>
-<script src="catalog.js"></script><script src="display.js"></script><script src="audio.js"></script><script src="field.js"></script><script src="app.js"></script><script src="tasks.js"></script><script type="module" src="scene.js"></script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="screen-orientation" content="landscape" />
+  <title>人靠衣装 · FLEUR ATELIER</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 2.5D Photorealistic Parisian Boutique Stage -->
+  <main id="stage" aria-label="人靠衣装实景店铺">
+    <div id="sceneViewport">
+      <div id="sceneLayerA" class="scene-layer active"></div>
+      <div id="sceneLayerB" class="scene-layer"></div>
+      <!-- Subtle dynamic signage & chalk layers synced with specific camera angles -->
+      <div id="diegeticOverlay"></div>
+      <!-- Real-time sunlit window beams, golden dust motes & chandelier glow -->
+      <canvas id="fxCanvas"></canvas>
+      <!-- Interactive world-space linen callout tags & mini-game overlays -->
+      <div id="hotspotsLayer"></div>
+      <!-- Interactive Barcode Scanner Laser / Print Pad Live Canvas Overlay -->
+      <div id="deskOverlay" hidden></div>
+    </div>
+  </main>
+
+  <!-- Minimalist Cream-Linen Editorial HUD (Strictly matching Image #2, <10% viewport!) -->
+  <header id="hudTop">
+    <!-- Top-Left Signature Cream-Linen Status Pill -->
+    <button id="statusPill" class="linen-pill status-pill" title="查看店铺档案与时间进度">
+      <span class="pill-brand">人靠衣装</span>
+      <span class="pill-sep">·</span>
+      <span id="hudDay" class="tabular">第 1 天</span>
+      <span class="pill-sep">·</span>
+      <span id="hudClock" class="tabular">10:00</span>
+      <span class="pill-divider"></span>
+      <span class="coin-glyph" aria-hidden="true">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.2" fill="#E3BC73" stroke="#9B7232" stroke-width="1.4"/><circle cx="10" cy="10" r="5.4" fill="none" stroke="#B68A41" stroke-width="1"/><path d="M10 6.8v6.4M7.8 9.2h4.4" stroke="#7A561E" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </span>
+      <span id="hudCash" class="pill-cash tabular">¥ 880</span>
+    </button>
+
+    <!-- Top-Right Subtle Camera & Atelier Quick Controls -->
+    <div class="top-right-group">
+      <nav id="camRail" class="linen-pill cam-rail" aria-label="店内实景机位">
+        <button data-cam="hall" class="on">大厅</button>
+        <button data-cam="counter">收银</button>
+        <button data-cam="hands">选款</button>
+        <button data-cam="customer">接待</button>
+        <button data-cam="fitting">试衣</button>
+        <button data-cam="atelier">工坊</button>
+        <button data-cam="facade">门头</button>
+      </nav>
+
+      <button id="btnLighting" class="linen-pill icon-pill" title="切换自然光影时段">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      </button>
+
+      <button id="btnPerks" class="linen-pill perk-pill" title="店铺自愿激励福利站">
+        <svg viewBox="0 0 24 24"><path d="M4 10h16v10H4zM2 6h20v4H2zM12 6v14M12 6c-1.5-2.5-5-2.5-5 0h5zm0 0c1.5-2.5 5-2.5 5 0h-5z"/></svg>
+        <span>福利</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Floating Cue Ribbon (only shown during active desk/checkout/customer action) -->
+  <div id="cueBar" class="linen-pill cue-bar" hidden></div>
+
+  <!-- Bottom-Center Signature 4-Icon Cream-Linen Tool Dock (Exact match to Image #2!) -->
+  <nav id="bottomDock" class="linen-pill bottom-dock" aria-label="核心经营工具">
+    <button data-tool="wardrobe" title="货架选款与调价">
+      <svg viewBox="0 0 28 28"><path d="M14 7.5a2.3 2.3 0 1 1 2.1 1.4c0 1.2-2.1 1.7-2.1 3.1v1.2L4.2 19.6a1.4 1.4 0 0 0 .8 2.5h18a1.4 1.4 0 0 0 .8-2.5L14 13.2"/></svg>
+      <span>选款</span>
+    </button>
+    <span class="dock-sep"></span>
+    <button data-tool="atelier" title="面料与手绘印花工坊">
+      <svg viewBox="0 0 28 28"><path d="M6.5 6.5h15v15h-15z" stroke-dasharray="2.5 2"/><path d="M6.5 11.5h15M6.5 16.5h15M11.5 6.5v15M16.5 6.5v15"/></svg>
+      <span>工坊</span>
+    </button>
+    <span class="dock-sep"></span>
+    <button data-tool="checkout" title="实体收银与扫码结账">
+      <svg viewBox="0 0 28 28"><path d="M6 9.5l10.5-3.2a2.2 2.2 0 0 1 2.7 1.5l.8 2.5a2 2 0 0 1-1.3 2.5l-4.5 1.4 2.4 7.6a1.6 1.6 0 0 1-1.1 2l-1.9.6a1.6 1.6 0 0 1-2-1.1L9.2 15.8 6 14.5a2 2 0 0 1-1.2-2.4l.4-1.4A2 2 0 0 1 6 9.5z"/><path d="M19.5 10.5l3.5-1"/></svg>
+      <span>收银</span>
+    </button>
+    <span class="dock-sep"></span>
+    <button data-tool="ledger" title="经营手账 · 扩建 · 采购 · 联机">
+      <svg viewBox="0 0 28 28"><rect x="6" y="4.5" width="16" height="19" rx="1.8"/><path d="M10 4.5v19M13.5 10h5M13.5 14h5M13.5 18h3.5"/></svg>
+      <span>手账</span>
+    </button>
+  </nav>
+
+  <!-- Parisian Atelier Ledger Modal (Direction A · 法式手工裁缝手账) -->
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <section id="modalCard" class="ledger-modal" role="dialog" aria-modal="true">
+      <div class="ledger-head">
+        <div class="ledger-title-wrap">
+          <span id="modalKicker" class="ledger-kicker">FLEUR ATELIER · 精品手账</span>
+          <h2 id="modalTitle">经营总览</h2>
+        </div>
+        <button id="modalClose" class="ledger-close" aria-label="关闭">✕</button>
+      </div>
+      <div id="modalTabs" class="ledger-tabs" hidden></div>
+      <div id="modalBody" class="ledger-body"></div>
+      <div id="modalFoot" class="ledger-foot" hidden></div>
+    </section>
+  </div>
+
+  <!-- Delicate Cream-Linen Toast -->
+  <div id="toast" class="linen-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="engine.js"></script>
+</body>
+</html>
