@@ -92,18 +92,21 @@ export async function loadGLB(url) {
     const pbr = m.pbrMetallicRoughness || {}
     const bc = pbr.baseColorFactor || [1, 1, 1, 1]
     const isTrans = m.alphaMode === 'BLEND' || bc[3] < 0.99
-    const isMetal = (pbr.metallicFactor ?? 0) > 0.5 || m.name === 'Mat_Brass' || m.name === 'Mat_Mirror'
+    const isMetal = (pbr.metallicFactor ?? 0) > 0.5 || m.name === 'Mat_Brass' || m.name === 'Mat_Mirror' || m.name === 'Mat_Chrome'
     const isGlass = m.name === 'Mat_Glass' || m.name === 'Mat_Crystal'
+    const isFabric = m.name === 'Mat_Top' || m.name === 'Mat_Bottom' || m.name === 'Mat_Skirt' || m.name === 'Mat_Linen'
+    const isSkin = m.name === 'Mat_Skin' || m.name === 'Mat_Face'
+    const rawRough = pbr.roughnessFactor ?? 0.62
     const mat = new T.MeshStandardMaterial({
       name: m.name || '',
       color: new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace),
-      roughness: pbr.roughnessFactor ?? 0.62,
+      roughness: isFabric ? Math.min(0.82, Math.max(0.58, rawRough)) : isSkin ? Math.min(0.66, Math.max(0.48, rawRough)) : rawRough,
       metalness: pbr.metallicFactor ?? 0.0,
       transparent: isTrans,
       opacity: bc[3],
       depthWrite: m.name === 'Mat_Glass' ? false : true,
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: isGlass ? 1.85 : isMetal ? 1.55 : m.name === 'Mat_Hair' ? 1.05 : m.name === 'Mat_Accent' ? 1.35 : m.name === 'Mat_Marble' ? 1.10 : 0.80,
+      envMapIntensity: isGlass ? 1.95 : isMetal ? 1.7 : m.name === 'Mat_Hair' ? 1.15 : m.name === 'Mat_Accent' ? 1.4 : m.name === 'Mat_Marble' ? 1.25 : isFabric ? 0.92 : isSkin ? 0.62 : 0.88,
     })
     if (m.emissiveFactor && (m.emissiveFactor[0] > 0 || m.emissiveFactor[1] > 0 || m.emissiveFactor[2] > 0)) {
       mat.emissive = new T.Color().setRGB(m.emissiveFactor[0], m.emissiveFactor[1], m.emissiveFactor[2], T.LinearSRGBColorSpace)
@@ -213,4 +216,15 @@ export function cloneCharacterGLB(template) {
 // Fast shared-material clone for Blender architectural & interior boutique props.
 export function clonePropGLB(template) {
   return template.clone(true)
+}
+
+// Measure world bounding box of a loaded/cloned GLB and snap its lowest point cleanly to targetY (zero floating/sinking).
+export function groundObject(obj, targetY = 0) {
+  obj.updateWorldMatrix(true, true)
+  const box = new T.Box3().setFromObject(obj)
+  if (!box.isEmpty() && Number.isFinite(box.min.y)) {
+    const dy = targetY - box.min.y
+    if (Math.abs(dy) > 0.002 && Math.abs(dy) < 1.2) obj.position.y += dy
+  }
+  return obj
 }

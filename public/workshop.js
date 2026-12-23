@@ -355,17 +355,19 @@ export function createWorkshop(lib){
  const returnCart=group(scene,2.22,0,-3.155)
  const returnsPile=group(returnCart)
  const rail=group(returnCart)
- for(let x of [-.41,.41]){
- cyl(returnCart,gold,x,.46,0,.018,.85)
- cyl(returnCart,ink,x,.057,0,.051,.041).rotation.z=pi/2
+ for(let x of [-.39,.39])for(let z of [-.21,.21]){
+  cyl(returnCart,gold,x,.39,z,.015,.68)
+  cyl(returnCart,ink,x,.045,z,.042,.034).rotation.z=pi/2
  }
- box(returnCart,wood,0,.715,0,.91,.066,.53)
- box(returnCart,sage,0,.5,.22,.848,.377,.061)
- label(returnCart,'试 衣 回 收',0,.51,.255,.68,.145)
- for(let a of [.045,.42])cyl(rail,gold,a,1.093,-.09,.014,.7)
- link(rail,gold,[.045,1.437,-.09],[.42,1.437,-.09],.015)
- let hanging=garment(rail,0,'#d08c69',1.3)
- hanging.position.x=.23;hanging.position.z=-.09;hanging.scale.setScalar(.54);hanging.visible=false
+ box(returnCart,wood,0,.715,0,.90,.06,.52)
+ box(returnCart,gold,0,.752,0,.915,.018,.535)
+ box(returnCart,sage,0,.46,.22,.82,.38,.05)
+ box(returnCart,gold,0,.26,0,.80,.02,.42)
+ label(returnCart,'试 衣 回 收',0,.47,.252,.60,.13,'#1a473e','#ffebb5')
+ for(let a of [.06,.40])cyl(rail,gold,a,1.08,-.09,.014,.66)
+ link(rail,gold,[.06,1.405,-.09],[.40,1.405,-.09],.015)
+ let hanging=garment(rail,0,'#d08c69',1.27)
+ hanging.position.x=.23;hanging.position.z=-.09;hanging.scale.setScalar(.52);hanging.visible=false
  let pileKey='',hangerUntil=0
  function refreshPile(s){
  const left=Object.entries(s.trials).filter(([,q])=>q.state==='left')
@@ -375,9 +377,9 @@ export function createWorkshop(lib){
  clear(returnsPile)
  left.slice(0,3).reverse().forEach(([,q],n)=>{
  const spec=s.designs[q.i]
- folded(returnsPile,-.19,.755+n*.11,0,spec?.kind??q.i,spec)
+ folded(returnsPile,-.19,.76+n*.105,0,spec?.kind??q.i,spec)
  })
- if(left.length)label(returnsPile,'待整理 × '+left.length,0,1.65,0,.85,.2,'#75482d')
+ if(left.length)label(returnsPile,'待整理 × '+left.length,.23,1.53,-.09,.50,.13,'#6b3c22','#ffe9b5')
  }
  function sortReturns(){
  const entry=Object.entries(data.shop.trials).find(([,q])=>q.state==='left')

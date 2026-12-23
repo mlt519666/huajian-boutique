@@ -1203,3 +1203,71 @@ html.tap #head .headLeft{max-width:calc(100vw - 184px)}
  #head .perkChip{padding:0 10px;font-size:12.5px}
  html.tap #head .headLeft{max-width:calc(100vw - 172px)}
 }
+
+/* Boutique Editorial Panel Overhaul: Rich Typography Hierarchy, Warm Gold Accents & Uncluttered Layout */
+dialog h2{font-size:19px;letter-spacing:.4px;color:#143b31;font-weight:800}
+.cleanCard b{font-size:14.5px;color:#173d33}
+.cleanCard small{font-size:12.8px;color:#544637;line-height:1.5}
+.boutiqueHero{position:relative;padding:15px 17px;border-radius:16px;background:linear-gradient(135deg,#133d33,#1f584a 62%,#276857);color:#fff6df;border:1.5px solid #e2be74;box-shadow:0 8px 22px #102e2629,inset 0 1px 0 #ffffff24;display:grid;gap:10px}
+.heroCrest{display:block;font-size:11.5px;font-weight:700;letter-spacing:1.4px;color:#f4d38c;margin-bottom:2px}
+.heroTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.heroTop strong{font-size:19px;letter-spacing:.6px;color:#fff9ea}
+.heroBadges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.heroBarRow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#dfece5}
+.heroBarRow b{color:#ffe6a2;font-size:14px}
+.boutiqueHero .xpBar{width:100%;height:8px;background:#0b261f99;border-radius:999px;overflow:hidden;border:1px solid #f0cf8744}
+.boutiqueHero .xpBar i{display:block;height:100%;background:linear-gradient(90deg,#e4b457,#ffe69d);border-radius:999px}
+.boutiqueKpi{gap:9px;margin:2px 0}
+.boutiqueKpi .kpiMini{padding:12px 10px;border-radius:14px;background:linear-gradient(180deg,#fffdf8,#f7efe0);border:1.5px solid #e3d0ab;box-shadow:0 3px 10px #5c43180f}
+.boutiqueKpi .kpiMini.goldAccent{background:linear-gradient(180deg,#fffbf0,#fbecc8);border-color:#d8a94c}
+.boutiqueKpi .kpiMini b{font-size:21px;font-weight:800;color:#143d32;letter-spacing:-.2px;line-height:1.2}
+.boutiqueKpi .kpiMini small{font-size:12.5px;color:#5a4a38;font-weight:600;margin-top:3px}
+.boutiqueCard{padding:13px 15px;border-radius:14px;background:#fffdf8;border:1.5px solid #e3d3b4;box-shadow:0 2px 8px #3c2b120a}
+.boutiqueGuest{background:linear-gradient(180deg,#fffaf0,#fdf1d8);border-color:#d9aa52}
+.boutiqueGuest svg.mini,.showcaseRackCard svg.mini{width:50px;height:50px;flex:none}
+.showcaseRackCard{padding:13px 15px;border-radius:15px;background:linear-gradient(180deg,#fffdf8,#faf2e3);border:1.5px solid #dfd0b1;box-shadow:0 3px 12px #3b2a100c}
+.showcaseRackCard b{font-size:15.5px;color:#163d33}
+.showcaseRackCard .sizePill{font-size:12px;font-weight:700;padding:3px 9px}
+.boutiqueSecHead{padding:2px 2px 4px;border-bottom:1.5px solid #e8d9be;margin-bottom:4px}
+.boutiqueSecHead b{font-size:15.5px;color:#173e34;letter-spacing:.3px}
+.boutiqueSecHead small{font-size:12.5px;color:#625240}
+.ledgerDrawer{border-radius:14px;background:#f7f0e2;border:1.5px solid #decba6;padding:10px 14px}
+.ledgerDrawer summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13.5px;font-weight:700;color:#1b4539;list-style:none}
+.ledgerDrawer summary::-webkit-details-marker{display:none}
+.ledgerBody{margin-top:10px;display:grid;gap:8px}
+.scaleBar{padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#133d33,#215b4c);border:1.5px solid #dfb96e;box-shadow:0 6px 18px #0f2c242b}
+.scaleBar b{font-size:16px;color:#fff8e6;letter-spacing:.3px}
+.elvPanel{padding:12px;border-radius:16px;background:linear-gradient(160deg,#1a332c,#11241f);border:1.5px solid #cfa960;gap:10px}
+.elvRow{padding:11px 13px;border-radius:14px;background:#ffffff14;border:1px solid #f0d39444}
+.elvRow.lit{background:linear-gradient(135deg,#f5cf8728,#e2b25918);border-color:#ffd77a}
+.elvDial{width:48px;height:48px;font-size:16px}
+.elvInfo{flex:1;min-width:0;display:grid;gap:3px}
+.elvInfo b{font-size:15px;color:#fff5d6;font-weight:700}
+.elvInfo small{font-size:12.5px;color:#d6e5dc;display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0}
+.floorModeTabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.floorModeTabs button{min-height:42px;border-radius:12px;font-size:14px;font-weight:700;background:#f2e8d5;color:#27443a;border:1.5px solid #d9c49d}
+.floorModeTabs button.picked{background:linear-gradient(135deg,#18493d,#246152);color:#ffebb5;border-color:#e2be74;box-shadow:0 4px 12px #143b3133}
+.tplPills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.tplPills button{flex-direction:column;gap:1px;padding:7px 6px;border-radius:11px;background:#faf2e2;border:1.5px solid #dcc8a2;color:#243e35}
+.tplPills button b{font-size:13px;color:inherit}
+.tplPills button em{font-style:normal;font-size:11.5px;color:#6e5b44;font-weight:600}
+.tplPills button.picked{background:#18493d;color:#fff4d6;border-color:#e4bf72}
+.tplPills button.picked em{color:#f5d896}
+.zonePickRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;border-radius:11px;background:#f5ecdc;border:1px solid #dfd0b1}
+.zonePickRow span{font-size:12.5px;font-weight:700;color:#4f4030;margin-right:2px}
+.zonePickRow button{min-height:32px;padding:4px 11px;border-radius:999px;font-size:12.5px;background:#fffdf8;color:#254238;border:1px solid #d8c39d}
+.zonePickRow button.picked{background:#18493d;color:#ffebb5;border-color:#18493d}
+.bpGrid{max-height:265px;gap:8px}
+.bpCard{grid-template-columns:60px 1fr;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#fffdf8,#faf2e3);border:1.5px solid #decba6;gap:12px}
+.bpCard.picked{background:linear-gradient(180deg,#fffcf2,#faeec9);border-color:#cf9630;box-shadow:0 4px 14px #c58f2e2b}
+.bpVisual{display:grid;gap:5px;justify-items:center}
+.bpPalette{display:grid;grid-template-columns:1fr 1fr;width:52px;height:8px;border-radius:999px;overflow:hidden;border:1px solid #bba47c}
+.bpHeadRow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.bpHeadRow b{font-size:15px;color:#153e33;font-weight:800}
+.bpPrice{padding:2px 9px;border-radius:999px;background:#174539;color:#ffe6a2;font-size:12.5px;font-weight:800;white-space:nowrap}
+.bpCard.usedStyle .bpPrice{background:#d7cbb5;color:#574a38}
+.bpTags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.bpTags span{padding:2px 8px;border-radius:8px;background:#f2e7d2;color:#4a3c2c;font-size:12px;font-weight:600}
+.bpCard.picked .bpTags span{background:#ffffffcc;color:#2e2418}
+.lockWarnBox{margin-top:8px;padding:11px 13px;border-radius:13px;background:#fbf3e1;border:1.5px solid #dfc184}
+.lockChk{font-size:13px;color:#2c2216;font-weight:600}

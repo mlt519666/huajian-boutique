@@ -1,4 +1,4 @@
-import {loadGLB,cloneCharacterGLB,clonePropGLB} from './glb.js'
+import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject} from './glb.js'
 import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
@@ -156,26 +156,46 @@ function texture(w,h,paint){
  let el=document.createElement('canvas');el.width=w;el.height=h;paint(el.getContext('2d'),w,h)
  let t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace;t.anisotropy=maxAniso;return t
 }
-const plane=new T.PlaneGeometry(1,1),labels=new Map()
+const plane=new T.PlaneGeometry(1,1),labels=new Map(),proximityLabels=[]
 function label(p,text,x,y,z,w,h,bg='',fg='#ffedc0',family='Georgia'){
  let id=[text,w,h,bg,fg].join()
  if(!labels.has(id)){
  let map=texture(1024,Math.max(64,Math.round(1024*h/w)),(ctx,W,H)=>{
+ ctx.clearRect(0,0,W,H)
  if(bg){
-  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)
-  ctx.strokeStyle='#f2d59366';ctx.lineWidth=Math.max(4,H*.045)
-  ctx.strokeRect(ctx.lineWidth,ctx.lineWidth,W-ctx.lineWidth*2,H-ctx.lineWidth*2)
+  const r=Math.min(H*.24,W*.08)
+  ctx.beginPath();ctx.roundRect(4,4,W-8,H-8,r)
+  const grad=ctx.createLinearGradient(0,0,0,H)
+  grad.addColorStop(0,bg);grad.addColorStop(1,bg)
+  ctx.fillStyle=grad;ctx.fill()
+  const sheen=ctx.createLinearGradient(0,0,0,H*.55)
+  sheen.addColorStop(0,'rgba(255,244,214,.14)');sheen.addColorStop(1,'rgba(255,244,214,0)')
+  ctx.fillStyle=sheen;ctx.fill()
+  ctx.strokeStyle='#f2d59399';ctx.lineWidth=Math.max(4,H*.042)
+  ctx.beginPath();ctx.roundRect(ctx.lineWidth,ctx.lineWidth,W-ctx.lineWidth*2,H-ctx.lineWidth*2,Math.max(2,r-2));ctx.stroke()
  }
- ctx.shadowColor='rgba(15,12,8,.35)';ctx.shadowBlur=H*.08;ctx.shadowOffsetY=H*.03
- ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+H*.64+'px '+family+',Microsoft YaHei,sans-serif'
- ctx.fillText(text,W/2,H*.53,W*.9)
+ ctx.shadowColor='rgba(12,9,5,.42)';ctx.shadowBlur=H*.09;ctx.shadowOffsetY=H*.035
+ ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+H*.60+'px '+family+',"PingFang SC","Microsoft YaHei",sans-serif'
+ ctx.fillText(text,W/2,H*.53,W*.88)
  })
  labels.set(id,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
  }
  return mesh(p,plane,labels.get(id),x,y,z,w,h)
 }
+function proxLabel(p,text,x,y,z,w,h,bg='',fg='#ffedc0',maxDist=3.4){
+ const m=label(p,text,x,y,z,w,h,bg,fg)
+ m.userData.racked=true
+ proximityLabels.push({mesh:m,w,h,maxDist,cur:0})
+ return m
+}
 const blur=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(256,256,c=>{
- let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#221508b5');g.addColorStop(.55,'#32231255');g.addColorStop(1,'#503c2800');c.fillStyle=g;c.fillRect(0,0,256,256)
+ let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#2416097a');g.addColorStop(.45,'#2e1e1042');g.addColorStop(.78,'#3a281818');g.addColorStop(1,'#503c2800');c.fillStyle=g;c.fillRect(0,0,256,256)
+})})
+const floorAOMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(64,256,c=>{
+ const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(32,20,10,.26)');g.addColorStop(.45,'rgba(38,24,12,.09)');g.addColorStop(1,'rgba(48,32,16,0)');c.fillStyle=g;c.fillRect(0,0,64,256)
+})})
+const lightPoolMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,map:texture(256,256,c=>{
+ const g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,235,192,.14)');g.addColorStop(.55,'rgba(255,224,168,.06)');g.addColorStop(1,'rgba(255,220,160,0)');c.fillStyle=g;c.fillRect(0,0,256,256)
 })})
 function shade(p,x,z,w,d,y=.012){mesh(p,plane,blur,x,y,z,w,d).rotation.x=-pi/2}
 function grain(isWood){
@@ -224,23 +244,23 @@ function grain(isWood){
  return map
 }
 const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(5,5)
-const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.014,roughness:.42,metalness:.03,envMapIntensity:.85})
-const stone=new T.MeshStandardMaterial({map:tiles,bumpMap:tiles,bumpScale:.011,roughness:.24,metalness:.06,envMapIntensity:1.15})
-const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.1,roughness:.2})
-const sky=new T.HemisphereLight(0xfffaf0,0xc6b5a0,1.18);scene.add(sky)
-const sun=new T.DirectionalLight(0xfff2da,1.6);sun.position.set(-4.5,9.5,6.5);scene.add(sun)
-const fillLight=new T.DirectionalLight(0xdfe9ff,.38);fillLight.position.set(6,5,-6);scene.add(fillLight)
+const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.016,roughness:.38,metalness:.04,envMapIntensity:.95})
+const stone=new T.MeshStandardMaterial({map:tiles,bumpMap:tiles,bumpScale:.012,roughness:.20,metalness:.08,envMapIntensity:1.28})
+const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.2,roughness:.18})
+const sky=new T.HemisphereLight(0xfff7e8,0xb89f84,.82);scene.add(sky)
+const sun=new T.DirectionalLight(0xffe9c4,1.88);sun.position.set(-3.8,7.6,8.6);scene.add(sun)
+const fillLight=new T.DirectionalLight(0xd4e4f8,.42);fillLight.position.set(5.5,4.6,-6.2);scene.add(fillLight)
 const roomLights=[]
-for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffdfb5,x?3.6:3.0,9,1.5);l.position.set(x,3.15,x?-2:1.5);scene.add(l);roomLights.push(l)}
+for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffdcb0,x?3.8:3.4,10.5,1.45);l.position.set(x,3.12,x?-1.8:1.4);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
 function applyLightMode(m=0){
  if(appliedLight===m)return
  appliedLight=m
  const presets=[
-  {bg:'#d4e8ee',fog:0xefe6d8,sky:0xfffaf0,gnd:0xc6b5a0,si:1.18,sun:0xfff2da,suni:1.6,pt:0xffdfb5,pti:3.6,exp:1.0},
-  {bg:'#e6c39e',fog:0xe8c7a3,sky:0xffe2ba,gnd:0xb88b68,si:1.12,sun:0xffc178,suni:1.8,pt:0xffc97d,pti:5.2,exp:.98},
-  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x2b3644,si:.72,sun:0x9eb8ff,suni:.82,pt:0xffc88a,pti:7.8,exp:1.08},
-  {bg:'#f2dfe7',fog:0xf4e3ea,sky:0xfff0f5,gnd:0xd4b6c1,si:1.18,sun:0xffe0ec,suni:1.55,pt:0xffd4e4,pti:4.6,exp:1.0}
+  {bg:'#d4e8ee',fog:0xefe5d6,sky:0xfff7e8,gnd:0xb89f84,si:.82,sun:0xffe9c4,suni:1.88,pt:0xffdcb0,pti:3.8,exp:1.02},
+  {bg:'#e6c39e',fog:0xe8c7a3,sky:0xffdfb5,gnd:0xa67a58,si:.78,sun:0xffba6b,suni:2.05,pt:0xffc675,pti:5.4,exp:.99},
+  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x2b3644,si:.58,sun:0x9eb8ff,suni:.92,pt:0xffc88a,pti:8.2,exp:1.08},
+  {bg:'#f2dfe7',fog:0xf4e3ea,sky:0xfff0f5,gnd:0xc9a8b4,si:.84,sun:0xffd9e8,suni:1.78,pt:0xffd0e2,pti:4.8,exp:1.02}
  ]
  const cfg=presets[m]||presets[0]
  scene.background=new T.Color(cfg.bg)
@@ -250,10 +270,10 @@ function applyLightMode(m=0){
  R.toneMappingExposure=cfg.exp
  for(const l of roomLights){l.color.setHex(cfg.pt);l.intensity=cfg.pti}
 }
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
-Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-12,top:12,near:.4,far:32})
-sun.shadow.normalBias=.014;sun.shadow.bias=-.00028;sun.shadow.radius=2.5
+Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.5,far:28})
+sun.shadow.normalBias=.016;sun.shadow.bias=-.00022;sun.shadow.radius=3.0
 function shadows(obj){
  obj.traverse(m=>{
  if(!m.isMesh||m.material.transparent)return
@@ -707,28 +727,29 @@ function addBay(){
 
 const displayItems=[],priceTags=[],allPriceTags=[]
 function rack(p,k,count,price,live=true){
- shade(p,0,0,3.35,1.58)
+ shade(p,0,0,2.85,1.38)
  if(propGLBs.rack){
-  p.add(clonePropGLB(propGLBs.rack))
+  p.add(groundObject(clonePropGLB(propGLBs.rack),0))
  }else{
   box(p,wood,0,.085,0,2,.15,.79);box(p,gold,0,.17,0,1.96,.028,.76)
   for(let a of [-.91,.91]){
   cyl(p,gold,a,.935,0,.026,1.56);oval(p,gold,a,1.73,0,.044,.044,.044)
   }
-  link(p,gold,[-.92,1.71,0],[.92,1.71,0],.027)
+  link(p,gold,[-.92,1.64,0],[.92,1.64,0],.024)
  }
  for(let i=0;i<count;i++){
- let g=group(p,-.69+i*.276,1.53,0);g.rotation.y=-.61
+ let g=group(p,-.66+i*.264,1.442,0);g.rotation.y=-.58
  let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)
  if(live){
   batch(g);g.traverse(m=>m.userData.racked=true);displayItems.push({node:g,k,home:g.position.clone()})
  }
  }
  if(!live)return
+ cyl(p,gold,0,1.815,0,.016,.07)
  for(let a of [0,pi]){
  let g=group(p);g.rotation.y=a
- box(g,gold,0,1.87,0,.94,.265,.043)
- const plate=label(g,(k>=6?window.itemName(k):shortNames[k])+'    ¥'+price,0,1.87,.025,.91,.24,k>=6?'#664124':'#20453e',k>=6?'#ffe39a':'#fff2ce')
+ box(g,gold,0,1.91,0,.72,.192,.034)
+ const plate=label(g,(k>=6?window.itemName(k):shortNames[k])+'   ¥'+price,0,1.91,.02,.69,.168,k>=6?'#664124':'#1c443c',k>=6?'#ffe39a':'#fff2ce')
  plate.userData.sku=k;allPriceTags.push(plate)
  if(k>=6)priceTags.push(plate)
  }
@@ -864,6 +885,14 @@ function senseEntrance(dt){
 function room(){
  mesh(main,plane,stone,0,0,0,12,10).rotation.x=-pi/2
  aisle(main,0,10)
+ // Subtle architectural wall-base Ambient Occlusion strips & warm chandelier floor pools
+ const aoBack=mesh(main,plane,floorAOMat,0,.004,-4.55,11.4,.95);aoBack.rotation.x=-pi/2
+ for(const side of [-1,1]){
+  const aoSide=mesh(main,plane,floorAOMat,side*5.22,.004,0,10,.9);aoSide.rotation.set(-pi/2,0,side*pi/2,'YXZ')
+ }
+ for(const [px,pz,pw,pd] of [[0,-1.1,5.2,4.4],[0,1.8,5.4,4.4],[-2.6,3.2,3.6,3.2],[2.6,3.2,3.6,3.2]]){
+  mesh(main,plane,lightPoolMat,px,.007,pz,pw,pd).rotation.x=-pi/2
+ }
  box(ceiling,'#eee4d6',0,3.87,0,12,.12,10)
  for(let z of [-3,-.3,2.75]){
  box(ceiling,ink,0,3.76,z,11,.07,.072)
@@ -911,10 +940,10 @@ function room(){
  box(archCounter,lamp,0,.952,-3,3.1,.018,.039)
  box(archCounter,trimFinish,0,.989,-3.48,3.345,.017,1.05)
  box(archCounter,cream,0,1.02,-3.48,3.31,.11,1.04)
- const concierge=prop('service_desk',.52,1.08,-3.12)
- box(concierge,gold,0,.02,0,.55,.04,.14)
- label(concierge,'礼宾服务',0,.135,.02,.52,.20,'#174a43','#fff0c5')
- const pc=prop('电脑',.84,1.08,-3.42)
+ const concierge=prop('service_desk',.26,1.075,-3.10)
+ box(concierge,gold,0,.018,0,.44,.036,.12)
+ proxLabel(concierge,'礼宾服务',0,.12,.018,.42,.155,'#174a43','#fff0c5',3.4)
+ const pc=prop('电脑',.92,1.075,-3.44)
  box(pc,ink,0,.022,0,.42,.04,.25)
  cyl(pc,gold,0,.151,0,.039,.26)
  box(pc,ink,0,.383,0,.82,.534,.067)
@@ -929,13 +958,13 @@ function room(){
  for(let i=0;i<11;i++)for(let j=0;j<3;j++)box(pc,'#857965',-.266+i*.049,.044,.217+j*.041,.039,.012,.03)
  oval(pc,ink,.37,.035,.257,.045,.033,.068)
  batch(pc)
- const bell=prop('高峰',-.06,1.08,-3.25)
+ const bell=prop('高峰',-.06,1.075,-3.44)
  cyl(bell,ink,0,.024,0,.136,.046)
  oval(bell,gold,0,.061,0,.116,.079,.116)
  cyl(bell,walnut,0,.14,0,.019,.049)
  cyl(bell,gold,0,.172,0,.048,.014)
- label(bell,'🔔 高峰铃',0,.235,0,.28,.082,sage)
- const tagger=prop('定价',-.42,1.08,-3.22)
+ proxLabel(bell,'高峰铃',0,.23,0,.24,.074,sage,'#ffe6a6',3.2)
+ const tagger=prop('定价',-.38,1.075,-3.46)
  box(tagger,walnut,0,.022,0,.26,.044,.16)
  for(const s of [-.095,.095])cyl(tagger,gold,s,.135,0,.01,.21)
  link(tagger,gold,[-.1,.235,0],[.1,.235,0],.011)
@@ -944,22 +973,22 @@ function room(){
  box(tagger,['#f5e4c2','#e9b6a4','#b6d8cc'][i],tx,.145,.006,.048,.084,.01)
  oval(tagger,gold,tx,.175,.012,.007,.007,.005)
  }
- label(tagger,'🏷 价签',0,.29,0,.24,.076,'#5c3b20','#ffe8ad')
- const phone=prop('联机',-1.11,1.08,-3.21)
+ proxLabel(tagger,'价签',0,.285,0,.21,.072,'#5c3b20','#ffe8ad',3.2)
+ const phone=prop('联机',-1.04,1.075,-3.40)
  box(phone,sage,0,.045,0,.29,.09,.23)
  cyl(phone,gold,0,.055,.118,.052,.016).rotation.x=pi/2
  cyl(phone,cream,0,.055,.127,.034,.008).rotation.x=pi/2
  for(const s of [-.075,.075])oval(phone,gold,s,.105,-.02,.042,.034,.042)
  box(phone,ink,0,.145,0,.35,.052,.066)
  for(const side of [-1,1])oval(phone,ink,.14*side,.112,0,.058,.048,.052)
- label(phone,'☎ 招工',0,.218,0,.24,.076,'#18352f','#ffe49e')
- const book=prop('经营',-.76,1.08,-3.24)
+ proxLabel(phone,'好友协作',0,.215,0,.28,.072,'#18352f','#ffe49e',3.2)
+ const book=prop('经营',-.70,1.075,-3.40)
  box(book,'#7c3d2b',0,.028,0,.34,.048,.38)
  box(book,cream,-.072,.056,0,.14,.016,.33)
  box(book,cream,.072,.056,0,.14,.016,.33)
  box(book,'#b53b2c',0,.064,.04,.018,.008,.31)
  for(let c=0;c<4;c++)cyl(book,gold,.13,.068+c*.014,.11,.028,.011)
- label(book,'📒 账本',0,.155,0,.24,.076,'#753721','#ffe8b0')
+ proxLabel(book,'账本',0,.15,0,.22,.072,'#753721','#ffe8b0',3.2)
  const toolkit=prop('edit',-5.18,1.04,1.05,pi/2)
  box(toolkit,sage,0,.112,0,.64,.29,.42)
  box(toolkit,gold,0,.228,0,.655,.027,.431)
@@ -969,12 +998,12 @@ function room(){
  box(toolkit,'#d79e65',-.23,.43,-.06,.11,.052,.052)
  cyl(toolkit,gold,.18,.3,-.05,.014,.22).rotation.z=-.28
  cyl(toolkit,'#f4d48c',.23,.4,-.05,.034,.14).rotation.z=pi/2
- label(toolkit,'🔨 装修',0,.115,.22,.42,.125,'#1b3932','#ffe5a4')
- const tillRoll=prop('日报',1.38,1.08,-3.24)
+ proxLabel(toolkit,'装修布局',0,.115,.22,.38,.11,'#1b3932','#ffe5a4',3.5)
+ const tillRoll=prop('日报',1.42,1.075,-3.30)
  box(tillRoll,ink,0,.082,0,.26,.165,.24)
  box(tillRoll,'#55d694',-.08,.14,.122,.022,.022,.01)
  box(tillRoll,white,0,.224,.017,.166,.2,.008)
- label(tillRoll,'🧾 日报',0,.26,.024,.15,.066,'#f9edcd','#3b2d20')
+ proxLabel(tillRoll,'日报',0,.26,.024,.15,.064,'#f9edcd','#3b2d20',3.2)
  for(let i=0;i<3;i++)box(tillRoll,sage,0,.205-i*.022,.024,.106,.006,.004)
  const flyer=prop('商城',-5.2,1.04,-1.04,pi/2)
  for(const s of [-.24,.24])link(flyer,walnut,[s,0,.18],[s*.85,.56,-.06],.022)
@@ -985,7 +1014,7 @@ function room(){
  for(let k=0;k<3;k++)box(flyer,['#d77d68','#58839b','#bf804c'][k],-.25+k*.085,.35,.09,.065,.12,.012)
  box(flyer,sage,.17,.34,.09,.22,.16,.012)
  box(flyer,gold,.17,.44,.09,.22,.02,.014)
- label(flyer,'🛍 签约·设施',0,.63,.06,.74,.16,sage,'#ffe6a6')
+ proxLabel(flyer,'货源与设施',0,.63,.06,.66,.14,sage,'#ffe6a6',3.6)
  const storyBoard=prop('剧情',-5.18,1.16,-3.05,pi/2)
  box(storyBoard,walnut,0,.25,0,.72,.52,.07)
  const radio=prop('audio',5.12,1.26,.46,-pi/2)
@@ -1001,28 +1030,28 @@ function room(){
  box(dimmer,walnut,0,0,0,.46,.56,.06)
  box(dimmer,gold,0,0,.035,.4,.5,.012)
  for(let n=0;n<4;n++)oval(dimmer,['#fff0c2','#ffb866','#7da2ff','#ffb6d2'][n],-.11+(n%2)*.22,.08-Math.floor(n/2)*.18,.048,.052,.052,.02)
- label(dimmer,'💡 光影·10风格',0,.34,.04,.58,.13,sage,'#ffe6a6')
+ proxLabel(dimmer,'光影与风格',0,.34,.04,.52,.12,sage,'#ffe6a6',3.5)
  const floorPanel=prop('floors',5.18,1.38,-2.35,-pi/2)
  box(floorPanel,ink,0,0,0,.42,.62,.06)
  box(floorPanel,gold,0,0,.032,.36,.56,.012)
  for(let f=0;f<3;f++)oval(floorPanel,f===0?'#8ef2bd':'#ffe39b',0,.14-f*.14,.046,.042,.042,.016)
- label(floorPanel,'🛗 楼层·扶梯',0,.38,.04,.52,.13,'#1a443b','#ffe7a8')
- const staffDesk=prop('staff',-1.46,1.08,-3.22)
+ proxLabel(floorPanel,'楼层与电梯',0,.38,.04,.50,.12,'#1a443b','#ffe7a8',3.5)
+ const staffDesk=prop('staff',-1.36,1.075,-3.38)
  box(staffDesk,walnut,0,.04,0,.28,.08,.2)
  box(staffDesk,gold,0,.11,0,.24,.08,.03)
- label(staffDesk,'👥 员工',0,.21,0,.26,.085,'#215145','#ffe8ad')
+ proxLabel(staffDesk,'员工',0,.205,0,.22,.072,'#215145','#ffe8ad',3.2)
  const commBoard=prop('commissions',-5.18,1.32,2.6,pi/2)
  box(commBoard,walnut,0,0,0,.64,.5,.06)
  box(commBoard,'#f4e5c8',0,0,.034,.56,.42,.012)
  oval(commBoard,'#b53b3b',0,-.08,.046,.055,.055,.016)
- label(commBoard,'📜 剧情委托',0,.32,.04,.58,.14,'#5c3522','#ffe6a6')
+ proxLabel(commBoard,'VIP 委托',0,.32,.04,.52,.12,'#5c3522','#ffe6a6',3.5)
  const runwayProp=prop('fashion_show',5.36,1.04,2.02,-pi/2)
  box(runwayProp,'#8f2d3e',0,.04,0,.38,.08,.52)
  for(const s of [-.14,.14])cyl(runwayProp,gold,s,.26,0,.014,.42)
  link(runwayProp,gold,[-.14,.46,0],[.14,.46,0],.016)
- label(runwayProp,'✨ T台走秀',0,.58,0,.46,.14,'#6d2638','#ffe8ad')
+ proxLabel(runwayProp,'主题活动',0,.58,0,.44,.12,'#6d2638','#ffe8ad',3.5)
  box(storyBoard,gold,0,.25,.036,.66,.46,.012)
- label(storyBoard,'★ 荣誉指引',0,.34,.052,.6,.16,'#5c3522','#ffe6a8')
+ proxLabel(storyBoard,'荣誉指引',0,.34,.052,.52,.13,'#5c3522','#ffe6a8',3.5)
  for(let st=0;st<5;st++){
  const starMesh=oval(storyBoard,new T.MeshStandardMaterial({color:'#6a5c4a',roughness:.35,metalness:.4}),(st-2)*.11,.15,.058,.038,.038,.014)
  storyStars.push(starMesh)
@@ -1035,14 +1064,14 @@ function room(){
  box(branchModel,'#78a7a3',-.16,.21,.146,.18,.18,.016)
  box(branchModel,'#78a7a3',.16,.21,.146,.18,.18,.016)
  box(branchModel,walnut,0,.18,.146,.1,.22,.018)
- label(branchModel,'🏬 分店',0,.62,.02,.52,.15,sage,'#ffe8aa')
+ proxLabel(branchModel,'连锁分店',0,.62,.02,.48,.13,sage,'#ffe8aa',3.5)
  const pitchStand=prop('推销',5.36,1.04,.92,-pi/2)
  cyl(pitchStand,walnut,0,.03,0,.24,.06)
  cyl(pitchStand,gold,0,.38,0,.022,.68)
  link(pitchStand,gold,[-.22,.7,0],[.22,.7,0],.018)
  const pitchSample=garment(pitchStand,0,'#d77d68',.64)
  pitchSample.scale.setScalar(.42)
- label(pitchStand,'📣 推销',0,.86,0,.46,.14,'#6a3d24','#ffebb4')
+ proxLabel(pitchStand,'穿搭推荐',0,.86,0,.44,.12,'#6a3d24','#ffebb4',3.5)
  label(main,'收 银 台',0,.61,-2.956,1.18,.30,'#1e4d42','#ffe4a8')
  const vase=group(main,-1.39,1.07,-3.53);plant(vase,0,0,.27)
  for(let i=0;i<2;i++){
@@ -1146,6 +1175,9 @@ function room(){
  }
  }
  batch(main,true);batch(ceiling,true);shadows(main)
+ ceiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
+ extraCeiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
+ extraCeiling2.traverse(m=>{if(m.isMesh)m.castShadow=false})
 }
 room()
  const outer=group(storefront),noticeBoard=group(storefront,1.56,.03,5.64),posterStand=prop('poster',-2.05,.03,5.58)
@@ -1517,20 +1549,21 @@ function buildGLBPerson(id,staff,demoType){
  // Subtle organic height variety while keeping Blender proportions crisp
  const sc=isKid?([.96,1.0,1.04][Math.abs(id)%3]):([.97,1.0,1.03][Math.abs(id)%3])
  glbRoot.scale.setScalar(sc)
- shade(root,0,0,isKid?.66:.88,isKid?.54:.66)
+ groundObject(glbRoot,0)
+ shade(root,0,0,isKid?.62:.82,isKid?.50:.62)
  const bagHost=elbows[1]||torso
  const bag=group(bagHost,.075,isKid?-.22:-.32,.04)
  box(bag,'#c89964',0,-.115,0,.16,.285,.32)
  for(const a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
  label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
  bag.visible=false
- if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.85,.26,'#19493f')
+ if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.76,.22,'#19493f')
  root.userData.blink=id*.623
  let moodSprite=null
  if(!staff){
   moodSprite=new T.Sprite(moodMats.happy)
-  moodSprite.position.set(0,isKid?1.48:isMan?2.08:1.98,0)
-  moodSprite.scale.set(.44,.44,1);moodSprite.visible=false
+  moodSprite.position.set(0,isKid?1.44:isMan?2.02:1.92,0)
+  moodSprite.scale.set(.25,.25,1);moodSprite.visible=false
   root.add(moodSprite)
  }
  shadows(root)
@@ -1870,20 +1903,20 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===6){
  shade(g,0,0,3.1,1.5)
  if(propGLBs.island){
-  g.add(clonePropGLB(propGLBs.island))
+  g.add(groundObject(clonePropGLB(propGLBs.island),0))
  }else{
   box(g,walnut,0,.43,0,1.94,.82,.78);box(g,gold,0,.85,0,1.98,.032,.82);box(g,cream,0,.88,0,1.92,.04,.76)
   for(let a of [-.22,.22])cyl(g,gold,a,1.29,0,.018,.82)
-  link(g,gold,[-.24,1.69,0],[.24,1.69,0],.02)
+  link(g,gold,[-.24,1.65,0],[.24,1.65,0],.018)
  }
  for(let side of [-1,1])for(let n=0;n<Math.min(4,Math.floor((count-1+(side<0?1:0))/2));n++){
  const col=data?.shop?.designs?.[id]?.color||palettes[id%6][(n+(side>0?4:0))%8]
- box(g,col,side*.46,.93+n*.062,0,.48,.052,.38)
+ box(g,col,side*.46,.928+n*.056,0,.48,.052,.38)
  }
  if(id>=0){
  if(count>0){
  const spec=data?.shop?.designs?.[id]
- const topG=group(g,0,1.54,0);garment(topG,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec);topG.scale.setScalar(.72)
+ const topG=group(g,0,1.505,0);garment(topG,spec?.kind??id,spec?.color||palettes[id%6][0],0,spec);topG.scale.setScalar(.72)
  if(live){
   topG.traverse(m=>m.userData.racked=true);displayItems.push({node:topG,k:id,home:topG.position.clone()})
  }
@@ -1891,7 +1924,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(!live)return
  for(let a of [0,pi]){
  let p2=group(g);p2.rotation.y=a
- const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+'  ¥'+price,0,1.86,.024,.88,.22,id>=6?'#664124':'#20453e',id>=6?'#ffe39a':'#fff2ce')
+ const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+'  ¥'+price,0,1.86,.024,.68,.165,id>=6?'#664124':'#1c443c',id>=6?'#ffe39a':'#fff2ce')
  plate.userData.sku=id;allPriceTags.push(plate)
  if(id>=6)priceTags.push(plate)
  }
@@ -1901,8 +1934,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===7){
  shade(g,0,0,1.5,1.5)
  if(propGLBs.mannequin){
-  const mq=clonePropGLB(propGLBs.mannequin)
-  if(id>=0&&count>0){const bust=mq.getObjectByName('CoutureBust');if(bust)bust.scale.set(.90,1,.86)}
+  const mq=groundObject(clonePropGLB(propGLBs.mannequin),0)
+  if(id>=0&&count>0){const bust=mq.getObjectByName('CoutureBust');if(bust)bust.visible=false}
   g.add(mq)
  }else{
   cyl(g,walnut,0,.1,0,.44,.2);cyl(g,gold,0,.22,0,.46,.04);cyl(g,cream,0,.25,0,.42,.04)
@@ -2036,13 +2069,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   label(g,'清 洁 用 具',0,1.329,.385,.67,.148,'#253a34')
  }else if(sh==='arch_rack'){
   if(propGLBs.rack){
-   g.add(clonePropGLB(propGLBs.rack))
+   g.add(groundObject(clonePropGLB(propGLBs.rack),0))
   }else{
    box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
    for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
    mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
   }
-  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.56,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
+  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.442,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
  }else if(sh==='double_rack'){
   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
   for(const sz of [-.22,.22]){
@@ -2523,7 +2556,7 @@ function steer(w,dt,speed){
  let dest=w.path[0]
  while(dest&&p.distanceTo(dest)<.11){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
  if(!dest){
-  const tooClose=others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<(o===player?.52:.34))
+  const tooClose=others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<(o===player?.64:.54))
   if(!tooClose)return 0
  }
  let dx=dest?dest.x-p.x:0,dz=dest?dest.z-p.z:0
@@ -2538,8 +2571,8 @@ function steer(w,dt,speed){
  if(!free(x,z))continue
  let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)*.35
  for(let o of others){
- let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?(w.inService&&z>3.5+depth?.45:.65):w.inService?.405:.48
- score+=Math.max(0,radius-gap)*3.5+Math.max(0,radius+.12-gap)*.32
+ let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?(w.inService&&z>3.5+depth?.52:.72):w.inService?.54:.64
+ score+=Math.max(0,radius-gap)*4.8+Math.max(0,radius+.14-gap)*.42
  }
  if(score<best){best=score;bx=x;bz=z}
  }
@@ -2589,15 +2622,18 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  if(!w.outfit||w.outfit.key!==look){
  if(w.outfit){w.outfit.bundle.removeFromParent();w.outfit.held.removeFromParent();w.outfit.worn.removeFromParent()}
  const color=design?.color||palettes[k][Math.floor(id/3)%3]
- const held=group(w.root,.295,1.216,.285)
- garment(held,kind,color,0,design)
- held.scale.setScalar(.71)
- held.rotation.y=-.52
+ const clothMat=textile(color,design?.pattern??0,design?.motif)
+ const held=group(w.root,.13,1.00,.20)
+ // Neatly folded draped boutique garment held snugly in the shopper's forearm (zero floating hanger or counter clipping!)
+ box(held,clothMat,0,0,0,.22,.058,.17)
+ cyl(held,clothMat,0,0,.082,.029,.22).rotation.z=pi/2
+ box(held,cream,0,.034,0,.048,.012,.175)
+ box(held,gold,0,.037,0,.022,.01,.18)
  const wornY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?(kind===1?.64:.92):w.demoType==='man'?(kind===1?1.02:1.45):(kind===1?.98:1.35)):(kind===1?.99:1.367)
  const worn=group(w.torso,0,wornY,0)
  garment(worn,kind,color,0,design,true)
  const wornScale=w.isGLB&&(w.demoType==='boy'||w.demoType==='girl')?.68:1
- worn.scale.set((kind===1?1.055:1.032)*wornScale,(kind===2?.91:.94)*wornScale,(kind===1?1.31:1.58)*wornScale)
+ worn.scale.set((kind===1?1.04:1.00)*wornScale,(kind===2?.91:.94)*wornScale,(kind===1?1.24:1.34)*wornScale)
  const bundle=group(w.torso,-.245,1.127,.238)
  extras.forEach((j,n)=>{
  const q=s.designs[j]
@@ -2635,14 +2671,16 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  o.held.visible=(w.selected||!!s.offers?.[id]&&!s.offers[id].ext)&&!w.changed&&phase!=='离店'
  if(o.held.visible){
  let blend=phase==='挑选'?clamp((reached-.44)*1.9,0,1):1
- o.held.position.set(.247,1.208+Math.sin(w.step)*.023,.266)
+ const isKidG=w.demoType==='boy'||w.demoType==='girl'
+ const armY=isKidG?.72:w.demoType==='man'?1.08:.98
+ o.held.position.set(isKidG?.10:.14,armY+Math.sin(w.step)*.015,isKidG?.15:.21)
  if(blend<1&&shelf.length){
  const rackPoint=shelf[0].node.getWorldPosition(new V())
  o.held.position.lerp(w.root.worldToLocal(rackPoint),1-blend)
  }
- o.held.rotation.z=sin(w.step)*.046
- w.arms[1].rotation.x=-.75
- w.elbows[1].rotation.x=-.84
+ o.held.rotation.set(.12,-.25,sin(w.step)*.035)
+ w.arms[1].rotation.x=-.62
+ w.elbows[1].rotation.x=-.88
  }
  o.worn.visible=!!w.changed
  if(w.skirt)w.skirt.visible=!(w.changed&&kind!==0)
@@ -2924,12 +2962,12 @@ function animatePeople(dt){
  setExpression(w,liveExpr)
  if(w.moodSprite){
  const mood=curMood
- const showMood=!w.speech&&Math.hypot(player.x-p.x,player.z-p.z)<3.8&&(!!pitchRec||(!depart&&!lane&&!inside&&(phase==='排队'||!!s.peak||mood!=='happy')))
+ const showMood=!w.speech&&Math.hypot(player.x-p.x,player.z-p.z)<3.4&&(!!pitchRec||(!depart&&!lane&&!inside&&mood!=='happy'))
  w.moodSprite.visible=showMood&&w.root.visible
  if(showMood){
  if(w.moodSprite.material!==moodMats[mood])w.moodSprite.material=moodMats[mood]
- const baseMoodY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?1.48:w.demoType==='man'?2.08:1.98):2.08
- w.moodSprite.position.y=baseMoodY+.04*sin(now*3.4+id)
+ const baseMoodY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?1.44:w.demoType==='man'?2.02:1.92):2.02
+ w.moodSprite.position.y=baseMoodY+.03*sin(now*3.4+id)
  }
  }
  }
@@ -3579,8 +3617,9 @@ function updateHands(t,dt,held){
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
  const sx=Math.min(.244,camera.aspect*.21)
+ const showHands=!!(grip||sample||work.active())
  for(const [n,h] of hands.entries()){
- h.visible=!held&&!(n&&work.grip())
+ h.visible=showHands&&!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
  h.position.set((n?1:-1)*sx,-.308-.015*n,-.438)
  h.position.multiplyScalar(Math.tan(camera.fov*pi/360)/.727);h.position.z=-.438
@@ -4989,6 +5028,16 @@ function render(t){
   speaker.quaternion.copy(speaker.parent.quaternion).invert().multiply(view.quaternion)
   speaker.visible=true
  }
+ // Smooth proximity-driven reveal for Tier-3 secondary prop labels (zero long-range visual clutter!)
+ const wp=new V()
+ for(const pl of proximityLabels){
+  pl.mesh.getWorldPosition(wp)
+  const dist=view.position.distanceTo(wp)
+  const want=(!work.active()&&!edit&&dist<pl.maxDist)?1:0
+  pl.cur=T.MathUtils.lerp(pl.cur,want,1-Math.exp(-10*dt))
+  pl.mesh.visible=pl.cur>.04
+  if(pl.mesh.visible)pl.mesh.scale.set(pl.w*pl.cur,pl.h*pl.cur,1)
+ }
  camera.visible=!watching
  R.render(scene,view)
  camera.visible=true
@@ -5179,27 +5228,27 @@ if(Object.keys(charGLBs).length>0)upgradeReadyCB()
 upgradePropCB=(k)=>{
  if(k==='counter'&&propGLBs.counter){
   clear(archCounter)
-  const m=clonePropGLB(propGLBs.counter);m.position.set(0,0,-3.48);archCounter.add(m);shadows(archCounter)
+  const m=groundObject(clonePropGLB(propGLBs.counter),0);m.position.set(0,m.position.y,-3.48);archCounter.add(m);shadows(archCounter)
  }else if(k==='chandelier'&&propGLBs.chandelier){
   clear(archChandelier)
   for(const z of [-1.19,1.58]){const m=clonePropGLB(propGLBs.chandelier);m.position.set(0,3.8,z);archChandelier.add(m)}
  }else if(k==='fitting_room'&&propGLBs.fitting_room){
   clear(archFitting)
-  for(let i=0;i<2;i++){const m=clonePropGLB(propGLBs.fitting_room);m.position.set(3.05+i*1.45,0,-4.14);archFitting.add(m)}
+  for(let i=0;i<2;i++){const m=groundObject(clonePropGLB(propGLBs.fitting_room),0);m.position.set(3.05+i*1.45,m.position.y,-4.14);archFitting.add(m)}
   shadows(archFitting)
  }else if(k==='tailor_bench'&&propGLBs.tailor_bench){
   clear(archTailor)
-  const m=clonePropGLB(propGLBs.tailor_bench);m.position.set(-3.76,0,-3.89);archTailor.add(m);shadows(archTailor)
+  const m=groundObject(clonePropGLB(propGLBs.tailor_bench),0);m.position.set(-3.76,m.position.y,-3.89);archTailor.add(m);shadows(archTailor)
  }else if(k==='facade'&&propGLBs.facade){
   clear(archFacade)
   const m=clonePropGLB(propGLBs.facade);m.position.set(0,0,5);archFacade.add(m);shadows(archFacade)
  }else if(k==='streetlamp'&&propGLBs.streetlamp){
   clear(archStreetLamps)
-  for(const lx of [-12.5,-6.2,6.2,12.5]){const m=clonePropGLB(propGLBs.streetlamp);m.position.set(lx,0,7.05);archStreetLamps.add(m)}
+  for(const lx of [-12.5,-6.2,6.2,12.5]){const m=groundObject(clonePropGLB(propGLBs.streetlamp),0);m.position.set(lx,m.position.y,7.05);archStreetLamps.add(m)}
   shadows(archStreetLamps)
  }else if(k==='bench'&&propGLBs.bench){
   clear(archBenches)
-  for(const bx of [-3.4,3.4]){const m=clonePropGLB(propGLBs.bench);m.position.set(bx,0,7.05);m.rotation.y=pi;archBenches.add(m)}
+  for(const bx of [-3.4,3.4]){const m=groundObject(clonePropGLB(propGLBs.bench),0);m.position.set(bx,m.position.y,7.05);m.rotation.y=pi;archBenches.add(m)}
   shadows(archBenches)
  }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&data&&!edit&&!grip){
   signature='';rebuild(layout,theme)
