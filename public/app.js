@@ -10,9 +10,11 @@ bag:'M4 8h16l1 13H3ZM8 10V7a4 4 0 0 1 8 0v3',
 people:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 6 0 0 1 14 0v2ZM16 5q7 3 0 7m2 2q5 2 4 7',
 shop:'M4 12v9h16v-9M2 10l3-7h14l3 7q-2 5-7 1-3 4-6 0-5 4-7-1ZM10 21v-6h4v6',
 chart:'M4 21V10h4v11ZM10 21V4h4v17ZM16 21v-8h4v8Z',
-cash:'M4 9h16l2 12H2ZM7 9V3h10v6M6 17h12M7 13h1m4 0h1'}
+cash:'M4 9h16l2 12H2ZM7 9V3h10v6M6 17h12M7 13h1m4 0h1',
+video:'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM10 9l5 3-5 3Z'}
 const icon=k=>k?'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>':''
 const btn=(t,a,c='',k='',style='')=>'<button style="'+style+'" class="'+c+'" data-a="'+a+'">'+icon(k)+t+'</button>'
+const adBtn=(t,a,c='gold')=>'<button type="button" class="adBtn '+c+'" data-a="'+a+'"><span class="adTag">'+icon('video')+'视频</span><span>'+t+'</span></button>'
 const BASE_COUNT=6
 const names=['桃花短衫','青黛半裙','杏色旗袍','云纱长裙','墨竹风衣','月白汉裳']
 const cost=[34,46,60,72,86,105],base=[68,88,118,142,168,208]
@@ -496,8 +498,8 @@ function catIcon(item){
 
 function desk(){
  const BD=window.BOUTIQUE_DATA
- const tabs=window.singlePreview?[[-1,'即时 · 8 秒'],[-2,'次日 · 3 件/箱 · 9 折']]:[[-1,'核心 6'],[0,'女装 80'],[1,'男装 72'],[2,'童装 60'],[3,'饰包鞋 50'],[4,'珠宝 18'],[99,'批发商 15']]
- const tabBar='<div class="deptTabs">'+(window.singlePreview?btn('采购单 · '+s.orders.length,'orderLog','','box'):'')+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+((nextDelivery?-2:pcDept)===id?'picked':'')+'">'+lbl+'</button>').join('')+'</div>'
+ const tabs=[[-1,'核心 6'],[0,'女装 80'],[1,'男装 72'],[2,'童装 60'],[3,'饰包鞋 50'],[4,'珠宝 18'],[99,'批发商 15']]
+ const tabBar='<div class="deptTabs">'+(window.singlePreview?btn('采购单 · '+s.orders.length,'orderLog','','box'):'')+tabs.map(([id,lbl])=>'<button type="button" data-a="pcDept:'+id+'" class="'+(pcDept===id?'picked':'')+'">'+lbl+'</button>').join('')+(pcDept===-1?btn(nextDelivery?'次日 9 折':'即时 8 秒','pcDept:'+(nextDelivery?-1:-2),nextDelivery?'gold':'btnSoft'):'')+'</div>'
  if(pcDept===-1){
   if(!s.suppliers.includes(pcSku))pcSku=s.suppliers[0]
   const i=pcSku,presets=nextDelivery?[3,6,9,12]:[1,3,6,10]
@@ -599,16 +601,25 @@ const controlParts=()=>[['pad',$('#pad')],['menu',$('#head .round')],['service',
 function applyControls(){
  const size=Math.min(controls.size,innerHeight*.4)
  document.documentElement.style.setProperty('--wheel',size+'px')
+ const tapCapsule=document.documentElement.classList.contains('tap')||!!window.taptapBridge?.isTapHost?.()
  for(const [key,node] of controlParts()){
  if(!node)continue
  let [x,y]=controls[key]
- if(touchPlay()&&!editingControls&&x===controlDefaults[key][0]&&y===controlDefaults[key][1]){
+ const isDefault=x===controlDefaults[key][0]&&y===controlDefaults[key][1]
+ if(key==='menu'&&!editingControls&&isDefault){
+  if(tapCapsule){
+   x=Math.max(.55,(innerWidth-128)/innerWidth)
+   y=Math.max(28,Math.min(34,innerHeight*.065))/innerHeight
+  }else if(touchPlay()){
+   y=30/innerHeight
+  }
+ }else if(touchPlay()&&!editingControls&&isDefault){
   if(key==='service'){x=innerWidth<500?.71:.82;y=.79}
-  if(key==='menu')y=30/innerHeight
   if(key==='pad')x=Math.max(.11,(size/2+16)/innerWidth)
  }
  const w=node.offsetWidth/2||24,h=node.offsetHeight/2||24
- node.style.left=Math.max(w+6,Math.min(innerWidth-w-6,innerWidth*x))+'px'
+ const rightLimit=key==='menu'&&tapCapsule?innerWidth-w-114:innerWidth-w-6
+ node.style.left=Math.max(w+6,Math.min(rightLimit,innerWidth*x))+'px'
  node.style.top=Math.max(h+6,Math.min(innerHeight-h-6,innerHeight*y))+'px'
  }
 }
@@ -841,8 +852,12 @@ function deviceAction(a){
  if(a.startsWith('openAdSkip:')){
   const floor=Number(a.split(':')[1])
   const provider=window.rewardedConstruction
+  if(!provider?.available()){
+   if(window.taptapBridge?.isTapHost?.()&&!window.taptapBridge?.isPrivacyConsented?.()){window.taptapBridge.showConsentGate(true);return true}
+   toast('激励视频位已预留，TapTap 小游戏广告开通后自动生效');return true
+  }
   // PRD Section 06: strictly optional, blocked during checkout/co-op/closed, mutes audio while playing, zero penalty on cancel/no-fill
-  if(provider?.available() && !d.activeInvite && !s.ticket && !s.closed){
+  if(!d.activeInvite && !s.ticket && !s.closed){
    window.sfx?.setPaused?.(true)
    Promise.resolve()
     .then(()=>provider.request({floor,branch:d.at,buildId:s.floorMeta?.[String(floor)]?.buildId||''}))
@@ -897,7 +912,11 @@ function deviceAction(a){
    openAdGacha:{action:'ad_gacha',ok:!s.closed&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,fallback:'视频暂不可用，可选择金币抽取'},
    openAdRush:{action:'ad_rush_promo',ok:!s.closed&&(d.adRushLeftToday??2)>0,fallback:'视频暂不可用，稍后再试'}
   }[a]
-  if(provider?.available()&&map.ok&&!d.activeInvite&&!s.ticket){
+  if(!provider?.available()){
+   if(window.taptapBridge?.isTapHost?.()&&!window.taptapBridge?.isPrivacyConsented?.()){window.taptapBridge.showConsentGate(true);return true}
+   toast('激励视频位已预留，TapTap 小游戏广告开通后自动生效');return true
+  }
+  if(map.ok&&!d.activeInvite&&!s.ticket){
    window.sfx?.setPaused?.(true)
    Promise.resolve()
     .then(()=>provider.request({kind:map.action,branch:d.at}))
@@ -1381,10 +1400,11 @@ function opening(){
   updateQuickStart()
  }
  if(window.singlePreview && $('#panel .first')){
-  $('#panel .first h2').textContent='布置你的第一家女装店'
-  $('#panel .first p').textContent='起始资金 ¥880 · 首批 3 件 · 自动保存在本机'
+  $('#panel .first .crest').textContent='✧　TapTap 小游戏 · 3D 精品服装店　✧'
+  $('#panel .first h2').textContent='人靠衣装 · 布置你的精品服装店'
+  $('#panel .first p').textContent='¥880 起步 · 自主扩建 8 层 · 主题活动 · 连锁分店 · 本地自动存档'
   $('#panel .vipBtn')?.remove()
-  $('#panel [data-a=setup]').textContent='开门迎客'
+  $('#panel [data-a=setup]').textContent='立即开店营业'
  }
  modal.classList.toggle('wideModal',!window.singlePreview)
  if(!modal.open)modal.showModal()
@@ -1411,8 +1431,8 @@ function manage(){
  const spdLv=d.speedLevel||1,spdList=BD?.SPEED_LEVELS||[],curSpd=spdList[spdLv-1]||{level:1,name:'中速',speed:3.0},nxtSpd=spdList[spdLv]
  const speedBox='<div class="cleanCard"><div class="row"><div><b>店长移速 · Lv.'+curSpd.level+'（'+curSpd.speed+' m/s）</b><small>'+(nxtSpd?'升至 Lv.'+nxtSpd.level+'（'+nxtSpd.speed+' m/s）加快理货与跨区巡店':'已达最高移动速度')+'</small></div>'+(nxtSpd?btn('升级 ¥'+nxtSpd.cost,'upgradeSpeed','gold'):'<span class="pillTag">满级</span>')+'</div></div>'
  const aud=d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
- const adReliefBtn=window.rewardedConstruction?.available()&&d.cash<100&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adReliefLeftToday??3)>0?btn('广告 · 领 ¥180 周转补贴（余 '+(d.adReliefLeftToday??3)+'）','openAdRelief','gold wide'):''
- const adRushBtn=window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adRushLeftToday??2)>0?btn('广告 · 开启 45 秒限时热潮（余 '+(d.adRushLeftToday??2)+'）','openAdRush','btnSoft wide'):''
+ const adReliefBtn=window.rewardedConstruction?.available()&&d.cash<100&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adReliefLeftToday??3)>0?adBtn('领 ¥180 周转补贴（余 '+(d.adReliefLeftToday??3)+'）','openAdRelief','gold wide'):''
+ const adRushBtn=window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adRushLeftToday??2)>0?adBtn('开启 45 秒限时热潮（余 '+(d.adRushLeftToday??2)+'）','openAdRush','btnSoft wide'):''
  const whLine='<div class="cleanCard"><div class="row"><b>仓储与品牌</b><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+' · 好评 '+(d.brandReviews??s.reviews)+'</span></div>'+(d.cash<0?'<small>当前现金为负，可在右侧对仓库存货折价清仓回款。</small>':'')+adReliefBtn+adRushBtn+'</div>'
  const auditBox='<div class="cleanCard accent"><div class="row"><b>库存五账核对</b><span class="pillTag">'+(aud.balanced?'账实平衡':'待核对')+'</span></div>'+auditDetails(aud)+'</div>'
  const recBox=s.pendingRecovery?.length?'<div class="cleanCard"><b>旧档隔离清单 · '+s.pendingRecovery.length+' 项</b><small>未映射旧项已安全保留，不影响当前营业。</small></div>':''
@@ -1653,7 +1673,7 @@ function draw(){
  if(!editingControls){
   if(!$('#head').dataset.built){
    $('#head').dataset.built='1'
-   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="B1 地下层活动" aria-label="地下层活动">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account" title="账号登录与云端存档" aria-label="账号管理"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide" title="玩法说明书与操作指南" aria-label="玩法说明">'+icon('sign')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="门店主题活动" aria-label="主题活动">'+icon('crown')+'</button><button class="clock perkChip" id="perkBtn" data-a="perks" title="可选激励视频福利站" aria-label="店铺福利">'+icon('video')+'<span>福利</span></button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account" title="账号与存档管理" aria-label="账号与存档"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide" title="玩法说明书与操作指南" aria-label="玩法说明">'+icon('sign')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
   }
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
@@ -1727,8 +1747,8 @@ window.inspectFixture=(fk,skuId=-1)=>{
  openPage('fixture_detail')
 }
 function openPage(a){
- if(window.singlePreview&&['联机','showcaseConfirm','分店','floors','fashion_show'].includes(a)){
-  toast('当前为单店模式，进度自动保存在本机')
+ if(window.singlePreview&&['联机','showcaseConfirm'].includes(a)){
+  toast('联机功能需在云端联机版使用，当前为本机单人小游戏')
   return
  }
  page=a
@@ -1799,7 +1819,7 @@ function openPage(a){
  (last?'<div class="prizePop" style="border-color:'+last.color+'"><b>'+last.title+'</b><small>'+last.desc+'</small></div>':'<p class="muted">抽取金币福袋、好评徽章、人气礼券或限定金蛋。</p>')+
  '<div class="row"><span>今日剩余 '+left+' / 8 次</span><b>'+(free?'今日首抽免费':'每次 ¥25')+'</b></div>'+
  btn(left?(free?'免费抽取':'花费 ¥25 抽取'):'今日已抽完','spinGacha','gold wide','gift')+
- (!free&&left>0&&window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adGachaLeftToday??2)>0?btn('广告 · 免费再抽 1 次（余 '+(d.adGachaLeftToday??2)+'）','openAdGacha','btnSoft wide'):'')+'</div>'
+ (!free&&left>0&&window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adGachaLeftToday??2)>0?adBtn('免费再抽 1 次（余 '+(d.adGachaLeftToday??2)+'）','openAdGacha','btnSoft wide'):'')+'</div>'
  }else if(a==='photo'){
  title='花间打卡花墙'
  const cd=Math.max(0,Math.ceil((s.photoAt||0)-d.now))
@@ -1854,7 +1874,7 @@ function openPage(a){
   return '<div class="elvRow'+(here?' lit':building?' building':'')+'">'+
   '<button type="button" class="elvDial'+(here?' on':'')+'" '+(building||here?'disabled':'data-a="switchFloor:'+m.floor+'"')+'>'+m.label+'</button>'+
   '<details class="elvMeta"><summary>'+(stSpec?.name||m.label+' 展厅')+'</summary><small>'+(stSpec?.zoneName||'活动层')+' · '+th.name+' · '+(m.template||'T01')+' 已锁定<br>'+(m.area||'180㎡')+' · '+(m.luxury||'★★★★☆')+' · 最多 '+m.rackLimit+' 架</small></details>'+
-  (here?'<span class="claimed">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(window.rewardedConstruction?.available()&&!d.activeInvite&&!s.ticket?btn('视频加速','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
+  (here?'<span class="claimed">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(window.rewardedConstruction?.available()&&!d.activeInvite&&!s.ticket?adBtn('加速完工','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
  }).join('')+'</div>'
  let buildBox=''
  if(fmList.length<8){
@@ -1987,6 +2007,21 @@ function openPage(a){
  }else if(a==='帮助'||a==='guide'){
  title='玩法说明书'
  html=guideManualHtml()
+ }else if(a==='perks'){
+ title='店铺福利站 · 可选激励视频'
+ const consented=window.taptapBridge?.isPrivacyConsented?.()||false
+ const ready=!!window.rewardedConstruction?.available?.()
+ const buildingFl=Object.values(s.floorMeta||{}).find(m=>Math.ceil((m.readyAt||0)-d.now)>0)
+ const perks=[
+  {title:'限时客流热潮',desc:'立刻开启 45 秒进店高峰，提升客流与成交节奏',left:(d.adRushLeftToday??2)+'/2',ok:!s.closed&&(d.adRushLeftToday??2)>0,act:'openAdRush',btn:'开启热潮'},
+  {title:'免费幸运扭蛋',desc:'免 ¥25 直接抽取金币福袋、好评徽章或限定金蛋',left:(d.adGachaLeftToday??2)+'/2',ok:!s.closed&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,act:'openAdGacha',btn:'免费抽 1 次'},
+  {title:'施工加速完工',desc:buildingFl?'立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'扩建新楼层施工期间可用，跳过等待立即开放',left:buildingFl?'施工中':'无施工',ok:!!buildingFl&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'立即完工':'去扩建楼层',plain:!buildingFl},
+  {title:'应急周转补贴',desc:'资金低于 ¥100 时领取 ¥180 应急资金，轻松渡过缺货期',left:(d.adReliefLeftToday??3)+'/3',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??3)>0,act:'openAdRelief',btn:'领 ¥180 补贴'},
+  {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 20% 补贴（上限 ¥240）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
+ ]
+ html='<div class="perkBanner"><div><b>全部自愿观看 · 绝无强弹广告</b><small>不看视频也能完整体验全部 8 层扩建、主题活动与连锁分店；激励视频仅在您主动点击后播放。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
+ '<div class="perkGrid">'+perks.map(p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok?adBtn(p.btn,p.act,'gold wide'):'<span class="locked">'+(s.closed?'开门后可用':'当前未触发条件或今日已领完')+'</span>')+'</div>').join('')+'</div>'+
+ '<div class="actRow left" style="margin-top:10px">'+btn(consented?'管理隐私与广告授权':'开启可选激励广告授权','account','btnSoft')+btn('隐私政策与用户协议','legal','btnSoft')+'</div>'
  }else if(a==='account'){
  title=authUser?'账号与云端存档':'登录 / 注册账号'
  html=accountPanelHtml()
@@ -2023,7 +2058,7 @@ function openPage(a){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'第 '+r.day+' 天营业日报':'营业日报'
  const leftRec=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],['房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
- (r&&s.closed&&!r.adBonusClaimed&&window.rewardedConstruction?.available()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?btn('广告 · 领 20% 日结经营补贴（上限 ¥240）','openAdBonus','gold wide'):'')+
+ (r&&s.closed&&!r.adBonusClaimed&&window.rewardedConstruction?.available()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 20% 日结经营补贴（上限 ¥240）','openAdBonus','gold wide'):'')+
  (s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
  const rightRec='<div class="splitCol">'+reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div></div>'
  html='<div class="split2"><div class="splitCol">'+leftRec+'</div>'+rightRec+'</div>'
@@ -2057,7 +2092,7 @@ function openPage(a){
  $('#panel').innerHTML='<div class="row panelTitle"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+html+'<div id="warn"></div>'
  if($('#onboardPopup'))$('#onboardPopup').hidden=true
  if(!modal.open)modal.showModal()
- const wideScreens=['floors','staff','联机','分店','经营','ambiance','fashion_show','commissions','剧情','帮助','guide','account','fixture_detail','日报','时间']
+ const wideScreens=['floors','staff','联机','分店','经营','ambiance','fashion_show','commissions','剧情','帮助','guide','account','fixture_detail','日报','时间','perks']
  modal.classList.toggle('wideModal',wideScreens.includes(a))
  modal.classList.toggle('showMarket',a==='商城')
  modal.classList.toggle('mapMode',a==='菜单')
@@ -2167,7 +2202,7 @@ document.onclick=e=>{
  if(a.startsWith('practice:')){coachMove(a.slice(9));return}
  if(a==='dismissOnboard'){dismissOnboard(false);return}
  if(a==='openGuideFromOnboard'){dismissOnboard(true);return}
- if(a==='account'||a==='guide'||a==='legal'){openPage(a);return}
+ if(a==='account'||a==='guide'||a==='legal'||a==='perks'){openPage(a);return}
  if(a.startsWith('legalTab:')){legalTab=+a.slice(9);if(modal.open&&page==='legal')openPage('legal');return}
  if(a==='authDelete'){doDeleteAccount();return}
  if(a==='clearLocalData'){clearLocalData();return}
@@ -2377,6 +2412,11 @@ window.taptapBridge={
  perf:()=>window.floor3d?.perf?.()||null,
 }
 try{if(localStorage.getItem('fleur-ad-consent')==='1')window.taptapBridge.setPrivacyConsent(true)}catch{}
+try{
+ window.tap?.onHide?.(()=>{window.sfx?.setPaused?.(true)})
+ window.tap?.onShow?.(()=>{if(!document.hidden){window.sfx?.setPaused?.(false);if(!window.gameStartup||d)sync()}})
+ addEventListener('pointerdown',()=>{try{window.tap?.setKeepScreenOn?.({keepScreenOn:true})}catch{}},{once:true,passive:true})
+}catch{}
 setTimeout(()=>{if(window.taptapBridge.needsFirstConsent()&&!document.querySelector('#tapConsentGate[open]'))window.taptapBridge.showConsentGate()},350)
 // Landscape orientation auto-lock + friendly portrait rotation prompt (Top-Layer dialog)
 ;(function initLandscape(){
