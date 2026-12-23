@@ -1584,7 +1584,7 @@ function applyCommand(world,u,p,now,live,pose){
  check(!fi&&!w&&!s.ticket,'收银或协作期间不可触发广告加速','E_PERMISSION')
  const meta=s.floorMeta[p.floor]
  check(Number.isInteger(p.floor)&&meta&&meta.buildId,'未找到施工中的楼层')
- const rc=p.receipt
+ const rc=p.receipt||p
  check(rc&&typeof rc.receiptId==='string'&&rc.receiptId.length>=6&&rc.buildId===meta.buildId&&rc.floor===p.floor&&rc.branch===me.at,'无效或伪造的激励视频回执','E_PERMISSION')
  if(typeof adCfg.verifyReceipt==='function')check(adCfg.verifyReceipt(rc,{uid:u,floor:p.floor,branch:me.at,buildId:meta.buildId})===true,'渠道广告回执校验未通过','E_PERMISSION')
  if(me.usedAdReceipts.includes(rc.receiptId))return view()

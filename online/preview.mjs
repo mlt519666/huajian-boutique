@@ -13,7 +13,7 @@ window.previewRequest=async (_,options)=>{
    if(state.version!==1 || !state.users || !Array.isArray(state.jobs)) throw Error('存档版本不兼容，原档已保留')
    const command=options.body?JSON.parse(options.body):null
    if(unavailable.has(command?.action)) throw Error('联机功能需连接云端服后使用')
-   const result=play(state,'owner',command,Date.now()/1000,live,null)
+   const result=play(state,'owner',command,Date.now()/1000,live,{enabled:true,dailyLimit:5})
    const next=JSON.stringify(state)
    if(next!==raw)localStorage.setItem(key,next)
    return Response.json(result)

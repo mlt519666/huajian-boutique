@@ -2350,7 +2350,7 @@ window.taptapBridge={
    if(ad)return ad
    if(!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd))return null
    const cfg=window.TAPTAP_AD_CONFIG||{}
-   ad=cfg.adUnitId?window.tap.createRewardedVideoAd({adUnitId:cfg.adUnitId}):window.tap.createRewardedVideoAd()
+   ad=cfg.adUnitId?window.tap.createRewardedVideoAd({adUnitId:cfg.adUnitId}):window.tap.createRewardedVideoAd({})
    return ad
   }
   return {
