@@ -1181,6 +1181,9 @@ html.tap #head .headLeft{max-width:calc(100vw - 184px)}
 #head .perkChip{background:linear-gradient(135deg,#f6d587,#d8a245);color:#2b1c0a;border:1px solid #fff3cc;padding:0 12px;gap:5px;font-weight:800;box-shadow:0 4px 14px #b87e1f4d,inset 0 1px 0 #fff7de}
 #head .perkChip svg{width:16px;height:16px;color:#3b2408;stroke-width:2.2}
 #head .perkChip:hover{filter:brightness(1.07);transform:translateY(-1px)}
+#head .perkChip.hasPending{background:linear-gradient(135deg,#ffe291,#e89b32);box-shadow:0 0 16px #f3be4e99,inset 0 1px 0 #fff9df}
+.offlineCard{margin-bottom:10px;border-color:#d8a94c!important;background:linear-gradient(180deg,#fffdf5,#fff4dc)!important}
+.airdropStrip{padding:6px 10px 2px}
 #head .round{background:linear-gradient(180deg,#18453bf0,#0f2f28f5);border:1.5px solid #f0cf8888;box-shadow:0 6px 18px #081c1866,inset 0 1px 0 #ffffff26}
 .adBtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;border-radius:12px}
 .adBtn .adTag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#2a1d0d;color:#ffe6a2;font-size:11.5px;font-weight:700;line-height:1.2;flex:none}

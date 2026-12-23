@@ -733,6 +733,15 @@ def run(world,u,p,now):
         ad_bonus_used=me.get('adBonusCountToday',0) if me.get('adBonusDay')==day_key else 0
         ad_gacha_used=me.get('adGachaCountToday',0) if me.get('adGachaDay')==day_key else 0
         ad_rush_used=me.get('adRushCountToday',0) if me.get('adRushDay')==day_key else 0
+        ad_airdrop_used=me.get('adAirdropCountToday',0) if me.get('adAirdropDay')==day_key else 0
+        ad_fabric_used=me.get('adFabricCountToday',0) if me.get('adFabricDay')==day_key else 0
+        ad_vip_used=me.get('adVipCountToday',0) if me.get('adVipDay')==day_key else 0
+        ad_staff_used=me.get('adStaffCountToday',0) if me.get('adStaffDay')==day_key else 0
+        ad_offline_used=me.get('adOfflineCountToday',0) if me.get('adOfflineDay')==day_key else 0
+        if s['setup'] and not s['closed'] and me.get('lastActiveAt') and (now-me['lastActiveAt'])>=120 and not me.get('offlinePending'):
+            mins=min(360,int((now-me['lastActiveAt'])//60))
+            amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
+            me['offlinePending']=dict(amount=amt,minutes=mins,at=now)
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
         return dict(name=me['name'],pid=me['pid'],cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
@@ -741,6 +750,12 @@ def run(world,u,p,now):
                     adBonusLeftToday=max(0,1-ad_bonus_used),
                     adGachaLeftToday=max(0,2-ad_gacha_used),
                     adRushLeftToday=max(0,2-ad_rush_used),
+                    adAirdropLeftToday=max(0,2-ad_airdrop_used),
+                    adFabricLeftToday=max(0,2-ad_fabric_used),
+                    adVipLeftToday=max(0,1-ad_vip_used),
+                    adStaffLeftToday=max(0,1-ad_staff_used),
+                    adOfflineLeftToday=max(0,2-ad_offline_used),
+                    offlinePending=me.get('offlinePending'),
                     coopDecorAllowed=bool(s.get('coopDecorAllowed')),
                     rateableCoops=[x for x in me.get('rateableCoops',[]) if not x.get('rated')][-4:],
                     guideSeen=bool(me.get('guideSeen')),
@@ -759,6 +774,7 @@ def run(world,u,p,now):
                     hall=[visible(x) for x in jobs if x['owner']!=u and not x['worker']],now=now)
     if not p:
         return view()
+    me['lastActiveAt']=now
     a=p['action']
     w=mine()
     fi=active_friend_invite(u)
@@ -947,7 +963,7 @@ def run(world,u,p,now):
     s=place(fi) if fi else (place(w) if w else me['shops'][me['at']])
     check(p['day']==s['day'])
     if a in ('layout','skip','self_checkout'):check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
-    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','rate_coop','toggle_coop_decor'),'已打烊，请先开门')
+    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','claim_offline','ad_offline_double','rate_coop','toggle_coop_decor'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -1717,7 +1733,6 @@ def run(world,u,p,now):
     elif a=='ad_gacha':
         check(not fi and not w,'仅店主本人可使用激励扭蛋','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
-        check(any(x[0]==9 for x in s['layout']),'请先购买并摆放花间扭蛋机')
         check(s['gachaCount']<8,'今日扭蛋次数已用完')
         rid=str(p.get('receiptId') or '').strip()
         check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
@@ -1760,9 +1775,112 @@ def run(world,u,p,now):
         s['promoUntil']=now+45
         s['satisfaction']=min(100,s['satisfaction']+5)
         s['last']=f'限时热潮宣传已开启（顾客预算 +12 · 满意度 +5 · 45 秒）'
+    elif a=='ad_airdrop_orders':
+        check(not fi and not w,'仅店主本人可使用极速空运','E_PERMISSION')
+        check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
+        pending=[q for q in s.get('orders',[]) if not q.get('arrived')]
+        ext_pend=list(s.get('extOrders',[]))
+        check(len(pending)>0 or len(ext_pend)>0,'当前没有在途货单需要空运')
+        rid=str(p.get('receiptId') or '').strip()
+        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        if me.get('adAirdropDay')!=day_key:
+            me['adAirdropDay']=day_key;me['adAirdropCountToday']=0
+        check(me['adAirdropCountToday']<2,'今日极速空运激励已达 2 次上限')
+        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+        me['adAirdropCountToday']+=1
+        for q in pending:
+            s['stock'][q['i']]+=q['qty']
+            s['ledgerIn'][q['i']]+=q['qty']
+            if q in s['orders']:s['orders'].remove(q)
+        ext_qty=0
+        for eo in ext_pend:
+            s['extShelf'][str(eo['id'])]=s['extShelf'].get(str(eo['id']),0)+eo['qty']
+            ext_qty+=eo['qty']
+        s['extOrders']=[]
+        msg_parts=[]
+        if pending:msg_parts.append(f'{len(pending)} 笔核心货单已入库')
+        if ext_qty:msg_parts.append(f'{ext_qty} 件批发次日货已直达上架')
+        s['last']=f'✈️ 极速空运直达！{"，".join(msg_parts)}（今日 {me["adAirdropCountToday"]}/2）'
+    elif a=='ad_fabric':
+        check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
+        check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
+        rid=str(p.get('receiptId') or '').strip()
+        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        if me.get('adFabricDay')!=day_key:
+            me['adFabricDay']=day_key;me['adFabricCountToday']=0
+        check(me['adFabricCountToday']<2,'今日免费面料补给已达 2 次上限')
+        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+        me['adFabricCountToday']+=1
+        s['fabricRolls']=s.get('fabricRolls',0)+2
+        s['last']=f'🧵 免费高定面料补给到账 +2 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/2）'
+    elif a=='ad_vip_visit':
+        check(not fi and not w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
+        check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
+        rid=str(p.get('receiptId') or '').strip()
+        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        if me.get('adVipDay')!=day_key:
+            me['adVipDay']=day_key;me['adVipCountToday']=0
+        check(me['adVipCountToday']<1,'今日时尚博主探店已达 1 次上限')
+        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+        me['adVipCountToday']+=1
+        amt=260.0
+        me['cash']=round(me['cash']+amt,1)
+        s['sales']=round(s['sales']+amt,1);s['totalSales']=round(s['totalSales']+amt,1);s['profit']=round(s['profit']+amt,1)
+        s['vipCount']=s.get('vipCount',0)+1
+        add_brand_reviews(me,2)
+        s['satisfaction']=min(100,s['satisfaction']+6)
+        s['boost']=min(30,s['boost']+12)
+        s['promoUntil']=max(s.get('promoUntil',0),now)+35
+        s['last']='🌟 时尚博主探店大单成交 +¥260 · 全店好评 +2 · 满意度 +6！'
+    elif a=='ad_staff_boost':
+        check(not fi and not w,'仅店主本人可开启全员特训提速','E_PERMISSION')
+        check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
+        check(len(s.get('staff',[]))>0,'请先招募至少 1 名在岗员工')
+        rid=str(p.get('receiptId') or '').strip()
+        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
+        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+        if me.get('adStaffDay')!=day_key:
+            me['adStaffDay']=day_key;me['adStaffCountToday']=0
+        check(me['adStaffCountToday']<1,'今日员工免费特训提速已达 1 次上限')
+        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+        me['adStaffCountToday']+=1
+        for st in s.get('staff',[]):
+            if st.get('level',1)<10:st['level']=st.get('level',1)+1
+            else:st['xp']=100
+            st['serviceAt']=0
+        s['staffBoostUntil']=max(s.get('staffBoostUntil',0),now)+180
+        s['last']=f'⚡ 全员 {len(s["staff"])} 名员工免费特训升级，并开启 3 分钟双倍服务提速！'
+    elif a in ('claim_offline','ad_offline_double'):
+        check(not fi and not w,'仅店主本人可领取托管收益','E_PERMISSION')
+        pend=me.get('offlinePending')
+        check(pend and pend.get('amount',0)>0,'当前没有待领取的托管收益')
+        mult=1
+        if a=='ad_offline_double':
+            rid=str(p.get('receiptId') or '').strip()
+            check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
+            check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
+            day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
+            if me.get('adOfflineDay')!=day_key:
+                me['adOfflineDay']=day_key;me['adOfflineCountToday']=0
+            check(me['adOfflineCountToday']<2,'今日离线双倍收益已达 2 次上限')
+            me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
+            me['adOfflineCountToday']+=1
+            mult=2
+        gain=round(pend['amount']*mult,1)
+        me['offlinePending']=None;me['lastActiveAt']=now
+        me['cash']=round(me['cash']+gain,1);s['profit']=round(s['profit']+gain,1)
+        s['last']=(f'✨ 双倍托管收益到账 +¥{gain}' if mult==2 else f'💰 托管收益已领取 +¥{gain}')+f'（离店 {pend["minutes"]} 分钟）'
     elif a=='staff_duty':
         kind=p.get('kind')
         fl=s.get('currentFloor',1)
+        cd_scale=0.5 if s.get('staffBoostUntil',0)>now else 1.0
         role_map=dict(cashier='cashier',tidy='merchandiser',restock='merchandiser',tailor='tailor')
         check(kind in role_map,'无效员工服务类型')
         st=next((e for e in s['staff'] if e['id']==p.get('employee')),None)
@@ -1797,7 +1915,7 @@ def run(world,u,p,now):
             st['paidSales']=round(st.get('paidSales',0)+total_v,1)
             st['xp']=st.get('xp',0)+12
             while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
-            st['serviceAt']=now+18
+            st['serviceAt']=now+round(18*cd_scale)
             s['last']=f'收银员 {st["name"]} 替补结账 +¥{total_v}'+(f'（含搭配 +¥{pair_bonus}）' if pair_bonus else '')
         elif kind=='tidy':
             check(fl==1,'试衣间在一楼')
@@ -1809,7 +1927,7 @@ def run(world,u,p,now):
             st['services']=st.get('services',0)+1
             st['xp']=st.get('xp',0)+8
             while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
-            st['serviceAt']=now+16
+            st['serviceAt']=now+round(16*cd_scale)
             s['last']=f'理货员 {st["name"]} 整理试衣间留件（满意度 +2）'
         elif kind=='restock':
             check(fl==1 and not any(inv['service']=='理货' for inv in active_invs),'当前由好友负责理货')
@@ -1830,7 +1948,7 @@ def run(world,u,p,now):
             st['restocked']=st.get('restocked',0)+qty_k
             st['xp']=st.get('xp',0)+8
             while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
-            st['serviceAt']=now+18
+            st['serviceAt']=now+round(18*cd_scale)
             s['last']=f'理货员 {st["name"]} 自动补架 ×{qty_k}'
         elif kind=='tailor':
             check(fl==1 and not s.get('repair'),'改衣台正在使用中')
@@ -1845,7 +1963,7 @@ def run(world,u,p,now):
                 s['satisfaction']=min(100,s['satisfaction']+1)
             st['xp']=st.get('xp',0)+10
             while st['xp']>=100 and st['level']<10:st['xp']-=100;st['level']+=1
-            st['serviceAt']=now+28
+            st['serviceAt']=now+round(28*cd_scale)
             s['last']=f'裁缝师 {st["name"]} 完成改衣单 +¥{fee}'
     elif a=='推销' and p.get('mode'):
         offer_result=physical_offer(s,me,p,now,job)

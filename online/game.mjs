@@ -939,9 +939,22 @@ function applyCommand(world,u,p,now,live,pose){
  const adBonusUsed=me.adBonusDay===dk?(me.adBonusCountToday||0):0
  const adGachaUsed=me.adGachaDay===dk?(me.adGachaCountToday||0):0
  const adRushUsed=me.adRushDay===dk?(me.adRushCountToday||0):0
+ const adAirdropUsed=me.adAirdropDay===dk?(me.adAirdropCountToday||0):0
+ const adFabricUsed=me.adFabricDay===dk?(me.adFabricCountToday||0):0
+ const adVipUsed=me.adVipDay===dk?(me.adVipCountToday||0):0
+ const adStaffUsed=me.adStaffDay===dk?(me.adStaffCountToday||0):0
+ const adOfflineUsed=me.adOfflineDay===dk?(me.adOfflineCountToday||0):0
+ if(t.setup&&!t.closed&&me.lastActiveAt&&now-me.lastActiveAt>=120&&!me.offlinePending){
+  const mins=Math.min(360,Math.floor((now-me.lastActiveAt)/60))
+  const amt=money(Math.min(360,Math.max(30,mins*(8+t.level*4+(t.staff?.length||0)*5))))
+  me.offlinePending={amount:amt,minutes:mins,at:now}
+ }
  return {name:me.name,pid:me.pid,cash:me.cash,earned:me.earned,brandReviews:me.brandReviews||0,brandLevel:me.brandLevel||1,
   subsidyLeftToday:Math.max(0,inviteCfg.subsidy_daily_cap-subUsed),adReliefLeftToday:Math.max(0,3-adReliefUsed),
   adBonusLeftToday:Math.max(0,1-adBonusUsed),adGachaLeftToday:Math.max(0,2-adGachaUsed),adRushLeftToday:Math.max(0,2-adRushUsed),
+  adAirdropLeftToday:Math.max(0,2-adAirdropUsed),adFabricLeftToday:Math.max(0,2-adFabricUsed),adVipLeftToday:Math.max(0,1-adVipUsed),
+  adStaffLeftToday:Math.max(0,1-adStaffUsed),adOfflineLeftToday:Math.max(0,2-adOfflineUsed),
+  offlinePending:me.offlinePending||null,
   coopDecorAllowed:!!t.coopDecorAllowed,rateableCoops:(me.rateableCoops||[]).filter(x=>!x.rated).slice(-4),
   guideSeen:!!me.guideSeen,
   warehouseCap:warehouseCapacity(t),warehouseUsed:whUsed,transfers:(me.transfers||[]).slice(-12),
@@ -955,6 +968,7 @@ function applyCommand(world,u,p,now,live,pose){
   work:w?visible(w):null,own:!w&&team.length?visible(team[0]):null,team:team.map(visible),hall:jobs.filter(j=>j.owner!==u&&!j.worker).map(visible),shop:t,guest:visitor(t,now),room,peers,now}
  }
  if(!p)return view()
+ me.lastActiveAt=now
  const a=p.action,w=mine(),fi=activeFriendInvite(u)
  if(a==='showcase'){
  check(!w&&!fi,'协作服务期间不能切换店铺')
@@ -1192,7 +1206,7 @@ function applyCommand(world,u,p,now,live,pose){
  }
  s=local()
  let job=fi?.id||w?.id||null
- check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','rate_coop','toggle_coop_decor'].includes(a),'已打烊，请先开门')
+ check(!s.closed||['hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','claim_offline','ad_offline_double','rate_coop','toggle_coop_decor'].includes(a),'已打烊，请先开门')
  check(p.day===s.day&&p.job===job&&p.at===me.at)
  if(a==='cancel_order'||a==='accept_delivery'){
   check(!fi&&!w&&s===me.shops[me.at],'仅店主可操作采购单','E_PERMISSION')
@@ -1322,7 +1336,6 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='ad_gacha'){
   check(!fi&&!w,'仅店主本人可使用激励扭蛋','E_PERMISSION')
   check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
-  check(s.layout.some(x=>x[0]===9),'请先购买并摆放花间扭蛋机')
   check(s.gachaCount<8,'今日扭蛋次数已用完')
   const rid=String(p.receiptId||'').trim()
   check(rid.length>=4&&rid.length<=80,'广告凭证无效')
@@ -1353,8 +1366,96 @@ function applyCommand(world,u,p,now,live,pose){
   me.adRushCountToday++
   s.boost=Math.min(30,s.boost+12);s.promoUntil=now+45;s.satisfaction=Math.min(100,s.satisfaction+5)
   s.last='限时热潮宣传已开启（顾客预算 +12 · 满意度 +5 · 45 秒）'
+ }else if(a==='ad_airdrop_orders'){
+  check(!fi&&!w,'仅店主本人可使用极速空运','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const pending=(s.orders||[]).filter(q=>!q.arrived)
+  const extPend=s.extOrders||[]
+  check(pending.length>0||extPend.length>0,'当前没有在途货单需要空运')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adAirdropDay!==dk){me.adAirdropDay=dk;me.adAirdropCountToday=0}
+  check(me.adAirdropCountToday<2,'今日极速空运激励已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adAirdropCountToday++
+  for(const q of pending){q.at=now;q.arrived=true;q.dueDay=null}
+  let extQty=0
+  for(const eo of extPend){s.extShelf[eo.id]=(s.extShelf[eo.id]||0)+eo.qty;extQty+=eo.qty}
+  s.extOrders=[]
+  const msgParts=[]
+  if(pending.length)msgParts.push(pending.length+' 笔核心货单已达门口')
+  if(extQty)msgParts.push(extQty+' 件批发次日货已直达上架')
+  s.last='✈️ 极速空运直达！'+msgParts.join('，')+'（今日 '+me.adAirdropCountToday+'/2）'
+ }else if(a==='ad_fabric'){
+  check(!fi&&!w,'仅店主本人可领取面料补给','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adFabricDay!==dk){me.adFabricDay=dk;me.adFabricCountToday=0}
+  check(me.adFabricCountToday<2,'今日免费面料补给已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adFabricCountToday++
+  s.fabricRolls=(s.fabricRolls||0)+2
+  s.last='🧵 免费高定面料补给到账 +2 卷（当前 '+s.fabricRolls+' 卷 · 今日 '+me.adFabricCountToday+'/2）'
+ }else if(a==='ad_vip_visit'){
+  check(!fi&&!w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adVipDay!==dk){me.adVipDay=dk;me.adVipCountToday=0}
+  check(me.adVipCountToday<1,'今日时尚博主探店已达 1 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adVipCountToday++
+  const amt=260
+  me.cash=money(me.cash+amt);s.sales=money(s.sales+amt);s.totalSales=money(s.totalSales+amt);s.profit=money(s.profit+amt)
+  s.vipCount=(s.vipCount||0)+1;addBrandReviews(me,2)
+  s.satisfaction=Math.min(100,s.satisfaction+6);s.boost=Math.min(30,s.boost+12);s.promoUntil=Math.max(s.promoUntil||0,now)+35
+  journal(s,'ad_vip_visit',amt,me.cash)
+  s.last='🌟 时尚博主探店大单成交 +¥260 · 全店好评 +2 · 满意度 +6！'
+ }else if(a==='ad_staff_boost'){
+  check(!fi&&!w,'仅店主本人可开启全员特训提速','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check((s.staff||[]).length>0,'请先招募至少 1 名在岗员工')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adStaffDay!==dk){me.adStaffDay=dk;me.adStaffCountToday=0}
+  check(me.adStaffCountToday<1,'今日员工免费特训提速已达 1 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adStaffCountToday++
+  for(const st of s.staff){if(st.level<10)st.level++;else st.xp=100;st.serviceAt=0}
+  s.staffBoostUntil=Math.max(s.staffBoostUntil||0,now)+180
+  s.last='⚡ 全员 '+s.staff.length+' 名员工免费特训升级，并开启 3 分钟双倍服务提速！'
+ }else if(a==='claim_offline'||a==='ad_offline_double'){
+  check(!fi&&!w,'仅店主本人可领取托管收益','E_PERMISSION')
+  const pend=me.offlinePending
+  check(pend&&pend.amount>0,'当前没有待领取的托管收益')
+  let mult=1
+  if(a==='ad_offline_double'){
+   const rid=String(p.receiptId||'').trim()
+   check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+   check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+   const dk=dayKeyOf(now)
+   if(me.adOfflineDay!==dk){me.adOfflineDay=dk;me.adOfflineCountToday=0}
+   check(me.adOfflineCountToday<2,'今日离线双倍收益已达 2 次上限')
+   me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+   me.adOfflineCountToday++
+   mult=2
+  }
+  const gain=money(pend.amount*mult)
+  me.offlinePending=null;me.lastActiveAt=now
+  me.cash=money(me.cash+gain);s.profit=money(s.profit+gain)
+  journal(s,a==='ad_offline_double'?'ad_offline_double':'offline_earnings',gain,me.cash)
+  s.last=(mult===2?'✨ 双倍托管收益到账 +¥':'💰 托管收益已领取 +¥')+gain+'（离店 '+pend.minutes+' 分钟）'
  }else if(a==='staff_duty'){
-  const kind=p.kind,fl=s.currentFloor??1
+  const kind=p.kind,fl=s.currentFloor??1,cdScale=(s.staffBoostUntil||0)>now?0.5:1
   const roleMap={cashier:'cashier',tidy:'merchandiser',restock:'merchandiser',tailor:'tailor'}
   check(Object.hasOwn(roleMap,kind),'无效员工服务类型')
   const st=s.staff.find(e=>e.id===p.employee)
@@ -1386,7 +1487,7 @@ function applyCommand(world,u,p,now,live,pose){
    st.paidSales=money((st.paidSales||0)+totalV)
    st.xp=(st.xp||0)+12
    while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
-   st.serviceAt=now+18
+   st.serviceAt=now+Math.round(18*cdScale)
    s.last='收银员 '+st.name+' 替补结账 +¥'+totalV+(add.pairBonus?'（含搭配 +¥'+add.pairBonus+'）':'')
   }else if(kind==='tidy'){
    check(fl===1,'试衣间在一楼')
@@ -1396,7 +1497,7 @@ function applyCommand(world,u,p,now,live,pose){
    s.satisfaction=Math.min(100,s.satisfaction+2)
    st.services=(st.services||0)+1;st.xp=(st.xp||0)+8
    while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
-   st.serviceAt=now+16
+   st.serviceAt=now+Math.round(16*cdScale)
    s.last='理货员 '+st.name+' 整理试衣间留件（满意度 +2）'
   }else if(kind==='restock'){
    check(fl===1&&!activeInvsHere.some(inv=>inv.service==='理货'),'当前由好友负责理货')
@@ -1413,7 +1514,7 @@ function applyCommand(world,u,p,now,live,pose){
    s.stock[idxK]-=qtyK;s.shelf[idxK]+=qtyK
    st.services=(st.services||0)+1;st.restocked=(st.restocked||0)+qtyK;st.xp=(st.xp||0)+8
    while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
-   st.serviceAt=now+18
+   st.serviceAt=now+Math.round(18*cdScale)
    s.last='理货员 '+st.name+' 自动补架 ×'+qtyK
   }else if(kind==='tailor'){
    check(fl===1&&!s.repair,'改衣台正在使用中')
@@ -1425,7 +1526,7 @@ function applyCommand(world,u,p,now,live,pose){
    if(st.services%2===0)s.satisfaction=Math.min(100,s.satisfaction+1)
    st.xp=(st.xp||0)+10
    while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}
-   st.serviceAt=now+28
+   st.serviceAt=now+Math.round(28*cdScale)
    s.last='裁缝师 '+st.name+' 完成改衣单 +¥'+fee
   }
  }else if(a==='整理'){
