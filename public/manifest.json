@@ -1,0 +1,9 @@
+{
+  "name": "人靠衣装",
+  "short_name": "人靠衣装",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#163f36",
+  "theme_color": "#163f36"
+}

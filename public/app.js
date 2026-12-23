@@ -1107,7 +1107,7 @@ function storeLesson(el){
  const wait=step===9&&!available
  const lessons={
   9:['完成第一笔收银',short?'先把货上架或退箱，空手再去收银。':!atCounter?'去收银台。顾客到柜台后，点「开始收银」。':wait?(g?.ok?'顾客正在走来，请在柜台等候。':'顾客还没选好。查看缺码、库存与预算，补货或调整售价。'):'拖商品到柜台，再把扫码枪拖到条码，停到变绿。','checkout',short?'经营':!atCounter?'walk':wait?'经营':'till',short?'查看库存':!atCounter?'带我过去':wait?'查看经营':'开始收银'],
-  10:['核对订单再打烊','已成交 '+s.sold+' 单。先处理在手订单。打烊将结算租金与工资，可先继续营业。','clock','关店','预览打烊'],
+  10:['核对订单再打烊','已成交 '+s.sold+' 单。先处理在手订单。打烊将结算租金与工资，可先继续营业。','clock','关店','查看打烊'],
   11:['查看日结小票','读收入、成本、日租和净利润，检查库存是否平衡，再开门。','receipt','日报','看日报'],
   12:['招聘第一位员工','现有 ¥'+fmt(d.cash)+'。收银专员招募 ¥180，日薪 ¥80。选择岗位会实际扣款。','staff','staff','员工管理'],
   13:['扩大营业面积','先看可用资金和明日开支。扩建费 ¥'+fee+'，确认后不能撤销。','floor','floors','查看扩建'],
@@ -1117,7 +1117,7 @@ function storeLesson(el){
  const work=floor3d.work.active()
  if(work){
   el.hidden=true;clearPulse()
-  if(work==='收银'&&step===10&&!s.ticket&&$('#cue').textContent.includes('等待下一位'))$('#cue').textContent='已成交！点「离开工位」后可预览打烊。'
+  if(work==='收银'&&step===10&&!s.ticket&&$('#cue').textContent.includes('等待下一位'))$('#cue').textContent='已成交！点「离开工位」后可查看打烊。'
   return
  }
  if(modal.open){
@@ -1317,13 +1317,13 @@ function adPrivacyCardHtml(){
  const leftStr=d?('施工加速 · 周转 '+(d.adReliefLeftToday??3)+'/3 · 日报 '+(d.adBonusLeftToday??1)+'/1 · 扭蛋 '+(d.adGachaLeftToday??2)+'/2 · 宣传 '+(d.adRushLeftToday??2)+'/2'):'5 项自愿激励位已预留'
  return '<div class="cleanCard"><div class="secHead"><b>隐私授权与激励广告（TapTap）</b><span class="pillTag'+(consented?' gold':'')+'">'+(consented?(ready?'已授权 · 广告就绪':'已授权 · 入口已预留'):'未开启广告')+'</span></div>'+
   '<small>本游戏无内购、无开屏/插屏强制广告；所有激励视频仅在您主动点击奖励按钮时触发，拒绝或关闭授权不影响任何正常经营与通关。</small>'+
-  '<small>已预留激励位：'+leftStr+(inTap?' · TapTap 宿主已识别':' · 网页预览环境')+'</small>'+
+  '<small>已预留激励位：'+leftStr+(inTap?' · TapTap 宿主已识别':' · 当前网页环境')+'</small>'+
   '<div class="actRow left">'+btn(consented?'关闭广告隐私授权':'同意隐私并开启可选激励位','toggleAdConsent',consented?'btnSoft':'gold')+btn('隐私政策与用户协议','legal','btnSoft')+'</div></div>'
 }
 
 function accountPanelHtml(){
  if(window.singlePreview){
-  return '<div class="cleanCard accent"><b>单店 H5 本机存档模式</b><small>当前为轻量单店离线试玩版，进度自动保存在当前浏览器本机存储中。如需跨设备云端账号存档与好友联机，请打开多楼层联机版。</small></div>'+
+  return '<div class="cleanCard accent"><b>单人开店 · 本机存档</b><small>当前进度自动保存在本机浏览器中。如需跨设备云端账号存档与好友联机，请使用云端联机版。</small></div>'+
    adPrivacyCardHtml()+
    '<div class="cleanCard"><b>本机数据清除与合规说明</b><small>您可随时查看完整隐私政策、用户协议，或一键清除本机全部存档与授权记录。</small><div class="actRow left">'+btn('隐私政策与用户协议','legal','btnSoft')+btn('清除本机存档与授权记录','clearLocalData','btnDanger')+'</div></div>'
  }
@@ -1370,25 +1370,26 @@ function opening(){
   '<button type="button" data-a="pickAxis0" class="picked"><i class="axisBar"></i>横向陈列</button>'+
   '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div>'+
   '<div class="openActions">'+btn('开门迎客（初心店 ¥880 起步）','setup','green wide','shop')+
-  '<button type="button" class="gold wide vipBtn" data-a="showcase">'+icon('crown')+'一键体验高配旗舰馆（5层 B1–4F · 3店连锁）</button></div></div>'
- $('#panel').innerHTML='<div class="first"><div class="crest">✧　人 靠 衣 装 · 3D 精品女装店　✧</div><h2>欢迎来到春日街 · 开启你的精品服装店</h2><p>第一人称 3D 硬核经营 · 全岗位员工自主创收 · 8层扩建与严格邀请制好友协作</p></div>'+
+  '<button type="button" class="gold wide vipBtn" data-a="showcase">'+icon('crown')+'直接进入旗舰店（5层展厅 · 3店连锁）</button></div></div>'
+ $('#panel').innerHTML='<div class="first"><div class="crest">✧　人 靠 衣 装 · 3D 精品女装店　✧</div><h2>欢迎来到春日街 · 开启你的服装店</h2><p>3D 服装店经营 · 进货陈列、穿搭收银、多楼层扩建与好友协作</p></div>'+
  (window.singlePreview?setupCol:'<div class="openLayout"><div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+setupCol+'</div>')+
  '<div class="legalFootLink"><small>无内购 · 适龄 8+ · 可选激励视频需授权后启用</small><div>'+btn('隐私政策与用户协议','legal','btnSoft')+'</div></div><div id="warn"></div>'
  if(touchPlay()){
   $('#panel .first h2').textContent='今天，开一家自己的店'
-  $('#panel .first p').textContent='新手跟练 · 走动、订货、上架和收银'
+  $('#panel .first p').textContent='走动、订货、上架与收银，轻松开启服装店'
   $('#panel .first').insertAdjacentHTML('beforeend','<div class="quickStart"><button class="gold" data-a="quickStart">跟着开店　¥880 起步 →</button><small></small></div>')
   updateQuickStart()
  }
  if(window.singlePreview && $('#panel .first')){
   $('#panel .first h2').textContent='布置你的第一家女装店'
-  $('#panel .first p').textContent='单店试玩 · 起始资金 ¥880 · 首批 3 件 · 自动保存在本机'
+  $('#panel .first p').textContent='起始资金 ¥880 · 首批 3 件 · 自动保存在本机'
   $('#panel .vipBtn')?.remove()
   $('#panel [data-a=setup]').textContent='开门迎客'
  }
  modal.classList.toggle('wideModal',!window.singlePreview)
  if(!modal.open)modal.showModal()
  if(window.taptapBridge?.needsFirstConsent?.())window.taptapBridge.showConsentGate()
+ window.__syncRotateGate?.()
 }
 modal.onclose=()=>{if(!modal.open){modal.classList.remove('showMarket','pcMode','mapMode','wideModal');if(d&&!s?.setup&&!d.activeInvite){opening();return}renderStoryHud();renderOnboardPopup()}}
 modal.oncancel=e=>{if(!s?.setup)e.preventDefault()}
@@ -1727,7 +1728,7 @@ window.inspectFixture=(fk,skuId=-1)=>{
 }
 function openPage(a){
  if(window.singlePreview&&['联机','showcaseConfirm','分店','floors','fashion_show'].includes(a)){
-  toast('当前为 1F 单店试玩，进度保存在本机浏览器')
+  toast('当前为单店模式，进度自动保存在本机')
   return
  }
  page=a
@@ -1870,7 +1871,7 @@ function openPage(a){
      '<div class="bpInfo"><b>'+st.name+'</b><small><i class="miniSwatch" style="background:'+bth.wall+';border-color:'+bth.trim+'"></i>'+st.area+' · '+st.luxury+' · 展架 '+st.rackLimit+'</small><small>'+st.bonus+' · ¥'+st.cost+'</small></div></button>'
     }).join('')+'</div>'+
     '<div class="lockWarnBox"><button type="button" class="lockChk'+(floorLockConfirm?' checked':'')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>确认 B1「'+sel.name+' · '+floorTplPick+' · '+selTh.name+'」，永久锁定 · 工期 '+sel.waitSec+' 秒</span></button>'+
-    '<div class="row">'+btn('免费预览','previewStyleFloor','btnSoft')+btn('建 B1 · ¥'+sel.cost,'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
+    '<div class="row">'+btn('查看效果','previewStyleFloor','btnSoft')+btn('建 B1 · ¥'+sel.cost,'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
    }
   }else{
    if(upperCount>=7){
@@ -1887,7 +1888,7 @@ function openPage(a){
      '<div class="bpInfo"><b>'+st.zoneName+max1+' · '+st.name+(taken?'（已建）':'')+'</b><small><i class="miniSwatch" style="background:'+bth.wall+';border-color:'+bth.trim+'"></i>'+st.area+' · '+st.luxury+' · 最多 '+st.rackLimit+' 架</small><small>'+st.bonus+' · ¥'+st.cost+'</small></div></button>'
     }).join('')+'</div>'+
     '<div class="lockWarnBox"><button type="button" class="lockChk'+(floorLockConfirm?' checked':'')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>确认「'+sel.name+'」（'+floorTplPick+' · '+selTh.name+'），不可更改或重复 · 工期 '+sel.waitSec+' 秒</span></button>'+
-    '<div class="row">'+btn('免费预览','previewStyleFloor','btnSoft')+btn('建 '+(upperCount+1)+'F · ¥'+sel.cost,'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
+    '<div class="row">'+btn('查看效果','previewStyleFloor','btnSoft')+btn('建 '+(upperCount+1)+'F · ¥'+sel.cost,'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
    }
   }
  }else{
@@ -1965,8 +1966,8 @@ function openPage(a){
  '<button type="button" data-a="toggleSfx" class="audioCard'+(st.sfx?' on':'')+'">'+icon('call')+'<b>交互音效</b><small>'+(st.sfx?'已开启':'已关闭')+'</small></button></div>'+
  '<div class="row volRow"><span>音量</span><input id="audioVol" type="range" min="0" max="100" value="'+Math.round(st.vol*100)+'"><b id="volVal">'+Math.round(st.vol*100)+'%</b></div></div>'
  }else if(a==='showcaseConfirm'){
- title='选择体验模式'
- html='<div class="vipBox"><p><b>高配旗舰体验</b>：Lv.8、¥28,800、5 层展厅（B1 与 1F–4F）、3 间连锁分店及好友协作演示。</p>'+
+ title='切换门店模式'
+ html='<div class="vipBox"><p><b>精品旗舰店</b>：Lv.8、¥28,800、5 层展厅（B1 与 1F–4F）、3 间连锁分店与好友协作。</p>'+
  '<div class="vipActions">'+btn('新页打开旗舰店','openShowcaseTab','gold wide')+btn('新页打开新店','openStarterTab','btnSoft wide')+btn('当前房间载入旗舰店','showcase','green wide')+'</div></div>'
  }else if(a==='时间'){
  title='营业时间'
@@ -1980,7 +1981,7 @@ function openPage(a){
  html='<div class="splitEqual">'+leftClock+rightClock+'</div>'
  }else if(a==='关店'){
  title='今日打烊'
- html='<div class="kioskCard"><div class="row"><b>第 '+s.day+' 天营业预览</b><span>满意度 '+s.satisfaction+'%</span></div>'+
+ html='<div class="kioskCard"><div class="row"><b>第 '+s.day+' 天营业小结</b><span>满意度 '+s.satisfaction+'%</span></div>'+
  '<div class="perkRow"><span>'+icon('coin')+'营收 ¥'+fmt(s.sales)+'</span><span>'+icon('bag')+'成交 '+s.sold+' 单</span><span>'+icon('receipt')+'日租 −¥80</span></div>'+
  '<small>打烊后结算当日账单，未验收货物保留至次日。</small>'+btn('拉下卷帘门并打印账单','close','gold wide','receipt')+'</div>'
  }else if(a==='帮助'||a==='guide'){
@@ -2377,4 +2378,32 @@ window.taptapBridge={
 }
 try{if(localStorage.getItem('fleur-ad-consent')==='1')window.taptapBridge.setPrivacyConsent(true)}catch{}
 setTimeout(()=>{if(window.taptapBridge.needsFirstConsent()&&!document.querySelector('#tapConsentGate[open]'))window.taptapBridge.showConsentGate()},350)
+// Landscape orientation auto-lock + friendly portrait rotation prompt (Top-Layer dialog)
+;(function initLandscape(){
+ const tryLock=()=>{try{screen.orientation?.lock?.('landscape').catch?.(()=>{})}catch{}}
+ addEventListener('pointerdown',tryLock,{once:true,passive:true})
+ let gate=document.getElementById('rotateGate')
+ if(!gate){
+  gate=document.createElement('dialog')
+  gate.id='rotateGate'
+  gate.setAttribute('aria-label','横屏游玩提示')
+  gate.innerHTML='<div class="rotateCard"><div class="rotatePhone" aria-hidden="true">📱</div><b>请横屏游玩《人靠衣装》</b><p>横屏自动适配屏幕，视野更宽广，文字与店铺画面更清晰。</p><button type="button" id="rotateSkip">暂时竖屏继续</button></div>'
+  document.body.append(gate)
+  gate.querySelector('#rotateSkip').onclick=()=>{document.body.classList.add('allowPortrait');if(gate.open)gate.close();tryLock()}
+ }
+ const syncOrient=()=>{
+  const land=innerWidth>=innerHeight
+  const coarse=matchMedia('(pointer:coarse)').matches
+  document.documentElement.classList.toggle('landscape',land)
+  if(land){
+   document.body.classList.remove('allowPortrait')
+   if(gate.open)gate.close()
+  }else if(coarse&&!document.body.classList.contains('allowPortrait')){
+   if(gate.open)gate.close()
+   try{gate.showModal()}catch{}
+  }
+ }
+ window.__syncRotateGate=syncOrient
+ syncOrient();addEventListener('resize',syncOrient);addEventListener('orientationchange',()=>setTimeout(syncOrient,120))
+})()
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)

@@ -2986,14 +2986,18 @@ function animatePeople(dt){
  w.root.visible=edit||Math.hypot(player.x-x,player.z-z)>.5
  }
 }
-// Fixed per orientation. Ignore zoom settings from earlier saves.
-const baseFov=()=>innerHeight>innerWidth?86:70
+// Adaptive landscape FOV for crisp, natural framing across all aspect ratios.
+const baseFov=()=>{
+ const W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),aspect=W/H
+ if(H>W)return 80
+ return Math.round(Math.max(58,Math.min(68,76-aspect*7.5)))
+}
 function resize(){
- const W=innerWidth,H=innerHeight
- R.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3800000/W/H)));R.setSize(W,H,false)
+ const W=Math.max(1,Math.round(visualViewport?.width||innerWidth)),H=Math.max(1,Math.round(visualViewport?.height||innerHeight))
+ R.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(4200000/(W*H))));R.setSize(W,H,false)
  camera.aspect=W/H;camera.fov=baseFov();camera.updateProjectionMatrix()
 }
-resize();addEventListener('resize',resize)
+resize();addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,120));visualViewport?.addEventListener('resize',resize)
 function cast(e){
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
  let v=new V()
@@ -3658,7 +3662,7 @@ canvas.onpointerdown=e=>{
  if(edit&&i>=0){sel=i;updateEdit()}
 }
 const hoverBox=document.querySelector('#propHover')
-const hoverLabels={audio:'音乐与音效',剧情:'剧情回顾',电脑:'🖥 店务电脑 · 选款订货与批发商',定价:'🏷 价签架 · 调整商品吊牌',联机:'🤝 好友邀请电话 · 仅限好友协作',经营:'📒 经营账本 · 五账库存与移速升级',日报:'🧾 小票机 · 营业日报对账',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 设施与工坊',edit:'🔨 装修箱 · 货架摆放与布局',分店:'🗺 全局分店地图 · 托管/调拨/开分店',推销:'📣 推销架 · 持衣推销宣传',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与8层楼',ambiance:'💡 光影氛围调节',时间:'🕰 门外营业牌 · 离线安全时钟',floors:'🛗 8层扩建 · B1活动层与7风格楼层',staff:'👥 员工管理 · 排班与原店托管',commissions:'📜 经营任务委托',fashion_show:'✨ B1 地下层活动 · 走秀/发布会/名人宣传',service_desk:'🛎 服务台 · 礼宾接待与安抚排队'}
+const hoverLabels={audio:'音乐与音效',剧情:'剧情回顾',电脑:'🖥 店务电脑 · 选款订货与批发商',定价:'🏷 价签架 · 调整商品吊牌',联机:'🤝 好友邀请电话 · 仅限好友协作',经营:'📒 经营账本 · 五账库存与移速升级',日报:'🧾 小票机 · 营业日报对账',高峰:'🔔 高峰铃 · 摇铃迎客',商城:'🛍 招商图册 · 设施与工坊',edit:'🔨 装修箱 · 货架摆放与布局',分店:'🗺 全局分店地图 · 托管/调拨/开分店',推销:'📣 推销架 · 持衣推销宣传',poster:'🖼 店外海报 · 吸引客流',宣传:'📢 街头喇叭 · 新品推广',扩建:'📐 扩建图纸 · 扩建规模与8层楼',ambiance:'💡 光影氛围调节',时间:'🕰 门外营业牌 · 营业时间设置',floors:'🛗 8层扩建 · B1活动层与7风格楼层',staff:'👥 员工管理 · 排班与原店托管',commissions:'📜 经营任务委托',fashion_show:'✨ B1 地下层活动 · 走秀/发布会/名人宣传',service_desk:'🛎 服务台 · 礼宾接待与安抚排队'}
 function updateHover(e){
  if(!hoverBox)return
  if(e.pointerType==='touch'||edit||work.active()||pointer||editingControls||document.querySelector('dialog[open]')||!data){hoverBox.hidden=true;canvas.style.cursor='';return}

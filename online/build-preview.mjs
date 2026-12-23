@@ -11,6 +11,7 @@ for(const path of ['THREE-LICENSE.txt','online/game.mjs','online/preview.mjs',..
  else copyFileSync(new URL(path,root),new URL('dist/'+path,out))
 write('dist/manual.html',readFileSync(new URL('public/manual.html',root),'utf8').replace('src="field.js"','src="public/field.js"'))
 write('dist/legal.html',readFileSync(new URL('public/legal.html',root),'utf8'))
+write('dist/manifest.json',readFileSync(new URL('public/manifest.json',root),'utf8'))
 write('dist/taptap-ad-config.js',`// TapTap 小游戏激励视频配置（按 TapTap H5 文档，H5 直连可留空 adUnitId；如后台分配了专用广告位 ID，填入下方即可生效）
 window.TAPTAP_AD_CONFIG = {
   adUnitId: ''
@@ -18,7 +19,7 @@ window.TAPTAP_AD_CONFIG = {
 `)
 cpSync(new URL('public/lessons/',root),new URL('dist/lessons/',out),{recursive:true})
 const html=readFileSync(new URL('public/index.html',root),'utf8')
-write('dist/index.html',html.replace('V2.0','M4.8 TapTap版').replace('<meta charset','<base href="./public/"><style>html.tap #head{padding-right:112px;padding-top:env(safe-area-inset-top)}html.tap #head .round{margin-right:104px}#head .headLeft>button:nth-child(n+4),[data-a="联机"],[data-a="showcaseConfirm"],[data-a="分店"],[data-a="floors"]:not(#flBtn),[data-a="fashion_show"]{display:none!important}#head #flBtn{pointer-events:none}</style><meta charset').replace('<script src="catalog.js">','<script>window.singlePreview=true;if(window.tap)document.documentElement.classList.add("tap")</script><script src="../taptap-ad-config.js"></script><script src="catalog.js">').replace('<script type="module" src="scene.js"></script>','<script type="module">import "../online/preview.js";import "./scene.js"</script>'))
+write('dist/index.html',html.replace('<link rel="manifest" href="manifest.json">','<link rel="manifest" href="../manifest.json">').replace('<meta charset','<base href="./public/"><style>html.tap #head{padding-right:112px;padding-top:env(safe-area-inset-top)}html.tap #head .round{margin-right:104px}#head .headLeft>button:nth-child(n+4),[data-a="联机"],[data-a="showcaseConfirm"],[data-a="分店"],[data-a="floors"]:not(#flBtn),[data-a="fashion_show"]{display:none!important}#head #flBtn{pointer-events:none}</style><meta charset').replace('<script src="catalog.js">','<script>window.singlePreview=true;if(window.tap)document.documentElement.classList.add("tap")</script><script src="../taptap-ad-config.js"></script><script src="catalog.js">').replace('<script type="module" src="scene.js"></script>','<script type="module">import "../online/preview.js";import "./scene.js"</script>'))
 write('.openai/hosting.json',JSON.stringify({project_id:'appgprj_6b26651106b48191be10546f9f291215'}))
 import {readdirSync} from 'node:fs'
 const assets={},bins={}

@@ -30,7 +30,7 @@ function check(ok,msg='操作已失效，请重新操作',code=null){
 function ensureUser(users,u){
  if(!users[u]){
   const n=Object.keys(users).length
-  check(n<256,'本试玩房间已满，请另开房间')
+  check(n<256,'当前房间已满，请另开房间')
   users[u]={name:n?'时尚分号 '+(n+1):'人靠衣装',cash:880,shops:[],at:0,earned:0}
  }
  const acc=users[u]
@@ -257,7 +257,7 @@ function flagshipShop(now){
  ],
  custodian:'st1',
  commissions:[],poster:{i:7,at:now},stories:[0,1,2],totalSales:3680,hours:[540,1260],
- last:'欢迎来到《人靠衣装》5 层旗舰体验店（B1~4F）· 8层风格扩建、邀请制好友协作与连锁分店已就绪！'
+ last:'欢迎来到《人靠衣装》5 层精品旗舰店（B1~4F）· 8 层扩建、好友协作与连锁分店已就绪！'
  })
  Object.assign(s,{posterBoost:true,boost:16,promoUntil:now+45,pitchUntil:now+30,pitchSku:6,pitchCount:3,showUntil:0,showFloor:0,showCount:1,vipCount:12,vipPoints:45,
  afterSales:{id:'as_demo1',sku:0,size:'M',swapTo:'L',kind:'exchange',price:68,guest:'林女士'},
@@ -957,7 +957,7 @@ function applyCommand(world,u,p,now,live,pose){
  if(!p)return view()
  const a=p.action,w=mine(),fi=activeFriendInvite(u)
  if(a==='showcase'){
- check(!w&&!fi,'协作服务期间不能切换体验店')
+ check(!w&&!fi,'协作服务期间不能切换店铺')
  const b1=shop(now,1,{setup:true,level:6,reviews:11,suppliers:[0,1,2,3,4,5],owned:[2,2,2,2,2,2,1,1,2,1,1],
   shelf:[6,6,6,6,6,6],stock:[10,10,10,10,10,10],ledgerIn:[16,16,16,16,16,16],ledgerSold:[0,0,0,0,0,0],theme:2,lightMode:0,floors:2,transit:{escalator:true,elevator:false},
   staff:[{id:'b1_mgr',name:'程慕远',role:'cashier',level:4,xp:20,floor:1}],custodian:'b1_mgr',
@@ -983,7 +983,7 @@ function applyCommand(world,u,p,now,live,pose){
  return view()
  }
  if(a==='starter'){
- check(!w&&!fi,'协作服务期间不能重置体验店')
+ check(!w&&!fi,'协作服务期间不能重置店铺')
  const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],shelf:[3,0,0,0,0,0],ledgerIn:[3,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],layout:[[0,-3,1,0]],last:'《人靠衣装》1F 女装标准店开张！'})
  Object.assign(me,{name:'人靠衣装初心店',cash:880,speedLevel:1,soldBranches:[],transfers:[],brandReviews:0,brandLevel:1,
   sharedSuppliers:[0],sharedWholesalers:['W01','W02','W03'],sharedExtUnlocked:[],shops:[st],at:0})
@@ -1463,10 +1463,10 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='preview_floor'){
  const sid=legacyStyleMap[p.styleId]||p.styleId,tpl=p.template||'T01',tz=p.targetZone||'omni'
  const spec=[...BD.B1_STYLES,...BD.UPPER_STYLES].find(x=>x.id===sid)
- check(spec,'无效楼层预览风格')
+ check(spec,'无效楼层风格')
  check(BD.FLOOR_TEMPLATES.some(t=>t.id===tpl),'无效楼层格局模板（T01–T05）')
  s.previewFloor={styleId:sid,template:tpl,targetZone:tz,at:now}
- s.last='👀 已预览「'+spec.name+'」（模板 '+tpl+' · 免费预览未扣费、未锁定风格）'
+ s.last='👀 已查看「'+spec.name+'」（模板 '+tpl+' · 未扣费、未锁定风格）'
  }else if(a==='build_floor'){
  check(!fi&&!w,'仅店长本人可执行不可逆扩层建设','E_PERMISSION')
  const fm=s.floorMeta

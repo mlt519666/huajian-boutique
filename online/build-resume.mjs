@@ -19,7 +19,7 @@ export function buildResume(out){
  const css=parts(read('public/style.css'))
  const client=parts(read(out+'/client.js'))
  const scene=parts(read(out+'/shop.js').replaceAll('import.meta.url','location.origin+"/"'))
- const html=read('public/index.html').replace('V2.0','M4.8 云端联机').replace('<link rel="stylesheet" href="style.css">','<style>body{margin:0;background:#163f36}#load{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;color:#fff5da;text-align:center;background:#163f36;font:16px/2 system-ui}#load progress{width:min(75vw,320px);accent-color:#eab864}#load button{padding:12px 20px;border-radius:12px;border:0;background:#ffe4ae;color:#214a3b}</style>').replace(/<script src="catalog.js">.*$/s,()=>'<script type="module">('+boot.toString()+')('+JSON.stringify([css,client,scene])+')</script></html>')
+ const html=read('public/index.html').replace('<link rel="stylesheet" href="style.css">','<style>body{margin:0;background:#163f36}#load{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;color:#fff5da;text-align:center;background:#163f36;font:16px/2 system-ui}#load progress{width:min(75vw,320px);accent-color:#eab864}#load button{padding:12px 20px;border-radius:12px;border:0;background:#ffe4ae;color:#214a3b}</style>').replace(/<script src="catalog.js">.*$/s,()=>'<script type="module">('+boot.toString()+')('+JSON.stringify([css,client,scene])+')</script></html>')
  writeFileSync(out+'/go.html',html)
  console.log('Mobile boot',Buffer.byteLength(html),'bytes',css.length+client.length+scene.length,'parts')
 }

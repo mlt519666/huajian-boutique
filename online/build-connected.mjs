@@ -9,12 +9,12 @@ export function buildConnected(out){
  code=code.replace(/^setTimeout\(.*未能启动 3D 场景.*$/m,'')
  writeFileSync(out+'/client.js',transformSync(code,{minifyWhitespace:true,minifySyntax:true,target:'es2020',charset:'utf8'}).code)
  buildSync({entryPoints:['public/scene.js'],bundle:true,minify:true,format:'esm',outfile:out+'/shop.js',target:'es2020',charset:'utf8',legalComments:'inline'})
- const html=read('index.html').replace('V2.0','M4.7 联机版').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>').replace(/<script src="catalog.js">.*<\/html>/s,`<script>
+ const html=read('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>').replace(/<script src="catalog.js">.*<\/html>/s,`<script>
  const intro=document.getElementById('load')
  function retryStore(message){
   if(intro.style.display==='none')return
   intro.style.cssText='display:grid;text-align:center;z-index:999;pointer-events:auto;color:white'
-  intro.innerHTML='<div>人靠衣装 · 云存档与好友协作<p>'+message+'</p><button onclick="location.reload()">重新加载</button> <a href="/manual.html" style="color:white">玩法图解</a></div>'
+  intro.innerHTML='<div>人靠衣装 · 云端联机<p>'+message+'</p><button onclick="location.reload()">重新加载</button> <a href="/manual.html" style="color:white">玩法图解</a></div>'
  }
  setTimeout(()=>retryStore('连接较慢，可以继续等候或重试。'),18000)
  </script><script src="/client.js" onerror="retryStore('游戏资源加载失败，请重试。')"></script>

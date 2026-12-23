@@ -166,7 +166,7 @@ def flagship_store(now):
         stories=[0,1,2], totalSales=3680, sold=12, sales=1420, profit=960, cut=4,
         arrivals=[now-60+k*2 for k in range(12)]+[now-30,now-25,now-16,now-11,now-5,now+2],
         started=now, lastTick=now, clockElapsed=120.0, clockSpeed=1, hours=[540,1260],
-        last='欢迎来到《人靠衣装》5 层旗舰体验店（B1~4F）· 8层风格扩建、邀请制好友协作与连锁分店已就绪！'
+        last='欢迎来到《人靠衣装》5 层精品旗舰店（B1~4F）· 8 层扩建、好友协作与连锁分店已就绪！'
     )
     # Sync five-account ledger cleanly on flagship preset
     s['ledgerSold']=[0]*len(s['price'])
@@ -763,7 +763,7 @@ def run(world,u,p,now):
     w=mine()
     fi=active_friend_invite(u)
     if a=='showcase':
-        check(not w and not fi,'协作服务期间不能切换体验店')
+        check(not w and not fi,'协作服务期间不能切换店铺')
         b1=store();floor.init_store(b1,now)
         b1.update(setup=True,level=6,reviews=11,suppliers=[0,1,2,3,4,5],owned=[2,2,2,2,2,2,1,1,2,1,1],
                   shelf=[6,6,6,6,6,6],stock=[10,10,10,10,10,10],theme=2,lightMode=0,floors=2,transit=dict(escalator=True,elevator=False),
@@ -795,7 +795,7 @@ def run(world,u,p,now):
                                        status='pending',subsidy=platform_subsidy(iid),created=now,until=now+3600))
         return view()
     if a=='starter':
-        check(not w and not fi,'协作服务期间不能重置体验店')
+        check(not w and not fi,'协作服务期间不能重置店铺')
         st=store();floor.init_store(st,now)
         st.update(setup=True,theme=0,lightMode=0,suppliers=[0],shelf=[3,0,0,0,0,0],layout=[[0,-3,1,0]],last='《人靠衣装》1F 女装标准店开张！')
         st['ledgerIn']=[3,0,0,0,0,0];st['ledgerSold']=[0]*6
@@ -1014,10 +1014,10 @@ def run(world,u,p,now):
         tpl=p.get('template','T01')
         tz=p.get('targetZone','omni')
         spec=next((x for x in catalog.B1_STYLES+catalog.UPPER_STYLES if x['id']==sid),None)
-        check(spec,'无效楼层预览风格')
+        check(spec,'无效楼层风格')
         check(any(t['id']==tpl for t in catalog.FLOOR_TEMPLATES),'无效楼层格局模板（T01–T05）')
         s['previewFloor']=dict(styleId=sid,template=tpl,targetZone=tz,at=now)
-        s['last']=f'👀 已预览「{spec["name"]}」（模板 {tpl} · 免费预览未扣费、未锁定风格）'
+        s['last']=f'👀 已查看「{spec["name"]}」（模板 {tpl} · 未扣费、未锁定风格）'
     elif a=='build_floor':
         fm=s['floorMeta']
         if 'styleId' in p:
@@ -2323,7 +2323,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._auth_me()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
             return super().do_GET()
-        if req_path not in ['/','/field.js','/manual.html','/legal.html','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
+        if req_path not in ['/','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

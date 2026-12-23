@@ -1102,3 +1102,67 @@ dialog#tapConsentGate::backdrop{background:rgba(12,30,24,.64);backdrop-filter:bl
 .consentBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
 .consentBtns button{min-height:44px;font-size:13.5px;font-weight:700;border-radius:12px}
 @media(max-width:460px){.consentBtns{grid-template-columns:1fr}}
+
+
+/* Landscape-first responsive auto-fit, crisp typography & zero-occlusion HUD */
+html,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif}
+dialog#rotateGate{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:24px;background:linear-gradient(145deg,#10332b,#1c5346);color:#fff7e2;text-align:center}
+dialog#rotateGate[open]{display:grid;place-items:center}
+dialog#rotateGate::backdrop{background:#0c2620}
+.rotateCard{max-width:320px;display:grid;gap:12px;justify-items:center;background:#0d2922cc;border:1.5px solid #e3c17a88;border-radius:20px;padding:24px 20px;box-shadow:0 18px 48px #07191477}
+.rotatePhone{font-size:44px;line-height:1;animation:rotPhone 2.2s ease-in-out infinite}
+.rotateCard b{font-size:18px;letter-spacing:.5px;color:#ffebb5}
+.rotateCard p{margin:0;font-size:13.5px;line-height:1.6;color:#d8ebe2}
+.rotateCard button{background:transparent;color:#d6e5dd;border:1px solid #ffffff44;padding:8px 16px;font-size:12.5px;border-radius:999px;min-height:36px}
+@keyframes rotPhone{0%,20%{transform:rotate(0deg)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
+@media(prefers-reduced-motion:reduce){.rotatePhone{animation:none!important}}
+
+/* Prevent right-side clipping inside Opening setup cards on landscape screens */
+.openLayout .setupCards{grid-template-columns:minmax(0,1fr)!important;gap:8px}
+.openLayout .setupBlock,.openLayout .choiceRow,.openLayout .wallRow,.openLayout .spotGrid{min-width:0;max-width:100%}
+.openLayout .choiceRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.openLayout .wallRow{grid-template-columns:repeat(3,minmax(0,1fr))}
+.openLayout .choiceRow button,.openLayout .spotGrid button{min-width:0;padding:7px 8px;font-size:12.5px;white-space:normal;overflow-wrap:anywhere}
+
+/* Landscape auto-adapt: keep center 3D view wide open & dialogs horizontal across all screen sizes */
+@media(orientation:landscape){
+ #head{inset:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) auto max(14px,env(safe-area-inset-left));flex-wrap:nowrap;gap:8px}
+ #head .clock{height:38px;font-size:13.5px;padding:0 14px;background:#0f2c27ea;border-color:#f4d59455}
+ #head .round{height:40px;width:40px}
+ #queue{top:calc(54px + env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));max-width:min(240px,28vw);padding:8px 12px;font-size:13px;background:#0f2c27ea}
+ #service{right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(320px,38vw)}
+ #service .context,#service button{font-size:14px;min-height:42px;background:#10302bf0}
+ #pad{left:max(72px,calc(58px + env(safe-area-inset-left)));bottom:max(22px,env(safe-area-inset-bottom))}
+ dialog{width:min(860px,92vw);max-height:calc(92dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px 20px;border-radius:18px;overflow-y:auto}
+ dialog.wideModal,dialog.showMarket,dialog.pcMode{width:min(920px,94vw)}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #head{inset:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));gap:6px}
+ #head .clock{height:34px;font-size:13px;padding:0 11px}
+ #head .round{height:36px;width:36px}
+ #queue{top:calc(46px + env(safe-area-inset-top));padding:6px 10px;font-size:12.5px;max-width:210px}
+ #pad{width:94px;height:94px;left:max(66px,calc(52px + env(safe-area-inset-left)));bottom:max(14px,env(safe-area-inset-bottom))}
+ #service{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:36vw;gap:5px}
+ #service .context,#service button{height:auto;min-height:38px;font-size:13.5px;padding:6px 13px}
+ #onboardPopup{top:calc(46px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(300px,36vw);max-height:calc(100dvh - 156px);padding:7px 10px;font-size:12.5px}
+ #onboardPopup .coachTop b{font-size:13.5px}
+ #onboardPopup .coachBody{font-size:12.5px;margin:4px 0 6px}
+ #onboardPopup .coachBody button{height:44px;width:26%}
+ #onboardPopup button{min-height:32px;padding:4px 8px;font-size:12px}
+ dialog{width:min(820px,93vw);padding:12px 16px;border-radius:16px}
+ dialog h2{font-size:16px;margin:0 0 6px}
+ .first{margin:-12px -16px 10px;padding:10px 16px}
+ .first .crest{display:none}
+ .first h2{font-size:17px;margin:0}
+ .first p{font-size:13px;margin:3px 0 0}
+ .quickStart{margin:6px auto 0}
+ .quickStart button{min-height:38px;padding:6px 16px;font-size:14px}
+ #cue{top:max(6px,env(safe-area-inset-top));left:50%;translate:-50%;font-size:13px;padding:6px 14px;max-width:68vw}
+ #leaveDesk{top:max(6px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:36px;height:36px}
+ #choices{bottom:max(6px,env(safe-area-inset-bottom));gap:5px}
+ #choices button{font-size:13px;padding:6px 11px;min-height:36px}
+ #toast{bottom:12%;font-size:13px;padding:8px 14px}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-width:780px){
+ .split2,.splitEqual,.openLayout,.cards2,.hireGrid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
