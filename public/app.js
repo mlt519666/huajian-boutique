@@ -2345,7 +2345,7 @@ window.taptapBridge={
   return tapPrivacyConsented
  },
  createTapRewardedProvider(){
-  let ad=null
+  let ad=null,playing=false
   const ensure=()=>{
    if(ad)return ad
    if(!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd))return null
@@ -2357,13 +2357,17 @@ window.taptapBridge={
    __tapManaged:true,
    available:()=>!!(tapPrivacyConsented&&window.tap?.createRewardedVideoAd),
    request:(ctx)=>new Promise(resolve=>{
+    if(playing)return resolve({rewarded:false,cancelled:true})
     const inst=ensure()
     if(!inst)return resolve({rewarded:false,cancelled:true})
-    const done=(res)=>{inst.offClose?.(onClose);inst.offError?.(onErr);resolve(res)}
+    playing=true
+    let settled=false
+    const done=(res)=>{if(settled)return;settled=true;playing=false;inst.offClose?.(onClose);inst.offError?.(onErr);resolve(res)}
     const onClose=r=>done(r&&r.isEnded?{rewarded:true,receiptId:'tap_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),kind:ctx?.kind}:{rewarded:false,cancelled:true})
     const onErr=e=>done({rewarded:false,errorCode:Number(e?.errCode??e?.errno??-1)})
     inst.onClose?.(onClose);inst.onError?.(onErr)
-    Promise.resolve(inst.load?.()).then(()=>inst.show?.()).catch(onErr)
+    const showNow=()=>Promise.resolve(inst.show?.())
+    showNow().catch(()=>Promise.resolve(inst.load?.()).then(showNow)).catch(onErr)
    })
   }
  },
