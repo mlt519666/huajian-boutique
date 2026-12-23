@@ -158,17 +158,17 @@ function floorMap(){
  const pin=(a,name,img,x,y,cls='')=>'<button class="mapPin '+cls+'" data-a="'+a+'" style="left:'+x+'%;top:'+y+'%">'+icon(img)+'<span>'+name+'</span></button>'
  const actJob=d.activeInvite||d.work
  let nodes=s.closed?'':
-  pin('裁剪','改衣','cut',14,22)+pin('收银','收银','cash',40,22)+pin('电脑','电脑','pc',54,17)+pin('service_desk','服务台','tea',70,22)+pin('整理','试衣'+(leftItems().length?'·'+leftItems().length:''),'shirt',85,22)+
-  pin('补货','收货','box',19,77)+pin('设计','设计','shirt',84,77)
+  pin('裁剪','改衣','cut',12,22)+pin('收银','收银','cash',37,25)+pin('电脑','电脑','pc',57,17)+pin('service_desk','服务台','tea',71,22)+pin('整理','试衣'+(leftItems().length?'·'+leftItems().length:''),'shirt',86,21)+
+  pin('补货','收货','box',19,77)+pin('设计','设计','shirt',74,78)
  if(!s.closed&&!carrying()&&!actJob){
-  nodes+=pin('联机','好友','people',27,17,'propPin')+pin('定价','价签','coin',67,34,'propPin')+
-   pin('经营','账本','chart',33,35,'propPin')+pin('日报','日报','receipt',52,35,'propPin')+
-   pin('商城','设施','bag',11,46,'propPin')+pin('edit','布局','hammer',11,63,'propPin')+
-   pin('floors',(s.floorMeta?.[String(s.currentFloor??1)]?.label||'1F')+'梯','door',89,34,'propPin')+
-   pin('分店','分店图','shop',89,52,'propPin')+pin('ambiance','光影','bulb',89,68,'propPin')+
-   pin('fashion_show','B1活动','crown',89,82,'propPin')+
-   pin('staff','员工','people',44,14,'propPin')+pin('推销','推销','call',51,53)+
-   pin('poster','海报','sign',36,86,'propPin')+pin('时间','营业牌','sun',66,86,'propPin')
+  nodes+=pin('联机','好友','people',26,15,'propPin')+pin('定价','价签','coin',67,36,'propPin')+
+   pin('经营','账本','chart',31,39,'propPin')+pin('日报','日报','receipt',50,36,'propPin')+
+   pin('商城','设施','bag',11,45,'propPin')+pin('edit','布局','hammer',11,62,'propPin')+
+   pin('floors',(s.floorMeta?.[String(s.currentFloor??1)]?.label||'1F')+'梯','door',90,34,'propPin')+
+   pin('分店','分店图','shop',90,50,'propPin')+pin('ambiance','光影','bulb',90,66,'propPin')+
+   pin('fashion_show','B1活动','crown',90,82,'propPin')+
+   pin('staff','员工','people',45,11,'propPin')+pin('推销','推销','call',51,54)+
+   pin('poster','海报','sign',35,86,'propPin')+pin('时间','营业牌','sun',60,86,'propPin')
   if(s.layout.some(a=>a[0]===8))nodes+=pin('self_checkout','自助','cash',29,53)
  }
  if(carrying())nodes=pin('rack','去挂衣','shirt',51,42)+pin('退箱','退箱','box',19,77)
@@ -2401,6 +2401,7 @@ window.taptapBridge={
     try{localStorage.setItem('fleur-ad-consent',ok?'1':'0')}catch{}
     window.taptapBridge.setPrivacyConsent(ok)
     dlg.close()
+    if(modal.open&&(page==='perks'||page==='account'))openPage(page)
     toast(ok?'已同意隐私授权，可选激励视频入口已就绪':'已进入基础游玩模式（未开启广告），随时可在「账号」调整')
    })
   }

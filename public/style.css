@@ -234,6 +234,9 @@ button.chosen,#goods .chosen{background:#275248;color:#ffedc4;box-shadow:0 0 0 2
 #controlEdit div{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 #controlEdit input{width:116px;padding:0;accent-color:#f2c778;vertical-align:middle}
 .mapMode{width:min(720px,96vw);padding:14px;background:linear-gradient(140deg,#1f4d42,#102d2a);color:#fff3d6;border:3px double #e9ca8d}
+.mapMode #panel .panelTitle{border-bottom-color:#f0d39433}
+.mapMode #panel .panelTitle h2{color:#ffefcc}
+.mapMode #panel .panelTitle button{background:#ffffff1a;color:#ffecc0;border-color:#ffffff33}
 :is(.mapMode,.pcMode) h2{margin:0;font:600 18px Georgia,serif;letter-spacing:1px}
 .mapMode button,.pcMode>.row button{background:#234d44;color:#fff2cb}
 .floorMap{position:relative;height:clamp(225px,48dvh,395px);border-radius:16px;overflow:hidden;margin:9px 0;background:radial-gradient(ellipse,#64907c,#244f45 80%);box-shadow:inset 0 0 28px #10262055}

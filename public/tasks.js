@@ -56,7 +56,16 @@ function atTask(a){
  }else if(['close','skip'].includes(a))hand(a)
  else openPage(a)
 }
-let target=''
+let target='',autoOpenTarget=''
+const isOutOfReach=(a,x,z)=>{
+ if(a==='补货'||a==='理货')return Math.hypot(+x+1.07,+z-door()+.69)>1.42
+ if(a==='rack')return !floor3d.byRack(carrying()?.i)
+ if(a==='推销'||a==='推销宣传')return nearTask(a)>3.4
+ if(['poster','self_checkout','serve_tea','service_desk','服务台服务'].includes(a))return nearTask(a)>2.15
+ if(['电脑','进货','收银','定价','skip'].includes(a))return Math.hypot(x-.68,+z+2.5)>1.42||nearTask(a)>1.35
+ if(a==='裁剪')return Math.hypot(+x+3.65,+z+2.5)>1.42||nearTask(a)>1.35
+ return nearTask(a)>1.35
+}
 const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',理货:'门口理货',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',推销宣传:'推销宣传',self_checkout:'自助收银机',serve_tea:'香氛茶歇',service_desk:'服务台礼宾',服务台服务:'服务台服务',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
@@ -77,17 +86,15 @@ function visit(a){
  if(d.work&&a!==d.work.role&&!(d.work.role==='补货'&&['退箱','rack'].includes(a)))return toast('当前岗位是'+d.work.role)
  if(a==='rack'&&!cargo)return toast('请先到门口领货')
  const [x,z]=floor3d.pose()
- const outOfReach=(a==='补货'||a==='理货')?Math.hypot(+x+1.07,+z-door()+.69)>1.42:
-   a==='rack'?!floor3d.byRack(cargo.i):
-   (a==='推销'||a==='推销宣传')?nearTask(a)>3.4:
-   ['poster','self_checkout','serve_tea','service_desk','服务台服务'].includes(a)?nearTask(a)>2.15:
-   ['电脑','进货','收银','定价','skip'].includes(a)?Math.hypot(x-.68,+z+2.5)>1.42||nearTask(a)>1.35:
-   a==='裁剪'?Math.hypot(+x+3.65,+z+2.5)>1.42||nearTask(a)>1.35:nearTask(a)>1.35
+ const outOfReach=isOutOfReach(a,x,z)
  if(outOfReach){
    target=a
-   toast('请使用移动轮盘走近「'+(captions[a]||a)+'」（还差 '+nearTask(a).toFixed(1)+'m）')
+   autoOpenTarget=a
+   const [tx,tz]=dest(a)
+   if(tx!==undefined&&tz!==undefined)floor3d.goto(tx,tz)
+   toast('正在自动前往「'+(captions[a]||a)+'」（约 '+nearTask(a).toFixed(1)+'m）')
  }else{
-   target='';floor3d.stop()
+   target='';autoOpenTarget='';floor3d.stop()
    atTask(a)
  }
 }
@@ -153,7 +160,16 @@ function taskResult(p){
 function taskHud(){
  if(editingControls)return
  const c=carrying(),w=activeJob()
- if(target==='rack'&&!c)target=''
+ if(target==='rack'&&!c){target='';autoOpenTarget=''}
+ if(autoOpenTarget&&target===autoOpenTarget&&!modal.open&&!floor3d.work.active()&&!document.body.classList.contains('editing')&&!s.closed){
+  const [px,pz]=floor3d.pose()
+  if(!isOutOfReach(autoOpenTarget,px,pz)){
+   const arrive=autoOpenTarget
+   autoOpenTarget='';target='';floor3d.stop()
+   atTask(arrive)
+   return
+  }
+ }
  const outdoors=Number(floor3d.pose()[1])>door()+.9
  if(c&&window.floor3d?.byRack(c.i)){
  target=''
