@@ -9,7 +9,7 @@ import { makeCanvas } from './materials-pbr.js'
 const styleEl = document.createElement('style')
 styleEl.textContent = `
 #fleurInspectBtn {
-  position: fixed; left: 22px; bottom: 26px; z-index: 6;
+  position: fixed; left: 22px; bottom: 26px; z-index: 25;
   display: none; align-items: center; gap: 8px;
   padding: 9px 16px; border-radius: 999px; cursor: pointer;
   background: rgba(246, 242, 234, 0.95); color: #2b2520;
@@ -24,7 +24,7 @@ styleEl.textContent = `
 #fleurInspectBtn .fi-btn-price { color: #8c6a35; font-family: "Cascadia Mono", "Consolas", monospace; }
 
 #fleurMasterStationBtn {
-  position: fixed; right: 86px; top: 18px; z-index: 6;
+  position: fixed; right: 86px; top: 18px; z-index: 25;
   display: inline-flex; align-items: center; gap: 6px; height: 42px;
   padding: 0 15px; border-radius: 999px; cursor: pointer;
   background: rgba(246, 242, 234, 0.94); color: #2b241e;
@@ -343,14 +343,16 @@ function renderDetailCard(tgt) {
   `
 }
 
-// Auto-detect if a raw shelf mesh should be rendered via our HD sculpted Blender catalog GLB (never flat boards!)
+// Auto-detect if a raw shelf mesh should be rendered via our HD sculpted Blender catalog GLB (never flat boards or twisted handles!)
 function resolveSculptedFallback(tgt) {
   if (tgt.mode === 'sku' && tgt.sku >= 0) return null
   const nm = tgt.name || ''
-  if (/围巾|丝巾|配件|帽|带|镜/.test(nm)) return { id: /帽/.test(nm) ? 215 : /带/.test(nm) ? 221 : 217, name: nm, color: tgt.color || '#b7c7c4', dept: 4, shape: /帽/.test(nm) ? 'hat' : 'scarf' }
-  if (/珠宝|项链|珍珠|戒指|耳|表/.test(nm)) return { id: /戒/.test(nm) ? 270 : /表/.test(nm) ? 279 : 263, name: nm, color: tgt.color || '#d9c6a3', dept: 5, shape: 'necklace' }
-  if (/礼服|连衣裙|成衣|童装/.test(nm)) return { id: 3, name: nm, color: tgt.color || '#c7a49a', dept: 1, shape: 'gown' }
-  if (/裤/.test(nm)) return { id: 54, name: nm, color: tgt.color || '#4a5058', dept: 2, shape: 'pants' }
+  if (/包|袋/.test(nm)) return { id: 238, name: nm, color: tgt.color || '#214536', dept: 3, shape: 'bag' }
+  if (/鞋|靴/.test(nm)) return { id: 252, name: nm, color: tgt.color || '#613c2a', dept: 3, shape: 'shoe' }
+  if (/围巾|丝巾|配件|帽|带|镜/.test(nm)) return { id: /帽/.test(nm) ? 215 : /带/.test(nm) ? 221 : 217, name: nm, color: tgt.color || '#b7c7c4', dept: 3, shape: /帽/.test(nm) ? 'hat' : 'scarf' }
+  if (/珠宝|项链|珍珠|戒指|耳|表/.test(nm)) return { id: /戒/.test(nm) ? 270 : /表/.test(nm) ? 279 : 263, name: nm, color: tgt.color || '#d9c6a3', dept: 4, shape: 'necklace' }
+  if (/礼服|连衣裙|成衣|童装/.test(nm)) return { id: 3, name: nm, color: tgt.color || '#c7a49a', dept: 0, shape: 'gown' }
+  if (/裤/.test(nm)) return { id: 54, name: nm, color: tgt.color || '#4a5058', dept: 1, shape: 'pants' }
   return null
 }
 
@@ -434,7 +436,7 @@ function renderMasterDrawer() {
     return true
   })
   countEl.textContent = `共 ${filtered.length} 件藏品`
-  listEl.innerHTML = filtered.slice(0, 120).map(it => `
+  listEl.innerHTML = filtered.slice(0, 320).map(it => `
     <button type="button" class="fi-item-row ${it.sku === activeMasterSku ? 'on' : ''}" data-sku="${it.sku}">
       <span class="fi-dot" style="background:${it.color || '#b89f86'};"></span>
       <span class="fi-rn">${it.code} · ${it.name}</span>
@@ -461,8 +463,9 @@ function loop(now) {
   renderer.render(scene, camera)
 }
 
-async function openSingleInspect() {
-  const tgt = window.__fleurStudioAPI?.getNearbyRackInspectTarget?.() || cachedNearTarget
+let lastLockAt = 0
+async function openSingleInspect(explicitTarget = null) {
+  const tgt = explicitTarget || cachedNearTarget || window.__fleurStudioAPI?.getNearbyRackInspectTarget?.()
   if (!tgt) return
   isMasterMode = false
   overlay.classList.remove('master')
@@ -473,6 +476,11 @@ async function openSingleInspect() {
   await initStage()
   mountTarget(tgt)
   rafId = requestAnimationFrame(loop)
+}
+
+window.__fleurInspectItem = async (rawItem) => {
+  const entry = window.__fleurStudioAPI?.buildInspectEntry?.(rawItem)
+  if (entry) openSingleInspect(entry)
 }
 
 async function openMasterStation() {
@@ -497,7 +505,7 @@ function closeInspect() {
   overlay.classList.remove('open', 'master')
 }
 
-// Responsive 100ms aim + proximity polling: highlights enlarged crosshair when locked onto an item!
+// Responsive 100ms aim + proximity polling with 300ms lock hysteresis so clicking the button NEVER drops the target!
 setInterval(() => {
   const focusEl = document.getElementById('focus')
   if (isOpen || document.querySelector('dialog[open]')) {
@@ -505,8 +513,11 @@ setInterval(() => {
     if (focusEl) focusEl.classList.remove('locked')
     return
   }
-  const tgt = window.__fleurStudioAPI?.getNearbyRackInspectTarget?.() || null
-  cachedNearTarget = tgt
+  const now = performance.now()
+  const fresh = window.__fleurStudioAPI?.getNearbyRackInspectTarget?.() || null
+  if (fresh) { cachedNearTarget = fresh; lastLockAt = now }
+  else if (now - lastLockAt > 300) { cachedNearTarget = null }
+  const tgt = cachedNearTarget
   if (focusEl) focusEl.classList.toggle('locked', !!tgt)
   if (tgt) {
     const pStr = tgt.price ? ` <span class="fi-btn-price">¥${tgt.price}</span>` : ''
@@ -517,7 +528,7 @@ setInterval(() => {
   }
 }, 100)
 
-triggerBtn.addEventListener('click', openSingleInspect)
+triggerBtn.addEventListener('click', () => openSingleInspect())
 masterBtn.addEventListener('click', openMasterStation)
 document.getElementById('fiCloseBtn').addEventListener('click', closeInspect)
 

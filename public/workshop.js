@@ -82,9 +82,9 @@ export function createWorkshop(lib){
  }
  const stand=gun(counter,.166,.163)
  stand.rotation.y=-.45
- shade(counter,.13,.16,.39,.33,.006)
+ // Hide legacy blocky procedural scanner gun & orphaned 1F monitor shadow (replaced by Blender brass scanner & PC-attached shadow!)
+ stand.traverse(o=>{if(o.isMesh)o.visible=false})
  shade(machine,.37,0,1.64,.93,.004)
- shade(counter,.99,0,.82,.61,.005)
  for(let i=0;i<8;i++)box(machine,'#a59161',.21+i*.049,.122,-.137,.005,.003,i%2?.04:.071)
  for(let i=0;i<4;i++)box(machine,'#968472',.34+i*.037,.429,.204,.014,.019,.003)
  cyl(machine,ink,.69,.471,.223,.041,.027).rotation.x=Math.PI/2

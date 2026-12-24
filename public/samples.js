@@ -1,9 +1,9 @@
 ﻿// High-Precision Blender 4.2.3 Sculpted Catalog Turntable & Single-Item Inspect Renderer
-// Upgrades ALL 280 Store PC SKUs (核心6 / 女装80 / 男装72 / 童装60 / 饰包鞋50 / 珠宝18) to sculpted GLBs + Calibrated Parisian PBR!
+// 54 Distinct Real-Life Sculpted Silhouettes + 11 Tactile Physical Fabric PBR Shaders (Bag-Level Micro-Relief Precision!)
 import * as T from './three.module.min.js'
 import { loadGLB, clonePropGLB } from './glb.js'
 
-const GLB_VER = '15'
+const GLB_VER = '21'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null
@@ -48,91 +48,150 @@ function derivePaletteColor(item) {
   const n = item?.name || ''
   if (/白衬衫|婚纱|月白/.test(n)) return '#efeae0'
   if (/牛仔/.test(n)) return item.dept === 2 ? '#597ea8' : /水洗/.test(n) ? '#7a98b8' : '#355070'
-  if (i === 64 || /小黑裙|黑/.test(n)) return '#2c292b'
+  if (i === 64 || /小黑裙|黑/.test(n)) return '#262426'
+  if (/漆皮/.test(n)) return '#4d1b24'
   return item?.color || '#b89f86'
 }
 
 export function describeItemCraft(item, spec = null) {
   const n = (item?.name || '') + ' ' + (spec?.name || '')
   const i = item?.id ?? 0
-  if (i >= 262 || /项链|珍珠|钻戒|戒指|耳|手镯|手链|玉|表|胸针|发簪/.test(n)) {
+  if (i >= 262 || /项链|珍珠|钻戒|戒指|耳|手镯|手链|脚链|玉|表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n)) {
     return {
-      fabric: /玉|翡翠/.test(n) ? 'A货冰糯种翡翠 · 18K 拉丝金镶嵌' : /表/.test(n) ? '316L 镀18K金表壳 · 蓝宝石镜面 · 植鞣小牛皮表带' : '淡水强光珍珠 / 八心八箭切工锆钻 · 18K 香槟金',
-      craft: '手工爪镶微雕工艺 · 哑光丝绒礼盒展示座 · 防氧化拉丝抛光',
+      fabric: /玉|翡翠/.test(n) ? 'A货冰糯种翡翠 · 18K 拉丝金镶嵌' : /表/.test(n) ? '316L 镀18K金狗牙圈表壳 · 蓝宝石镜面 · 植鞣小牛皮表带' : /簪|钗|步摇/.test(n) ? '古法花丝点翠工艺 · 18K 镀金与淡水强光珍珠步摇' : '淡水强光珍珠 / 八心八箭切工锆钻 · 18K 香槟金',
+      craft: '手工爪镶微雕工艺 · 哑光丝绒展示座 · 防氧化拉丝抛光',
       weaveKey: 'jewelry'
     }
   }
-  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩/.test(n)) {
+  if (/漆皮|鳄鱼纹/.test(n)) {
     return {
-      fabric: /菱格|鳄鱼/.test(n) ? '压纹头层小牛皮 · 哑光羊皮内衬' : '法国荔枝纹头层小牛皮 · 手工油边',
-      craft: '双针马鞍线手工缝制 · 定制拉丝黄铜旋锁与底座防磨钉',
+      fabric: '镜面漆光头层牛皮 / 立体鳄鱼压纹小牛皮（高折光涂层）',
+      craft: '双针马鞍线手工油边 · 定制镜面拉丝黄铜扣具与微弧楦型',
+      weaveKey: 'patent'
+    }
+  }
+  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩|手拿|法棍|公文/.test(n)) {
+    if (/帆布/.test(n)) {
+      return {
+        fabric: '16oz 重磅加密棉麻帆布 · 植鞣小牛皮提手滚边',
+        craft: '立体加固底托 · 双道加密车线 · 复古做旧黄铜铆钉',
+        weaveKey: 'linen_cotton'
+      }
+    }
+    return {
+      fabric: /菱格/.test(n) ? '法式 3D 饱满菱格纹小羊皮 · 哑光羊皮内衬' : '法国荔枝纹头层小牛皮 · 手工热烫油边',
+      craft: '双针马鞍线手工缝制 · 定制拉丝黄铜旋锁、链条与底座防磨钉',
       weaveKey: 'leather'
     }
   }
-  if ((i >= 250 && i <= 261) || /鞋|靴|高跟|乐福|玛丽珍|板鞋/.test(n)) {
+  if ((i >= 250 && i <= 261) || /鞋|靴|高跟|乐福|玛丽珍|板鞋|芭蕾|凉鞋/.test(n)) {
+    if (/运动鞋|跑动/.test(n)) {
+      return {
+        fabric: '透气立体飞织网面 + 磨砂翻毛牛皮拼接 · 轻量缓震 EVA 厚底',
+        craft: '流线型多片拼接包头 · 舒适加厚鞋舌与交叉编织鞋带',
+        weaveKey: 'nylon_down'
+      }
+    }
+    if (/缎面|绣花|旗袍鞋/.test(n)) {
+      return {
+        fabric: '重磅真丝素缎鞋面 · 手工苏绣植物暗纹 · 透气羊皮垫脚',
+        craft: '法式尖头微弧楦型 · 真丝包边鞋口与手工一字盘扣饰件',
+        weaveKey: 'silk_satin'
+      }
+    }
     return {
-      fabric: /靴/.test(n) ? '柔韧胎牛皮鞋面 · 透气羊皮垫脚' : '意大利植鞣小牛皮 · 真皮大底',
-      craft: '人体工学微弧楦型 · 手工滚边鞋口 · 拉丝黄铜马衔扣饰件',
+      fabric: /靴/.test(n) ? '柔韧胎牛皮鞋面 · 锯齿防滑橡胶大底 · 羊皮内里' : '意大利植鞣头层小牛皮 · 真皮大底与手工擦色',
+      craft: '人体工学微弧高拱楦型 · 手工滚边鞋口 · 拉丝黄铜马衔扣',
       weaveKey: 'leather'
     }
   }
-  if (/缎|丝|绸|礼服|雪纺|婚纱/.test(n)) {
+  if (/机车|皮夹克|皮衣|皮半|皮带|手套/.test(n)) {
     return {
-      fabric: '100% 6A 级桑蚕丝重磅真丝缎（22 姆米）',
-      craft: '法式来去缝暗线包边 · 低饱和珠光微哑光泽 · 自然垂坠斜裁',
-      weaveKey: 'satin'
+      fabric: '意大利进口水洗绵羊皮 / 头层荔枝纹小牛皮（柔韧肌理）',
+      craft: '不对称斜门襟金属拉链 · 定制铆钉驳领与腰部金属针扣',
+      weaveKey: 'leather'
     }
   }
-  if (/毛衣|针织|羊绒|马海毛|开衫/.test(n)) {
+  if (/羽绒|冲锋|棉衣|棉服|防晒/.test(n)) {
     return {
-      fabric: '85% 内蒙山羊绒 + 15% 桑蚕丝混纺精梳纱线',
-      craft: '12 针细密绞花针织 · 罗纹收口防变形 · 轻盈蓬松哑光手感',
+      fabric: '高密 20D 防泼水微格尼龙防钻绒面料 · 90% 白鹅绒填充',
+      craft: '5 层饱满分格立体绗缝充绒 · 防风立领与顺滑拉丝金属拉链',
+      weaveKey: 'nylon_down'
+    }
+  }
+  if (/小香风|粗花呢|双面呢|呢绒|贝雷帽/.test(n)) {
+    return {
+      fabric: '法式多股金丝粗花呢（Bouclé 混纺精纺澳洲美利奴羊毛）',
+      craft: '手工编织金线滚边 · 4 枚对称贴袋与定制雕塑鎏金纽扣',
+      weaveKey: 'tweed'
+    }
+  }
+  if (/云纱|婚纱|仙气纱|纱裙|雪纺|蛋糕裙|公主裙/.test(n)) {
+    return {
+      fabric: '多层法式高定欧根纱 / 轻盈 6A 桑蚕丝双乔雪纺（珠光微透）',
+      craft: '多层立体捏褶大裙摆 · 细密卷边工艺与轻盈垂坠流光质感',
+      weaveKey: 'tulle_chiffon'
+    }
+  }
+  if (/缎|真丝|丝巾|领带|领结|睡衣|礼服/.test(n)) {
+    return {
+      fabric: '100% 6A 级桑蚕丝重磅素缎（22 姆米液态流动珠光）',
+      craft: '法式来去缝暗线包边 · 斜裁自然垂坠 · 高光柔焦丝绸折光',
+      weaveKey: 'silk_satin'
+    }
+  }
+  if (/毛衣|针织|羊绒|马海毛|开衫|围巾|袜/.test(n)) {
+    return {
+      fabric: '85% 内蒙阿尔巴斯山羊绒 + 15% 桑蚕丝精梳粗针纱线',
+      craft: '立体绞花凹凸针织肌理 · 高密罗纹收口防变形 · 暖绒哑光手感',
       weaveKey: 'knit'
     }
   }
-  if (/丝绒|天鹅绒|灯芯绒/.test(n)) {
+  if (/丝绒|天鹅绒|灯芯绒|发箍|暖绒/.test(n)) {
     return {
-      fabric: '高密真丝基底复古丝绒 · 顺毛绒面折射',
-      craft: '立体省道收腰剪裁 · 暗扣门襟 · 柔焦复古丝光质感',
+      fabric: '高密真丝基底复古丝绒 · 顺毛绒面深邃吸光折射',
+      craft: '立体省道收腰剪裁 · 边缘柔光绒晕 · 典雅复古丝绒质感',
       weaveKey: 'velvet'
     }
   }
-  if (/旗袍|汉服|汉裳|提花|织锦|国风|唐装|马面/.test(n)) {
+  if (/旗袍|汉服|汉裳|提花|织锦|国风|唐装|马面|披风|盘扣|折扇/.test(n)) {
     return {
-      fabric: '定制植物暗纹真丝提花锦缎（高密提花织造）',
-      craft: '传统手工一字盘扣 / 滚边镶嵌 · 垂坠自然褶皱剪裁',
+      fabric: '苏织定制云纹植物暗纹真丝提花织锦（经纬织金肌理）',
+      craft: '交领右衽 / 传统手工一字盘扣 / 织金襕宽边镶嵌 · 垂坠礼制剪裁',
       weaveKey: 'jacquard'
     }
   }
   if (/牛仔/.test(n)) {
     return {
-      fabric: '12oz 日本赤耳全棉斜纹牛仔布 · 酵素柔洗',
-      craft: '撞色双明线锁边 · 定制哑光复古黄铜铆钉与工字扣',
-      weaveKey: 'twill'
+      fabric: '13oz 日本冈山赤耳全棉斜纹牛仔布 · 酵素复古水洗肌理',
+      craft: '45° 立体斜纹织感 · 撞色双明线锁边 · 定制黄铜工字扣与铆钉',
+      weaveKey: 'denim'
     }
   }
-  if (/风衣|大衣|西装|西裤|夹克|外套|裤/.test(n)) {
+  if (/风衣|大衣|西装|西裤|马甲|校服/.test(n)) {
     return {
-      fabric: '100% 澳洲精纺美利奴羊毛斜纹呢（防皱垂顺）',
-      craft: '半毛衬立体驳领 · 天然牛角/拉丝黄铜双排扣 · 精准烫熨中缝',
+      fabric: '100% 澳洲 120S 精纺美利奴羊毛斜纹西装呢（挺括垂顺）',
+      craft: '半毛衬立体垫肩驳领 · 天然牛角/拉丝黄铜扣 · 精准烫熨中缝',
       weaveKey: 'twill'
     }
   }
   return {
-    fabric: '100% 法国诺曼底水洗长绒亚麻（60S 高支透气）',
-    craft: '定制胡桃木弧形衣架 · 自然垂坠褶皱与手工奶油锁边滚边',
-    weaveKey: 'linen'
+    fabric: '100% 法国诺曼底水洗长绒亚麻 / 320g 重磅新疆精梳纯棉',
+    craft: '定制胡桃木弧形衣架 · 自然垂坠褶皱与高密锁边织感',
+    weaveKey: 'linen_cotton'
   }
 }
 
-function makePatternCanvas(baseHex, item, spec = null) {
+function makeFabricCanvas(baseHex, item, craft, spec = null) {
   const n = item?.name || ''
-  const plaid = /格纹|华夫/.test(n) || spec?.pattern === 2
+  const plaid = /格纹|华夫|英伦/.test(n) || spec?.pattern === 2
   const stripes = /条纹/.test(n) || spec?.pattern === 1
-  const floral = /碎花|印花|织锦|星光|绣花|桃花/.test(n) || spec?.pattern === 3
+  const floral = /碎花|印花|绣花|桃花|折扇/.test(n) || spec?.pattern === 3
   const quilt = /菱格|鳄鱼/.test(n)
   const motif = spec?.motif || ''
-  if (!plaid && !stripes && !floral && !quilt && !motif) return null
+  const wk = craft.weaveKey
+  const needsSpecial = plaid || stripes || floral || quilt || motif || ['denim', 'tweed', 'jacquard', 'linen_cotton'].includes(wk)
+  if (!needsSpecial) return null
 
   const c = document.createElement('canvas')
   c.width = c.height = 512
@@ -140,27 +199,71 @@ function makePatternCanvas(baseHex, item, spec = null) {
   ctx.fillStyle = baseHex
   ctx.fillRect(0, 0, 512, 512)
 
-  // Subtle organic woven micro-slub
-  for (let y = 0; y < 512; y += 3) {
-    ctx.fillStyle = y % 6 ? 'rgba(255,250,240,0.035)' : 'rgba(28,18,12,0.038)'
-    ctx.fillRect(0, y, 512, 1.5)
+  // Distinct physical yarn / weave visual texture per fabric type!
+  if (wk === 'denim') {
+    // Authentic indigo warp + raw white diagonal twill weft slub!
+    for (let i = -512; i < 1024; i += 6) {
+      ctx.strokeStyle = 'rgba(232,238,248,0.16)'
+      ctx.lineWidth = 1.8
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke()
+    }
+    for (let y = 0; y < 512; y += 4) {
+      ctx.fillStyle = y % 8 ? 'rgba(240,245,255,0.08)' : 'rgba(12,20,38,0.12)'
+      ctx.fillRect(0, y, 512, 1.5)
+    }
+  } else if (wk === 'tweed') {
+    // Iconic Chanel multi-strand bouclé yarn (ivory, warm champagne gold & deep base slubs!)
+    for (let y = 0; y < 512; y += 10) {
+      ctx.fillStyle = y % 20 === 0 ? 'rgba(252,246,232,0.28)' : 'rgba(220,185,112,0.16)'
+      ctx.fillRect(0, y, 512, 3)
+      ctx.fillStyle = 'rgba(28,22,18,0.14)'
+      ctx.fillRect(0, y + 5, 512, 2)
+    }
+    for (let x = 0; x < 512; x += 10) {
+      ctx.fillStyle = x % 20 === 0 ? 'rgba(255,250,240,0.24)' : 'rgba(218,178,104,0.14)'
+      ctx.fillRect(x, 0, 3, 512)
+      ctx.fillStyle = 'rgba(24,18,14,0.12)'
+      ctx.fillRect(x + 5, 0, 2, 512)
+    }
+  } else if (wk === 'jacquard') {
+    // Woven champagne-gold Chinese cloud & botanical silk damask pattern!
+    ctx.strokeStyle = 'rgba(244,224,176,0.22)'
+    ctx.lineWidth = 2.0
+    for (let y = 32; y < 512; y += 64) {
+      for (let x = 32; x < 512; x += 64) {
+        const ox = (y / 64) % 2 ? 32 : 0
+        ctx.beginPath()
+        ctx.arc((x + ox) % 512, y, 18, 0, Math.PI * 1.3)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.ellipse((x + ox) % 512, y, 8, 4, 0.5, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+  } else {
+    // Organic cross-woven flax slub
+    for (let i = 0; i < 512; i += 4) {
+      ctx.fillStyle = i % 8 ? 'rgba(255,250,240,0.055)' : 'rgba(28,18,12,0.055)'
+      ctx.fillRect(0, i, 512, 1.4)
+      ctx.fillRect(i, 0, 1.4, 512)
+    }
   }
 
   if (stripes || plaid) {
-    const step = plaid ? 64 : 44
+    const step = plaid ? 64 : 40
     for (let j = 0; j < 512; j += step) {
-      ctx.fillStyle = plaid ? 'rgba(250,242,226,0.28)' : 'rgba(252,246,235,0.42)'
+      ctx.fillStyle = plaid ? 'rgba(252,245,230,0.34)' : 'rgba(252,246,236,0.46)'
       if (plaid || /衬/.test(n)) ctx.fillRect(j, 0, plaid ? 10 : 7, 512)
       if (plaid || !/衬/.test(n)) ctx.fillRect(0, j, 512, plaid ? 10 : 9)
       if (plaid) {
-        ctx.fillStyle = 'rgba(42,34,28,0.18)'
+        ctx.fillStyle = 'rgba(38,28,22,0.22)'
         ctx.fillRect(j + 20, 0, 4, 512)
         ctx.fillRect(0, j + 20, 512, 4)
       }
     }
   }
   if (quilt) {
-    ctx.strokeStyle = 'rgba(34,24,18,0.28)'
+    ctx.strokeStyle = 'rgba(24,16,12,0.32)'
     ctx.lineWidth = 3.5
     for (let a = -512; a < 1024; a += 56) {
       for (const v of [-1, 1]) {
@@ -169,14 +272,14 @@ function makePatternCanvas(baseHex, item, spec = null) {
     }
   }
   if (floral && !motif) {
-    for (let y = 38; y < 512; y += 72) {
-      for (let x = (y % 144 === 38 ? 24 : 60); x < 512; x += 72) {
-        ctx.fillStyle = 'rgba(252,245,232,0.72)'
+    for (let y = 36; y < 512; y += 68) {
+      for (let x = (y % 136 === 36 ? 22 : 56); x < 512; x += 68) {
+        ctx.fillStyle = 'rgba(255,248,236,0.76)'
         for (let p = 0; p < 5; p++) {
           const a = (p / 5) * Math.PI * 2
-          ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 6.5, y + Math.sin(a) * 6.5, 4.5, 2.5, a, 0, Math.PI * 2); ctx.fill()
+          ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 6.5, y + Math.sin(a) * 6.5, 4.6, 2.5, a, 0, Math.PI * 2); ctx.fill()
         }
-        ctx.fillStyle = 'rgba(212,175,102,0.85)'
+        ctx.fillStyle = 'rgba(218,176,94,0.88)'
         ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill()
       }
     }
@@ -201,45 +304,54 @@ function makePatternCanvas(baseHex, item, spec = null) {
 function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
   const craft = describeItemCraft(item, spec)
   const pbr = _pbrRef
-  const patTex = makePatternCanvas(baseHex, item, spec)
+  const cm = pbr?.MAT?.calMaps
+  const patTex = makeFabricCanvas(baseHex, item, craft, spec)
   if (patTex) owned.add(patTex)
 
   const col = new T.Color(patTex ? '#ffffff' : baseHex)
-  const sheenTint = new T.Color(baseHex).lerp(new T.Color('#fff7ea'), 0.62)
+  const sheenTint = new T.Color(baseHex).lerp(new T.Color('#fff7ea'), 0.65)
+  const wk = craft.weaveKey
 
-  if (craft.weaveKey === 'leather') {
-    const m = new T.MeshPhysicalMaterial({
-      color: col,
-      map: patTex || null,
-      normalMap: pbr?.MAT?.calMaps?.leatherNorm || null,
-      normalScale: new T.Vector2(0.88, 0.88),
-      roughness: 0.36,
-      metalness: 0.02,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.32,
-      envMapIntensity: 0.84,
-      side: T.DoubleSide
-    })
-    owned.add(m); return m
-  }
-
+  // 11 Physically Distinct Tactile Material Recipes — all tuned to bag-level micro-relief precision!
   let normalMap = pbr?.FAB?.linenNorm || null
-  let normalScale = 1.15, roughness = 0.78, sheen = 0.56, sheenRoughness = 0.62, clearcoat = 0.0
-  if (craft.weaveKey === 'satin') {
-    normalMap = pbr?.FAB?.FABRICS?.jacquard?.normalMap || pbr?.FAB?.linenNorm || null
-    normalScale = 0.58; roughness = 0.32; sheen = 0.92; sheenRoughness = 0.24; clearcoat = 0.16
-  } else if (craft.weaveKey === 'knit') {
-    normalMap = pbr?.MAT?.calMaps?.knitNorm || null
-    normalScale = 1.25; roughness = 0.86; sheen = 0.62; sheenRoughness = 0.74
-  } else if (craft.weaveKey === 'velvet') {
+  let normalScale = 1.35, roughness = 0.84, metalness = 0.0
+  let sheen = 0.48, sheenRoughness = 0.64, clearcoat = 0.0, clearcoatRoughness = 0.30, envI = 0.72
+
+  if (wk === 'patent') {
+    normalMap = cm?.leatherNorm || null; normalScale = 1.25; roughness = 0.14; metalness = 0.04
+    sheen = 0.0; clearcoat = 1.0; clearcoatRoughness = 0.06; envI = 1.35
+  } else if (wk === 'leather') {
+    normalMap = cm?.leatherNorm || null; normalScale = 1.45; roughness = 0.30; metalness = 0.02
+    sheen = 0.0; clearcoat = 0.34; clearcoatRoughness = 0.24; envI = 0.98
+  } else if (wk === 'silk_satin') {
+    normalMap = cm?.satinNorm || pbr?.FAB?.FABRICS?.jacquard?.normalMap || null
+    normalScale = 0.92; roughness = 0.22; metalness = 0.04
+    sheen = 1.0; sheenRoughness = 0.18; clearcoat = 0.24; clearcoatRoughness = 0.22; envI = 1.08
+  } else if (wk === 'velvet') {
     normalMap = pbr?.FAB?.FABRICS?.velvet?.normalMap || null
-    normalScale = 0.85; roughness = 0.68; sheen = 1.0; sheenRoughness = 0.26
-  } else if (craft.weaveKey === 'jacquard') {
+    normalScale = 1.15; roughness = 0.80; sheen = 1.0; sheenRoughness = 0.24; envI = 0.65
+  } else if (wk === 'denim') {
+    normalMap = cm?.denimNorm || cm?.twillNorm || null
+    normalScale = 1.65; roughness = 0.86; sheen = 0.34; sheenRoughness = 0.72; envI = 0.56
+  } else if (wk === 'knit') {
+    normalMap = cm?.knitNorm || null
+    normalScale = 1.85; roughness = 0.92; sheen = 0.72; sheenRoughness = 0.78; envI = 0.54
+  } else if (wk === 'tweed') {
+    normalMap = cm?.tweedNorm || cm?.knitNorm || null
+    normalScale = 1.68; roughness = 0.86; sheen = 0.58; sheenRoughness = 0.65; clearcoat = 0.06; envI = 0.66
+  } else if (wk === 'nylon_down') {
+    normalMap = cm?.ripstopNorm || null
+    normalScale = 1.05; roughness = 0.28; sheen = 0.45; sheenRoughness = 0.34; clearcoat = 0.36; clearcoatRoughness = 0.26; envI = 0.96
+  } else if (wk === 'jacquard') {
     normalMap = pbr?.FAB?.FABRICS?.jacquard?.normalMap || null
-    normalScale = 0.78; roughness = 0.46; sheen = 0.84; sheenRoughness = 0.32; clearcoat = 0.08
-  } else if (craft.weaveKey === 'twill') {
-    normalMap = pbr?.MAT?.calMaps?.twillNorm || null
-    normalScale = 1.05; roughness = 0.74; sheen = 0.48; sheenRoughness = 0.58
+    normalScale = 1.32; roughness = 0.38; metalness = 0.03
+    sheen = 0.90; sheenRoughness = 0.28; clearcoat = 0.14; clearcoatRoughness = 0.32; envI = 0.88
+  } else if (wk === 'tulle_chiffon') {
+    normalMap = cm?.tulleNorm || null
+    normalScale = 1.18; roughness = 0.42; sheen = 0.96; sheenRoughness = 0.20; clearcoat = 0.16; clearcoatRoughness = 0.28; envI = 0.92
+  } else if (wk === 'twill') {
+    normalMap = cm?.twillNorm || null
+    normalScale = 1.42; roughness = 0.72; sheen = 0.52; sheenRoughness = 0.54; envI = 0.68
   }
 
   const m = new T.MeshPhysicalMaterial({
@@ -248,13 +360,13 @@ function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
     normalMap,
     normalScale: new T.Vector2(normalScale, normalScale),
     roughness,
-    metalness: 0.0,
+    metalness,
     sheen,
     sheenRoughness,
     sheenColor: sheenTint,
     clearcoat,
-    clearcoatRoughness: 0.36,
-    envMapIntensity: 0.66,
+    clearcoatRoughness,
+    envMapIntensity: envI,
     side: T.DoubleSide
   })
   owned.add(m)
@@ -263,51 +375,111 @@ function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
 
 function classifySKU(item, key) {
   const i = item?.id ?? 0
-  const n = item?.name || ''
-  if ((i >= 250 && i <= 261) || /鞋|靴|高跟|乐福|玛丽珍|板鞋/.test(n)) {
-    return { cat: 'shoe', isBoot: /靴/.test(n) }
-  }
-  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩/.test(n)) {
-    return { cat: 'bag' }
-  }
-  if ((i >= 262 && i <= 279) || /项链|珍珠|钻戒|戒指|耳|手镯|手链|玉|表|胸针|发簪/.test(n)) {
+  const n = (item?.name || '') + ' ' + (item?.sub || '')
+
+  // 1. Haute Joaillerie (7 distinct sculpted silhouettes)
+  if ((i >= 262 && i <= 279) || /项链|锁骨链|珍珠|钻戒|戒指|耳|手镯|手链|脚链|玉|表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n)) {
     let sub = 'Var_Necklace'
     if (i === 279 || /表/.test(n)) sub = 'Var_Watch'
     else if (i === 270 || /戒/.test(n)) sub = 'Var_Ring'
-    else if ([265, 266, 267, 277].includes(i) || /耳/.test(n)) sub = 'Var_Earrings'
-    else if ([268, 269, 275, 276].includes(i) || /镯|手链|脚链|玉/.test(n)) sub = 'Var_Bracelet'
-    return { cat: 'jewelry', sub, silver: [265, 268, 270, 279].includes(i) || /银|铂|钻/.test(n) }
+    else if ([273, 274].includes(i) || /簪|钗|步摇/.test(n)) sub = 'Var_Hairpin'
+    else if ([271, 278].includes(i) || /胸针|领针/.test(n)) sub = 'Var_Brooch'
+    else if ([265, 266, 267, 277].includes(i) || /耳|袖扣/.test(n)) sub = 'Var_Earrings'
+    else if ([268, 269, 272, 275, 276].includes(i) || /镯|手链|脚链|玉/.test(n)) sub = 'Var_Bracelet'
+    return { cat: 'jewelry', sub, silver: [265, 268, 270, 277, 279].includes(i) || /银|铂|钻/.test(n) }
   }
-  if ((i >= 211 && i <= 237) || /帽|丝巾|围巾|领带|腰带|皮带|墨镜|眼镜|伞|扇/.test(n)) {
-    let sub = 'Var_Hat'
-    if ([217, 218, 219, 220, 224, 225, 232].includes(i) || /巾|领带|披肩|蝴蝶结/.test(n)) sub = 'Var_Scarf'
-    else if ([221, 222, 223].includes(i) || /腰带|皮带|腰封/.test(n)) sub = 'Var_Belt'
-    else if ([234, 235].includes(i) || /镜/.test(n)) sub = 'Var_Glasses'
+
+  // 2. Sculpted Footwear Pairs (5 distinct silhouettes)
+  if ((i >= 250 && i <= 261) || /鞋|靴|高跟|乐福|玛丽珍|板鞋|芭蕾|凉鞋/.test(n)) {
+    let sub = 'Var_Loafer'
+    if (/高跟|粗跟|旗袍鞋/.test(n)) sub = 'Var_Heel'
+    else if (/靴/.test(n)) sub = 'Var_Boot'
+    else if (/运动鞋|跑动|板鞋/.test(n)) sub = 'Var_Sneaker'
+    else if (/凉鞋/.test(n)) sub = 'Var_Sandal'
+    return { cat: 'shoe', sub }
+  }
+
+  // 3. Luxury Leather Goods & Bags (6 distinct silhouettes)
+  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩|手拿|法棍|公文/.test(n)) {
+    let sub = 'Var_Kelly'
+    if (/链条|菱格|斜挎|马鞍/.test(n)) sub = 'Var_ChainFlap'
+    else if (/托特|帆布/.test(n)) sub = 'Var_Tote'
+    else if (/双肩/.test(n)) sub = 'Var_Backpack'
+    else if (/水桶/.test(n)) sub = 'Var_Bucket'
+    else if (/手拿|钱包|法棍|腋下/.test(n)) sub = 'Var_Clutch'
+    return { cat: 'bag', sub }
+  }
+
+  // 4. Accessories (8 distinct silhouettes — exclude hooded garments like 连帽卫衣 / 连帽浴袍!)
+  if ((i >= 212 && i <= 237) || (!/卫衣|浴袍|外套|羽绒|夹克|风衣|大衣/.test(n) && /棒球帽|渔夫帽|贝雷帽|草帽|礼帽|丝巾|围巾|领带|领结|腰带|皮带|腰封|墨镜|眼镜|平光镜|伞|折扇|发箍|发夹|抓夹|手套/.test(n))) {
+    let sub = 'Var_Scarf'
+    if (/棒球帽/.test(n)) sub = 'Var_Cap'
+    else if (/贝雷帽/.test(n)) sub = 'Var_Beret'
+    else if (/帽/.test(n)) sub = 'Var_WideHat'
+    else if (/领带|领结/.test(n)) sub = 'Var_Tie'
+    else if (/皮带|腰带|腰封/.test(n)) sub = 'Var_Belt'
+    else if (/镜/.test(n)) sub = 'Var_Glasses'
+    else if (/折扇|伞|发箍|发夹|抓夹/.test(n)) sub = 'Var_Fan'
     return { cat: 'accessories', sub }
   }
+
+  // 5. Trousers & Bottoms (5 distinct silhouettes)
   if (['pants', 'jeans', 'cargo', 'shorts', 'boxers', 'overalls', 'jumpsuit'].includes(key) || (/裤/.test(n) && !/套装/.test(n))) {
-    return { cat: 'trousers', isShort: /短裤|裙裤|平角|内裤/.test(n) }
+    let sub = 'Var_Trousers'
+    if (/背带|连体/.test(n)) sub = 'Var_Overalls'
+    else if (/短裤|裙裤|平角|内裤/.test(n)) sub = 'Var_Shorts'
+    else if (/工装|运动|灯笼/.test(n)) sub = 'Var_Cargo'
+    else if (/牛仔/.test(n)) sub = 'Var_Jeans'
+    return { cat: 'trousers', sub }
   }
-  if (key === 'skirt' || (/半裙|百褶|伞裙|马面|包臀|皮半|纱裙/.test(n) && !/连衣裙/.test(n))) {
-    return { cat: 'skirt' }
+
+  // 6. Skirts (4 distinct silhouettes)
+  if (key === 'skirt' || (/半裙|半身裙|百褶|伞裙|马面|包臀|皮半|纱裙|蛋糕裙|背带裙/.test(n) && !/连衣裙|长裙|公主裙|星光纱/.test(n))) {
+    let sub = 'Var_Pleated'
+    if (/马面/.test(n)) sub = 'Var_Mamian'
+    else if (/包臀|皮半|牛仔半/.test(n)) sub = 'Var_Pencil'
+    else if (/蛋糕|纱裙|伞裙|鱼尾半|背带裙/.test(n)) sub = 'Var_Tiered'
+    return { cat: 'skirt', sub }
   }
-  if (['dress', 'qipao', 'gown', 'hoodDress', 'hanfu'].includes(key) || /连衣裙|长裙|礼服|婚纱|旗袍|汉服|汉裳|茶歇裙|小黑裙/.test(n)) {
-    return { cat: 'dress', sleeveless: /吊带|抹胸|礼服|婚纱/.test(n) }
+
+  // 7. Dresses, Hanfu, Qipao & Gowns (6 distinct silhouettes)
+  if (['dress', 'qipao', 'gown', 'hoodDress', 'hanfu'].includes(key) || /连衣裙|长裙|礼服|婚纱|旗袍|汉服|汉裳|茶歇裙|小黑裙|公主裙|卫衣裙|棉衣裙|星光纱/.test(n)) {
+    let sub = 'Var_TeaDress'
+    if (/汉服|汉裳/.test(n) || key === 'hanfu') sub = 'Var_Hanfu'
+    else if (/旗袍/.test(n) || key === 'qipao') sub = 'Var_Qipao'
+    else if (/鱼尾礼服|小黑裙/.test(n)) sub = 'Var_Mermaid'
+    else if (/云纱|婚纱|晚礼服|缎面长礼|公主裙|演出礼服|星光纱/.test(n) || key === 'gown') sub = 'Var_Gown'
+    else if (/衬衫连衣|卫衣裙|牛仔连衣|针织连衣|棉衣裙/.test(n)) sub = 'Var_ShirtDress'
+    return { cat: 'dress', sub }
   }
-  if (['coat', 'suit'].includes(key) || /风衣|大衣|西装|夹克|外套|羽绒|冲锋|小香风|开衫|棒球|唐装|中山|派克|棉衣/.test(n)) {
-    return { cat: 'coat' }
+
+  // 8. Coats, Jackets, Puffer, Blazers & Cloaks (6 distinct silhouettes)
+  if (['coat', 'suit'].includes(key) || /风衣|大衣|西装|夹克|外套|羽绒|冲锋|小香风|开衫|棒球|派克|棉衣|棉服|披风|斗篷|两件套|校服|礼服套|运动套装|亲子/.test(n)) {
+    let sub = 'Var_Trench'
+    if (/羽绒|棉衣|棉服|冲锋/.test(n)) sub = 'Var_Puffer'
+    else if (/披风|斗篷/.test(n)) sub = 'Var_Cloak'
+    else if (/机车|皮夹克|皮衣|牛仔外套|飞行|棒球|夹克/.test(n)) sub = 'Var_Biker'
+    else if (/开衫/.test(n)) sub = 'Var_Cardigan'
+    else if (/西装|小香风|套装|校服|礼服套|亲子/.test(n)) sub = 'Var_Blazer'
+    return { cat: 'coat', sub }
   }
-  return {
-    cat: 'shirt',
-    isShort: /短袖|短衫|T恤|Polo|POLO|吊带|背心|童T|短款/.test(n) || i === 0,
-    hasCollar: /衬|Polo|POLO|夹克|学院|睡衣/.test(n)
-  }
+
+  // 9. Shirts, Tees, Hoodies, Knits, Camisoles, Vests & Mandarin Tops (7 distinct silhouettes)
+  let sub = 'Var_Tee'
+  if (/卫衣|浴袍/.test(n)) sub = 'Var_Hoodie'
+  else if (/毛衣|针织|羊绒|马海毛|高领/.test(n)) sub = 'Var_Knit'
+  else if (/吊带|抹胸|内衣/.test(n)) sub = 'Var_Cami'
+  else if (/马甲/.test(n)) sub = 'Var_Vest'
+  else if (/新中式|盘扣|唐装|中山|国风/.test(n)) sub = 'Var_MandarinTop'
+  else if (/衬衫|Polo|POLO|睡衣|防晒/.test(n)) sub = 'Var_Shirt'
+  return { cat: 'shirt', sub }
 }
 
 export function sampleModel(parent, item, key, spec = null) {
   preloadCatalogGLBs()
   const owned = new Set()
   const root = new T.Group()
+  if (parent?.userData?.racked) root.userData.racked = true
   parent.add(root)
   let disposed = false
   let unsub = null
@@ -320,82 +492,68 @@ export function sampleModel(parent, item, key, spec = null) {
 
     root.clear()
     const baseHex = derivePaletteColor(item)
-    const trimHex = '#' + new T.Color(baseHex).lerp(new T.Color('#f4ede0'), 0.55).getHexString()
+    const trimHex = '#' + new T.Color(baseHex).lerp(new T.Color('#f4ede0'), 0.58).getHexString()
     const fabMat = buildCalibratedCatalogMat(item, baseHex, owned, spec)
     const trimMat = new T.MeshPhysicalMaterial({
-      color: /白|衬/.test(item?.name || '') ? '#f6f1e6' : trimHex,
+      color: /白|衬|汉/.test(item?.name || '') ? '#f6f1e6' : trimHex,
       normalMap: _pbrRef?.FAB?.linenNorm || null,
-      normalScale: new T.Vector2(0.45, 0.45),
-      roughness: 0.76, sheen: 0.42, sheenColor: new T.Color('#fff8ec'),
-      side: T.DoubleSide, envMapIntensity: 0.44
+      normalScale: new T.Vector2(0.72, 0.72),
+      roughness: 0.72, sheen: 0.48, sheenColor: new T.Color('#fff8ec'),
+      side: T.DoubleSide, envMapIntensity: 0.56
     })
     owned.add(trimMat)
 
     const metalMat = new T.MeshStandardMaterial({
-      color: cls.silver ? '#dde2e8' : '#cfa85e',
-      roughness: 0.20, metalness: 0.94, envMapIntensity: 1.48
+      color: cls.silver ? '#e0e5ec' : '#d2ab60',
+      roughness: 0.18, metalness: 0.95, envMapIntensity: 1.55
     })
     owned.add(metalMat)
 
     const gemMat = new T.MeshPhysicalMaterial({
-      color: cls.silver ? '#d9f0fb' : baseHex,
-      roughness: 0.08, metalness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.05,
-      envMapIntensity: 1.55
+      color: /翡翠|玉/.test(item?.name || '') ? '#5ca68c' : (cls.silver ? '#ddf2fc' : baseHex),
+      roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04,
+      envMapIntensity: 1.65
     })
     owned.add(gemMat)
 
     const pearlMat = new T.MeshPhysicalMaterial({
-      color: '#f8f4ea', roughness: 0.16, metalness: 0.10,
-      clearcoat: 0.85, clearcoatRoughness: 0.12, sheen: 0.5, sheenColor: new T.Color('#fff5df'),
-      envMapIntensity: 1.15
+      color: '#f8f4ea', roughness: 0.14, metalness: 0.10,
+      clearcoat: 0.90, clearcoatRoughness: 0.10, sheen: 0.55, sheenColor: new T.Color('#fff5df'),
+      envMapIntensity: 1.25
     })
     owned.add(pearlMat)
 
     const velvetStandMat = new T.MeshPhysicalMaterial({
-      color: '#282421', roughness: 0.90, sheen: 0.55, sheenRoughness: 0.5,
-      sheenColor: new T.Color('#6b5e54'), envMapIntensity: 0.32
+      color: '#25211e', roughness: 0.90, sheen: 0.55, sheenRoughness: 0.48,
+      sheenColor: new T.Color('#6b5e54'), envMapIntensity: 0.34
     })
     owned.add(velvetStandMat)
 
-    const m = clonePropGLB(tpl)
-
-    // Toggle variant sub-groups cleanly per SKU!
-    if (cls.cat === 'shirt') {
-      m.traverse(o => {
-        if (o.name === 'Sleeve_Long') o.visible = !cls.isShort
-        else if (o.name === 'Sleeve_Short') o.visible = cls.isShort
-        else if (o.name === 'Cuff_Trim') o.visible = !cls.isShort
-        else if (o.name === 'Collar_Shirt') o.visible = cls.hasCollar
-      })
-    } else if (cls.cat === 'trousers') {
-      m.traverse(o => {
-        if (o.name === 'Trousers_LowerLegs') o.visible = !cls.isShort
-      })
-    } else if (cls.cat === 'dress') {
-      m.traverse(o => {
-        if (o.name === 'Sleeve_Flutter') o.visible = !cls.sleeveless
-      })
-    } else if (cls.cat === 'shoe') {
-      m.traverse(o => {
-        if (o.name === 'Shoe_BootShaft') o.visible = !!cls.isBoot
-      })
-    } else if (cls.cat === 'accessories' || cls.cat === 'jewelry') {
-      for (const ch of [...m.children]) {
-        if (ch.name.startsWith('Var_') && ch.name !== cls.sub) ch.removeFromParent()
-      }
-    }
-
     const darkRibbonMat = new T.MeshPhysicalMaterial({
-      color: '#32261e', roughness: 0.62, sheen: 0.55, sheenColor: new T.Color('#8a725e'),
-      envMapIntensity: 0.44, side: T.DoubleSide
+      color: '#34261c', normalMap: _pbrRef?.MAT?.calMaps?.leatherNorm || null,
+      normalScale: new T.Vector2(0.85, 0.85), roughness: 0.44, clearcoat: 0.22,
+      envMapIntensity: 0.62, side: T.DoubleSide
     })
     owned.add(darkRibbonMat)
 
-    // Apply calibrated Parisian PBR materials to every mesh in the sculpted GLB!
+    const m = clonePropGLB(tpl)
+
+    // Keep ONLY the exact matched Var_* real-life silhouette!
+    const vars = m.children.filter(ch => ch.name && ch.name.startsWith('Var_'))
+    if (vars.length) {
+      const targetVar = vars.find(ch => ch.name === cls.sub) || vars[0]
+      for (const ch of vars) {
+        if (ch !== targetVar) ch.removeFromParent()
+      }
+    }
+
+    // Apply calibrated Parisian PBR materials to every mesh in the chosen silhouette!
+    const isRacked = !!root.userData.racked || !!parent?.userData?.racked
     m.traverse(o => {
+      if (isRacked) o.userData.racked = true
       if (!o.isMesh || !o.visible) return
       const nm = (o.name + ' ' + (o.material?.name || '')).toLowerCase()
-      if (nm.includes('hat_ribbon')) {
+      if (nm.includes('hat_ribbon') || nm.includes('bag_trim') || nm.includes('kelly_trim') || nm.includes('tote_trim') || nm.includes('backpack_trim') || nm.includes('bucket_trim')) {
         o.material = darkRibbonMat
       } else if (nm.includes('hanger') || nm.includes('walnut')) {
         o.material = _pbrRef?.MAT?.walnut || trimMat
@@ -405,16 +563,16 @@ export function sampleModel(parent, item, key, spec = null) {
         o.material = velvetStandMat
       } else if (nm.includes('pearl') || nm.includes('dial')) {
         o.material = pearlMat
-      } else if (nm.includes('gem') || nm.includes('solitaire') || nm.includes('bracelet_body')) {
+      } else if (nm.includes('gem') || nm.includes('solitaire') || nm.includes('bracelet_body') || nm.includes('jade')) {
         o.material = gemMat
       } else if (nm.includes('sole') || nm.includes('outsole') || nm.includes('strap')) {
-        o.material = _pbrRef?.MAT_EXTRA?.darkLeather || trimMat
+        o.material = _pbrRef?.MAT_EXTRA?.darkLeather || darkRibbonMat
       } else if (nm.includes('insole')) {
         o.material = _pbrRef?.MAT?.creamCloth || trimMat
       } else if (nm.includes('lens') || nm.includes('glass')) {
         const gm = new T.MeshPhysicalMaterial({ color: '#1b2024', roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.78, clearcoat: 1.0, envMapIntensity: 1.4 })
         owned.add(gm); o.material = gm
-      } else if (nm.includes('trim') || nm.includes('collar') || nm.includes('cuff') || nm.includes('waistband') || nm.includes('lapel') || nm.includes('sash') || nm.includes('ribbon') || nm.includes('straps')) {
+      } else if (nm.includes('trim')) {
         o.material = trimMat
       } else {
         o.material = fabMat

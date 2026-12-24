@@ -462,6 +462,60 @@ export function createBoutiqueMaterials(renderer) {
     }
   }), 2.05, [4.5, 4.5], aniso);
 
+  // High-contrast 45° Japanese Selvedge Denim Twill Normal
+  const denimNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
+    c.fillStyle = '#5e5e5e'; c.fillRect(0, 0, W, H);
+    for (let i = -H; i < W + H; i += 6) {
+      c.strokeStyle = '#e2e2e2'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(i, 0); c.lineTo(i + H, H); c.stroke();
+      c.strokeStyle = '#383838'; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(i + 3, 0); c.lineTo(i + 3 + H, H); c.stroke();
+    }
+    for (let y = 0; y < H; y += 5) {
+      c.fillStyle = y % 10 ? 'rgba(255,255,255,0.14)' : 'rgba(20,20,20,0.14)';
+      c.fillRect(0, y, W, 1.5);
+    }
+  }), 1.95, [6, 6], aniso);
+
+  // Sculpted Chanel-Style Tweed Bouclé Basketweave Normal
+  const tweedNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
+    c.fillStyle = '#505050'; c.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 12) for (let x = 0; x < W; x += 12) {
+      const alt = ((x / 12 + y / 12) | 0) % 2;
+      c.fillStyle = alt ? '#e4e4e4' : '#b8b8b8';
+      c.fillRect(x + 1, y + 1, alt ? 10 : 4, alt ? 4 : 10);
+      c.fillStyle = alt ? '#9a9a9a' : '#dcdcdc';
+      c.fillRect(x + (alt ? 1 : 6), y + (alt ? 6 : 1), alt ? 10 : 4, alt ? 4 : 10);
+    }
+  }), 2.15, [5, 5], aniso);
+
+  // Crisp Technical Down-Puffer Ripstop Nylon Micro-Grid Normal
+  const ripstopNorm = heightToNormal(makeCanvas(128, 128, (c, W, H) => {
+    c.fillStyle = '#808080'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#b4b4b4'; c.lineWidth = 1.2;
+    for (let i = 0; i < W; i += 8) {
+      c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke();
+    }
+  }), 0.95, [8, 8], aniso);
+
+  // Airy Fine-Mesh Organza / Tulle Normal
+  const tulleNorm = heightToNormal(makeCanvas(128, 128, (c, W, H) => {
+    c.fillStyle = '#606060'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#d6d6d6'; c.lineWidth = 1.1;
+    for (let i = -H; i < W + H; i += 6) {
+      c.beginPath(); c.moveTo(i, 0); c.lineTo(i + H, H); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke();
+    }
+  }), 1.15, [9, 9], aniso);
+
+  // Ultra-Fine Liquid Silk Satin Micro-Warp Normal
+  const satinNorm = heightToNormal(makeCanvas(128, 128, (c, W, H) => {
+    c.fillStyle = '#808080'; c.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 2) {
+      c.fillStyle = x % 4 ? '#929292' : '#6e6e6e';
+      c.fillRect(x, 0, 1, H);
+    }
+  }), 0.62, [8, 8], aniso);
+
   // Fine Diagonal Wool Twill Normal (tailored trousers & pleated dresses!)
   const twillNorm = heightToNormal(makeCanvas(128, 128, (c, W, H) => {
     c.fillStyle = '#727272'; c.fillRect(0, 0, W, H);
@@ -602,6 +656,6 @@ export function createBoutiqueMaterials(renderer) {
     nail: new T.MeshStandardMaterial({ color: '#f5d8ca', roughness: 0.22, metalness: 0.02 }),
     aoTex,
     glowTex,
-    calMaps: { hbAlbedo, hbNorm, hbRough, walnutAlbedo, walnutNorm, leatherNorm, knitNorm, twillNorm, wickerAlbedo, wickerNorm, marbleTileAlbedo, marbleTileNorm }
+    calMaps: { hbAlbedo, hbNorm, hbRough, walnutAlbedo, walnutNorm, leatherNorm, knitNorm, twillNorm, denimNorm, tweedNorm, ripstopNorm, tulleNorm, satinNorm, wickerAlbedo, wickerNorm, marbleTileAlbedo, marbleTileNorm }
   };
 }
