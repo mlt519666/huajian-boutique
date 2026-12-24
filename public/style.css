@@ -98,7 +98,10 @@ nav{gap:1px;padding:4px;bottom:10px}nav button{font-size:11px;padding:5px 8px}
 #pad span{position:absolute;bottom:6px;font-size:10px;font-weight:700;letter-spacing:.08em;color:#fff4d2cc;pointer-events:none}
 #pad.moving{opacity:1;border-color:#ffe39a;box-shadow:0 0 18px #f5cb6e88}
 body.editing #pad,body.working #pad{display:none}
-#focus{width:5px;height:5px;opacity:.62}
+#focus{width:14px;height:14px;border:2px solid rgba(255,251,242,.92);border-radius:50%;box-shadow:0 0 0 1.5px rgba(34,26,18,.42),0 1px 6px rgba(0,0,0,.28);opacity:.90;transition:width .14s ease,height .14s ease,border-color .14s ease,box-shadow .14s ease}
+#focus::after{content:'';position:absolute;top:50%;left:50%;translate:-50% -50%;width:3.5px;height:3.5px;border-radius:50%;background:rgba(255,251,242,.96);box-shadow:0 0 2px rgba(0,0,0,.55)}
+#focus.locked{width:20px;height:20px;border-color:#d8b36a;box-shadow:0 0 0 2px rgba(34,26,18,.38),0 0 10px rgba(216,179,106,.55)}
+#focus.locked::after{background:#f5d592}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .grid button{display:flex;flex-direction:column;font-size:14px;gap:6px;min-height:63px;background:#ede9dc}
 .grid button:hover{background:#d6e6da}
@@ -1271,3 +1274,57 @@ dialog h2{font-size:19px;letter-spacing:.4px;color:#143b31;font-weight:800}
 .bpCard.picked .bpTags span{background:#ffffffcc;color:#2e2418}
 .lockWarnBox{margin-top:8px;padding:11px 13px;border-radius:13px;background:#fbf3e1;border:1.5px solid #dfc184}
 .lockChk{font-size:13px;color:#2c2216;font-weight:600}
+
+
+/* ============================================================================
+ * FLEUR · Parisian Cream-Linen Editorial HUD Skin (Batch 6 Realistic 3D Upgrade)
+ * Zero layout-breaking overrides — elevates visual craft while preserving 100% QA contracts
+ * ============================================================================ */
+#queue, #cue, #toast {
+  background: rgba(248, 243, 233, 0.94);
+  color: #1c3a32;
+  border: 1px solid rgba(196, 151, 82, 0.65);
+  box-shadow: 0 6px 20px rgba(24, 18, 12, 0.16);
+  backdrop-filter: blur(10px);
+}
+#head button {
+  background: rgba(248, 244, 237, 0.92) !important;
+  color: #2f2822 !important;
+  border: 1px solid rgba(197, 164, 107, 0.65);
+  box-shadow: 0 4px 14px rgba(34, 26, 18, 0.12);
+}
+#head button:hover { background: #fffdf9 !important; border-color: #c5a46b; }
+#head .clock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+#head .clock b { color: #8c6b36 !important; }
+#head button svg { color: #4a3f34 !important; }
+#queue b { color: #8c6b36; }
+#service .context {
+  background: #2f2822;
+  color: #f9f3e8;
+  border: 1px solid rgba(197, 164, 107, 0.72);
+  box-shadow: 0 8px 24px rgba(24, 19, 14, 0.22);
+}
+#service .context:hover { background: #3f362e; color: #fffaf0; }
+#service .context svg { color: #e6cb95; }
+#pad {
+  background: radial-gradient(circle, rgba(248, 243, 233, 0.56), rgba(28, 66, 57, 0.36));
+  border: 1.5px solid rgba(212, 170, 98, 0.85);
+  box-shadow: 0 8px 24px rgba(20, 15, 10, 0.20);
+}
+#pad span { color: #193b33; text-shadow: 0 1px 2px rgba(255, 250, 240, 0.8); }
+dialog {
+  background: #faf5ea;
+  border: 1px solid rgba(196, 151, 82, 0.72);
+  box-shadow: 0 22px 54px rgba(18, 14, 10, 0.34);
+  color: #20332d;
+}
+dialog h2 { font-family: "Georgia", "Songti SC", "Noto Serif SC", serif; color: #183a32; }
+dialog .first h2, dialog #panel .first h2, dialog .boutiqueHero h2, .mapMode #panel .panelTitle h2, dialog[data-screen="时间"] #panel .panelTitle h2 { color: #fbf0d9 !important; }
+.pin {
+  background: rgba(248, 243, 233, 0.95);
+  color: #193b33;
+  border: 1px solid rgba(196, 151, 82, 0.75);
+}

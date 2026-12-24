@@ -1,6 +1,121 @@
 // Lightweight, zero-dependency glTF 2.0 binary (.glb) loader for Three.js.
 // Supports hierarchical nodes, PBR MeshStandardMaterial, embedded PNG/JPEG textures, and indexed/non-indexed meshes.
 import * as T from './three.module.min.js'
+import { buildParisianStudioEnv, createBoutiqueMaterials, createFabricLibrary, makeCanvas, toTex } from './materials-pbr.js'
+
+let _pbrLib = null
+export function initParisianPBR(renderer) {
+  if (_pbrLib) return _pbrLib
+  const MAT = createBoutiqueMaterials(renderer)
+  const FAB = createFabricLibrary(renderer)
+  const MAT_EXTRA = {
+    crystalGlass: new T.MeshPhysicalMaterial({
+      color: '#eef7fa', roughness: 0.05, metalness: 0.08,
+      transparent: true, opacity: 0.24, depthWrite: false,
+      clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.9, side: T.DoubleSide
+    }),
+    mirrorGlass: new T.MeshStandardMaterial({
+      color: '#e8eef2', roughness: 0.03, metalness: 0.98, envMapIntensity: 1.95
+    }),
+    emeraldVelvet: new T.MeshPhysicalMaterial({
+      color: '#c9bfb0', normalMap: MAT.calMaps.twillNorm, normalScale: new T.Vector2(0.55, 0.55),
+      roughness: 0.84, metalness: 0.0,
+      sheen: 0.62, sheenRoughness: 0.46, sheenColor: new T.Color('#f5efe4'),
+      side: T.DoubleSide, envMapIntensity: 0.48
+    }),
+    juteRug: new T.MeshStandardMaterial({
+      map: toTex(makeCanvas(256, 256, (c, W, H) => {
+        c.fillStyle = '#cdb48d'; c.fillRect(0, 0, W, H)
+        for (let r = 8; r < W; r += 8) {
+          c.strokeStyle = r % 16 ? 'rgba(130,98,62,0.28)' : 'rgba(246,232,202,0.32)'
+          c.lineWidth = 2.4; c.beginPath(); c.arc(W / 2, H / 2, r * 0.5, 0, Math.PI * 2); c.stroke()
+        }
+      }), true, [1, 1]),
+      roughness: 0.92, envMapIntensity: 0.35
+    }),
+    leaf: new T.MeshStandardMaterial({ color: '#4c6d52', roughness: 0.68, side: T.DoubleSide, envMapIntensity: 0.5 }),
+    blushVelvet: MAT.creamBoucle,
+    blushRose: new T.MeshStandardMaterial({ color: '#e6b2b0', roughness: 0.68, envMapIntensity: 0.45 }),
+    castIron: new T.MeshStandardMaterial({ color: '#242928', roughness: 0.38, metalness: 0.72, envMapIntensity: 1.05 }),
+    bark: new T.MeshStandardMaterial({ color: '#5c402c', roughness: 0.88 }),
+    camelLeather: new T.MeshPhysicalMaterial({ color: '#bc8552', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.55, 0.55), roughness: 0.38, clearcoat: 0.22, clearcoatRoughness: 0.38, side: T.DoubleSide, envMapIntensity: 0.72 }),
+    emeraldLeather: new T.MeshPhysicalMaterial({ color: '#19473a', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.55, 0.55), roughness: 0.34, clearcoat: 0.26, clearcoatRoughness: 0.32, side: T.DoubleSide, envMapIntensity: 0.78 }),
+    creamLeather: new T.MeshPhysicalMaterial({ color: '#f4ede0', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.48, 0.48), roughness: 0.36, clearcoat: 0.22, clearcoatRoughness: 0.36, side: T.DoubleSide, envMapIntensity: 0.72 }),
+    blushLeather: new T.MeshPhysicalMaterial({ color: '#daa99f', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.52, 0.52), roughness: 0.40, clearcoat: 0.18, clearcoatRoughness: 0.40, side: T.DoubleSide, envMapIntensity: 0.68 }),
+    navyLeather: new T.MeshPhysicalMaterial({ color: '#1b2c40', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.52, 0.52), roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.32, side: T.DoubleSide, envMapIntensity: 0.76 }),
+    darkLeather: new T.MeshPhysicalMaterial({ color: '#3b2416', normalMap: MAT.calMaps.leatherNorm, normalScale: new T.Vector2(0.45, 0.45), roughness: 0.38, clearcoat: 0.20, clearcoatRoughness: 0.38, side: T.DoubleSide, envMapIntensity: 0.68 }),
+    terracottaCloth: new T.MeshPhysicalMaterial({ color: '#b25641', normalMap: MAT.calMaps.twillNorm, normalScale: new T.Vector2(0.75, 0.75), roughness: 0.82, sheen: 0.65, sheenRoughness: 0.52, sheenColor: new T.Color('#e9b19d'), side: T.DoubleSide, envMapIntensity: 0.45 }),
+    camelTwill: new T.MeshPhysicalMaterial({ color: '#ba9066', normalMap: MAT.calMaps.twillNorm, normalScale: new T.Vector2(0.72, 0.72), roughness: 0.84, sheen: 0.38, sheenColor: new T.Color('#ebd0b2'), side: T.DoubleSide, envMapIntensity: 0.45 }),
+    charcoalTwill: new T.MeshPhysicalMaterial({ color: '#383a3e', normalMap: MAT.calMaps.twillNorm, normalScale: new T.Vector2(0.72, 0.72), roughness: 0.84, sheen: 0.32, sheenColor: new T.Color('#80848a'), side: T.DoubleSide, envMapIntensity: 0.45 }),
+    packingTape: new T.MeshStandardMaterial({ color: '#a87d4a', roughness: 0.34, metalness: 0.04, envMapIntensity: 0.75 }),
+    lightOak: new T.MeshStandardMaterial({ color: '#b89268', roughness: 0.48, metalness: 0.02, envMapIntensity: 0.55 }),
+  }
+  const envTex = buildParisianStudioEnv(renderer)
+  _pbrLib = { MAT, MAT_EXTRA, FAB, envTex }
+  return _pbrLib
+}
+
+export function applyCalibratedPropPBR(group, fname = '') {
+  if (!_pbrLib) return group
+  const { MAT, MAT_EXTRA } = _pbrLib
+  group.traverse(o => {
+    if (!o.isMesh) return
+    o.castShadow = true; o.receiveShadow = true
+    const mn = (o.material?.name || o.name || '').toLowerCase()
+    if (mn.includes('daylight') || mn.includes('windowdaylight')) {
+      o.material = MAT.daylightWindow; o.castShadow = false; o.receiveShadow = false
+    } else if (mn.includes('crystal') || (mn.includes('glass') && !mn.includes('milk') && !mn.includes('mirror'))) {
+      o.material = MAT_EXTRA.crystalGlass; o.castShadow = false
+    } else if (mn.includes('mirror')) o.material = MAT_EXTRA.mirrorGlass
+    else if (mn.includes('limewash')) o.material = MAT.limewashPlaster
+    else if (mn.includes('gypsum')) o.material = MAT.gypsumTrim
+    else if (mn.includes('travertine')) o.material = MAT.travertine
+    else if (mn.includes('oatmeal')) o.material = MAT.oatmealLinen
+    else if (mn.includes('boucle')) o.material = MAT.creamBoucle
+    else if (mn.includes('blush') && mn.includes('velvet')) o.material = MAT_EXTRA.blushVelvet
+    else if (mn.includes('blush') && (mn.includes('rose') || mn.includes('capsule'))) o.material = MAT_EXTRA.blushRose
+    else if (mn.includes('velvet') && !mn.includes('cream')) o.material = MAT_EXTRA.emeraldVelvet
+    else if (mn.includes('darkleather') || mn.includes('sole')) o.material = MAT_EXTRA.darkLeather
+    else if (mn.includes('leather') && mn.includes('emerald')) o.material = MAT_EXTRA.emeraldLeather
+    else if (mn.includes('leather') && mn.includes('cream')) o.material = MAT_EXTRA.creamLeather
+    else if (mn.includes('leather') && mn.includes('blush')) o.material = MAT_EXTRA.blushLeather
+    else if (mn.includes('leather') && mn.includes('navy')) o.material = MAT_EXTRA.navyLeather
+    else if (mn.includes('leather') && mn.includes('camel')) o.material = MAT_EXTRA.camelLeather
+    else if (mn.includes('twill') && mn.includes('camel')) o.material = MAT_EXTRA.camelTwill
+    else if (mn.includes('twill') && mn.includes('charcoal')) o.material = MAT_EXTRA.charcoalTwill
+    else if (mn.includes('twill') && mn.includes('navy')) o.material = MAT.navyCloth
+    else if (mn.includes('twill') && mn.includes('cream')) o.material = MAT.creamCloth
+    else if (mn.includes('wicker') || mn.includes('basket')) o.material = MAT.wicker
+    else if (mn.includes('tape')) o.material = MAT_EXTRA.packingTape
+    else if (mn.includes('bolt') && mn.includes('emerald')) o.material = MAT_EXTRA.emeraldVelvet
+    else if (mn.includes('bolt') && mn.includes('terra')) o.material = MAT_EXTRA.terracottaCloth
+    else if (mn.includes('emerald')) o.material = fname.includes('facade') ? MAT.plasterEmerald : MAT.oatmealLinen
+    else if (mn.includes('iron') || mn.includes('steel') || mn.includes('step')) o.material = MAT_EXTRA.castIron
+    else if (mn.includes('oak')) o.material = MAT_EXTRA.lightOak
+    else if (mn.includes('bark')) o.material = MAT_EXTRA.bark
+    else if (mn.includes('rug') || mn.includes('jute')) o.material = MAT_EXTRA.juteRug
+    else if (mn.includes('leaf') || mn.includes('eucalyptus') || mn.includes('foliage') || mn.includes('olive')) o.material = MAT_EXTRA.leaf
+    else if (mn.includes('floor') || mn.includes('herringbone')) o.material = MAT.floor
+    else if (mn.includes('plaster') || mn.includes('rosette') || mn.includes('limestone')) o.material = MAT.plasterCream
+    else if (mn.includes('walnut') || mn.includes('wood') || mn.includes('loafer')) o.material = MAT.walnut
+    else if (mn.includes('marble')) o.material = MAT.marble
+    else if (mn.includes('antiquebrass')) o.material = MAT.antiqueBrass
+    else if (mn.includes('brass') || mn.includes('bangle') || mn.includes('hook')) o.material = MAT.brass
+    else if (mn.includes('charcoal') || mn.includes('key') || mn.includes('plate')) o.material = MAT.charcoal
+    else if (mn.includes('milkglass')) o.material = MAT.milkGlass
+    else if (mn.includes('kraft') || mn.includes('carton') || mn.includes('bag')) o.material = MAT.kraft
+    else if (mn.includes('skin')) o.material = MAT.skin
+    else if (mn.includes('nail')) o.material = MAT.nail
+    else if (mn.includes('pearl') || mn.includes('vase') || mn.includes('ceramic') || mn.includes('label') || (mn.includes('enamel') && mn.includes('cream'))) o.material = MAT.ceramic
+    else if (mn.includes('sage') && mn.includes('enamel')) o.material = MAT.plasterEmerald
+    else if (mn.includes('sleeve') || mn.includes('sage')) o.material = MAT.sageSleeve
+    else if (mn.includes('blush')) o.material = MAT.blushCloth
+    else if (mn.includes('navy') || mn.includes('skirt')) o.material = MAT.navyCloth
+    else if (mn.includes('collar') || mn.includes('piping') || mn.includes('cream') || mn.includes('mannequin')) o.material = MAT.creamCloth
+    else if (mn.includes('hero_garment') || mn.includes('linen_blouse') || mn.includes('folded')) o.material = MAT_EXTRA.terracottaCloth
+  })
+  return group
+}
 
 const COMP_TYPE = {
   5120: Int8Array,
@@ -178,6 +293,10 @@ export async function loadGLB(url) {
   const sceneDef = (json.scenes || [])[sceneIdx] || { nodes: [] }
   for (const nIdx of sceneDef.nodes || []) {
     root.add(buildNode(nIdx))
+  }
+  const fname = url.split('/').pop().split('?')[0]
+  if (_pbrLib && !fname.startsWith('char_') && fname !== 'prop_mannequin.glb' && fname !== 'garment_blouse_linen.glb') {
+    applyCalibratedPropPBR(root, fname)
   }
   return root
 }

@@ -1,6 +1,39 @@
-# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.2）
+# 人靠衣装 · 第一人称 3D 精品服装店经营游戏（M4.3 · 巴黎左岸静奢 3D 重构版）
 
-> 第一人称 3D 硬核开店体验 · 账号注册/登录自动存档 · 新用户操作引导弹窗 & 玩法说明书 · 全岗位员工自主创收 · 8 层立体扩建 & 3 店连锁 · 严格邀请制好友协作 · TapTap H5 小游戏无打扰激励广告架构
+> 第一人称 3D 硬核开店体验 · **方案 A 巴黎左岸圣日耳曼静奢（Saint-Germain Quiet Luxury）全店渲染重构** · **40+ 件 Blender 4.2.3 精模 `.glb` 资产与校准 PBR 材质库** · **店务电脑全 280 款品类精模转台** · **走近货架单品 360° 工艺检视台** · 保留全部 M4.3 玩法、8 层立体扩建、3 店连锁与 34/34 项核心测试全绿
+
+---
+
+## 本分支核心升级（`feat/realistic-3d-m43` · 仅升级 3D 建模与渲染前端，零玩法删减）
+
+| 巴黎左岸静奢 1F 实机旗舰店（柔哑光 Scheme A） | 店务电脑全品类 Blender 4.2.3 精模 PBR 渲染墙 |
+| :---: | :---: |
+| ![巴黎左岸静奢 3D 旗舰店](docs/screenshots/15-saint-germain-3d-lookdev.png) | ![店务电脑全品类精模渲染](docs/screenshots/16-pc-catalog-hd-pbr.png) |
+
+### 1. 方案 A · 巴黎左岸圣日耳曼静奢空间与校准 PBR 材质（`public/materials-pbr.js` / `public/glb.js`）
+- **低饱和静奢色板 + 柔和柔哑光（Satin-Matte）曝光**：浅白橡木人字拼地板（`roughness: 0.50`）、暖石灰石哑光墙面（`#efeae1` / `#e6e0d4`）、燕麦亚麻试衣帘、奶油羊羔绒曲线沙发、温润拉丝香槟金与手擦哑光胡桃木；全店采用 `ACESFilmicToneMapping` + PMREM 巴黎工作室环境光（HDRI IBL）+ 柔和软阴影，消除过曝与塑料油光。
+- **全店 31 件实体店铺陈设 & 设备 Blender 4.2.3 精模重建**：
+  - 核心陈设：`prop_counter.glb`（格栅胡桃木大理石收银台）、`scanner_wireless_brass.glb`（无线黄铜扫码枪）、`prop_chandelier.glb`（六头分子乳白玻璃吊灯）、`prop_rack.glb`（拱形黄铜衣架+百褶成衣）、`prop_fitting_room.glb`（试衣间）、`prop_tailor_bench.glb`（改衣台）、`prop_design_bench.glb` + `prop_sewing_machine.glb`（原创设计台与复古绿缝纫机）、`prop_sofa.glb`（曲线奶油绒沙发）等。
+  - 逐件独立可拾取货架（`Pick_*` 分组，解决整架端起与穿模重叠）：`prop_shoe_rack.glb`（独立鞋履）、`prop_bag_rack.glb`（凯莉包/菱格链条包/马鞍包）、`prop_pants_rack.glb`（挂烫西裤）、`prop_grid_shelf.glb`（藤编篮与叠装针织衫）、`prop_garment_cart.glb`（理货挂车）、`prop_warehouse_rack.glb`（封箱纸箱与高定布卷）。
+  - 立体交通精模：`prop_escalator.glb`（实心不漏光斜底+20级齿槽踏步+黄铜安全边与暖光灯带）、`prop_elevator.glb`（Art-Deco 太阳纹黄铜装饰+半圆楼层表盘+轿厢内暖光壁灯）。
+
+### 2. 店务电脑全 280 款品类 Blender 精模转台（`public/samples.js` + 9 套 `cat_*.glb`）
+- 全面替换原程序化低模圆柱，新增 9 套覆盖 **核心 6 / 女装 80 / 男装 72 / 童装 60 / 饰包鞋 50 / 珠宝 18** 的高精雕塑 `.glb`（`cat_shirt.glb`、`cat_coat.glb`、`cat_dress.glb`、`cat_skirt.glb`、`cat_trousers.glb`、`cat_bag.glb`、`cat_shoe.glb`、`cat_accessories.glb`、`cat_jewelry.glb`），自动按品名与材质匹配 **6A 桑蚕丝缎 / 60S 水洗亚麻 / 12 针绞花针织 / 复古丝绒 / 植物暗纹提花 / 羊毛斜纹 / 法国荔枝纹小牛皮 / 18K 香槟金与强光珍珠** PBR 渲染。
+
+### 3. 灵敏准星锁定 & 走近货架单品 360° 工艺检视台（`public/fleur-inspect-overlay.js`）
+- **加大高辨识准星 + 9 点视锥射线 & 前景遮挡防串架**：加大屏幕中心瞄准环（锁定商品时平滑放大并泛香槟金光晕），结合前景货架深度遮挡校验，走到服装架前绝不会误识别后方鞋架。
+- **单品专属吊牌与细节微距**：仅展示当前瞄准/邻近的**这一件商品**（无无关列表干扰），右侧完整呈现款号、实时售价、在架/总库存、品类与风格标签、面料成分色卡、剪裁五金工艺与护理标签；底部提供 4 组细节机位（`全身轮廓` / `领口·五金细节` / `面料织纹特写` / `背面剪裁`）。
+
+### 本地运行本分支
+
+```bash
+python server.py --host 127.0.0.1 --port 8776
+# 旗舰店直达：http://127.0.0.1:8776/?showcase=1
+# 运行 34 项核心回归测试：
+python test_game.py
+```
+
+---
 
 ### 手机体验版
 

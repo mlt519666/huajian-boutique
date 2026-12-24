@@ -1,4 +1,5 @@
 // Interactive meshes share the store camera and lighting. Only the hint and object captions are HTML.
+import {loadGLB,clonePropGLB} from './glb.js'
 export function createWorkshop(lib){
  const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
  const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
@@ -119,6 +120,33 @@ export function createWorkshop(lib){
  cyl(sample,gold,0,-.823,-.18,.156,.033)
  garment(sample,2,'#aa513c',0,{pattern:1,trim:2,length:1,sleeve:1}).scale.setScalar(.68)
  const machineTray=folded(machine,-.51,0,.056,1);machineTray.visible=false
+
+ // Upgrade BOTH sewing machines (改衣台 & 原创设计台) + 原创设计台 desk with sculpted Blender 4.2.3 GLBs!
+ const keepOnMachine=new Set([needle,wheel])
+ const keepOnStudio=new Set([studioNeedle,studioWheel,sample])
+ loadGLB(new URL('./models/prop_sewing_machine.glb?v=9',import.meta.url).href).then(tpl=>{
+  for(const [host,keepSet,wNode] of [[machine,keepOnMachine,wheel],[studio,keepOnStudio,studioWheel]]){
+   for(const ch of [...host.children]){
+    if(keepSet.has(ch)||ch===machineTray)continue
+    if(host===studio&&(ch.position.y<-0.02||ch.position.y>0.9||ch.position.x<-0.35||ch.position.x>0.85))continue
+    ch.visible=false
+   }
+   if(wNode)wNode.traverse(o=>{if(o.isMesh)o.visible=false})
+   const gm=clonePropGLB(tpl)
+   host.add(gm)
+  }
+ }).catch(e=>console.warn('GLB sewing machine fallback:',e))
+ loadGLB(new URL('./models/prop_design_bench.glb?v=12',import.meta.url).href).then(tpl=>{
+  for(const ch of [...studio.children]){
+   if(keepOnStudio.has(ch))continue
+   // Keep only the readable overhead '原创设计台' signboard label + our newly mounted GLB sewing machine!
+   if(ch.isMesh&&ch.geometry?.type==='PlaneGeometry'&&ch.position.y>0.9)continue
+   if(ch.children?.some(o=>o.name?.startsWith('Machine_')))continue
+   ch.visible=false
+  }
+  const db=clonePropGLB(tpl)
+  studio.add(db)
+ }).catch(e=>console.warn('GLB design bench fallback:',e))
  function animate(ms,fn){
  const key=serial,start=performance.now()
  return new Promise(resolve=>{motions.push(t=>{
