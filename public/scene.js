@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='12'
+const GLB_VER='15'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -101,7 +101,7 @@ fleurPBR.faceReal={
  girl:loadPBRTex('face_girl_real.jpg?v=12',{repeat:false,flipY:false}),
  boy:loadPBRTex('face_boy_real.jpg?v=12',{repeat:false,flipY:false}),
 }
-fleurPBR.lmMainShellV3=loadPBRTex('lm_main_shell_v3.jpg?v=12',{repeat:false,flipY:true,channel:1})
+fleurPBR.lmMainShellV3=loadPBRTex('lm_main_shell_v3.jpg?v=14',{repeat:false,flipY:true,channel:1})
 // Dedicated world-scaled 1:1 PBR copies for Cycles Dual-UV fleur_main_shell_v3.glb (UV0 is already world-scaled!)
 fleurPBR.shellOakAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:1,ry:1,flipY:false})
 fleurPBR.shellOakNorm=loadPBRTex('oak_herringbone_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
@@ -230,7 +230,7 @@ function scheduleMirrorCapture(){
   }catch{}
  },280)
 }
-loadGLB(new URL('./models/fleur_garments_v2.glb?v=9',import.meta.url).href).then(pack=>{
+loadGLB(new URL('./models/fleur_garments_v2.glb?v=14',import.meta.url).href).then(pack=>{
  for(const ch of pack.children)coutureTemplates.set(ch.name,ch)
  coutureReadyCB?.()
 }).catch(e=>console.warn('Couture V3 garments fallback:',e))
@@ -257,7 +257,23 @@ function makeStudioEnv(renderer){
 }
 let studioEnv=makeStudioEnv(R)
 scene.environment=studioEnv
-scene.environmentIntensity=.52
+scene.environmentIntensity=.56
+// Route B Upgrade: Replace procedural box IBL with real photographed Poly Haven CC0 warm sunlit interior HDRI!
+pbrLoader.load(new URL('./assets/fleur_pbr/paris_studio_env.jpg?v=14',import.meta.url).href,envTex=>{
+ try{
+  envTex.colorSpace=T.SRGBColorSpace
+  envTex.mapping=T.EquirectangularReflectionMapping
+  const pmrem=new T.PMREMGenerator(R)
+  pmrem.compileEquirectangularShader()
+  const rt=pmrem.fromEquirectangular(envTex)
+  pmrem.dispose();envTex.dispose()
+  studioEnv?.dispose?.()
+  studioEnv=rt.texture
+  scene.environment=studioEnv
+  scene.environmentIntensity=.62
+  scheduleMirrorCapture()
+ }catch(e){console.warn('PolyHaven IBL fallback:',e)}
+})
 const sceneBootAt=performance.now()
 let contextLost=false,contextRestores=0
 const frameTimes=[]
@@ -560,20 +576,20 @@ const woodMap=fleurPBR.walnutAlb,tiles=fleurPBR.oakAlb
 const wood=new T.MeshPhysicalMaterial({color:'#c29e80',map:fleurPBR.walnutAlb,normalMap:fleurPBR.walnutNorm,normalScale:new T.Vector2(.62,.62),roughnessMap:fleurPBR.walnutRough,roughness:.58,metalness:.02,clearcoat:.26,clearcoatRoughness:.34,envMapIntensity:.90})
 const stone=new T.MeshPhysicalMaterial({color:'#e6d4be',map:fleurPBR.oakAlb,normalMap:fleurPBR.oakNorm,normalScale:new T.Vector2(.68,.68),roughnessMap:fleurPBR.oakRough,roughness:.76,metalness:.01,clearcoat:.26,clearcoatRoughness:.32,envMapIntensity:.92})
 const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.25,roughness:.18})
-const sky=new T.HemisphereLight(0xfffaf0,0xdccbb4,.92);scene.add(sky)
-const sun=new T.DirectionalLight(0xffebd0,1.82);sun.position.set(11.0,5.8,1.4);scene.add(sun)
-const fillLight=new T.DirectionalLight(0xe4ecf8,.46);fillLight.position.set(-5.8,4.8,-5.4);scene.add(fillLight)
+const sky=new T.HemisphereLight(0xfff5e4,0x7d5d3f,.38);scene.add(sky)
+const sun=new T.DirectionalLight(0xffe1b2,2.45);sun.position.set(11.0,5.6,1.6);scene.add(sun)
+const fillLight=new T.DirectionalLight(0xdbe7f7,.22);fillLight.position.set(-5.8,4.6,-5.4);scene.add(fillLight)
 const roomLights=[]
-for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffe1b8,x?2.1:2.3,11.5,1.45);l.position.set(x,3.15,x?-1.8:.4);scene.add(l);roomLights.push(l)}
+for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffddb0,x?.62:.78,10.5,1.65);l.position.set(x,3.05,x?-1.8:-.4);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
 function applyLightMode(m=0){
  if(appliedLight===m)return
  appliedLight=m
  const presets=[
-  {bg:'#dcecf2',fog:0xf3ece0,sky:0xfffaf0,gnd:0xdccbb4,si:.92,sun:0xffebd0,suni:1.85,pt:0xffe2bc,pti:1.85,exp:.98},
-  {bg:'#e6c39e',fog:0xe8c7a3,sky:0xffdfb5,gnd:0xb89372,si:.78,sun:0xffba6b,suni:1.72,pt:0xffc675,pti:3.4,exp:.96},
-  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x3c4858,si:.58,sun:0x9eb8ff,suni:.86,pt:0xffc88a,pti:6.2,exp:1.04},
-  {bg:'#f2dfe7',fog:0xf4e3ea,sky:0xfff0f5,gnd:0xcfaebc,si:.78,sun:0xffd9e8,suni:1.48,pt:0xffd0e2,pti:3.2,exp:.98}
+  {bg:'#dce8ee',fog:0xede3d3,sky:0xfff5e4,gnd:0x7d5d3f,si:.38,sun:0xffe1b2,suni:2.45,pt:0xffddb0,pti:.68,exp:1.05},
+  {bg:'#dfa879',fog:0xe0b588,sky:0xffd29a,gnd:0x6e4a2f,si:.34,sun:0xffad58,suni:2.35,pt:0xffbe68,pti:1.45,exp:1.02},
+  {bg:'#141d2c',fog:0x162030,sky:0x5e7ca8,gnd:0x283240,si:.28,sun:0x8aa8f0,suni:.72,pt:0xffc278,pti:3.4,exp:1.08},
+  {bg:'#edd5df',fog:0xefdbe3,sky:0xffebf2,gnd:0x8a6978,si:.42,sun:0xffd2e2,suni:1.95,pt:0xffc8dc,pti:1.25,exp:1.04}
  ]
  const cfg=presets[m]||presets[0]
  scene.background=new T.Color(cfg.bg)
@@ -3708,9 +3724,144 @@ function animatePeople(dt){
 }
 // Fixed contract FOV (70° landscape / 86° portrait) matching verify_camera.py & 45°–100° zoom envelope
 const baseFov=()=>innerHeight>innerWidth?86:70
+// =============================================================================
+// ROUTE B WEBGL2 CINEMA POST-PROCESSING PIPELINE
+// Real-time Linear HDR Shallow Depth-of-Field Bokeh + Warm Sun Highlight Bloom +
+// ACES Filmic Contrast & Parisian Editorial Color Grade + 35mm Lens Vignette!
+// =============================================================================
+const cinemaPost=(()=>{
+ const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const uniforms={
+  tColor:{value:null},tDepth:{value:null},
+  uRes:{value:new T.Vector2(1280,720)},
+  uNear:{value:.035},uFar:{value:65.0},
+  uFocus:{value:3.2},uAperture:{value:.0018},
+  uBloom:{value:.34},uExposure:{value:1.08},uTime:{value:0},
+ }
+ const postMat=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,uniforms,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+  fragmentShader:`
+   precision highp float;
+   uniform sampler2D tColor;
+   uniform sampler2D tDepth;
+   uniform vec2 uRes;
+   uniform float uNear, uFar, uFocus, uAperture, uBloom, uExposure, uTime;
+   varying vec2 vUv;
+   float linDepth(float d){
+    float z = d * 2.0 - 1.0;
+    return (2.0 * uNear * uFar) / max(0.0001, (uFar + uNear - z * (uFar - uNear)));
+   }
+   vec3 acesFilm(vec3 x){
+    const float a=2.51, b=0.03, c=2.43, d=0.59, e=0.14;
+    return clamp((x*(a*x+b))/(x*(c*x+d)+e), 0.0, 1.0);
+   }
+   void main(){
+    vec2 px = 1.0 / max(uRes, vec2(1.0));
+    vec3 center = texture2D(tColor, vUv).rgb;
+    float d0 = linDepth(texture2D(tDepth, vUv).r);
+    // Optical Circle of Confusion (CoC) around focus distance; foreground hands stay sharp during close inspect!
+    float coc = clamp(abs(d0 - uFocus) / max(0.35, d0) * uAperture * 900.0, 0.0, 7.5);
+    vec3 acc = center;
+    float wSum = 1.0;
+    vec3 bloomAcc = vec3(0.0);
+    // 16-tap Golden-Angle Spiral Bokeh + Soft Sunlit Highlight Bloom!
+    const float GA = 2.39996323;
+    for(int i = 1; i <= 16; i++){
+     float fi = float(i);
+     float rad = sqrt(fi / 16.0);
+     float ang = fi * GA;
+     vec2 dir = vec2(cos(ang), sin(ang));
+     // Optical Bokeh sampling
+     if(coc > 0.25){
+      vec2 suv = clamp(vUv + dir * rad * coc * px, vec2(0.001), vec2(0.999));
+      vec3 sCol = texture2D(tColor, suv).rgb;
+      float sd = linDepth(texture2D(tDepth, suv).r);
+      // Prevent foreground sharp silhouettes from bleeding into background blur
+      float fgGuard = (sd + 0.18 < d0) ? 0.15 : 1.0;
+      float luma = dot(sCol, vec3(0.299, 0.587, 0.114));
+      float bokehW = fgGuard * (1.0 + smoothstep(0.9, 2.2, luma) * 1.4);
+      acc += sCol * bokehW;
+      wSum += bokehW;
+     }
+     // Wide soft golden highlight bloom halo (windows, Sputnik chandelier globes, brass glint)
+     vec2 buv = clamp(vUv + dir * rad * 18.0 * px, vec2(0.001), vec2(0.999));
+     vec3 bCol = texture2D(tColor, buv).rgb;
+     float bLum = max(bCol.r, max(bCol.g, bCol.b));
+     bloomAcc += bCol * smoothstep(0.92, 1.85, bLum) * (1.15 - rad * 0.65);
+    }
+    vec3 col = acc / wSum;
+    col += (bloomAcc / 16.0) * uBloom * vec3(1.06, 0.98, 0.86);
+    // Filmic Exposure + ACES Tone Mapping + Rich Warm Parisian Contrast S-Curve!
+    col *= uExposure;
+    col = acesFilm(col);
+    // Warm editorial split-tone: rich espresso walnut shadows, creamy warm sunlit highlights
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    vec3 shadowTint = vec3(0.96, 0.94, 0.92);
+    vec3 highTint   = vec3(1.04, 1.00, 0.94);
+    col *= mix(shadowTint, highTint, smoothstep(0.12, 0.82, lum));
+    // Crisp photographic contrast S-curve (eliminates flat milky WebGL wash!)
+    col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.24), 0.0, 1.0);
+    // Subtle 35mm cinema lens vignette
+    vec2 vig = (vUv - 0.5) * vec2(1.22, 1.0);
+    col *= 1.0 - dot(vig, vig) * 0.26;
+    // Ultra-fine organic film grain (breaks flat digital gradients)
+    float gr = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 1.37) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    col = clamp(col + gr * 0.011, 0.0, 1.0);
+    // Linear -> sRGB display encoding
+    col = pow(col, vec3(1.0 / 2.2));
+    gl_FragColor = vec4(col, 1.0);
+   }
+  `
+ })
+ postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),postMat))
+ let rt=null,curFocus=3.2,curAp=.0016
+ function ensureRT(w,h){
+  if(rt&&rt.width===w&&rt.height===h)return rt
+  rt?.depthTexture?.dispose?.();rt?.dispose?.()
+  const dt=new T.DepthTexture(w,h)
+  dt.type=T.UnsignedIntType
+  rt=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true,depthTexture:dt})
+  return rt
+ }
+ return {
+  resize(w,h){const dpr=R.getPixelRatio();ensureRT(Math.max(1,Math.round(w*dpr)),Math.max(1,Math.round(h*dpr)))},
+  render(sc,cam,dtSec,tMs,inspecting){
+   try{
+    const sz=R.getDrawingBufferSize(new T.Vector2())
+    if(sz.x<2||sz.y<2){R.render(sc,cam);return}
+    const target=ensureRT(sz.x,sz.y)
+    // Tack-sharp crystal clarity while walking (including foreground CC0 hands!), creamy 35mm f/1.8 Bokeh DoF when inspecting/holding garments or at close workstations!
+    const wantFocus=inspecting?.66:3.6
+    const wantAp=inspecting?.0085:0.0
+    const lerpK=1-Math.exp(-6*Math.max(.001,dtSec))
+    curFocus=T.MathUtils.lerp(curFocus,wantFocus,lerpK)
+    curAp=T.MathUtils.lerp(curAp,wantAp,lerpK)
+    uniforms.tColor.value=target.texture
+    uniforms.tDepth.value=target.depthTexture
+    uniforms.uRes.value.set(sz.x,sz.y)
+    uniforms.uNear.value=cam.near||.035
+    uniforms.uFar.value=cam.far||65
+    uniforms.uFocus.value=curFocus
+    uniforms.uAperture.value=curAp
+    uniforms.uExposure.value=R.toneMappingExposure||1.05
+    uniforms.uTime.value=tMs*.001
+    R.setRenderTarget(target)
+    R.clear()
+    R.render(sc,cam)
+    R.setRenderTarget(null)
+    R.render(postScene,postCam)
+   }catch{
+    R.setRenderTarget(null)
+    R.render(sc,cam)
+   }
+  }
+ }
+})()
 function resize(){
  const W=Math.max(1,Math.round(visualViewport?.width||innerWidth)),H=Math.max(1,Math.round(visualViewport?.height||innerHeight))
  R.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(4200000/(W*H))));R.setSize(W,H,false)
+ cinemaPost.resize(W,H)
  camera.aspect=W/H;camera.fov=baseFov();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,120));visualViewport?.addEventListener('resize',resize)
@@ -4106,13 +4257,13 @@ loadGLB(new URL('./models/fp_hands_v3.glb?v='+GLB_VER,import.meta.url).href).the
  fpHandL=pack.getObjectByName('FP_Hand_L')
  fpHandR=pack.getObjectByName('FP_Hand_R')
  fpHangTag=pack.getObjectByName('FP_HangTag')
- // Image #1 foreground pose: Left & Right sculpted hands sweeping in from lower corners to gently pinch the cream boutique hang-tag!
- if(fpHandL){fpHandL.position.set(-.100,-.020,.012);fpHandL.rotation.set(.18,-.36,-.26)}
- if(fpHandR){fpHandR.position.set(.100,-.022,.012);fpHandR.rotation.set(.18,.36,.26)}
- if(fpHangTag){fpHangTag.position.set(0,.010,-.130);fpHangTag.rotation.set(-.26,.02,-.06)}
+ // Image #1 foreground pose: CC0 Blender Studio sculpted hands sweeping in from lower corners to gently pinch the cream boutique hang-tag!
+ if(fpHandL){fpHandL.position.set(-.088,-.020,.022);fpHandL.rotation.set(.14,-.30,-.20)}
+ if(fpHandR){fpHandR.position.set(.088,-.022,.022);fpHandR.rotation.set(.14,.30,.20)}
+ if(fpHangTag){fpHangTag.position.set(0,-.006,-.132);fpHangTag.rotation.set(-.22,.02,-.05)}
  fpHandsRig.position.set(0,-.155,-.355)
  fpHandsRig.rotation.set(.08,0,0)
- fpHandsRig.scale.setScalar(.84)
+ fpHandsRig.scale.setScalar(.86)
  fpHandsV3Ready=true
 }).catch(e=>console.warn('FP hands V3 load fallback:',e))
 
@@ -5839,7 +5990,8 @@ function render(t){
   if(pt.visible)pt.scale.set(pt.userData.baseScale[0]*pt.userData.proxCur,pt.userData.baseScale[1]*pt.userData.proxCur,1)
  }
  camera.visible=!watching
- R.render(scene,view)
+ const isInspecting=!!(grip||sample||work.active())
+ cinemaPost.render(scene,view,dt,t,isInspecting)
  camera.visible=true
  requestAnimationFrame(render)
 }
@@ -6072,7 +6224,7 @@ function refreshSalonDecor(){
 // Load Full-Game 1F Parisian Boutique Architectural Shell V3 (Dual-UV Cycles 2K Irradiance Lightmap + Image #1 Layout!)
 loadGLB(new URL('./models/fleur_main_shell_v3.glb?v='+GLB_VER,import.meta.url).href).then(shellPack=>{
  const lm=fleurPBR.lmMainShellV3
- const mkLM=(opts,hasUV1)=>hasUV1?{...opts,lightMap:lm,lightMapIntensity:1.18}:opts
+ const mkLM=(opts,hasUV1)=>hasUV1?{...opts,lightMap:lm,lightMapIntensity:.98}:opts
  shellPack.traverse(o=>{
   if(!o.isMesh||!o.material)return
   const mn=o.material.name||''

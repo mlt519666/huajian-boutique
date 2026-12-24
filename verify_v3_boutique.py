@@ -68,12 +68,17 @@ with sync_playwright() as p:
     print("PC modal opened:", pc_open)
     page.evaluate("() => document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
 
-    # 7. Test interactive checkout workstation right at the new Left Curved Fluted Walnut Counter!
+    # 7. Test interactive checkout workstation right at the new Left Curved Fluted Walnut Counter (triggers live Bokeh DoF!)
     page.evaluate("() => { floor3d.setCamera(-4.05, -2.18, 0.0, -0.25); floor3d.work?.begin?.('收银'); }")
-    page.wait_for_timeout(900)
+    page.wait_for_timeout(1100)
     page.screenshot(path=str(OUT / "v3_06_checkout_work.png"))
     page.evaluate("() => floor3d.work?.close?.()")
     page.wait_for_timeout(400)
+
+    # 8. Test close-up garment inspection (real Cloth Sim + 35mm Bokeh DoF!)
+    page.evaluate("() => { floor3d.setCamera(-2.35, 1.0, 0.65, -0.05); floor3d.takeFromRack?.(0); }")
+    page.wait_for_timeout(1200)
+    page.screenshot(path=str(OUT / "v3_07_bokeh_inspect.png"))
 
     print("JS Errors:", len(errors), errors)
     print("HTTP Fails:", len(http_fails), http_fails)
