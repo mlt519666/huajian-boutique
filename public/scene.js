@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='15'
+const GLB_VER='17'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -101,7 +101,7 @@ fleurPBR.faceReal={
  girl:loadPBRTex('face_girl_real.jpg?v=12',{repeat:false,flipY:false}),
  boy:loadPBRTex('face_boy_real.jpg?v=12',{repeat:false,flipY:false}),
 }
-fleurPBR.lmMainShellV3=loadPBRTex('lm_main_shell_v3.jpg?v=14',{repeat:false,flipY:true,channel:1})
+fleurPBR.lmMainShellV3=loadPBRTex('lm_main_shell_v3.jpg?v=16',{repeat:false,flipY:true,channel:1})
 // Dedicated world-scaled 1:1 PBR copies for Cycles Dual-UV fleur_main_shell_v3.glb (UV0 is already world-scaled!)
 fleurPBR.shellOakAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:1,ry:1,flipY:false})
 fleurPBR.shellOakNorm=loadPBRTex('oak_herringbone_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
@@ -230,7 +230,7 @@ function scheduleMirrorCapture(){
   }catch{}
  },280)
 }
-loadGLB(new URL('./models/fleur_garments_v2.glb?v=14',import.meta.url).href).then(pack=>{
+loadGLB(new URL('./models/fleur_garments_v2.glb?v=16',import.meta.url).href).then(pack=>{
  for(const ch of pack.children)coutureTemplates.set(ch.name,ch)
  coutureReadyCB?.()
 }).catch(e=>console.warn('Couture V3 garments fallback:',e))
@@ -576,17 +576,17 @@ const woodMap=fleurPBR.walnutAlb,tiles=fleurPBR.oakAlb
 const wood=new T.MeshPhysicalMaterial({color:'#c29e80',map:fleurPBR.walnutAlb,normalMap:fleurPBR.walnutNorm,normalScale:new T.Vector2(.62,.62),roughnessMap:fleurPBR.walnutRough,roughness:.58,metalness:.02,clearcoat:.26,clearcoatRoughness:.34,envMapIntensity:.90})
 const stone=new T.MeshPhysicalMaterial({color:'#e6d4be',map:fleurPBR.oakAlb,normalMap:fleurPBR.oakNorm,normalScale:new T.Vector2(.68,.68),roughnessMap:fleurPBR.oakRough,roughness:.76,metalness:.01,clearcoat:.26,clearcoatRoughness:.32,envMapIntensity:.92})
 const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.25,roughness:.18})
-const sky=new T.HemisphereLight(0xfff5e4,0x7d5d3f,.38);scene.add(sky)
-const sun=new T.DirectionalLight(0xffe1b2,2.45);sun.position.set(11.0,5.6,1.6);scene.add(sun)
-const fillLight=new T.DirectionalLight(0xdbe7f7,.22);fillLight.position.set(-5.8,4.6,-5.4);scene.add(fillLight)
+const sky=new T.HemisphereLight(0xfcfaf6,0x8d765c,.46);scene.add(sky)
+const sun=new T.DirectionalLight(0xfff1dc,2.35);sun.position.set(11.0,5.6,1.6);scene.add(sun)
+const fillLight=new T.DirectionalLight(0xe4edf8,.30);fillLight.position.set(-5.8,4.6,-5.4);scene.add(fillLight)
 const roomLights=[]
-for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xffddb0,x?.62:.78,10.5,1.65);l.position.set(x,3.05,x?-1.8:-.4);scene.add(l);roomLights.push(l)}
+for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xfff0da,x?.68:.84,10.5,1.65);l.position.set(x,3.05,x?-1.8:-.4);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
 function applyLightMode(m=0){
  if(appliedLight===m)return
  appliedLight=m
  const presets=[
-  {bg:'#dce8ee',fog:0xede3d3,sky:0xfff5e4,gnd:0x7d5d3f,si:.38,sun:0xffe1b2,suni:2.45,pt:0xffddb0,pti:.68,exp:1.05},
+  {bg:'#e2ecf0',fog:0xf0ebe2,sky:0xfcfaf6,gnd:0x8d765c,si:.46,sun:0xfff1dc,suni:2.35,pt:0xfff0da,pti:.72,exp:1.06},
   {bg:'#dfa879',fog:0xe0b588,sky:0xffd29a,gnd:0x6e4a2f,si:.34,sun:0xffad58,suni:2.35,pt:0xffbe68,pti:1.45,exp:1.02},
   {bg:'#141d2c',fog:0x162030,sky:0x5e7ca8,gnd:0x283240,si:.28,sun:0x8aa8f0,suni:.72,pt:0xffc278,pti:3.4,exp:1.08},
   {bg:'#edd5df',fog:0xefdbe3,sky:0xffebf2,gnd:0x8a6978,si:.42,sun:0xffd2e2,suni:1.95,pt:0xffc8dc,pti:1.25,exp:1.04}
@@ -3795,16 +3795,16 @@ const cinemaPost=(()=>{
     // Filmic Exposure + ACES Tone Mapping + Rich Warm Parisian Contrast S-Curve!
     col *= uExposure;
     col = acesFilm(col);
-    // Warm editorial split-tone: rich espresso walnut shadows, creamy warm sunlit highlights
+    // Clean Parisian editorial split-tone: neutral-warm alabaster walls, rich walnut shadows, soft golden window glow (matches Image #1!)
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 shadowTint = vec3(0.96, 0.94, 0.92);
-    vec3 highTint   = vec3(1.04, 1.00, 0.94);
-    col *= mix(shadowTint, highTint, smoothstep(0.12, 0.82, lum));
-    // Crisp photographic contrast S-curve (eliminates flat milky WebGL wash!)
-    col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.24), 0.0, 1.0);
+    vec3 shadowTint = vec3(0.98, 0.97, 0.96);
+    vec3 highTint   = vec3(1.01, 1.00, 0.98);
+    col *= mix(shadowTint, highTint, smoothstep(0.15, 0.85, lum));
+    // Crisp photographic contrast S-curve (eliminates flat milky WebGL wash without over-saturating!)
+    col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.18), 0.0, 1.0);
     // Subtle 35mm cinema lens vignette
     vec2 vig = (vUv - 0.5) * vec2(1.22, 1.0);
-    col *= 1.0 - dot(vig, vig) * 0.26;
+    col *= 1.0 - dot(vig, vig) * 0.20;
     // Ultra-fine organic film grain (breaks flat digital gradients)
     float gr = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 1.37) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     col = clamp(col + gr * 0.011, 0.0, 1.0);
@@ -4257,11 +4257,11 @@ loadGLB(new URL('./models/fp_hands_v3.glb?v='+GLB_VER,import.meta.url).href).the
  fpHandL=pack.getObjectByName('FP_Hand_L')
  fpHandR=pack.getObjectByName('FP_Hand_R')
  fpHangTag=pack.getObjectByName('FP_HangTag')
- // Image #1 foreground pose: CC0 Blender Studio sculpted hands sweeping in from lower corners to gently pinch the cream boutique hang-tag!
- if(fpHandL){fpHandL.position.set(-.088,-.020,.022);fpHandL.rotation.set(.14,-.30,-.20)}
- if(fpHandR){fpHandR.position.set(.088,-.022,.022);fpHandR.rotation.set(.14,.30,.20)}
- if(fpHangTag){fpHangTag.position.set(0,-.006,-.132);fpHangTag.rotation.set(-.22,.02,-.05)}
- fpHandsRig.position.set(0,-.155,-.355)
+ // Image #1 foreground pose: smooth CC0 Blender Studio sculpted hands gently framing & holding the cream boutique hang-tag (zero finger distortion!)
+ if(fpHandL){fpHandL.position.set(-.096,-.018,.020);fpHandL.rotation.set(.15,-.30,-.34)}
+ if(fpHandR){fpHandR.position.set(.096,-.020,.020);fpHandR.rotation.set(.15,.30,.34)}
+ if(fpHangTag){fpHangTag.position.set(0,.004,-.132);fpHangTag.rotation.set(-.20,.02,-.05)}
+ fpHandsRig.position.set(0,-.155,-.350)
  fpHandsRig.rotation.set(.08,0,0)
  fpHandsRig.scale.setScalar(.86)
  fpHandsV3Ready=true
@@ -6275,7 +6275,8 @@ loadGLB(new URL('./models/fleur_main_shell_v3.glb?v='+GLB_VER,import.meta.url).h
   halo.position.set(r*cos(a),3.02+dz,-.55-r*sin(a));halo.scale.set(.56,.56,1);mainShellV3.add(halo)
  }
  // Mount 24 Couture V3 Sculpted Garments directly onto the 3 Back Arched Alcoves + 4th Right Wall Arched Alcove!
- const alcovePalette=['#f4ece0','#e2d4be','#d5bea2','#ebe2d4','#c8a98a','#b8c4b2']
+ // Pure neutral-white base tint so every bespoke 1K photographic fabric (terracotta floral, ivory pleat, cable knit, camel trench, sage jacquard) stays luminous like Image #2!
+ const alcovePalette=['#ffffff','#ffffff','#ffffff','#ffffff','#ffffff','#ffffff']
  for(let ai=0;ai<3;ai++){
   const nx=[-1.75,0,1.75][ai]
   for(let gi=0;gi<6;gi++){

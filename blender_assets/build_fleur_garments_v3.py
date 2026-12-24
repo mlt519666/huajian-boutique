@@ -830,9 +830,9 @@ def export_garments_glb(objs, filepath):
                             uv0_arr[vi] = (u, 1.0 - v)
                         if col_attr:
                             c = col_attr.data[li].color
-                            # Rich warm editorial fold AO so real cloth-simulated creases pop with photographic depth!
-                            ao = 0.34 + 0.66 * max(0.0, min(1.0, float(c[0])))
-                            col_arr[vi] = (ao, ao * 0.98, ao * 0.95)
+                            # Luminous Image #2 editorial fold AO (0.58..1.0) — crisp shadow depth with zero muddy grey on ivory/linen!
+                            ao = 0.58 + 0.42 * max(0.0, min(1.0, float(c[0])))
+                            col_arr[vi] = (ao, ao * 0.995, ao * 0.985)
                         vi += 1
 
                 attrs = {
@@ -886,26 +886,25 @@ def export_garments_glb(objs, filepath):
         f.write(bin_chunks)
 
 
-def simulate_real_cloth_drape(cloth_obj, style, frames=14):
-    """Run real Blender 4.2 Cloth Physics Simulation pinned to the walnut hanger shoulders!"""
+def simulate_real_cloth_drape(cloth_obj, style, frames=12):
+    """Run controlled Blender 4.2 Cloth Physics pinned cleanly at shoulders & armhole seams (zero sleeve detachment!)."""
     vg = cloth_obj.vertex_groups.new(name="Pin")
     pin_ids = []
     for v in cloth_obj.data.vertices:
         hz = hanger_shoulder_z(v.co.x)
-        # Pin upper shoulder & neckline seam smoothly to hanger; keep waist/belt anchored lightly on belted styles
-        if v.co.z >= hz - 0.048:
+        # Pin upper shoulder arch + armhole sleeve-cap junction cleanly so sleeves NEVER sag away from torso!
+        if v.co.z >= hz - 0.065 or (abs(v.co.x) > 0.165 and v.co.z >= -0.34):
             pin_ids.append(v.index)
     if pin_ids:
         vg.add(pin_ids, 1.0, "REPLACE")
-    # Add soft asymmetric micro-ripple vertices so gravity forms authentic diagonal linen folds
     mod = cloth_obj.modifiers.new(name="RealCloth", type="CLOTH")
     cs = mod.settings
     cs.quality = 5
-    cs.mass = 0.32 if style in ("trench", "cable_cardigan") else 0.22
-    cs.tension_stiffness = 18.0 if style == "trench" else 11.0
-    cs.compression_stiffness = 12.0 if style == "trench" else 6.0
-    cs.bending_stiffness = 1.6 if style == "trench" else (0.9 if style == "cable_cardigan" else 0.28)
-    cs.air_damping = 2.2
+    cs.mass = 0.28 if style in ("trench", "cable_cardigan") else 0.18
+    cs.tension_stiffness = 22.0 if style == "trench" else 16.0
+    cs.compression_stiffness = 16.0 if style == "trench" else 10.0
+    cs.bending_stiffness = 2.0 if style == "trench" else (1.1 if style == "cable_cardigan" else 0.45)
+    cs.air_damping = 2.8
     cs.vertex_group_mass = "Pin"
     mod.collision_settings.use_collision = False
     mod.collision_settings.use_self_collision = False
@@ -917,7 +916,6 @@ def simulate_real_cloth_drape(cloth_obj, style, frames=14):
         scene.frame_set(f)
     bpy.context.view_layer.objects.active = cloth_obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    # Recalculate smooth normals on the real simulated cloth drape!
     for p in cloth_obj.data.polygons:
         p.use_smooth = True
     scene.frame_set(1)
@@ -928,9 +926,9 @@ def main():
     # Gentle asymmetric studio air turbulence so simulated linen/wool drapes organically like real fabric!
     bpy.ops.object.effector_add(type="TURBULENCE", location=(0.0, -0.6, -0.5))
     turb = bpy.context.active_object
-    turb.field.strength = 0.65
-    turb.field.size = 0.28
-    turb.field.noise = 0.8
+    turb.field.strength = 0.32
+    turb.field.size = 0.30
+    turb.field.noise = 0.6
     M = {
         "walnut": make_mat("Mat_WalnutWood", "#6B452A", rough=0.38),
         "brass": make_mat("Mat_BrushedBrass", "#D4AE64", rough=0.22, metal=0.94),

@@ -50,12 +50,11 @@ if lm_path.exists():
     lw, lh = lm_img.size
     arr = np.array(lm_img.pixels[:], dtype=np.float32).reshape((lh, lw, 4))
     rgb = np.clip(arr[:, :, :3], 0.0, 1.0)
-    # Filmic contrast S-curve: deepen warm recess & furniture contact shadows (gamma 1.32) while keeping bright sunlit pools!
-    rgb_c = np.power(rgb, 1.32)
-    # Warm golden sunlit shift (richer amber midtones, warm deep umber shadows)
-    rgb_c[:, :, 0] = np.clip(rgb_c[:, :, 0] * 1.06, 0.0, 1.0)
-    rgb_c[:, :, 1] = np.clip(rgb_c[:, :, 1] * 0.99, 0.0, 1.0)
-    rgb_c[:, :, 2] = np.clip(rgb_c[:, :, 2] * 0.88, 0.0, 1.0)
+    # Clean neutral-warm Parisian alabaster daylight curve (matches Image #1 crisp bright limestone plaster, zero yellow cast!)
+    rgb_c = np.power(rgb, 1.16)
+    rgb_c[:, :, 0] = np.clip(rgb_c[:, :, 0] * 1.01, 0.0, 1.0)
+    rgb_c[:, :, 1] = np.clip(rgb_c[:, :, 1] * 1.00, 0.0, 1.0)
+    rgb_c[:, :, 2] = np.clip(rgb_c[:, :, 2] * 0.98, 0.0, 1.0)
     out_rgba = np.ones((lh, lw, 4), dtype=np.float32)
     out_rgba[:, :, :3] = rgb_c
     lm_out = bpy.data.images.new("LM_Cinema", width=lw, height=lh, alpha=False)
