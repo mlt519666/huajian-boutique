@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='17'
+const GLB_VER='19'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -11,7 +11,7 @@ for(const k of ['woman','man','boy','girl']){
   .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
   .catch(e=>console.warn('GLB character load fallback:',k,e))
 }
-for(const k of ['facade','counter','chandelier','rack','arch_cabinet','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter','scarf_stand','vintage_trunk','jute_rug','gift_boxes','sketch_frame','spool_rack','sewing_machine','retro_pc','scanner_gun','pos_terminal','bell_phone','steamer','ribbon_rack']){
+for(const k of ['facade','counter','chandelier','rack','arch_rack','double_rack','round_rack','kids_rack','cabinet','arch_cabinet','table','step_stand','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter','scarf_stand','vintage_trunk','jute_rug','gift_boxes','sketch_frame','spool_rack','sewing_machine','retro_pc','scanner_gun','pos_terminal','bell_phone','steamer','ribbon_rack']){
  loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
   .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
   .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
@@ -191,15 +191,53 @@ function buildEucalyptusBouquet(parent,x,y,z,scale=1){
  geo.setIndex(idx);geo.computeVertexNormals()
  const m=new T.Mesh(geo,eucBotanicalMat);m.userData.noBatch=true;parent.add(m);return m
 }
+const v5PropMatCache=new Map()
+function getV5PropMat(mn,hasAO){
+ const key=mn+(hasAO?':ao':'')
+ if(v5PropMatCache.has(key))return v5PropMatCache.get(key)
+ let m=null
+ if(mn==='Mat_V5_Walnut'){
+  m=new T.MeshPhysicalMaterial({color:'#c8a686',map:fleurPBR.shellWalnutAlb,normalMap:fleurPBR.shellWalnutNorm,normalScale:new T.Vector2(.62,.62),roughnessMap:fleurPBR.shellWalnutRough,roughness:.44,clearcoat:.24,clearcoatRoughness:.32,vertexColors:hasAO,envMapIntensity:.92})
+ }else if(mn==='Mat_V5_Oak'){
+  m=new T.MeshPhysicalMaterial({color:'#efe0c8',map:fleurPBR.shellOakAlb,normalMap:fleurPBR.shellOakNorm,normalScale:new T.Vector2(.52,.52),roughnessMap:fleurPBR.shellOakRough,roughness:.56,clearcoat:.16,clearcoatRoughness:.38,vertexColors:hasAO,envMapIntensity:.78})
+ }else if(mn==='Mat_V5_Marble'){
+  m=new T.MeshPhysicalMaterial({color:'#ffffff',map:fleurPBR.shellMarbleAlb,normalMap:fleurPBR.shellMarbleNorm,normalScale:new T.Vector2(.30,.30),roughnessMap:fleurPBR.shellMarbleRough,roughness:.24,clearcoat:.46,clearcoatRoughness:.18,vertexColors:hasAO,envMapIntensity:1.12})
+ }else if(mn==='Mat_V5_Plaster'){
+  m=new T.MeshStandardMaterial({color:'#f4ede2',map:fleurPBR.shellPlasterAlb,normalMap:fleurPBR.shellPlasterNorm,normalScale:new T.Vector2(.34,.34),roughnessMap:fleurPBR.shellPlasterRough,roughness:.88,metalness:0,vertexColors:hasAO,envMapIntensity:.48})
+ }else if(mn==='Mat_V5_Brass'){
+  m=new T.MeshStandardMaterial({color:'#e0c27e',roughness:.22,metalness:.93,vertexColors:hasAO,envMapIntensity:1.75})
+ }else if(mn==='Mat_V5_AntiqueBrass'){
+  m=new T.MeshStandardMaterial({color:'#c69f58',roughness:.30,metalness:.90,vertexColors:hasAO,envMapIntensity:1.52})
+ }else if(mn==='Mat_V5_Linen'||mn==='Mat_V5_LinenSage'||mn==='Mat_V5_LinenOat'){
+  const col=mn==='Mat_V5_LinenSage'?'#a4b7a0':(mn==='Mat_V5_LinenOat'?'#dfd0b8':'#f4ede0')
+  m=new T.MeshPhysicalMaterial({color:col,map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.82,.82),roughnessMap:fleurPBR.linenRough,roughness:.91,sheen:.55,sheenRoughness:.80,sheenColor:new T.Color('#f7f0e2'),vertexColors:hasAO,envMapIntensity:.46})
+ }else if(mn==='Mat_V5_Knit'){
+  m=new T.MeshPhysicalMaterial({color:'#f6efe3',map:fleurPBR.knitAlb,normalMap:fleurPBR.knitNorm,normalScale:new T.Vector2(1.05,1.05),roughnessMap:fleurPBR.knitRough,roughness:.95,sheen:.64,sheenRoughness:.84,sheenColor:new T.Color('#faf2e4'),vertexColors:hasAO,envMapIntensity:.44})
+ }else if(mn==='Mat_V5_Velvet'){
+  m=new T.MeshPhysicalMaterial({color:'#b4c7b4',map:fleurPBR.velvetAlb,normalMap:fleurPBR.velvetNorm,normalScale:new T.Vector2(.70,.70),roughnessMap:fleurPBR.velvetRough,roughness:.84,sheen:.88,sheenRoughness:.54,sheenColor:new T.Color('#c2d6c2'),vertexColors:hasAO,envMapIntensity:.52})
+ }else if(mn==='Mat_V5_Ceramic'){
+  m=new T.MeshPhysicalMaterial({color:'#efe7da',roughness:.58,metalness:.02,clearcoat:.22,clearcoatRoughness:.42,vertexColors:hasAO,envMapIntensity:.72})
+ }else if(mn==='Mat_V5_WarmLED'){
+  m=new T.MeshStandardMaterial({color:'#fff8e8',emissive:'#ffe8bd',emissiveIntensity:1.25,roughness:.20,metalness:0})
+ }
+ if(m)v5PropMatCache.set(key,m)
+ return m
+}
 function upgradePropPBR(root){
  root.traverse(o=>{
   if(!o.isMesh||!o.material)return
   const mn=o.material.name||''
+  const hasAO=!!o.geometry?.attributes?.color
+  if(mn.startsWith('Mat_V5_')){
+   const vm=getV5PropMat(mn,hasAO)
+   if(vm){o.material=vm;o.castShadow=true;o.receiveShadow=true;return}
+  }
+  if(hasAO&&!o.material.vertexColors){o.material.vertexColors=true;o.material.needsUpdate=true}
   if(/Mat_(Walnut|Wood|Oak)/i.test(mn)){
    o.material.map=fleurPBR.walnutAlb;o.material.normalMap=fleurPBR.walnutNorm;o.material.normalScale=new T.Vector2(.58,.58)
    o.material.roughnessMap=fleurPBR.walnutRough;o.material.roughness=.54;o.material.color.set('#b89578')
    o.material.needsUpdate=true
-  }else if(mn==='Mat_Marble'){
+  }else if(/Mat_.*Marble/i.test(mn)){
    o.material.map=fleurPBR.marbleAlb;o.material.normalMap=fleurPBR.marbleNorm;o.material.normalScale=new T.Vector2(.28,.28)
    o.material.roughnessMap=fleurPBR.marbleRough;o.material.roughness=.34;o.material.color.set('#ffffff')
    o.material.needsUpdate=true
@@ -1164,8 +1202,8 @@ function rack(p,k,count,price,live=true){
   }
   link(p,gold,[-.92,1.64,0],[.92,1.64,0],.024)
  }
+ const hangZ=0,hangY=propGLBs.rack?1.52:1.442
  for(let i=0;i<count;i++){
- const hangZ=propGLBs.rack?-.16:0,hangY=propGLBs.rack?1.52:1.442
  let g=group(p,-.66+i*.264,hangY,hangZ);g.rotation.y=-.73+.085*sin(i*3.7)
  let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)
  if(live){
@@ -1173,8 +1211,8 @@ function rack(p,k,count,price,live=true){
  }
  }
  if(!live)return
- const plateZ=propGLBs.rack?-.16:0,plateY=propGLBs.rack?1.81:1.91
- cyl(p,gold,0,plateY-.08,plateZ,.009,.07)
+ const plateZ=0,plateY=propGLBs.rack?1.84:1.91
+ cyl(p,gold,0,propGLBs.rack?1.73:plateY-.08,plateZ,.009,propGLBs.rack?.125:.07)
  for(let a of [0,pi]){
  let g=group(p,0,0,plateZ);g.rotation.y=a
  box(g,cream,0,plateY,0,.53,.132,.012)
@@ -2509,29 +2547,31 @@ function showTerminal(k,stage,now){
 }
 function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===6){
- // Image #1 (01 Main Store Panorama) & Image #4 Signature: Sculptural Oval Calacatta Marble Island!
+ // Image #1 (01 Main Store Panorama) & Image #4 Signature: Sculptural Oval Calacatta Marble & Fluted Walnut Island!
  shade(g,0,0,2.55,1.35)
- const ped=new T.Mesh(new T.CylinderGeometry(.56,.58,.80,40),marbleMat)
- ped.scale.set(1.48,1,.68);ped.position.y=.40;g.add(ped)
- const trim=new T.Mesh(new T.CylinderGeometry(.575,.575,.04,40),mat(gold))
- trim.scale.set(1.49,1,.69);trim.position.y=.02;g.add(trim)
- const slab=new T.Mesh(new T.CylinderGeometry(.64,.64,.062,40),marbleMat)
- slab.scale.set(1.52,1,.74);slab.position.y=.83;g.add(slab)
- // Center ceramic stoneware vase + 11 real 3D curved photographic silver-dollar eucalyptus branches!
- form(g,'#ece4d6',[[.055,.86],[.10,.94],[.105,1.06],[.06,1.15],[.048,1.19]],0,0,-.04,1)
- buildEucalyptusBouquet(g,0,1.14,-.04,1.08)
- // Two brushed-brass jewelry trays on marble front edge
- for(const tx of [-.18,.18]){
-  box(g,gold,tx,.872,.26,.22,.022,.14)
-  box(g,cream,tx,.878,.26,.19,.014,.11)
- }
- // Tasteful ambient folded 1K photographic cable-knit & washed-linen stacks on oval marble top
- for(const [sx,sz,idxs] of [[-.52,-.14,[0,1,2]],[.52,-.14,[3,0]]]){
-  idxs.forEach((mi,ci)=>{
-   const fmat=stackPBRMats[mi%stackPBRMats.length],cy=.882+ci*.044
-   box(g,fmat,sx,cy,sz,.34,.040,.24)
-   cyl(g,fmat,sx,cy,sz+.118,.020,.338).rotation.z=pi/2
-  })
+ if(propGLBs.island){
+  g.add(groundObject(clonePropGLB(propGLBs.island),0))
+  buildEucalyptusBouquet(g,0,1.13,-.04,1.06)
+ }else{
+  const ped=new T.Mesh(new T.CylinderGeometry(.56,.58,.80,40),marbleMat)
+  ped.scale.set(1.48,1,.68);ped.position.y=.40;g.add(ped)
+  const trim=new T.Mesh(new T.CylinderGeometry(.575,.575,.04,40),mat(gold))
+  trim.scale.set(1.49,1,.69);trim.position.y=.02;g.add(trim)
+  const slab=new T.Mesh(new T.CylinderGeometry(.64,.64,.062,40),marbleMat)
+  slab.scale.set(1.52,1,.74);slab.position.y=.83;g.add(slab)
+  form(g,'#ece4d6',[[.055,.86],[.10,.94],[.105,1.06],[.06,1.15],[.048,1.19]],0,0,-.04,1)
+  buildEucalyptusBouquet(g,0,1.14,-.04,1.08)
+  for(const tx of [-.18,.18]){
+   box(g,gold,tx,.872,.26,.22,.022,.14)
+   box(g,cream,tx,.878,.26,.19,.014,.11)
+  }
+  for(const [sx,sz,idxs] of [[-.52,-.14,[0,1,2]],[.52,-.14,[3,0]]]){
+   idxs.forEach((mi,ci)=>{
+    const fmat=stackPBRMats[mi%stackPBRMats.length],cy=.882+ci*.044
+    box(g,fmat,sx,cy,sz,.34,.040,.24)
+    cyl(g,fmat,sx,cy,sz+.118,.020,.338).rotation.z=pi/2
+   })
+  }
  }
  // Live clickable stock folded stacks flanking the trays (1K photographic linen/knit PBR tinted to live SKU!)
  if(id>=0&&count>0){
@@ -2722,19 +2762,27 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
   label(g,'清 洁 用 具',0,1.329,.385,.67,.148,'#253a34')
  }else if(sh==='arch_rack'){
-  if(propGLBs.rack){
+  if(propGLBs.arch_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.arch_rack),0))
+  }else if(propGLBs.rack){
    g.add(groundObject(clonePropGLB(propGLBs.rack),0))
   }else{
    box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
    for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
    mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
   }
-  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.442,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
+  for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.55,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.96);markPick(m,fx.name+' · 礼服成衣')}
  }else if(sh==='double_rack'){
-  box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+  if(propGLBs.double_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.double_rack),0))
+  }else{
+   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+   for(const sz of [-.22,.22]){
+    for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
+    link(g,c,[-.86,1.65,sz],[.86,1.65,sz],.024)
+   }
+  }
   for(const sz of [-.22,.22]){
-   for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
-   link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
    for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.52,sz);m.rotation.y=sz>0?-.45:.45;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86);markPick(m,fx.name+' · 精选成衣')}
   }
  }else if(sh==='pants_rack'){
@@ -2749,9 +2797,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    markPick(pg,fx.name+' · 精选裤装')
   }
  }else if(sh==='kids_rack'){
-  box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
-  for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
-  link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
+  if(propGLBs.kids_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.kids_rack),0))
+  }else{
+   box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
+   for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
+   link(g,c,[-.78,1.26,0],[.78,1.26,0],.026)
+  }
   for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.15,0);m.rotation.y=-.5;garment(m,n%4,['#f2b866','#e98c9a','#73b7d4','#88c498','#d59be0'][n]);m.scale.setScalar(.72);markPick(m,fx.name+' · 萌趣童装')}
  }else if(sh==='grid_shelf'){
   if(propGLBs.arch_cabinet){
@@ -2859,9 +2911,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   cyl(g,'#c92a22',0,.36,.02,.1,.52);cyl(g,gold,0,.66,.02,.04,.1);link(g,ink,[.04,.64,.02],[.11,.36,.08],.014)
   label(g,'🧯 消防安全',0,.86,-.14,.34,.12,'#b5261e','#fff4d6')
  }else if(sh==='round_rack'){
-  cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
-  mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
-  for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.46*cos(a),1.52,.46*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.85);markPick(m,fx.name+' · 旋转陈列衣')}
+  if(propGLBs.round_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.round_rack),0))
+  }else{
+   cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
+   mesh(g,new T.TorusGeometry(.44,.022,12,40),c,0,1.645,0).rotation.x=pi/2
+  }
+  for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.44*cos(a),1.52,.44*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.84);markPick(m,fx.name+' · 旋转陈列衣')}
  }else if(sh==='glass_case'){
   box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
   const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8,depthWrite:false})
@@ -2869,8 +2925,14 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
   const gg=group(g,0,1.28,0);accessoryModel(gg,10+(fx.id%5),c,0);markPick(gg,'💎 玻璃展柜珍品')
  }else if(sh==='step_stand'){
-  box(g,walnut,0,.22,0,1.9,.44,.76);box(g,c,0,.58,-.12,1.6,.28,.46);box(g,gold,0,.82,-.24,1.2,.2,.24)
-  for(let n=0;n<3;n++){const sg=group(g,(n-1)*.52,.58+n*.18,0);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')}
+  if(propGLBs.step_stand){
+   g.add(groundObject(clonePropGLB(propGLBs.step_stand),0))
+   const tiers=[[-.52,.575,.23],[0,.815,.01],[.36,1.055,-.21]]
+   tiers.forEach(([tx,ty,tz],n)=>{const sg=group(g,tx,ty,tz);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')})
+  }else{
+   box(g,walnut,0,.22,0,1.9,.44,.76);box(g,c,0,.58,-.12,1.6,.28,.46);box(g,gold,0,.82,-.24,1.2,.2,.24)
+   for(let n=0;n<3;n++){const sg=group(g,(n-1)*.52,.58+n*.18,0);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')}
+  }
  }else if(sh==='tower'){
   if(propGLBs.scarf_stand){
    g.add(groundObject(clonePropGLB(propGLBs.scarf_stand),0))
@@ -2902,8 +2964,12 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    }
   }
  }else if(sh==='table'){
-  cyl(g,gold,0,.28,0,.14,.52);cyl(g,c,0,.56,0,.48,.06);cyl(g,gold,0,.54,0,.49,.02)
-  oval(g,'#d97890',0,.68,0,.12,.14,.12)
+  if(propGLBs.table){
+   g.add(groundObject(clonePropGLB(propGLBs.table),0))
+  }else{
+   cyl(g,gold,0,.28,0,.14,.52);cyl(g,c,0,.56,0,.48,.06);cyl(g,gold,0,.54,0,.49,.02)
+   oval(g,'#d97890',0,.68,0,.12,.14,.12)
+  }
  }else if(sh==='lamp'){
   cyl(g,gold,0,.06,0,.26,.1);cyl(g,gold,0,.95,0,.03,1.72)
   oval(g,lamp,0,1.82,0,.22,.28,.22);mesh(g,new T.TorusGeometry(.24,.02,10,32),c,0,1.78,0).rotation.x=pi/2
@@ -2939,6 +3005,15 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  }else if(sh==='bench'){
   if(propGLBs.bench)g.add(groundObject(clonePropGLB(propGLBs.bench),0))
   else{box(g,walnut,0,.19,0,1.9,.28,.68);box(g,c,0,.4,0,1.94,.18,.74)}
+ }else if(sh==='cabinet'){
+  if(propGLBs.cabinet){
+   g.add(groundObject(clonePropGLB(propGLBs.cabinet),0))
+   for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.52,.02);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 高定成衣')}
+  }else if(propGLBs.arch_cabinet){
+   g.add(groundObject(clonePropGLB(propGLBs.arch_cabinet),0))
+  }else{
+   rack(g,fx.id%6,4,128,false)
+  }
  }else{
   rack(g,fx.id%6,4,128,false)
  }
@@ -2987,37 +3062,49 @@ function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
 function storeDisplay(g,k,id,count,price){
  const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
  if(sh==='mannequin'){fixtureModel(g,7,id,count,price);return}
- if(sh==='island'&&ShopDisplay.capacity(k)<=8){fixtureModel(g,6,id,count,price);return}
+ if(sh==='island'){fixtureModel(g,6,id,count,price);return}
  if(sh==='rack'){rack(g,id,count,price);return}
  shade(g,0,0,smallKinds.includes(k)?1.4:2.8,1.4)
  if(sh==='arch_rack'){
-  box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
-  for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
-  mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
-  const span=count>1?1.32/(count-1):0
-  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.66+n*span:0,1.56,0,-.5,.96,false,n)
-  priceTag(g,id,price,1.92,.03)
+  if(propGLBs.arch_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.arch_rack),0))
+  }else{
+   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
+   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
+   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
+  }
+  const span=count>1?1.24/(count-1):0
+  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.62+n*span:0,1.55,0,-.5,.96,false,n)
+  priceTag(g,id,price,propGLBs.arch_rack?2.22:1.92,.03)
  }else if(sh==='double_rack'){
-  box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
-  for(const sz of [-.22,.22]){
-   for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
-   link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
+  if(propGLBs.double_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.double_rack),0))
+  }else{
+   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+   for(const sz of [-.22,.22]){
+    for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
+    link(g,c,[-.86,1.65,sz],[.86,1.65,sz],.024)
+   }
   }
   const per=Math.ceil(count/2)
   for(let n=0;n<count;n++){
    const rail=n<per?-.22:.22,idx=n<per?n:n-per,len=n<per?per:count-per
-   const span=len>1?1.36/(len-1):0
-   pushDisplayGarment(g,id,len>1?-.68+idx*span:0,1.52,rail,rail>0?-.45:.45,.86,false,n)
+   const span=len>1?1.32/(len-1):0
+   pushDisplayGarment(g,id,len>1?-.66+idx*span:0,1.52,rail,rail>0?-.45:.45,.86,false,n)
   }
-  priceTag(g,id,price,1.88,.25)
+  priceTag(g,id,price,propGLBs.double_rack?1.96:1.88,.04)
  }else if(sh==='round_rack'){
-  cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
-  mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
+  if(propGLBs.round_rack){
+   g.add(groundObject(clonePropGLB(propGLBs.round_rack),0))
+  }else{
+   cyl(g,walnut,0,.09,0,.72,.16);cyl(g,c,0,.95,0,.04,1.65)
+   mesh(g,new T.TorusGeometry(.44,.022,12,40),c,0,1.645,0).rotation.x=pi/2
+  }
   for(let n=0;n<count;n++){
    const a=n*2*pi/Math.max(1,count)
-   pushDisplayGarment(g,id,.46*cos(a),1.52,.46*sin(a),-a,.84,false,n)
+   pushDisplayGarment(g,id,.44*cos(a),1.52,.44*sin(a),-a,.84,false,n)
   }
-  priceTag(g,id,price,1.92,.03)
+  priceTag(g,id,price,1.96,.03)
  }else if(sh==='duo_mannequin'){
   box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
   for(let n=0;n<2;n++){
@@ -3029,9 +3116,13 @@ function storeDisplay(g,k,id,count,price){
   priceTag(g,id,price,.18,.4)
  }else if(sh==='kids_rack'||sh==='garment_cart'){
   if(sh==='kids_rack'){
-   box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
-   for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
-   link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
+   if(propGLBs.kids_rack){
+    g.add(groundObject(clonePropGLB(propGLBs.kids_rack),0))
+   }else{
+    box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
+    for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
+    link(g,c,[-.78,1.26,0],[.78,1.26,0],.026)
+   }
   }else{
    for(const sx of [-.8,.8])for(const sz of [-.24,.24])cyl(g,ink,sx,.05,sz,.05,.04).rotation.z=pi/2
    box(g,steelMat,0,.12,0,1.76,.045,.58)
@@ -3040,7 +3131,7 @@ function storeDisplay(g,k,id,count,price){
   }
   const span=count>1?1.24/(count-1):0,y=sh==='kids_rack'?1.15:1.48,sc=sh==='kids_rack'?.72:.86
   for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.62+n*span:0,y,0,-.5,sc,false,n)
-  priceTag(g,id,price,sh==='kids_rack'?1.48:1.84,.03)
+  priceTag(g,id,price,sh==='kids_rack'?1.46:1.84,.03)
  }else if(sh==='glass_case'||sh==='jewelry_case'){
   if(propGLBs.jewelry_case){
    g.add(clonePropGLB(propGLBs.jewelry_case))
@@ -3056,6 +3147,22 @@ function storeDisplay(g,k,id,count,price){
    pushDisplayGarment(g,id,col,1.18+Math.min(2,row)*.18,(row%2-.5)*.14,0,.46,false,n)
   }
   priceTag(g,id,price,.58,.37)
+ }else if(sh==='cabinet'&&propGLBs.cabinet){
+  g.add(groundObject(clonePropGLB(propGLBs.cabinet),0))
+  const nVis=Math.min(6,count),span=nVis>1?1.24/(nVis-1):0
+  for(let n=0;n<nVis;n++)pushDisplayGarment(g,id,nVis>1?-.62+n*span:0,1.52,.02,-.55,1,false,n)
+  priceTag(g,id,price,2.16,.04)
+ }else if(sh==='step_stand'&&propGLBs.step_stand){
+  g.add(groundObject(clonePropGLB(propGLBs.step_stand),0))
+  const tiers=[[-.52,.575,.23],[0,.815,.01],[.36,1.055,-.21],[-.24,.815,.01],[.46,.575,.23],[-.36,1.055,-.21]]
+  for(let n=0;n<Math.min(count,tiers.length);n++){
+   const [tx,ty,tz]=tiers[n]
+   pushDisplayGarment(g,id,tx,ty,tz,0,.78,false,n)
+  }
+  priceTag(g,id,price,1.34,-.21)
+ }else if(sh==='table'&&propGLBs.table){
+  g.add(groundObject(clonePropGLB(propGLBs.table),0))
+  priceTag(g,id,price,1.16,.02)
  }else{
   rack(g,id,Math.min(6,count),price)
   if(count>6){
@@ -3087,10 +3194,16 @@ function rebuild(items,t){
  if(curFloor===1&&k>=13&&id>=0&&ShopDisplay.capacity(k))storeDisplay(g,k,id,qty,data.shop.price[id])
  else fixtureModel(g,k,id,qty,id>=0?data.shop.price[id]:0)
  }else if(id>=0){
- if(k===3&&propGLBs.arch_cabinet){
+ if(k===3&&propGLBs.cabinet){
+  shade(g,0,0,2.6,1.35)
+  g.add(groundObject(clonePropGLB(propGLBs.cabinet),0))
+  const nVis=Math.min(6,amounts[i]),span=nVis>1?1.24/(nVis-1):0
+  for(let n=0;n<nVis;n++)pushDisplayGarment(g,id,nVis>1?-.62+n*span:0,1.52,.02,-.55,1,false,n)
+  priceTag(g,id,data.shop.price[id],2.16,.04)
+ }else if(k===3&&propGLBs.arch_cabinet){
   shade(g,0,0,2.2,1.2)
   g.add(groundObject(clonePropGLB(propGLBs.arch_cabinet),0))
-  priceTag(g,id,data.shop.price[id],2.08,.04)
+  priceTag(g,id,data.shop.price[id],2.14,.04)
  }else{
   rack(g,id,amounts[i],data.shop.price[id])
   if(k===3){
@@ -6341,7 +6454,7 @@ upgradePropCB=(k)=>{
  }else if(['jute_rug','steamer','spool_rack','gift_boxes','sketch_frame','pos_terminal','ribbon_rack','vintage_trunk','retro_pc','bell_phone'].includes(k)){
   refreshSalonDecor()
   if(['sketch_frame','ribbon_rack','vintage_trunk','jute_rug'].includes(k)&&data&&!edit&&!grip){signature='';rebuild(layout,theme)}
- }else if(['rack','arch_cabinet','scarf_stand','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&propGLBs[k]){
+ }else if(['rack','arch_rack','double_rack','round_rack','kids_rack','cabinet','arch_cabinet','table','step_stand','scarf_stand','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&propGLBs[k]){
   upgradePropPBR(propGLBs[k])
   signature='';rebuild(layout,theme);scheduleMirrorCapture()
  }
