@@ -17,14 +17,195 @@ for(const k of ['facade','counter','chandelier','rack','arch_cabinet','jewelry_c
   .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 }
 const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-R.toneMapping=T.ACESFilmicToneMapping
-R.toneMappingExposure=.94
+R.toneMapping=T.AgXToneMapping||T.ACESFilmicToneMapping
+R.toneMappingExposure=.96
 R.outputColorSpace=T.SRGBColorSpace
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(70,1,.035,65), ray=new T.Raycaster()
-scene.background=new T.Color(0xe5ddd0)
-scene.fog=new T.FogExp2(0xebe2d3,.0072)
+scene.background=new T.Color(0xe8dfd2)
+scene.fog=new T.FogExp2(0xede5d8,.0042)
 const pi=Math.PI, sin=Math.sin,cos=Math.cos, clamp=T.MathUtils.clamp, V=T.Vector3
 const maxAniso=Math.min(16,R.capabilities.getMaxAnisotropy?.()||8)
+
+// =============================================================================
+// ARCHVIZ 1K PHOTOGRAPHIC PBR & COUTURE V3 GARMENT ASSET PIPELINE
+// (Pure frontend visual upgrade — 0 gameplay/story/coordinate changes!)
+// =============================================================================
+const pbrLoader=new T.TextureLoader()
+const fleurPBR={}
+const coutureTemplates=new Map()
+const COUTURE_KEYS=['Garment_TerracottaFloral','Garment_LinenMidi','Garment_CableCardigan','Garment_PleatedDress','Garment_CamelTrench','Garment_SageVest']
+const mirrorMatRegistry=new Set()
+const archNicheSlots=[]
+const archNicheGarments=new T.Group()
+const sunbeamUniforms=[]
+let mirrorEnvRT=null,mirrorCaptureTimer=null,coutureReadyCB=null
+
+function loadPBRTex(file,{srgb=true,repeat=true,rx=1,ry=1,flipY=true}={}){
+ const t=pbrLoader.load(new URL('./assets/fleur_pbr/'+file,import.meta.url).href,()=>{t.needsUpdate=true;scheduleMirrorCapture()})
+ t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
+ t.wrapS=t.wrapT=repeat?T.RepeatWrapping:T.ClampToEdgeWrapping
+ t.repeat.set(rx,ry);t.flipY=flipY;t.anisotropy=maxAniso
+ return t
+}
+fleurPBR.oakAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:4.8,ry:4.0})
+fleurPBR.oakNorm=loadPBRTex('oak_herringbone_normal.jpg',{srgb:false,rx:4.8,ry:4.0})
+fleurPBR.oakRough=loadPBRTex('oak_herringbone_rough.jpg',{srgb:false,rx:4.8,ry:4.0})
+fleurPBR.oakBayAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:4.8,ry:1.2})
+fleurPBR.oakBayNorm=loadPBRTex('oak_herringbone_normal.jpg',{srgb:false,rx:4.8,ry:1.2})
+fleurPBR.oakBayRough=loadPBRTex('oak_herringbone_rough.jpg',{srgb:false,rx:4.8,ry:1.2})
+fleurPBR.plasterAlb=loadPBRTex('venetian_plaster_albedo.jpg',{rx:2.0,ry:1.4})
+fleurPBR.plasterNorm=loadPBRTex('venetian_plaster_normal.jpg',{srgb:false,rx:2.0,ry:1.4})
+fleurPBR.plasterRough=loadPBRTex('venetian_plaster_rough.jpg',{srgb:false,rx:2.0,ry:1.4})
+fleurPBR.marbleAlb=loadPBRTex('calacatta_marble_albedo.jpg',{rx:1.5,ry:1.2})
+fleurPBR.marbleNorm=loadPBRTex('calacatta_marble_normal.jpg',{srgb:false,rx:1.5,ry:1.2})
+fleurPBR.marbleRough=loadPBRTex('calacatta_marble_rough.jpg',{srgb:false,rx:1.5,ry:1.2})
+fleurPBR.walnutAlb=loadPBRTex('walnut_wood_albedo.jpg',{rx:1.6,ry:1.6})
+fleurPBR.walnutNorm=loadPBRTex('walnut_wood_normal.jpg',{srgb:false,rx:1.6,ry:1.6})
+fleurPBR.walnutRough=loadPBRTex('walnut_wood_rough.jpg',{srgb:false,rx:1.6,ry:1.6})
+fleurPBR.velvetAlb=loadPBRTex('sage_velvet_albedo.jpg',{rx:2.2,ry:2.4})
+fleurPBR.velvetNorm=loadPBRTex('sage_velvet_normal.jpg',{srgb:false,rx:2.2,ry:2.4})
+fleurPBR.velvetRough=loadPBRTex('sage_velvet_rough.jpg',{srgb:false,rx:2.2,ry:2.4})
+fleurPBR.linenAlb=loadPBRTex('washed_linen_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.linenNorm=loadPBRTex('washed_linen_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.linenRough=loadPBRTex('washed_linen_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.knitAlb=loadPBRTex('cable_knit_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.knitNorm=loadPBRTex('cable_knit_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.knitRough=loadPBRTex('cable_knit_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.terraAlb=loadPBRTex('terracotta_linen_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.terraNorm=loadPBRTex('terracotta_linen_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.terraRough=loadPBRTex('terracotta_linen_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.twillAlb=loadPBRTex('trench_twill_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.twillNorm=loadPBRTex('trench_twill_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.twillRough=loadPBRTex('trench_twill_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.pleatAlb=loadPBRTex('ivory_pleat_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.pleatNorm=loadPBRTex('ivory_pleat_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.pleatRough=loadPBRTex('ivory_pleat_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.jacqAlb=loadPBRTex('sage_jacquard_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.jacqNorm=loadPBRTex('sage_jacquard_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.jacqRough=loadPBRTex('sage_jacquard_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.eucTex=loadPBRTex('eucalyptus_atlas.png',{repeat:false,flipY:true})
+fleurPBR.juteTex=loadPBRTex('jute_rug.png',{repeat:false,flipY:true})
+fleurPBR.juteNorm=loadPBRTex('jute_rug_normal.jpg',{srgb:false,repeat:false,flipY:true})
+fleurPBR.facadeTex=loadPBRTex('paris_facade.jpg',{repeat:false,flipY:true})
+
+// Shared Couture V3 Hardware & Bespoke PBR Cloth Materials (with Cycles Vertex-AO COLOR_0!)
+const coutureHangerWalnut=new T.MeshPhysicalMaterial({map:fleurPBR.walnutAlb,normalMap:fleurPBR.walnutNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.walnutRough,roughness:.42,clearcoat:.32,clearcoatRoughness:.28,vertexColors:true,envMapIntensity:.92})
+const coutureHangerBrass=new T.MeshStandardMaterial({color:'#d8b36a',roughness:.18,metalness:.95,envMapIntensity:1.85})
+const coutureHornBtn=new T.MeshPhysicalMaterial({color:'#432717',roughness:.18,metalness:.04,clearcoat:.85,clearcoatRoughness:.14,vertexColors:true,envMapIntensity:1.25})
+const couturePearlBtn=new T.MeshPhysicalMaterial({color:'#f7f1e6',roughness:.14,metalness:.06,clearcoat:.90,clearcoatRoughness:.10,iridescence:.45,vertexColors:true,envMapIntensity:1.35})
+const coutureSageKnot=new T.MeshPhysicalMaterial({color:'#6e866c',map:fleurPBR.jacqAlb,normalMap:fleurPBR.jacqNorm,normalScale:new T.Vector2(.85,.85),roughness:.68,sheen:.72,sheenColor:new T.Color('#bcd1b9'),vertexColors:true})
+const coutureClothCache=new Map()
+function getCoutureClothMat(kind,tintHex=''){
+ const key=kind+':'+(tintHex||'')
+ if(coutureClothCache.has(key))return coutureClothCache.get(key)
+ const presets=[
+  {map:fleurPBR.terraAlb,normalMap:fleurPBR.terraNorm,roughnessMap:fleurPBR.terraRough,ns:1.12,r:.90,sh:.60,shr:.76,sc:'#ebb49d',col:'#ffffff'},
+  {map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,roughnessMap:fleurPBR.linenRough,ns:1.05,r:.92,sh:.56,shr:.80,sc:'#fcf5e8',col:'#f5efe4'},
+  {map:fleurPBR.knitAlb,normalMap:fleurPBR.knitNorm,roughnessMap:fleurPBR.knitRough,ns:1.28,r:.96,sh:.66,shr:.85,sc:'#f8f0e2',col:'#ffffff'},
+  {map:fleurPBR.pleatAlb,normalMap:fleurPBR.pleatNorm,roughnessMap:fleurPBR.pleatRough,ns:1.35,r:.80,sh:.66,shr:.66,sc:'#faf4e8',col:'#ffffff'},
+  {map:fleurPBR.twillAlb,normalMap:fleurPBR.twillNorm,roughnessMap:fleurPBR.twillRough,ns:1.18,r:.78,sh:.48,shr:.72,sc:'#e6d2b5',col:'#ffffff'},
+  {map:fleurPBR.jacqAlb,normalMap:fleurPBR.jacqNorm,roughnessMap:fleurPBR.jacqRough,ns:1.22,r:.76,sh:.64,shr:.64,sc:'#c8d9c5',col:'#ffffff'},
+ ]
+ const p=presets[kind%6]
+ const col=new T.Color(p.col)
+ if(tintHex){
+  const tc=new T.Color(tintHex),hsl={h:0,s:0,l:0};tc.getHSL(hsl)
+  // Softly blend player dye tint while keeping photorealistic fabric texture crisp!
+  tc.setHSL(hsl.h,Math.min(.42,hsl.s),Math.max(.36,Math.min(.92,hsl.l+.14)))
+  col.lerp(tc,.58)
+ }
+ const m=new T.MeshPhysicalMaterial({
+  color:col,map:p.map,normalMap:p.normalMap,normalScale:new T.Vector2(p.ns,p.ns),
+  roughnessMap:p.roughnessMap,roughness:p.r,sheen:p.sh,sheenRoughness:p.shr,sheenColor:new T.Color(p.sc),
+  vertexColors:true,side:T.DoubleSide,envMapIntensity:.54
+ })
+ coutureClothCache.set(key,m)
+ return m
+}
+const eucBotanicalMat=new T.MeshStandardMaterial({map:fleurPBR.eucTex,alphaTest:.36,side:T.DoubleSide,roughness:.70,metalness:0,envMapIntensity:.55})
+const juteRugMat=new T.MeshStandardMaterial({map:fleurPBR.juteTex,normalMap:fleurPBR.juteNorm,normalScale:new T.Vector2(.8,.8),alphaTest:.32,roughness:.96,metalness:0,envMapIntensity:.32})
+const stackPBRMats=[
+ new T.MeshPhysicalMaterial({map:fleurPBR.knitAlb,normalMap:fleurPBR.knitNorm,normalScale:new T.Vector2(.95,.95),roughnessMap:fleurPBR.knitRough,roughness:.95,sheen:.62,sheenColor:new T.Color('#f7efe2'),envMapIntensity:.42}),
+ new T.MeshPhysicalMaterial({color:'#f4ede1',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.linenRough,roughness:.92,sheen:.52,sheenColor:new T.Color('#faf3e6'),envMapIntensity:.42}),
+ new T.MeshPhysicalMaterial({color:'#a4b69f',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.linenRough,roughness:.92,sheen:.55,sheenColor:new T.Color('#d2dfd0'),envMapIntensity:.42}),
+ new T.MeshPhysicalMaterial({color:'#dfd1bc',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.linenRough,roughness:.92,sheen:.50,sheenColor:new T.Color('#efe4d0'),envMapIntensity:.42}),
+ new T.MeshPhysicalMaterial({map:fleurPBR.velvetAlb,normalMap:fleurPBR.velvetNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.velvetRough,roughness:.84,sheen:.85,sheenColor:new T.Color('#a7bfa7'),envMapIntensity:.48}),
+]
+function buildEucalyptusBouquet(parent,x,y,z,scale=1){
+ const uRanges=[[0.04,0.31],[0.33,0.67],[0.69,0.96]]
+ const pos=[],uvs=[],idx=[]
+ let vBase=0
+ for(let bi=0;bi<11;bi++){
+  const [u0,u1]=uRanges[bi%3]
+  const ang=(bi/11)*pi*2+sin(bi*7.3)*.22
+  const tilt=bi>2?(.22+(bi%4)*.11):(.06+(bi%3)*.06)
+  const hLen=(.36+(bi%3)*.065)*scale,wCard=hLen*.45
+  const ca=cos(ang),sa=sin(ang),twist=ang+sin(bi*4.1)*.52
+  const tx=-sin(twist),tz=cos(twist),rows=4
+  for(let ri=0;ri<=rows;ri++){
+   const t=ri/rows
+   const rad=(t*sin(tilt)+.15*t*t)*hLen
+   const vy=y+t*cos(tilt)*hLen-.05*t*t*hLen
+   const cx=x+ca*rad,cz=z+sa*rad
+   const hw=wCard*.5*(.65+.45*sin(t*pi))
+   pos.push(cx-tx*hw,vy,cz-tz*hw, cx+tx*hw,vy,cz+tz*hw)
+   uvs.push(u0,t, u1,t)
+  }
+  for(let ri=0;ri<rows;ri++){
+   const a=vBase+ri*2,b=a+1,c=a+2,d=a+3
+   idx.push(a,b,d, a,d,c)
+  }
+  vBase+=(rows+1)*2
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+ geo.setIndex(idx);geo.computeVertexNormals()
+ const m=new T.Mesh(geo,eucBotanicalMat);m.userData.noBatch=true;parent.add(m);return m
+}
+function upgradePropPBR(root){
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material)return
+  const mn=o.material.name||''
+  if(/Mat_(Walnut|Wood|Oak)/i.test(mn)){
+   o.material.map=fleurPBR.walnutAlb;o.material.normalMap=fleurPBR.walnutNorm;o.material.normalScale=new T.Vector2(.58,.58)
+   o.material.roughnessMap=fleurPBR.walnutRough;o.material.roughness=.54;o.material.color.set('#b89578')
+   o.material.needsUpdate=true
+  }else if(mn==='Mat_Marble'){
+   o.material.map=fleurPBR.marbleAlb;o.material.normalMap=fleurPBR.marbleNorm;o.material.normalScale=new T.Vector2(.28,.28)
+   o.material.roughnessMap=fleurPBR.marbleRough;o.material.roughness=.34;o.material.color.set('#ffffff')
+   o.material.needsUpdate=true
+  }else if(/Mat_Velvet/i.test(mn)){
+   o.material.map=fleurPBR.velvetAlb;o.material.normalMap=fleurPBR.velvetNorm;o.material.normalScale=new T.Vector2(.65,.65)
+   o.material.roughnessMap=fleurPBR.velvetRough;o.material.roughness=.84;o.material.color.set('#b4c7b4')
+   o.material.needsUpdate=true
+  }else if(/Mat_Linen/i.test(mn)){
+   o.material.map=fleurPBR.linenAlb;o.material.normalMap=fleurPBR.linenNorm;o.material.normalScale=new T.Vector2(.55,.55)
+   o.material.roughnessMap=fleurPBR.linenRough;o.material.roughness=.90;o.material.needsUpdate=true
+  }else if(mn==='Mat_Mirror'){
+   o.material.color.set('#f0eee8');o.material.roughness=.035;o.material.metalness=.96;o.material.envMapIntensity=1.35
+   if(mirrorEnvRT)o.material.envMap=mirrorEnvRT.texture
+   mirrorMatRegistry.add(o.material);o.material.needsUpdate=true
+  }
+ })
+}
+function scheduleMirrorCapture(){
+ clearTimeout(mirrorCaptureTimer)
+ mirrorCaptureTimer=setTimeout(()=>{
+  if(contextLost||!mirrorMatRegistry.size)return
+  try{
+   if(!mirrorEnvRT)mirrorEnvRT=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+   const cc=new T.CubeCamera(.2,28,mirrorEnvRT)
+   cc.position.set(0.4,1.55,0.2)
+   scene.add(cc);cc.update(R,scene);scene.remove(cc)
+   for(const mm of mirrorMatRegistry){mm.envMap=mirrorEnvRT.texture;mm.needsUpdate=true}
+  }catch{}
+ },280)
+}
+loadGLB(new URL('./models/fleur_garments_v2.glb?v=9',import.meta.url).href).then(pack=>{
+ for(const ch of pack.children)coutureTemplates.set(ch.name,ch)
+ coutureReadyCB?.()
+}).catch(e=>console.warn('Couture V3 garments fallback:',e))
 const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,18,12),rod=new T.CylinderGeometry(1,1,1,16)
 // Procedural Architectural Parisian Studio IBL Environment Map for tactile brass, marble, walnut, glass & linen reflections
 function makeStudioEnv(renderer){
@@ -315,8 +496,8 @@ const marbleMap=texture(512,512,(c,W,H)=>{
   c.stroke()
  }
 });marbleMap.wrapS=marbleMap.wrapT=T.RepeatWrapping;marbleMap.repeat.set(1.6,1.2)
-const plasterCreamMat=new T.MeshStandardMaterial({map:plasterCreamMap,normalMap:plasterNormal,normalScale:new T.Vector2(.04,.04),roughness:.88,metalness:0,envMapIntensity:.56})
-const plasterAlcoveMat=new T.MeshStandardMaterial({color:'#ebe1d1',map:plasterCreamMap,normalMap:plasterNormal,normalScale:new T.Vector2(.03,.03),roughness:.90,metalness:0,envMapIntensity:.50})
+const plasterCreamMat=new T.MeshStandardMaterial({color:'#f4ede0',map:fleurPBR.plasterAlb,normalMap:fleurPBR.plasterNorm,normalScale:new T.Vector2(.42,.42),roughnessMap:fleurPBR.plasterRough,roughness:.92,metalness:0,envMapIntensity:.44})
+const plasterAlcoveMat=new T.MeshStandardMaterial({color:'#e7dccb',map:fleurPBR.plasterAlb,normalMap:fleurPBR.plasterNorm,normalScale:new T.Vector2(.36,.36),roughnessMap:fleurPBR.plasterRough,roughness:.93,metalness:0,envMapIntensity:.40})
 const plasterEmeraldMap=texture(512,512,(c,W,H)=>{
  c.fillStyle='#1d443c';c.fillRect(0,0,W,H)
  for(let i=0;i<220;i++){
@@ -326,7 +507,7 @@ const plasterEmeraldMap=texture(512,512,(c,W,H)=>{
   c.fillStyle=g;c.beginPath();c.arc(x,y,rad,0,pi*2);c.fill()
  }
 });plasterEmeraldMap.wrapS=plasterEmeraldMap.wrapT=T.RepeatWrapping;plasterEmeraldMap.repeat.set(2,1)
-const plasterEmeraldMat=new T.MeshStandardMaterial({map:plasterEmeraldMap,normalMap:plasterNormal,normalScale:new T.Vector2(.08,.08),roughness:.85,metalness:0,envMapIntensity:.46})
+const plasterEmeraldMat=new T.MeshStandardMaterial({color:'#1d4439',map:fleurPBR.plasterAlb,normalMap:fleurPBR.plasterNorm,normalScale:new T.Vector2(.35,.35),roughnessMap:fleurPBR.plasterRough,roughness:.84,metalness:0,envMapIntensity:.44})
 const glowSpriteTex=texture(128,128,(c,W,H)=>{
  const g=c.createRadialGradient(W/2,H/2,4,W/2,H/2,W/2)
  g.addColorStop(0,'rgba(255,242,205,.88)');g.addColorStop(.35,'rgba(255,220,156,.34)');g.addColorStop(1,'rgba(255,205,130,0)')
@@ -346,10 +527,10 @@ const sunPoolMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blen
  c.fillStyle=g;c.fillRect(0,0,W,H)
 })})
 let sunMoteGeo=null,sunMoteCount=0
-const marbleMat=new T.MeshPhysicalMaterial({map:marbleMap,roughness:.18,metalness:.03,clearcoat:.56,clearcoatRoughness:.16,envMapIntensity:1.22})
-const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(3.5,2.92)
-const wood=new T.MeshPhysicalMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.016,roughness:.40,metalness:.03,clearcoat:.28,clearcoatRoughness:.36,envMapIntensity:.96})
-const stone=new T.MeshPhysicalMaterial({map:tiles,normalMap:hbNormal,normalScale:new T.Vector2(.085,.085),roughnessMap:hbRoughTex,roughness:.92,metalness:.02,clearcoat:.22,clearcoatRoughness:.40,envMapIntensity:1.0})
+const marbleMat=new T.MeshPhysicalMaterial({map:fleurPBR.marbleAlb,normalMap:fleurPBR.marbleNorm,normalScale:new T.Vector2(.28,.28),roughnessMap:fleurPBR.marbleRough,roughness:.44,metalness:.02,clearcoat:.52,clearcoatRoughness:.18,envMapIntensity:1.18})
+const woodMap=fleurPBR.walnutAlb,tiles=fleurPBR.oakAlb
+const wood=new T.MeshPhysicalMaterial({color:'#c29e80',map:fleurPBR.walnutAlb,normalMap:fleurPBR.walnutNorm,normalScale:new T.Vector2(.62,.62),roughnessMap:fleurPBR.walnutRough,roughness:.58,metalness:.02,clearcoat:.26,clearcoatRoughness:.34,envMapIntensity:.90})
+const stone=new T.MeshPhysicalMaterial({color:'#e6d4be',map:fleurPBR.oakAlb,normalMap:fleurPBR.oakNorm,normalScale:new T.Vector2(.68,.68),roughnessMap:fleurPBR.oakRough,roughness:.76,metalness:.01,clearcoat:.26,clearcoatRoughness:.32,envMapIntensity:.92})
 const lamp=new T.MeshStandardMaterial({color:0xfff9e8,emissive:0xffdf9e,emissiveIntensity:1.25,roughness:.18})
 const sky=new T.HemisphereLight(0xfffaf0,0xdccbb4,.92);scene.add(sky)
 const sun=new T.DirectionalLight(0xffebd0,1.82);sun.position.set(11.0,5.8,1.4);scene.add(sun)
@@ -374,7 +555,7 @@ function applyLightMode(m=0){
  R.toneMappingExposure=cfg.exp
  for(const l of roomLights){l.color.setHex(cfg.pt);l.intensity=cfg.pti}
 }
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
 Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.5,far:28})
 sun.shadow.normalBias=.016;sun.shadow.bias=-.00022;sun.shadow.radius=3.0
@@ -393,7 +574,7 @@ function batch(root,staticDecor=false){
  root.updateWorldMatrix(true,true)
  const inv=root.matrixWorld.clone().invert(),sets=new Map(),painted=new Set()
  root.traverse(m=>{
- if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.userData.racked)return
+ if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.userData.racked||m.userData.noBatch)return
  const material=m.material
  const byTint=staticDecor&&material.isMeshStandardMaterial&&material.roughness===.68&&!material.metalness&&!material.map&&!material.emissive.getHex()&&material.envMapIntensity===.65
  if(byTint)painted.add(m)
@@ -714,6 +895,32 @@ function trousersModel(p,c,y=0,shorts=false,pattern=0){
 }
 function garment(p,k,c,y=0,spec=null,worn=false){
  if(k>=10)return accessoryModel(p,k,c,y-.18)
+ // Upgrade hanging garments to Haute-Couture V3 3D Sculpted Models + 1K Macro PBR + Cycles Vertex-AO!
+ if(!worn&&k>=0&&k<6&&!spec?.motif&&coutureTemplates.size>=6){
+  const tpl=coutureTemplates.get(COUTURE_KEYS[k%6])
+  if(tpl){
+   const g=group(p,0,y,0)
+   const clone=tpl.clone(true)
+   const clothMat=getCoutureClothMat(k,spec?.color||'')
+   clone.traverse(o=>{
+    if(!o.isMesh)return
+    const mn=o.material?.name||''
+    if(mn==='Mat_WalnutWood')o.material=coutureHangerWalnut
+    else if(mn==='Mat_BrushedBrass')o.material=coutureHangerBrass
+    else if(mn==='Mat_HornButton')o.material=coutureHornBtn
+    else if(mn==='Mat_PearlButton')o.material=couturePearlBtn
+    else if(mn==='Mat_SageKnot')o.material=coutureSageKnot
+    else o.material=clothMat
+    o.castShadow=true;o.receiveShadow=true;o.userData.noBatch=true
+   })
+   // Seat curved brass hook 100% flush onto the brass hanging rail!
+   clone.position.set(0,.142,0)
+   const lenMul=[.88,1,1.10][spec?.length??1]
+   clone.scale.set(.96,.96*lenMul,.96)
+   g.add(clone)
+   return g
+  }
+ }
  let g=group(p,0,y,0),trim=[c,cream,gold][spec?.trim??1]
  // Map each garment silhouette to its Fig 4 authentic PBR fabric (0:Floral Linen, 1:Denim Twill, 2:Champagne Jacquard, 3:Silk Pleat, 4:Khaki Twill, 5:Sage Jacquard)
  const fk=[0,5,1,1,5,2][k]??0
@@ -941,17 +1148,16 @@ const main=group(scene), ceiling=group(scene), decor=group(scene), structure=gro
 const archCounter=group(scene), archChandelier=group(scene), archFitting=group(scene), archTailor=group(scene), archFacade=group(storefront), archStreetLamps=group(storefront), archBenches=group(storefront), archSalonDecor=group(scene)
 // One finish per architectural surface. A theme change recolours the existing
 // instances, including the extended bays, without rebuilding their geometry.
-const panelFinish=new T.MeshStandardMaterial({color:sage,normalMap:plasterNormal,normalScale:new T.Vector2(.14,.14),roughness:.88,metalness:0,envMapIntensity:.45})
-const trimFinish=new T.MeshStandardMaterial({color:gold,roughness:.26,metalness:.86,envMapIntensity:1.35})
-const velvetDrapeA=new T.MeshPhysicalMaterial({color:'#3b5a4b',normalMap:weaveNormalTex,normalScale:new T.Vector2(.42,.42),roughness:.82,sheen:.85,sheenRoughness:.62,sheenColor:new T.Color('#88ab98'),envMapIntensity:.45})
-const velvetDrapeB=new T.MeshPhysicalMaterial({color:'#2d473b',normalMap:weaveNormalTex,normalScale:new T.Vector2(.42,.42),roughness:.84,sheen:.78,sheenRoughness:.66,sheenColor:new T.Color('#749684'),envMapIntensity:.42})
-const bayTiles=tiles.clone()
-bayTiles.repeat.set(3.5,.875)
-const bayNormal=hbNormal.clone()
-bayNormal.repeat.set(3.5,.875)
+const panelFinish=new T.MeshStandardMaterial({color:sage,map:fleurPBR.plasterAlb,normalMap:fleurPBR.plasterNorm,normalScale:new T.Vector2(.30,.30),roughnessMap:fleurPBR.plasterRough,roughness:.88,metalness:0,envMapIntensity:.45})
+const trimFinish=new T.MeshStandardMaterial({color:gold,roughness:.24,metalness:.88,envMapIntensity:1.45})
+const velvetDrapeA=new T.MeshPhysicalMaterial({color:'#a4baa4',map:fleurPBR.velvetAlb,normalMap:fleurPBR.velvetNorm,normalScale:new T.Vector2(.75,.75),roughnessMap:fleurPBR.velvetRough,roughness:.84,sheen:.92,sheenRoughness:.52,sheenColor:new T.Color('#b5cbb5'),envMapIntensity:.52})
+const velvetDrapeB=new T.MeshPhysicalMaterial({color:'#8da68f',map:fleurPBR.velvetAlb,normalMap:fleurPBR.velvetNorm,normalScale:new T.Vector2(.75,.75),roughnessMap:fleurPBR.velvetRough,roughness:.86,sheen:.86,sheenRoughness:.56,sheenColor:new T.Color('#9db59f'),envMapIntensity:.48})
+const bayTiles=fleurPBR.oakBayAlb
+const bayNormal=fleurPBR.oakBayNorm
 const bayStone=stone.clone()
-bayStone.map=bayTiles;bayStone.normalMap=bayNormal
-const fittingMirror=new T.MeshStandardMaterial({color:'#dae5e3',metalness:.88,roughness:.13})
+bayStone.map=bayTiles;bayStone.normalMap=bayNormal;bayStone.roughnessMap=fleurPBR.oakBayRough
+const fittingMirror=new T.MeshPhysicalMaterial({color:'#f2f0ea',metalness:.96,roughness:.035,clearcoat:.65,clearcoatRoughness:.04,envMapIntensity:1.35})
+mirrorMatRegistry.add(fittingMirror)
 const linen=['#b88c74','#dfd0ba','#eae1d0','#728577','#4c5d6b','#a99176']
 const entryDoors=[]
 const rugFace=new T.MeshStandardMaterial({roughness:.96,map:texture(512,256,(c,w,h)=>{
@@ -968,11 +1174,11 @@ const rugFace=new T.MeshStandardMaterial({roughness:.96,map:texture(512,256,(c,w
  }
 })})
 function foldedStack(p,x,y,z,count,offset){
- // Rolled front edge, folded face and alternating colourways.
+ // Soft photographic cable-knit, washed-linen & sage-velvet folded stacks!
  for(let j=0;j<count;j++){
-  const c=linen[(j+offset)%linen.length],cy=y+.042+j*.083
-  box(p,c,x,cy,z-.02,.392,.079,.34)
-  cyl(p,c,x,cy,z+.15,.04,.389).rotation.z=pi/2
+  const fm=stackPBRMats[(j+offset)%stackPBRMats.length],cy=y+.042+j*.083
+  box(p,fm,x,cy,z-.02,.392,.079,.34)
+  cyl(p,fm,x,cy,z+.15,.04,.389).rotation.z=pi/2
  }
  box(p,cream,x+.098,y+count*.083-.036,z+.19,.045,.054,.012)
 }
@@ -1068,42 +1274,42 @@ function room(){
  for(const wz of [-2.0,2.0]){
   const sunPatch=mesh(main,plane,sunPoolMat,3.45,.006,wz,3.8,2.15)
   sunPatch.rotation.set(-pi/2,0,-.18,'YXZ')
-  // Soft diagonal Parisian window Tyndall sunbeam shafts
-  const shaftMat=new T.MeshBasicMaterial({color:'#ffefce',transparent:true,opacity:.052,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
-  const shaft=new T.Mesh(new T.PlaneGeometry(1.55,4.2),shaftMat)
-  shaft.position.set(4.15,1.82,wz);shaft.rotation.set(.12,-.42,.66)
+  // Smooth GLSL Gradient Parisian Tyndall Sunbeam Shafts (zero harsh plane edges!)
+  const u={uColor:{value:new T.Color('#ffe8bc')},uOpacity:{value:.095},uTime:{value:0}}
+  sunbeamUniforms.push(u)
+  const shaftMat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:u,
+   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+   fragmentShader:'uniform vec3 uColor;uniform float uOpacity;uniform float uTime;varying vec2 vUv;void main(){float fx=smoothstep(0.0,0.28,vUv.x)*(1.0-smoothstep(0.55,1.0,vUv.x));float fy=smoothstep(0.0,0.28,vUv.y)*smoothstep(1.0,0.70,vUv.y);float st=0.80+0.20*sin(vUv.y*12.0+uTime*0.4);gl_FragColor=vec4(uColor,fx*fy*st*uOpacity);}'
+  })
+  const shaft=new T.Mesh(new T.PlaneGeometry(3.8,2.7),shaftMat)
+  shaft.position.set(4.10,1.76,wz);shaft.rotation.set(.14,.18,.56)
   scene.add(shaft)
  }
- // Gently drifting warm golden dust motes in right-window afternoon light
- sunMoteCount=72
+ // Gently drifting soft circular golden bokeh dust motes in right-window afternoon light
+ sunMoteCount=88
  sunMoteGeo=new T.BufferGeometry()
  const mp=new Float32Array(sunMoteCount*3)
  for(let i=0;i<sunMoteCount;i++){
   mp[i*3]=1.4+Math.random()*4.1;mp[i*3+1]=.55+Math.random()*2.55;mp[i*3+2]=-3.2+Math.random()*6.4
  }
  sunMoteGeo.setAttribute('position',new T.BufferAttribute(mp,3))
- scene.add(new T.Points(sunMoteGeo,new T.PointsMaterial({color:'#fff1cc',size:.024,transparent:true,opacity:.52,depthWrite:false,blending:T.AdditiveBlending})))
+ scene.add(new T.Points(sunMoteGeo,new T.PointsMaterial({map:glowSpriteTex,color:'#fff2cf',size:.042,transparent:true,opacity:.54,depthWrite:false,blending:T.AdditiveBlending})))
  box(ceiling,'#f7f3eb',0,3.87,0,12,.12,10)
  // Subtle Haussmann ceiling plaster picture-frame moldings
  for(const [bx,bz,bw,bd] of [[0,-3.95,9.2,.05],[0,3.95,9.2,.05],[-4.6,0,.05,7.9],[4.6,0,.05,7.9]]){
   box(ceiling,'#fbf8f2',bx,3.805,bz,bw,.024,bd)
  }
- // Parisian Haussmann Tall Arched French Windows on Right Wall (+ Sunlit Parisian Limestone Street Facade Outside!)
- const frenchGlass=new T.MeshPhysicalMaterial({color:'#eef7fa',roughness:.06,metalness:.06,transmission:.72,transparent:true,opacity:.22,ior:1.48,thickness:.04,envMapIntensity:1.85,depthWrite:false})
- const parisStone='#f4ede0',parisTrim='#e6dccb',parisIron='#2b2f34'
- // Sunlit Parisian Haussmann building facade outside right French windows (true 3D depth!)
- const parisView=group(main,11.6,0,0)
- box(parisView,parisStone,0,2.6,0,.35,7.6,15)
- for(const wy of [1.1,3.3]){
-  box(parisView,parisTrim,-.22,wy,0,.18,.14,14.8)
-  for(let wz=-4.8;wz<=4.8;wz+=2.4){
-   box(parisView,'#dce9f0',-.16,wy+.95,wz,.06,1.55,1.02)
-   box(parisView,cream,-.19,wy+.95,wz,.05,1.55,.045)
-   box(parisView,cream,-.19,wy+.95,wz,.05,.045,1.02)
-   // Wrought-iron Parisian Juliette balcony rail
-   box(parisView,parisIron,-.34,wy+.42,wz,.04,.04,1.16)
-   for(let bi=-4;bi<=4;bi++)cyl(parisView,parisIron,-.34,wy+.22,wz+bi*.12,.008,.40)
-  }
+ // Parisian Haussmann Tall Arched French Windows on Right Wall (+ Photographic Sunlit Parisian Limestone Street Facade Outside!)
+ const frenchGlass=new T.MeshPhysicalMaterial({color:'#eef7fa',roughness:.06,metalness:.06,transmission:.72,transparent:true,opacity:.14,ior:1.48,thickness:.04,envMapIntensity:1.75,depthWrite:false})
+ const parisIron='#26282a'
+ const parisFacadeMesh=new T.Mesh(new T.PlaneGeometry(16.5,9.2),new T.MeshBasicMaterial({map:fleurPBR.facadeTex,color:'#fffbf2'}))
+ parisFacadeMesh.position.set(11.2,2.75,0);parisFacadeMesh.rotation.y=-pi/2;main.add(parisFacadeMesh)
+ // Authentic wrought-iron Juliet balcony railings right outside the two right arched French windows!
+ for(const wz of [-2.0,2.0]){
+  const bal=group(main,6.22,0,wz)
+  box(bal,parisIron,0,1.18,0,.03,.03,1.72);box(bal,parisIron,0,1.06,0,.024,.02,1.72);box(bal,parisIron,0,.62,0,.024,.02,1.72)
+  for(let bi=-5;bi<=5;bi++)cyl(bal,parisIron,0,.90,bi*.15,.008,.58)
  }
  // One solid lintel with a curved soffit over each open bay.
  const lintels=new Map()
@@ -1152,11 +1358,14 @@ function room(){
    box(bag,gold,0,.19,.078,.052,.037,.012)
   }
   for(let i=0;i<6;i++){
-   const k=[4,2,0,3,4,2][(i+index)%6],c=colors[(i+index*2)%6]
-   const coat=group(p,(i-2.5)*(2*r-.52)/5,1.857,.33)
-   coat.rotation.y=-.98+.08*sin(i*4+index)
-   coat.scale.set(.94,1,.69)
-   garment(coat,k,c,0,{trim:0,length:i%3===0?2:1,pattern:i===2?3:0,sleeve:i%2?2:1})
+   const k=[4,1,2,3,0,5][(i+index)%6],c=colors[(i+index*2)%6]
+   const lx=(i-2.5)*(2*r-.52)/5
+   // Record arched-niche hanger slot so Couture V3 garments swap cleanly into every wall niche!
+   const anchor=group(p,lx,1.857,.33)
+   anchor.rotation.y=-.92+.10*sin(i*4+index)
+   archNicheSlots.push({anchor,k,c,i,index})
+   garment(anchor,k,c,0,{trim:0,length:i%3===0?2:1,pattern:i===2?3:0,sleeve:i%2?2:1})
+   anchor.traverse(o=>{o.userData.noBatch=true})
   }
  }
  function credenzaBay(p,index,withUpperDisplay=true){
@@ -1679,8 +1888,8 @@ function backdrop(t){
  const th=(BD?.DECOR_THEMES||[])[activeTheme%10]||{wall:sage,trim:gold,floor:'#d8c5a5',accent:'#ffe6a8',style:'华丽美观',name:'翡翠鎏金'}
  panelFinish.color.set(fl===0?'#461d2f':th.wall)
  trimFinish.color.set(th.trim)
- // Keep herringbone oak parquet warm & sunlit on default 1F theme
- stone.color.set(fl===0?'#4a4144':(activeTheme===0&&fl===1?'#c8b095':(th.floor||'#f4e9d8')))
+ // Keep herringbone oak parquet warm & sunlit on default 1F theme (crisp 1K photographic oak tone!)
+ stone.color.set(fl===0?'#4a4144':(activeTheme===0&&fl===1?'#e6d4be':(th.floor||'#f4e9d8')))
  bayStone.color.copy(stone.color)
  if(fl===0)box(structure,'#231c24',0,1.9,-5,12,3.8,.14)
  if(activeTheme===6||activeTheme===7||activeTheme===8||fl===0){
@@ -2210,34 +2419,23 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  trim.scale.set(1.49,1,.69);trim.position.y=.02;g.add(trim)
  const slab=new T.Mesh(new T.CylinderGeometry(.64,.64,.062,40),marbleMat)
  slab.scale.set(1.52,1,.74);slab.position.y=.83;g.add(slab)
- // Center ceramic vase + sculpted eucalyptus bouquet (Image #4 signature!)
+ // Center ceramic stoneware vase + 11 real 3D curved photographic silver-dollar eucalyptus branches!
  form(g,'#ece4d6',[[.055,.86],[.10,.94],[.105,1.06],[.06,1.15],[.048,1.19]],0,0,-.04,1)
- const bouquet=group(g,0,1.16,-.04)
- const leafDark='#4b6447',leafSage='#6c8466',stemCol='#44573e'
- for(let b=0;b<12;b++){
-  const a=b*2.399,spread=.12+(b%3)*.065,h=.24+(b%4)*.075
-  const tx=spread*cos(a),tz=spread*sin(a)
-  link(bouquet,stemCol,[0,0,0],[tx,h,tz],.0045)
-  for(let s=.42;s<=1;s+=.25){
-   const lx=tx*s+(s<.9?cos(a+1.4)*.022:0),ly=h*s,lz=tz*s+(s<.9?sin(a+1.4)*.022:0)
-   const lf=oval(bouquet,b%2?leafSage:leafDark,lx,ly,lz,.034,.024,.008)
-   lf.rotation.set(.4*sin(a),a,.5*cos(a))
-  }
- }
+ buildEucalyptusBouquet(g,0,1.14,-.04,1.08)
  // Two brushed-brass jewelry trays on marble front edge
  for(const tx of [-.18,.18]){
   box(g,gold,tx,.872,.26,.22,.022,.14)
   box(g,cream,tx,.878,.26,.19,.014,.11)
  }
- // Tasteful ambient folded linen stack on back-left & back-right of oval marble top
- for(const [sx,sz,cols] of [[-.52,-.14,['#efe7da','#dfd2be','#93a48e']],[.52,-.14,['#dfd2be','#efe7da']]]){
-  cols.forEach((cc,ci)=>{
-   const fmat=textile(cc,0,'',0),cy=.882+ci*.044
+ // Tasteful ambient folded 1K photographic cable-knit & washed-linen stacks on oval marble top
+ for(const [sx,sz,idxs] of [[-.52,-.14,[0,1,2]],[.52,-.14,[3,0]]]){
+  idxs.forEach((mi,ci)=>{
+   const fmat=stackPBRMats[mi%stackPBRMats.length],cy=.882+ci*.044
    box(g,fmat,sx,cy,sz,.34,.040,.24)
    cyl(g,fmat,sx,cy,sz+.118,.020,.338).rotation.z=pi/2
   })
  }
- // Live clickable stock folded stacks flanking the trays
+ // Live clickable stock folded stacks flanking the trays (1K photographic linen/knit PBR tinted to live SKU!)
  if(id>=0&&count>0){
   const spec=data?.shop?.designs?.[id]
   const stackN=Math.min(4,Math.max(1,Math.ceil(count/2)))
@@ -2245,7 +2443,15 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    const stackG=group(g,side*.50,.862,.14)
    for(let n=0;n<stackN;n++){
     const col=spec?.color||palettes[id%6][(n+(side>0?3:0))%8]
-    const fmat=textile(col,spec?.pattern??0,spec?.motif,0)
+    const useKnit=n%2===0&&!spec?.motif
+    const fmat=spec?.motif?textile(col,spec?.pattern??0,spec?.motif,0):new T.MeshPhysicalMaterial({
+     color:new T.Color(col).lerp(new T.Color('#f4ede0'),.35),
+     map:useKnit?fleurPBR.knitAlb:fleurPBR.linenAlb,
+     normalMap:useKnit?fleurPBR.knitNorm:fleurPBR.linenNorm,
+     normalScale:new T.Vector2(useKnit?.95:.75,useKnit?.95:.75),
+     roughnessMap:useKnit?fleurPBR.knitRough:fleurPBR.linenRough,
+     roughness:.92,sheen:.58,sheenRoughness:.82,sheenColor:new T.Color('#f7efe0'),envMapIntensity:.45
+    })
     const cy=.023+n*.044
     box(stackG,fmat,0,cy,-.01,.32,.040,.22)
     cyl(stackG,fmat,0,cy,.10,.020,.318).rotation.z=pi/2
@@ -2321,11 +2527,11 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   mir.traverse(o=>{
    if(!o.isMesh)return
    if(o.name==='MirrorArchTop')o.visible=false
-   if(o.material?.name==='Mat_Mirror'){o.material.color.set('#ebf0f0');o.material.roughness=.08;o.material.metalness=.78;o.material.envMapIntensity=1.6}
+   if(o.material?.name==='Mat_Mirror'){o.material=fittingMirror}
   })
   g.add(mir)
-  // Crisp vertical arched mirror glass top filling the brass arch cleanly
-  const archGlass=new T.Mesh(new T.CircleGeometry(.32,28,0,pi),new T.MeshStandardMaterial({color:'#ebf0f0',roughness:.08,metalness:.78,envMapIntensity:1.6,side:T.DoubleSide}))
+  // Crisp vertical arched mirror glass top with real CubeCamera boutique reflection!
+  const archGlass=new T.Mesh(new T.CircleGeometry(.32,28,0,pi),fittingMirror)
   archGlass.position.set(0,1.48,0);g.add(archGlass)
  }else{
   box(g,walnut,0,.06,0,.78,.12,.42);box(g,gold,0,1.02,0,.72,1.82,.07)
@@ -5310,6 +5516,7 @@ function render(t){
   }
   sunMoteGeo.attributes.position.needsUpdate=true
  }
+ for(const u of sunbeamUniforms)u.uTime.value=t*.001
  // Animate retractable 3D Runway Fashion Show (floor-aware, graceful ~0.95 m/s pace, pose pause, spotlights, flashes & cheers!)
  const nowSec=data?(data.now+(performance.now()-stamp)/1000):0
  const showLive=!!(data&&!data.shop.closed&&(data.shop.showUntil||0)>nowSec&&!work.active())
@@ -5670,37 +5877,36 @@ upgradeReadyCB=()=>{
 if(Object.keys(charGLBs).length>0)upgradeReadyCB()
 function refreshSalonDecor(){
  clear(archSalonDecor)
- // Non-blocking Parisian salon hero decor & workstation GLBs (zero collision/navigation impact!)
- if(propGLBs.jute_rug){
-  const rug=groundObject(clonePropGLB(propGLBs.jute_rug),.006);rug.position.set(3.75,rug.position.y,-2.45);archSalonDecor.add(rug)
- }
+ // Photographic round braided natural jute rug right in front of the Fitting Salon (Image #4 Panel 02!)
+ const photoRug=new T.Mesh(new T.PlaneGeometry(1.95,1.95),juteRugMat)
+ photoRug.rotation.x=-pi/2;photoRug.position.set(3.75,.009,-2.45);photoRug.receiveShadow=true;archSalonDecor.add(photoRug)
  if(propGLBs.steamer){
-  const st=groundObject(clonePropGLB(propGLBs.steamer),0);st.position.set(-2.22,st.position.y,-4.08);st.rotation.y=.35;archSalonDecor.add(st)
+  const st=groundObject(clonePropGLB(propGLBs.steamer),0);st.position.set(-2.22,st.position.y,-4.08);st.rotation.y=.35;upgradePropPBR(st);archSalonDecor.add(st)
  }
  if(propGLBs.spool_rack){
-  const sr=clonePropGLB(propGLBs.spool_rack);sr.position.set(-4.88,1.58,-4.80);sr.rotation.y=0;archSalonDecor.add(sr)
+  const sr=clonePropGLB(propGLBs.spool_rack);sr.position.set(-4.88,1.58,-4.80);sr.rotation.y=0;upgradePropPBR(sr);archSalonDecor.add(sr)
  }
  if(propGLBs.gift_boxes){
-  const gb=groundObject(clonePropGLB(propGLBs.gift_boxes),1.075);gb.position.set(-1.38,gb.position.y,-3.52);gb.scale.setScalar(.72);archSalonDecor.add(gb)
+  const gb=groundObject(clonePropGLB(propGLBs.gift_boxes),1.075);gb.position.set(-1.38,gb.position.y,-3.52);gb.scale.setScalar(.72);upgradePropPBR(gb);archSalonDecor.add(gb)
  }
  if(propGLBs.sketch_frame){
-  const sf=groundObject(clonePropGLB(propGLBs.sketch_frame),1.03);sf.position.set(-5.30,sf.position.y,-.05);sf.rotation.y=pi/2;sf.scale.setScalar(.78);archSalonDecor.add(sf)
+  const sf=groundObject(clonePropGLB(propGLBs.sketch_frame),1.03);sf.position.set(-5.30,sf.position.y,-.05);sf.rotation.y=pi/2;sf.scale.setScalar(.78);upgradePropPBR(sf);archSalonDecor.add(sf)
  }
  if(propGLBs.pos_terminal){
-  const posM=groundObject(clonePropGLB(propGLBs.pos_terminal),1.075);posM.position.set(.62,posM.position.y,-3.14);posM.rotation.y=-.24;archSalonDecor.add(posM)
+  const posM=groundObject(clonePropGLB(propGLBs.pos_terminal),1.075);posM.position.set(.62,posM.position.y,-3.14);posM.rotation.y=-.24;upgradePropPBR(posM);archSalonDecor.add(posM)
  }
  if(propGLBs.ribbon_rack){
-  const rr=groundObject(clonePropGLB(propGLBs.ribbon_rack),1.075);rr.position.set(-.34,rr.position.y,-3.64);rr.scale.setScalar(.82);archSalonDecor.add(rr)
+  const rr=groundObject(clonePropGLB(propGLBs.ribbon_rack),1.075);rr.position.set(-.34,rr.position.y,-3.64);rr.scale.setScalar(.82);upgradePropPBR(rr);archSalonDecor.add(rr)
  }
  if(propGLBs.vintage_trunk){
-  const vt=groundObject(clonePropGLB(propGLBs.vintage_trunk),0);vt.position.set(-4.82,vt.position.y,2.25);vt.rotation.y=pi/2;vt.scale.setScalar(.78);archSalonDecor.add(vt)
+  const vt=groundObject(clonePropGLB(propGLBs.vintage_trunk),0);vt.position.set(-4.82,vt.position.y,2.25);vt.rotation.y=pi/2;vt.scale.setScalar(.78);upgradePropPBR(vt);archSalonDecor.add(vt)
  }
  if(propGLBs.retro_pc){
   const pcHost=furnishings.find(o=>o.userData.place==='电脑')
   if(pcHost&&!pcHost.userData.glbUpgraded){
    pcHost.userData.glbUpgraded=true
    for(const ch of [...pcHost.children])if(!ch.userData.racked)pcHost.remove(ch)
-   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(.86);pcHost.add(m)
+   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(.86);upgradePropPBR(m);pcHost.add(m)
   }
  }
  if(propGLBs.bell_phone){
@@ -5708,28 +5914,32 @@ function refreshSalonDecor(){
   if(phHost&&!phHost.userData.glbUpgraded){
    phHost.userData.glbUpgraded=true
    for(const ch of [...phHost.children])if(!ch.userData.racked)phHost.remove(ch)
-   const m=groundObject(clonePropGLB(propGLBs.bell_phone),0);m.scale.setScalar(1.08);phHost.add(m)
+   const m=groundObject(clonePropGLB(propGLBs.bell_phone),0);m.scale.setScalar(1.08);upgradePropPBR(m);phHost.add(m)
   }
  }
  shadows(archSalonDecor)
+ scheduleMirrorCapture()
 }
+coutureReadyCB=()=>{
+ // Hot-swap every arched-niche wall display & live shop floor rack to Couture V3 sculpted 3D garments!
+ for(const slot of archNicheSlots){
+  clear(slot.anchor)
+  garment(slot.anchor,slot.k,slot.c,0,{trim:0,length:slot.i%3===0?2:1,pattern:0,sleeve:1})
+ }
+ if(data&&!edit&&!grip){signature='';rebuild(layout,theme)}
+ scheduleMirrorCapture()
+}
+if(coutureTemplates.size>=6)coutureReadyCB()
 upgradePropCB=(k)=>{
  if(k==='counter'&&propGLBs.counter){
   clear(archCounter)
   const m=groundObject(clonePropGLB(propGLBs.counter),0);m.position.set(0,m.position.y,-3.48)
-  m.traverse(o=>{
-   if(!o.isMesh||!o.material)return
-   const c=o.material.color
-   if(o.material.metalness<.5){
-    if(c.g>c.r*1.04&&c.g>c.b*1.02)c.set('#744d32')
-    else if(c.r>.82&&c.g>.80&&c.b>.74)c.set('#f5f1e8')
-    else c.multiply(new T.Color('#9c775b'))
-   }
-  })
-  archCounter.add(m);shadows(archCounter)
+  upgradePropPBR(m)
+  archCounter.add(m);shadows(archCounter);scheduleMirrorCapture()
  }else if(k==='chandelier'&&propGLBs.chandelier){
   clear(archChandelier)
   for(const z of [-.74]){const m=clonePropGLB(propGLBs.chandelier);m.position.set(0,3.82,z);archChandelier.add(m)}
+  scheduleMirrorCapture()
  }else if(k==='fitting_room'&&propGLBs.fitting_room){
   // Keep open Parisian curved-brass Fitting Salon (02 Fitting Salon) instead of boxy wooden booths!
   shadows(archFitting)
@@ -5745,15 +5955,18 @@ upgradePropCB=(k)=>{
   shadows(archStreetLamps)
  }else if(k==='bench'&&propGLBs.bench){
   clear(archBenches)
-  for(const bx of [-3.4,3.4]){const m=groundObject(clonePropGLB(propGLBs.bench),0);m.position.set(bx,m.position.y,7.05);m.rotation.y=pi;archBenches.add(m)}
+  for(const bx of [-3.4,3.4]){const m=groundObject(clonePropGLB(propGLBs.bench),0);m.position.set(bx,m.position.y,7.05);m.rotation.y=pi;upgradePropPBR(m);archBenches.add(m)}
   shadows(archBenches)
   if(data&&!edit&&!grip){signature='';rebuild(layout,theme)}
  }else if(['jute_rug','steamer','spool_rack','gift_boxes','sketch_frame','pos_terminal','ribbon_rack','vintage_trunk','retro_pc','bell_phone'].includes(k)){
   refreshSalonDecor()
   if(['sketch_frame','ribbon_rack','vintage_trunk','jute_rug'].includes(k)&&data&&!edit&&!grip){signature='';rebuild(layout,theme)}
- }else if(['rack','arch_cabinet','scarf_stand','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&data&&!edit&&!grip){
-  signature='';rebuild(layout,theme)
+ }else if(['rack','arch_cabinet','scarf_stand','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter'].includes(k)&&propGLBs[k]){
+  upgradePropPBR(propGLBs[k])
+  signature='';rebuild(layout,theme);scheduleMirrorCapture()
  }
 }
+refreshSalonDecor()
 for(const k of Object.keys(propGLBs))upgradePropCB(k)
+scheduleMirrorCapture()
 window.dispatchEvent(new Event('floorready'))
