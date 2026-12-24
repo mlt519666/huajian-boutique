@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='8'
+const GLB_VER='12'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -40,11 +40,12 @@ const archNicheGarments=new T.Group()
 const sunbeamUniforms=[]
 let mirrorEnvRT=null,mirrorCaptureTimer=null,coutureReadyCB=null
 
-function loadPBRTex(file,{srgb=true,repeat=true,rx=1,ry=1,flipY=true}={}){
+function loadPBRTex(file,{srgb=true,repeat=true,rx=1,ry=1,flipY=true,channel=0}={}){
  const t=pbrLoader.load(new URL('./assets/fleur_pbr/'+file,import.meta.url).href,()=>{t.needsUpdate=true;scheduleMirrorCapture()})
  t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
  t.wrapS=t.wrapT=repeat?T.RepeatWrapping:T.ClampToEdgeWrapping
  t.repeat.set(rx,ry);t.flipY=flipY;t.anisotropy=maxAniso
+ if(channel>0)t.channel=channel
  return t
 }
 fleurPBR.oakAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:4.8,ry:4.0})
@@ -87,6 +88,33 @@ fleurPBR.eucTex=loadPBRTex('eucalyptus_atlas.png',{repeat:false,flipY:true})
 fleurPBR.juteTex=loadPBRTex('jute_rug.png',{repeat:false,flipY:true})
 fleurPBR.juteNorm=loadPBRTex('jute_rug_normal.jpg',{srgb:false,repeat:false,flipY:true})
 fleurPBR.facadeTex=loadPBRTex('paris_facade.jpg',{repeat:false,flipY:true})
+// Realistic Human Skin, Editorial Face UV & Parisian Floral Sundress PBR Maps (1024px)
+fleurPBR.skinAlb=loadPBRTex('human_skin_albedo.jpg',{rx:2.4,ry:2.4,flipY:false})
+fleurPBR.skinNorm=loadPBRTex('human_skin_normal.jpg',{srgb:false,rx:2.4,ry:2.4,flipY:false})
+fleurPBR.skinRough=loadPBRTex('human_skin_rough.jpg',{srgb:false,rx:2.4,ry:2.4,flipY:false})
+fleurPBR.floralAlb=loadPBRTex('floral_dress_albedo.jpg',{rx:2.2,ry:2.2,flipY:false})
+fleurPBR.floralNorm=loadPBRTex('floral_dress_normal.jpg',{srgb:false,rx:2.2,ry:2.2,flipY:false})
+fleurPBR.floralRough=loadPBRTex('floral_dress_rough.jpg',{srgb:false,rx:2.2,ry:2.2,flipY:false})
+fleurPBR.faceReal={
+ woman:loadPBRTex('face_woman_real.jpg?v=12',{repeat:false,flipY:false}),
+ man:loadPBRTex('face_man_real.jpg?v=12',{repeat:false,flipY:false}),
+ girl:loadPBRTex('face_girl_real.jpg?v=12',{repeat:false,flipY:false}),
+ boy:loadPBRTex('face_boy_real.jpg?v=12',{repeat:false,flipY:false}),
+}
+fleurPBR.lmMainShellV3=loadPBRTex('lm_main_shell_v3.jpg?v=12',{repeat:false,flipY:true,channel:1})
+// Dedicated world-scaled 1:1 PBR copies for Cycles Dual-UV fleur_main_shell_v3.glb (UV0 is already world-scaled!)
+fleurPBR.shellOakAlb=loadPBRTex('oak_herringbone_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.shellOakNorm=loadPBRTex('oak_herringbone_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellOakRough=loadPBRTex('oak_herringbone_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellPlasterAlb=loadPBRTex('venetian_plaster_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.shellPlasterNorm=loadPBRTex('venetian_plaster_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellPlasterRough=loadPBRTex('venetian_plaster_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellMarbleAlb=loadPBRTex('calacatta_marble_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.shellMarbleNorm=loadPBRTex('calacatta_marble_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellMarbleRough=loadPBRTex('calacatta_marble_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellWalnutAlb=loadPBRTex('walnut_wood_albedo.jpg',{rx:1,ry:1,flipY:false})
+fleurPBR.shellWalnutNorm=loadPBRTex('walnut_wood_normal.jpg',{srgb:false,rx:1,ry:1,flipY:false})
+fleurPBR.shellWalnutRough=loadPBRTex('walnut_wood_rough.jpg',{srgb:false,rx:1,ry:1,flipY:false})
 
 // Shared Couture V3 Hardware & Bespoke PBR Cloth Materials (with Cycles Vertex-AO COLOR_0!)
 const coutureHangerWalnut=new T.MeshPhysicalMaterial({map:fleurPBR.walnutAlb,normalMap:fleurPBR.walnutNorm,normalScale:new T.Vector2(.7,.7),roughnessMap:fleurPBR.walnutRough,roughness:.42,clearcoat:.32,clearcoatRoughness:.28,vertexColors:true,envMapIntensity:.92})
@@ -1144,8 +1172,9 @@ function prop(place,x,y,z,turn=0){
  const p=group(scene,x,y,z);p.rotation.y=turn;p.userData.place=place
  furnishings.push(p);return p
 }
-const main=group(scene), ceiling=group(scene), decor=group(scene), structure=group(scene)
+const main=group(scene), legacyShell1F=group(scene), mainShellV3=group(scene), ceiling=group(scene), decor=group(scene), structure=group(scene)
 const archCounter=group(scene), archChandelier=group(scene), archFitting=group(scene), archTailor=group(scene), archFacade=group(storefront), archStreetLamps=group(storefront), archBenches=group(storefront), archSalonDecor=group(scene)
+let mainShellV3Ready=false
 // One finish per architectural surface. A theme change recolours the existing
 // instances, including the extended bays, without rebuilding their geometry.
 const panelFinish=new T.MeshStandardMaterial({color:sage,map:fleurPBR.plasterAlb,normalMap:fleurPBR.plasterNorm,normalScale:new T.Vector2(.30,.30),roughnessMap:fleurPBR.plasterRough,roughness:.88,metalness:0,envMapIntensity:.45})
@@ -1264,15 +1293,15 @@ function senseEntrance(dt){
  entryDoors[1].position.x=x
 }
 function room(){
- mesh(main,plane,stone,0,0,0,12,10).rotation.x=-pi/2
+ mesh(legacyShell1F,plane,stone,0,0,0,12,10).rotation.x=-pi/2
 
  // Subtle architectural wall-base Ambient Occlusion strips & warm French-window sunlit parquet pools
- const aoBack=mesh(main,plane,floorAOMat,0,.004,-4.55,11.4,.95);aoBack.rotation.x=-pi/2
+ const aoBack=mesh(legacyShell1F,plane,floorAOMat,0,.004,-4.55,11.4,.95);aoBack.rotation.x=-pi/2
  for(const side of [-1,1]){
-  const aoSide=mesh(main,plane,floorAOMat,side*5.22,.004,0,10,.9);aoSide.rotation.set(-pi/2,0,side*pi/2,'YXZ')
+  const aoSide=mesh(legacyShell1F,plane,floorAOMat,side*5.22,.004,0,10,.9);aoSide.rotation.set(-pi/2,0,side*pi/2,'YXZ')
  }
  for(const wz of [-2.0,2.0]){
-  const sunPatch=mesh(main,plane,sunPoolMat,3.45,.006,wz,3.8,2.15)
+  const sunPatch=mesh(main,plane,sunPoolMat,3.35,.007,wz,4.1,2.25)
   sunPatch.rotation.set(-pi/2,0,-.18,'YXZ')
   // Smooth GLSL Gradient Parisian Tyndall Sunbeam Shafts (zero harsh plane edges!)
   const u={uColor:{value:new T.Color('#ffe8bc')},uOpacity:{value:.095},uTime:{value:0}}
@@ -1282,8 +1311,8 @@ function room(){
    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
    fragmentShader:'uniform vec3 uColor;uniform float uOpacity;uniform float uTime;varying vec2 vUv;void main(){float fx=smoothstep(0.0,0.28,vUv.x)*(1.0-smoothstep(0.55,1.0,vUv.x));float fy=smoothstep(0.0,0.28,vUv.y)*smoothstep(1.0,0.70,vUv.y);float st=0.80+0.20*sin(vUv.y*12.0+uTime*0.4);gl_FragColor=vec4(uColor,fx*fy*st*uOpacity);}'
   })
-  const shaft=new T.Mesh(new T.PlaneGeometry(3.8,2.7),shaftMat)
-  shaft.position.set(4.10,1.76,wz);shaft.rotation.set(.14,.18,.56)
+  const shaft=new T.Mesh(new T.PlaneGeometry(4.0,2.75),shaftMat)
+  shaft.position.set(4.12,1.76,wz);shaft.rotation.set(.14,.18,.56)
   scene.add(shaft)
  }
  // Gently drifting soft circular golden bokeh dust motes in right-window afternoon light
@@ -1307,7 +1336,7 @@ function room(){
  parisFacadeMesh.position.set(11.2,2.75,0);parisFacadeMesh.rotation.y=-pi/2;main.add(parisFacadeMesh)
  // Authentic wrought-iron Juliet balcony railings right outside the two right arched French windows!
  for(const wz of [-2.0,2.0]){
-  const bal=group(main,6.22,0,wz)
+  const bal=group(legacyShell1F,6.22,0,wz)
   box(bal,parisIron,0,1.18,0,.03,.03,1.72);box(bal,parisIron,0,1.06,0,.024,.02,1.72);box(bal,parisIron,0,.62,0,.024,.02,1.72)
   for(let bi=-5;bi<=5;bi++)cyl(bal,parisIron,0,.90,bi*.15,.008,.58)
  }
@@ -1390,22 +1419,24 @@ function room(){
    form(p,'#e8dfd0',[[.048,1.78],[.078,1.86],[.066,1.98],[.035,2.03],[.042,2.06]],.02,0,.22,.9)
   }
  }
- const rear=group(main,0,0,-4.99)
- // Image #1 Signature: Matte Venetian Emerald Plaster Hero Wall with Embossed Brushed-Brass "F L E U R" behind the counter!
+ const rear=group(legacyShell1F,0,0,-4.99)
+ // Legacy rear wall used only on B1/2F/3F/4F (1F uses Cycles-baked Image #1 mainShellV3!)
  box(rear,plasterEmeraldMat,0,1.9,.08,4.05,3.8,.16)
  box(rear,cream,0,.085,.175,4.08,.17,.04)
  const fleurWallSign=new T.Mesh(new T.PlaneGeometry(2.35,.58),new T.MeshBasicMaterial({map:fleurBrassTex,transparent:true,depthWrite:false}))
  fleurWallSign.position.set(0,2.46,.172);rear.add(fleurWallSign)
+ // Subtle brushed-brass FLEUR crest above the left counter archway on 1F!
+ const fleurArchSign=new T.Mesh(new T.PlaneGeometry(1.45,.36),new T.MeshBasicMaterial({map:fleurBrassTex,transparent:true,depthWrite:false}))
+ fleurArchSign.position.set(-5.64,2.85,-3.68);fleurArchSign.rotation.y=pi/2;mainShellV3.add(fleurArchSign)
  for(const side of [-1,1]){
   box(rear,plasterCreamMat,side*4.02,1.9,.03,4.0,3.8,.1)
   box(rear,cream,side*4.02,.085,.095,4.0,.17,.04)
-  const wall=group(main,side*5.99,0,0);wall.rotation.y=-side*pi/2
+  const wall=group(legacyShell1F,side*5.99,0,0);wall.rotation.y=-side*pi/2
   for(let i=-2;i<=2;i++){
    const win=side===1&&Math.abs(i)===1
    const p=bay(wall,i*2,2,2.42,.54,win)
    if(win)continue
    if(side===1){
-    // Right wall: sunlit arched dress niches at i=-2 & i=0 (between the two French windows, like Fig 2!), credenza console at i=+2
     if(i===-2||i===0)collection(p,i+3,.875)
     else credenzaBay(p,i+4,false)
    }else{
@@ -1413,25 +1444,25 @@ function room(){
     else credenzaBay(p,i+2,true)
    }
   }
-  // Left wall continuous credenza counter top ONLY (never across right-wall French windows!)
   if(side===-1)box(wall,wood,0,1.008,.63,5.95,.062,.57)
   for(const [y,d,h] of [[3.51,.56,.052],[3.61,.60,.15],[3.70,.67,.055],[3.77,.76,.078]]){
    box(wall,cream,0,y,d/2,10,h,d)
    if(side===1)box(rear,cream,0,y,d/2,12,h,d)
   }
  }
- // Counter and terminal (Blender fluted-oak & marble GLB swaps cleanly into archCounter)
- shade(main,0,-3.46,4.9,2.35)
+ // Legacy counter fallback (hidden on 1F once mainShellV3 curved fluted walnut counter loads!)
+ shade(legacyShell1F,0,-3.46,4.9,2.35)
  box(archCounter,walnut,0,.49,-3.48,3.12,.98,.87)
  for(let i=-25;i<=25;i++)box(archCounter,wood,i*.06,.51,-3.022,.043,.88,.07)
  box(archCounter,gold,0,.09,-3.47,3.18,.07,.99)
  box(archCounter,lamp,0,.952,-3,3.1,.018,.039)
  box(archCounter,trimFinish,0,.989,-3.48,3.345,.017,1.05)
  box(archCounter,marbleMat,0,1.02,-3.48,3.31,.11,1.04)
- const concierge=prop('service_desk',.26,1.075,-3.10)
- box(concierge,gold,0,.018,0,.44,.036,.12)
- proxLabel(concierge,'礼宾服务',0,.12,.018,.42,.155,'#174a43','#fff0c5',3.4)
- const pc=prop('电脑',.92,1.075,-3.44)
+ // Interactive Counter Props cleanly arranged along the Left Curved Fluted Walnut Counter (y = 0.96)
+ const concierge=prop('service_desk',-3.42,.96,-2.92)
+ box(concierge,gold,0,.018,0,.40,.036,.11)
+ proxLabel(concierge,'礼宾服务',0,.12,.018,.40,.145,'#174a43','#fff0c5',3.4)
+ const pc=prop('电脑',-2.98,.96,-3.52,pi/2)
  box(pc,ink,0,.022,0,.42,.04,.25)
  cyl(pc,gold,0,.151,0,.039,.26)
  box(pc,ink,0,.383,0,.82,.534,.067)
@@ -1446,66 +1477,66 @@ function room(){
  for(let i=0;i<11;i++)for(let j=0;j<3;j++)box(pc,'#857965',-.266+i*.049,.044,.217+j*.041,.039,.012,.03)
  oval(pc,ink,.37,.035,.257,.045,.033,.068)
  batch(pc)
- const bell=prop('高峰',-.06,1.075,-3.44)
- cyl(bell,ink,0,.024,0,.136,.046)
- oval(bell,gold,0,.061,0,.116,.079,.116)
- cyl(bell,walnut,0,.14,0,.019,.049)
- cyl(bell,gold,0,.172,0,.048,.014)
- proxLabel(bell,'高峰铃',0,.23,0,.24,.074,sage,'#ffe6a6',3.2)
- const tagger=prop('定价',-.38,1.075,-3.46)
- box(tagger,walnut,0,.022,0,.26,.044,.16)
- for(const s of [-.095,.095])cyl(tagger,gold,s,.135,0,.01,.21)
- link(tagger,gold,[-.1,.235,0],[.1,.235,0],.011)
+ const bell=prop('高峰',-3.82,.96,-2.92)
+ cyl(bell,ink,0,.024,0,.126,.044)
+ oval(bell,gold,0,.058,0,.108,.072,.108)
+ cyl(bell,walnut,0,.132,0,.018,.045)
+ cyl(bell,gold,0,.162,0,.045,.014)
+ proxLabel(bell,'高峰铃',0,.22,0,.22,.07,sage,'#ffe6a6',3.2)
+ const tagger=prop('定价',-4.18,.96,-2.94)
+ box(tagger,walnut,0,.022,0,.24,.042,.15)
+ for(const s of [-.088,.088])cyl(tagger,gold,s,.128,0,.01,.20)
+ link(tagger,gold,[-.094,.225,0],[.094,.225,0],.011)
  for(let i=0;i<3;i++){
- const tx=(i-1)*.062
- box(tagger,['#f5e4c2','#e9b6a4','#b6d8cc'][i],tx,.145,.006,.048,.084,.01)
- oval(tagger,gold,tx,.175,.012,.007,.007,.005)
+ const tx=(i-1)*.058
+ box(tagger,['#f5e4c2','#e9b6a4','#b6d8cc'][i],tx,.138,.006,.046,.080,.01)
+ oval(tagger,gold,tx,.168,.012,.007,.007,.005)
  }
- proxLabel(tagger,'价签',0,.285,0,.21,.072,'#5c3b20','#ffe8ad',3.2)
- const phone=prop('联机',-1.04,1.075,-3.40)
- box(phone,sage,0,.045,0,.29,.09,.23)
- cyl(phone,gold,0,.055,.118,.052,.016).rotation.x=pi/2
- cyl(phone,cream,0,.055,.127,.034,.008).rotation.x=pi/2
- for(const s of [-.075,.075])oval(phone,gold,s,.105,-.02,.042,.034,.042)
- box(phone,ink,0,.145,0,.35,.052,.066)
- for(const side of [-1,1])oval(phone,ink,.14*side,.112,0,.058,.048,.052)
- proxLabel(phone,'好友协作',0,.215,0,.28,.072,'#18352f','#ffe49e',3.2)
- const book=prop('经营',-.70,1.075,-3.40)
- box(book,'#7c3d2b',0,.028,0,.34,.048,.38)
- box(book,cream,-.072,.056,0,.14,.016,.33)
- box(book,cream,.072,.056,0,.14,.016,.33)
- box(book,'#b53b2c',0,.064,.04,.018,.008,.31)
- for(let c=0;c<4;c++)cyl(book,gold,.13,.068+c*.014,.11,.028,.011)
- proxLabel(book,'账本',0,.15,0,.22,.072,'#753721','#ffe8b0',3.2)
- const toolkit=prop('edit',-5.18,1.04,1.05,pi/2)
- box(toolkit,sage,0,.112,0,.64,.29,.42)
- box(toolkit,gold,0,.228,0,.655,.027,.431)
- for(let sign of [-1,1])cyl(toolkit,gold,sign*.128,.307,0,.015,.122)
- link(toolkit,ink,[-.13,.366,0],[.13,.366,0],.025)
- cyl(toolkit,walnut,-.18,.31,-.06,.018,.26).rotation.z=.32
- box(toolkit,'#d79e65',-.23,.43,-.06,.11,.052,.052)
- cyl(toolkit,gold,.18,.3,-.05,.014,.22).rotation.z=-.28
- cyl(toolkit,'#f4d48c',.23,.4,-.05,.034,.14).rotation.z=pi/2
- proxLabel(toolkit,'装修布局',0,.115,.22,.38,.11,'#1b3932','#ffe5a4',3.5)
- const tillRoll=prop('日报',1.42,1.075,-3.30)
- box(tillRoll,ink,0,.082,0,.26,.165,.24)
- box(tillRoll,'#55d694',-.08,.14,.122,.022,.022,.01)
- box(tillRoll,white,0,.224,.017,.166,.2,.008)
- proxLabel(tillRoll,'日报',0,.26,.024,.15,.064,'#f9edcd','#3b2d20',3.2)
- for(let i=0;i<3;i++)box(tillRoll,sage,0,.205-i*.022,.024,.106,.006,.004)
- const flyer=prop('商城',-5.2,1.04,-1.04,pi/2)
- for(const s of [-.24,.24])link(flyer,walnut,[s,0,.18],[s*.85,.56,-.06],.022)
- link(flyer,walnut,[0,0,-.22],[0,.54,-.06],.022)
- box(flyer,wood,0,.32,.04,.78,.54,.06)
- box(flyer,cream,-.17,.33,.076,.31,.42,.018)
- box(flyer,cream,.17,.33,.076,.31,.42,.018)
- for(let k=0;k<3;k++)box(flyer,['#d77d68','#58839b','#bf804c'][k],-.25+k*.085,.35,.09,.065,.12,.012)
- box(flyer,sage,.17,.34,.09,.22,.16,.012)
- box(flyer,gold,.17,.44,.09,.22,.02,.014)
- proxLabel(flyer,'货源与设施',0,.63,.06,.66,.14,sage,'#ffe6a6',3.6)
- const storyBoard=prop('剧情',-5.18,1.16,-2.72,pi/2)
- box(storyBoard,walnut,0,.25,0,.72,.52,.07)
- const radio=prop('audio',5.34,1.24,4.08,-pi/2)
+ proxLabel(tagger,'价签',0,.275,0,.20,.068,'#5c3b20','#ffe8ad',3.2)
+ const phone=prop('联机',-4.88,.96,-3.02)
+ box(phone,sage,0,.045,0,.27,.086,.21)
+ cyl(phone,gold,0,.055,.110,.048,.015).rotation.x=pi/2
+ cyl(phone,cream,0,.055,.118,.032,.008).rotation.x=pi/2
+ for(const s of [-.07,.07])oval(phone,gold,s,.10,-.02,.04,.032,.04)
+ box(phone,ink,0,.138,0,.33,.048,.062)
+ for(const side of [-1,1])oval(phone,ink,.13*side,.108,0,.054,.044,.048)
+ proxLabel(phone,'好友协作',0,.205,0,.26,.068,'#18352f','#ffe49e',3.2)
+ const book=prop('经营',-4.54,.96,-2.96)
+ box(book,'#7c3d2b',0,.026,0,.32,.044,.36)
+ box(book,cream,-.068,.052,0,.13,.015,.31)
+ box(book,cream,.068,.052,0,.13,.015,.31)
+ box(book,'#b53b2c',0,.06,.04,.017,.008,.29)
+ for(let c=0;c<4;c++)cyl(book,gold,.12,.064+c*.013,.10,.026,.010)
+ proxLabel(book,'账本',0,.145,0,.21,.068,'#753721','#ffe8b0',3.2)
+ const toolkit=prop('edit',-5.65,1.58,.32,pi/2)
+ box(toolkit,sage,0,.112,0,.58,.26,.36)
+ box(toolkit,gold,0,.228,0,.595,.025,.37)
+ for(let sign of [-1,1])cyl(toolkit,gold,sign*.118,.295,0,.014,.11)
+ link(toolkit,ink,[-.12,.35,0],[.12,.35,0],.022)
+ cyl(toolkit,walnut,-.16,.29,-.05,.016,.24).rotation.z=.32
+ box(toolkit,'#d79e65',-.21,.40,-.05,.10,.048,.048)
+ cyl(toolkit,gold,.16,.28,-.04,.013,.20).rotation.z=-.28
+ cyl(toolkit,'#f4d48c',.21,.37,-.04,.032,.13).rotation.z=pi/2
+ proxLabel(toolkit,'装修布局',0,.115,.20,.36,.105,'#1b3932','#ffe5a4',3.5)
+ const tillRoll=prop('日报',-2.98,.96,-4.02,pi/2)
+ box(tillRoll,ink,0,.082,0,.24,.155,.22)
+ box(tillRoll,'#55d694',-.07,.135,.114,.020,.020,.01)
+ box(tillRoll,white,0,.215,.016,.155,.19,.008)
+ proxLabel(tillRoll,'日报',0,.25,.022,.14,.06,'#f9edcd','#3b2d20',3.2)
+ for(let i=0;i<3;i++)box(tillRoll,sage,0,.198-i*.021,.022,.098,.006,.004)
+ const flyer=prop('商城',-5.68,1.02,-1.04,pi/2)
+ for(const s of [-.22,.22])link(flyer,walnut,[s,0,.16],[s*.85,.52,-.06],.020)
+ link(flyer,walnut,[0,0,-.20],[0,.50,-.06],.020)
+ box(flyer,wood,0,.30,.04,.72,.50,.055)
+ box(flyer,cream,-.16,.31,.072,.28,.38,.016)
+ box(flyer,cream,.16,.31,.072,.28,.38,.016)
+ for(let k=0;k<3;k++)box(flyer,['#d77d68','#58839b','#bf804c'][k],-.23+k*.078,.33,.086,.060,.11,.012)
+ box(flyer,sage,.16,.32,.086,.20,.15,.012)
+ box(flyer,gold,.16,.41,.086,.20,.018,.014)
+ proxLabel(flyer,'货源与设施',0,.59,.06,.62,.13,sage,'#ffe6a6',3.6)
+ const storyBoard=prop('剧情',-5.68,1.56,-2.52,pi/2)
+ box(storyBoard,walnut,0,.25,0,.68,.48,.065)
+ const radio=prop('audio',5.52,1.24,4.08,-pi/2)
  box(radio,walnut,0,0,0,.62,.36,.18)
  box(radio,gold,0,0,.095,.56,.30,.016)
  box(radio,sage,0,0,.108,.52,.26,.018)
@@ -1514,37 +1545,37 @@ function room(){
   speaker.rotation.x=pi/2
  }
  label(radio,'♫',0,.01,.142,.12,.15,'','#ffe9aa')
- const dimmer=prop('ambiance',5.41,1.48,-1.00,-pi/2)
+ const dimmer=prop('ambiance',5.68,1.48,-1.00,-pi/2)
  box(dimmer,walnut,0,0,0,.24,.46,.05)
  box(dimmer,gold,0,0,.028,.20,.40,.01)
  for(let n=0;n<4;n++)oval(dimmer,['#fff0c2','#ffb866','#7da2ff','#ffb6d2'][n],-.045+(n%2)*.09,.07-Math.floor(n/2)*.14,.038,.034,.034,.014)
  proxLabel(dimmer,'光影与风格',0,.29,.035,.46,.11,sage,'#ffe6a6',3.5)
- const floorPanel=prop('floors',5.41,1.48,-3.02,-pi/2)
+ const floorPanel=prop('floors',5.68,1.48,-3.12,-pi/2)
  box(floorPanel,ink,0,0,0,.24,.50,.05)
  box(floorPanel,gold,0,0,.028,.20,.44,.01)
  for(let f=0;f<3;f++)oval(floorPanel,f===0?'#8ef2bd':'#ffe39b',0,.11-f*.11,.038,.032,.032,.014)
  proxLabel(floorPanel,'楼层与电梯',0,.32,.035,.46,.11,'#1a443b','#ffe7a8',3.5)
- const staffDesk=prop('staff',-1.36,1.075,-3.38)
- box(staffDesk,walnut,0,.04,0,.28,.08,.2)
- box(staffDesk,gold,0,.11,0,.24,.08,.03)
- proxLabel(staffDesk,'员工',0,.205,0,.22,.072,'#215145','#ffe8ad',3.2)
- const commBoard=prop('commissions',-5.18,1.32,2.45,pi/2)
+ const staffDesk=prop('staff',-5.04,.96,-3.38)
+ box(staffDesk,walnut,0,.04,0,.26,.075,.18)
+ box(staffDesk,gold,0,.105,0,.22,.075,.028)
+ proxLabel(staffDesk,'员工',0,.195,0,.20,.068,'#215145','#ffe8ad',3.2)
+ const commBoard=prop('commissions',-5.68,1.58,1.72,pi/2)
  box(commBoard,walnut,0,0,0,.64,.5,.06)
  box(commBoard,'#f4e5c8',0,0,.034,.56,.42,.012)
  oval(commBoard,'#b53b3b',0,-.08,.046,.055,.055,.016)
  proxLabel(commBoard,'VIP 委托',0,.32,.04,.52,.12,'#5c3522','#ffe6a6',3.5)
- const runwayProp=prop('fashion_show',5.36,1.04,4.56,-pi/2)
+ const runwayProp=prop('fashion_show',5.52,1.04,4.56,-pi/2)
  box(runwayProp,'#8f2d3e',0,.04,0,.38,.08,.52)
  for(const s of [-.14,.14])cyl(runwayProp,gold,s,.26,0,.014,.42)
  link(runwayProp,gold,[-.14,.46,0],[.14,.46,0],.016)
  proxLabel(runwayProp,'主题活动',0,.58,0,.44,.12,'#6d2638','#ffe8ad',3.5)
- box(storyBoard,gold,0,.25,.036,.66,.46,.012)
- proxLabel(storyBoard,'荣誉指引',0,.34,.052,.52,.13,'#5c3522','#ffe6a8',3.5)
+ box(storyBoard,gold,0,.25,.036,.62,.42,.012)
+ proxLabel(storyBoard,'荣誉指引',0,.34,.052,.50,.12,'#5c3522','#ffe6a8',3.5)
  for(let st=0;st<5;st++){
- const starMesh=oval(storyBoard,new T.MeshStandardMaterial({color:'#6a5c4a',roughness:.35,metalness:.4}),(st-2)*.11,.15,.058,.038,.038,.014)
+ const starMesh=oval(storyBoard,new T.MeshStandardMaterial({color:'#6a5c4a',roughness:.35,metalness:.4}),(st-2)*.10,.15,.058,.035,.035,.014)
  storyStars.push(starMesh)
  }
- const branchModel=prop('分店',5.36,1.04,3.42,-pi/2)
+ const branchModel=prop('分店',5.52,1.04,3.42,-pi/2)
  box(branchModel,walnut,0,.035,0,.68,.07,.44)
  box(branchModel,cream,0,.24,-.02,.54,.34,.28)
  box(branchModel,sage,0,.43,-.02,.58,.08,.32)
@@ -1553,97 +1584,85 @@ function room(){
  box(branchModel,'#78a7a3',.14,.19,.128,.16,.16,.016)
  box(branchModel,walnut,0,.17,.128,.09,.20,.018)
  proxLabel(branchModel,'连锁分店',0,.58,.02,.46,.12,sage,'#ffe8aa',3.5)
- const pitchStand=prop('推销',5.36,1.04,3.02,-pi/2)
+ const pitchStand=prop('推销',5.52,1.04,3.02,-pi/2)
  cyl(pitchStand,walnut,0,.03,0,.20,.05)
  cyl(pitchStand,gold,0,.34,0,.018,.60)
  link(pitchStand,gold,[-.19,.62,0],[.19,.62,0],.016)
  const pitchSample=garment(pitchStand,0,'#d77d68',.57)
  pitchSample.scale.setScalar(.38)
  proxLabel(pitchStand,'穿搭推荐',0,.78,0,.42,.11,'#6a3d24','#ffebb4',3.5)
- label(main,'收 银 台',0,.61,-2.956,.62,.14,'#1e4d42','#ffe4a8')
- // Ceramic bouquet on left end of marble counter (matching 01 Main Store Panorama!)
- const vase=group(main,-1.40,1.075,-3.50)
- form(vase,'#ece5d8',[[.055,0],[.105,.09],[.11,.20],[.065,.29],[.048,.33]],0,0,0,1)
- for(let b=0;b<10;b++){
-  const a=b*2.399,r=.09+(b%3)*.045,h=.46+(b%4)*.05
-  link(vase,'#4c6348',[0,.28,0],[r*cos(a),h,r*sin(a)],.004)
-  oval(vase,['#f2e6d8','#d9b6a8','#e8d5c2','#6a8265'][b%4],r*cos(a),h,r*sin(a),.032,.028,.022)
- }
- // Image #1 (02 Fitting Salon): Open Parisian Curved-Brass Ceiling Rail + Deep Emerald Pleated Velvet Curtains + Arched Brass Mirrors!
+ proxLabel(main,'胡桃木收银台',-3.95,1.28,-2.72,.68,.14,'#1e4d42','#ffe4a8',4.0)
+ // Image #1 (02 Fitting Salon): Open Parisian Curved-Brass Ceiling Rail + Deep Emerald Pleated Velvet Curtains + Arched Brass Mirrors (Back-Right Clear of Back Arch #3!)
  for(let i=0;i<2;i++){
-  const fx=3.05+i*1.45,fz=-4.14
+  const fx=3.55+i*1.40,fz=-4.22
   const g=group(archFitting,fx,0,fz)
   // Tall arched brushed-brass mirror mounted on the warm cream plaster rear wall
-  box(g,gold,0,1.06,-.72,.78,1.52,.032)
-  mesh(g,new T.TorusGeometry(.39,.022,10,32,pi),gold,0,1.82,-.72)
-  box(g,fittingMirror,0,1.06,-.702,.72,1.46,.014)
-  const mArch=new T.Mesh(new T.CircleGeometry(.36,28,0,pi),fittingMirror)
-  mArch.position.set(0,1.82,-.694);g.add(mArch)
+  box(g,gold,0,1.06,-.66,.74,1.50,.032)
+  mesh(g,new T.TorusGeometry(.37,.022,10,32,pi),gold,0,1.81,-.66)
+  box(g,fittingMirror,0,1.06,-.642,.68,1.44,.014)
+  const mArch=new T.Mesh(new T.CircleGeometry(.34,28,0,pi),fittingMirror)
+  mArch.position.set(0,1.81,-.634);g.add(mArch)
   // Brushed-brass suspended ceiling curtain rail aligned directly over the pleated velvet curtain rings
-  link(g,gold,[-.70,2.41,.70],[.70,2.41,.70],.020)
-  for(const sx of [-.70,.70]){
-   link(g,gold,[sx,2.41,-.70],[sx,2.41,.70],.018)
-   cyl(g,gold,sx,3.12,.70,.011,1.42)
+  link(g,gold,[-.68,2.41,.68],[.68,2.41,.68],.020)
+  for(const sx of [-.68,.68]){
+   link(g,gold,[sx,2.41,-.66],[sx,2.41,.68],.018)
+   cyl(g,gold,sx,3.12,.68,.011,1.42)
   }
-  cyl(g,gold,0,3.12,.70,.011,1.42)
-  // Subtle warm vanity sconce glow on plaster wall
-  cyl(g,gold,.54,1.68,-.72,.012,.22)
-  oval(g,lamp,.54,1.82,-.70,.055,.075,.055)
+  cyl(g,gold,0,3.12,.68,.011,1.42)
+  cyl(g,gold,.52,1.68,-.66,.012,.22)
+  oval(g,lamp,.52,1.82,-.64,.055,.075,.055)
   const fLabelHost=group(main,fx,0,fz)
-  proxLabel(fLabelHost,'试衣沙龙 0'+(i+1),0,2.58,.78,.56,.12,'#1e4d42','#ffe4a8',4.2)
-  shade(main,fx,-3.42,1.65,.88)
-  fitting.push(label(fLabelHost,'试 穿 中',0,1.72,.80,.78,.20,'#254d40'))
+  proxLabel(fLabelHost,'试衣沙龙 0'+(i+1),0,2.58,.76,.56,.12,'#1e4d42','#ffe4a8',4.2)
+  shade(main,fx,-3.52,1.58,.86)
+  fitting.push(label(fLabelHost,'试 穿 中',0,1.72,.78,.78,.20,'#254d40'))
   const halves=[]
   for(const sign of [-1,1]){
-   const curtain=group(scene,fx+sign*.66,0,-3.44)
+   const curtain=group(scene,fx+sign*.64,0,-3.54)
    for(let n=0;n<8;n++){
-    const x=-sign*(.041+n*.081)
+    const x=-sign*(.041+n*.079)
     const fold=n%2?.026:-.014
-    cyl(curtain,n%2?velvetDrapeA:velvetDrapeB,x,1.21,fold,.068,2.34,.058)
+    cyl(curtain,n%2?velvetDrapeA:velvetDrapeB,x,1.21,fold,.066,2.34,.056)
     cyl(curtain,gold,x,2.39,fold,.022,.024,.022)
    }
    batch(curtain);halves.push(curtain)
   }
   curtains.push(halves)
  }
- // Warm boutique side table + glowing linen table lamp between the two fitting mirrors (02 Fitting Salon)
- const fTable=group(archFitting,3.78,0,-4.45)
+ // Warm boutique side table + glowing linen table lamp between the two fitting mirrors
+ const fTable=group(archFitting,4.25,0,-4.48)
  cyl(fTable,gold,0,.32,0,.016,.62);cyl(fTable,marbleMat,0,.64,0,.20,.025);cyl(fTable,gold,0,.02,0,.15,.03)
  form(fTable,'#ece4d6',[[.05,.65],[.075,.73],[.052,.82]],0,0,0,1)
  cyl(fTable,lamp,0,.92,0,.11,.17,.11)
- // Image #1 (03 Atelier Design Corner): Clean Solid-Walnut Tailor Table + Floating Floral Fabric Shelves + Pinned Sketches on Plaster Wall!
- const tailorDesk=group(archTailor,-3.76,0,-3.89)
- box(tailorDesk,wood,0,.88,0,2.34,.085,.96)
- box(tailorDesk,walnut,0,.78,0,2.22,.12,.84)
- for(const lx of [-1.04,1.04])for(const lz of [-.38,.38])cyl(tailorDesk,walnut,lx,.42,lz,.034,.84)
- for(const dx of [-.55,.55]){
-  box(tailorDesk,wood,dx,.78,.43,.86,.09,.022)
-  oval(tailorDesk,gold,dx,.78,.455,.018,.018,.014)
+ // Image #4 (03 Atelier Design Corner): Front-Left Solid-Walnut Tailor Table + Floating Floral Fabric Shelves + Pinned Sketches!
+ const tailorDesk=group(archTailor,-5.25,0,3.35);tailorDesk.rotation.y=pi/2
+ box(tailorDesk,wood,0,.86,0,2.10,.08,.92)
+ box(tailorDesk,walnut,0,.76,0,1.98,.12,.80)
+ for(const lx of [-.92,.92])for(const lz of [-.36,.36])cyl(tailorDesk,walnut,lx,.41,lz,.034,.82)
+ for(const dx of [-.48,.48]){
+  box(tailorDesk,wood,dx,.76,.41,.78,.09,.022)
+  oval(tailorDesk,gold,dx,.76,.435,.018,.018,.014)
  }
- // Floating walnut fabric shelves + rolled floral linen bolts + pinned couture sketches directly on cream plaster wall!
- const tailorWall=group(archTailor,-3.76,0,-4.88)
- for(const [sx,sw] of [[-.52,1.12],[.72,.82]]){
-  box(tailorWall,walnut,sx,2.26,.16,sw,.042,.34)
-  for(const br of [-sw*.36,sw*.36])box(tailorWall,walnut,sx+br,2.16,.12,.032,.18,.24)
+ const tailorWall=group(archTailor,-5.72,0,3.35);tailorWall.rotation.y=pi/2
+ for(const [sx,sw] of [[-.48,1.02],[.64,.76]]){
+  box(tailorWall,walnut,sx,2.24,.16,sw,.042,.32)
+  for(const br of [-sw*.36,sw*.36])box(tailorWall,walnut,sx+br,2.14,.12,.032,.18,.22)
   for(let r=0;r<2;r++){
    const boltCol=r===0?'#e6dac6':'#d4baa4'
-   cyl(tailorWall,boltCol,sx,2.34+r*.11,.16,.058,sw-.14).rotation.z=pi/2
+   cyl(tailorWall,boltCol,sx,2.32+r*.11,.16,.056,sw-.14).rotation.z=pi/2
   }
  }
- // Pinned fashion sketches & kraft sewing patterns on cream plaster wall (03 Atelier Design Corner!)
- for(const [px,py,pw,ph,pc] of [[-.68,1.56,.34,.44,'#faf5ea'],[-.24,1.72,.28,.36,'#f4ece0'],[.14,1.52,.30,.40,'#e8dcc8'],[.68,1.64,.26,.46,'#c8ad8d'],[.96,1.56,.22,.36,'#bfa180']]){
+ for(const [px,py,pw,ph,pc] of [[-.62,1.56,.32,.42,'#faf5ea'],[-.20,1.72,.26,.34,'#f4ece0'],[.18,1.52,.28,.38,'#e8dcc8'],[.64,1.62,.24,.44,'#c8ad8d']]){
   box(tailorWall,pc,px,py,.02,pw,ph,.01)
   oval(tailorWall,gold,px,py+ph*.42,.03,.01,.01,.008)
   if(pc.startsWith('#f'))oval(tailorWall,'#b8886e',px,py-.02,.028,pw*.22,ph*.28,.006)
  }
- proxLabel(main,'裁缝改衣工坊',-3.76,2.62,-4.78,.72,.14,'#1e4d42','#ffe4a8',4.4)
- // Sculpted linen dressmaker mannequin beside tailor corner (03 Atelier Design Corner)
- const tailorForm=group(archTailor,-2.32,0,-4.28)
+ proxLabel(main,'裁缝改衣工坊',-5.25,2.58,3.35,.72,.14,'#1e4d42','#ffe4a8',4.4).rotation.y=pi/2
+ const tailorForm=group(archTailor,-5.22,0,1.98)
  cyl(tailorForm,walnut,0,.48,0,.018,.94);cyl(tailorForm,walnut,0,.04,0,.20,.05)
  form(tailorForm,'#ede4d4',[[.01,.94],[.15,.98],[.13,1.14],[.165,1.34],[.15,1.46],[.055,1.52]],0,0,0,.72)
  oval(tailorForm,gold,0,1.56,0,.032,.048,.032)
- shade(main,-3.76,-3.84,2.8,1.35)
- plant(main,-2.05,-3.55,.82)
+ shade(main,-5.25,3.35,1.25,2.35)
+ plant(main,-2.48,-4.32,.80)
  // Image #1 (04 Street Storefront & Facade): Deep Emerald Parisian Wood Storefront + Cream/Sage Striped Awning + Gold FLEUR + Rose Boxes!
  box(storefront,'#cfc6b2',0,-.06,8,28,.1,8)
  frontWindows()
@@ -1694,7 +1713,7 @@ function room(){
  halo.position.set(gx,y,gz);halo.scale.set(.58,.58,1);main.add(halo)
  }
  }
- batch(main,true);batch(ceiling,true);shadows(main)
+ batch(main,true);batch(legacyShell1F,true);batch(ceiling,true);shadows(main);shadows(legacyShell1F)
  ceiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
  extraCeiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
  extraCeiling2.traverse(m=>{if(m.isMesh)m.castShadow=false})
@@ -1883,6 +1902,15 @@ street()
 function backdrop(t){
  clear(structure)
  const fl=data?.shop?.currentFloor??1
+ const show1FShell=(fl===1)&&mainShellV3Ready
+ mainShellV3.visible=show1FShell
+ legacyShell1F.visible=!show1FShell
+ ceiling.visible=!show1FShell
+ archCounter.visible=!show1FShell
+ archChandelier.visible=!show1FShell
+ archFitting.visible=(fl===1)
+ archTailor.visible=(fl===1)
+ archSalonDecor.visible=(fl===1)
  const fm=data?.shop?.floorMeta?.[String(fl)]
  const activeTheme=fm&&fl!==1?(fm.theme??t):t
  const th=(BD?.DECOR_THEMES||[])[activeTheme%10]||{wall:sage,trim:gold,floor:'#d8c5a5',accent:'#ffe6a8',style:'华丽美观',name:'翡翠鎏金'}
@@ -2019,6 +2047,7 @@ function setExpression(av,expr){
  const key=EXPR_UV[expr]?expr:'happy'
  if(av.expr===key)return
  av.expr=key
+ if(av.faceMat.userData?.realFace){av.faceMat.map.offset.set(0,0);return}
  const [ox,oy]=EXPR_UV[key]
  av.faceMat.map.offset.set(ox,oy)
 }
@@ -2029,22 +2058,75 @@ function buildGLBPerson(id,staff,demoType){
  const root=group(scene)
  const {root:glbRoot,materials:matList}=cloneCharacterGLB(tmpl)
  root.add(glbRoot)
- const topPalette=staff?[sage]:isMan?['#474d47','#3b464f','#6e5a49','#35393e','#5c665f','#8c7965']:isKid?['#c48e76','#7f98a6','#d8be92','#d4a8ad','#8ea592','#a699b0']:['#efe5d4','#d7c3ae','#b98574','#95a492','#e4d4be','#8a7567']
- const botPalette=isMan?['#2b3136','#463e36','#2e3a46','#544b42']:isKid?['#485b6e','#6c5a4d','#8c6870','#4c665a']:['#594a3f','#36424d','#6e5c50','#48574d']
- const hairPalette=['#462c1f','#241b18','#6b4634','#32221b','#543829']
+ // Image #1 authentic Parisian boutique wardrobe + natural skin tones!
+ const skinTints=['#fff3ea','#f8e2d2','#efd3be','#fbe8da','#f4d9c4']
+ const topPalette=staff?[sage]:isMan?['#e8dfd2','#535d56','#3d4a56','#877564','#494e54','#c9baa4']:isKid?['#d49b80','#89a2b0','#dfc69c','#dbaeb2','#96ad9a','#b2a5ba']:['#ffffff','#f6ede0','#f5e6db','#e4d4be','#d5c3ae','#b5c4b2']
+ const botPalette=isMan?['#2e353b','#4c433a','#323f4c','#5e5348']:isKid?['#4c6175','#725f52','#926d75','#506b5f']:['#f6efe4','#645447','#404d57','#7a6658']
+ const hairPalette=['#4f3324','#2c201b','#6f4a36','#3b271e','#5c3d2d']
  const accPalette=staff?['#d4ad64']:['#c9a05c','#9e6d53','#7a8f7c','#b89566','#8e6c64']
+ const skinTint=skinTints[Math.abs(id)%skinTints.length]
  const topCol=topPalette[Math.abs(id)%topPalette.length]
  const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
  const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
  const accCol=accPalette[Math.abs(id)%accPalette.length]
+ const useFloralDress=(demoType==='woman'&&!staff&&(Math.abs(id)%3!==2))
  let faceMat=null
- for(const m of matList){
-  if(m.name==='Mat_Face')faceMat=m
-  else if(m.name==='Mat_Hair')m.color.set(hairCol)
-  else if(m.name==='Mat_Top')m.color.set(topCol)
-  else if(m.name==='Mat_Bottom')m.color.set(botCol)
-  else if(m.name==='Mat_Accent')m.color.set(accCol)
- }
+ glbRoot.traverse(o=>{
+  if(!o.isMesh||!o.material)return
+  const m=o.material
+  const hasVCol=!!o.geometry?.attributes?.color
+  if(m.name==='Mat_Face'){
+   const fm=new T.MeshPhysicalMaterial({
+    color:skinTint,map:fleurPBR.faceReal[demoType]||fleurPBR.faceReal.woman,
+    normalMap:fleurPBR.skinNorm,normalScale:new T.Vector2(.28,.28),
+    roughnessMap:fleurPBR.skinRough,roughness:.68,metalness:0,
+    sheen:.28,sheenColor:new T.Color('#ffcbb2'),sheenRoughness:.76,
+    vertexColors:hasVCol,envMapIntensity:.26
+   })
+   fm.name='Mat_Face';fm.userData.realFace=true
+   o.material=fm;faceMat=fm
+  }else if(m.name==='Mat_Skin'){
+   const sm=new T.MeshPhysicalMaterial({
+    color:skinTint,map:fleurPBR.skinAlb,normalMap:fleurPBR.skinNorm,normalScale:new T.Vector2(.56,.56),
+    roughnessMap:fleurPBR.skinRough,roughness:.72,metalness:0,
+    sheen:.30,sheenColor:new T.Color('#ffcbb2'),sheenRoughness:.74,
+    vertexColors:hasVCol,envMapIntensity:.24
+   })
+   sm.name='Mat_Skin';o.material=sm
+  }else if(m.name==='Mat_Hair'){
+   const hm=new T.MeshPhysicalMaterial({
+    color:hairCol,roughness:.44,metalness:.02,sheen:.36,sheenColor:new T.Color('#c8a88d'),
+    sheenRoughness:.54,vertexColors:hasVCol,envMapIntensity:.58
+   })
+   hm.name='Mat_Hair';o.material=hm
+  }else if(m.name==='Mat_Top'){
+   const tm=new T.MeshPhysicalMaterial({
+    color:useFloralDress?'#fffaf2':topCol,
+    map:useFloralDress?fleurPBR.floralAlb:isMan?fleurPBR.twillAlb:fleurPBR.linenAlb,
+    normalMap:useFloralDress?fleurPBR.floralNorm:isMan?fleurPBR.twillNorm:fleurPBR.linenNorm,
+    normalScale:new T.Vector2(.88,.88),
+    roughnessMap:useFloralDress?fleurPBR.floralRough:isMan?fleurPBR.twillRough:fleurPBR.linenRough,
+    roughness:.88,sheen:.52,sheenColor:new T.Color('#f6ece0'),sheenRoughness:.78,
+    vertexColors:hasVCol,envMapIntensity:.46
+   })
+   tm.name='Mat_Top';o.material=tm
+  }else if(m.name==='Mat_Bottom'){
+   const bm=new T.MeshPhysicalMaterial({
+    color:useFloralDress?'#fffaf2':botCol,
+    map:useFloralDress?fleurPBR.floralAlb:fleurPBR.twillAlb,
+    normalMap:useFloralDress?fleurPBR.floralNorm:fleurPBR.twillNorm,
+    normalScale:new T.Vector2(.85,.85),
+    roughnessMap:useFloralDress?fleurPBR.floralRough:fleurPBR.twillRough,
+    roughness:.86,sheen:.46,sheenColor:new T.Color('#ece2d5'),sheenRoughness:.78,
+    vertexColors:hasVCol,envMapIntensity:.44
+   })
+   bm.name='Mat_Bottom';o.material=bm
+  }else if(m.name==='Mat_Accent'){
+   m.color.set(accCol);m.vertexColors=hasVCol;m.needsUpdate=true
+  }else if(m.name==='Mat_Shoes'){
+   m.roughness=.38;m.vertexColors=hasVCol;m.needsUpdate=true
+  }
+ })
  const torso=glbRoot.getObjectByName('Torso')||glbRoot
  const head=glbRoot.getObjectByName('Head')||torso
  const body=glbRoot.getObjectByName('Body')||torso
@@ -2343,7 +2425,7 @@ function person(id,staff,forcedType){
 
 
 const walkers=new Map(), peers=new Map()
-let data,layout=[],draft=null,sel=-1,signature='',theme=0,edit=false,goal=[],yaw=0,pitch=-.19,player=new V(.06,1.61,4.27),stamp=0
+let data,layout=[],draft=null,sel=-1,signature='',theme=0,edit=false,goal=[],yaw=-.16,pitch=-.04,player=new V(-1.05,1.56,1.42),stamp=0
 const keys=new Set(),stick={x:0,z:0}
 let hit=[],pointer=null,selectedBox
 const product=a=>a[4]??(a[0]<3?a[0]:-1)
@@ -3052,9 +3134,17 @@ function free(x,z){
   if(Math.abs(x-ELV_X)<.86&&z>lz+.44&&z<lz+.88)return false
   if((Math.abs(x-(ELV_X-.7))<.22||Math.abs(x-(ELV_X+.7))<.22)&&z>lz-.58&&z<lz+.84)return false
  }
- if(Math.abs(x)>5.04||z>9.22+depth||z< -4.48)return false
+ if(Math.abs(x)>5.04||z>9.22+depth||z< -4.42)return false
  if(z>4.58+depth&&z<5.32+depth&&Math.abs(x)>.74)return false
- if(z< -2.79&&(Math.abs(x)<1.88&&z> -4.21||x>1.6||x< -1.6))return false
+ // Image #1 1F collisions: Center Calacatta Marble Oval Island, Left Curved Walnut Counter, Back-Right Fitting Salon, Front-Left Tailor Corner!
+ if((data?.shop?.currentFloor??1)===1){
+  if(Math.abs(x)<.70&&z>-1.76&&z<.68)return false
+  if(x<-2.44&&z<-2.54&&z>-4.36)return false
+  if(x>2.88&&z<-3.42)return false
+  if(x<-4.52&&z>2.22&&z<4.42)return false
+ }else{
+  if(z< -2.79&&(Math.abs(x)<1.88&&z> -4.21||x>1.6||x< -1.6))return false
+ }
  return !hit.some(a=>Math.abs(x-a.x)<a.w+.24&&Math.abs(z-a.z)<a.d+.24)
 }
 const point=(x,z)=>new V(x,0,z)
@@ -3192,10 +3282,10 @@ function shoppingSpot(i,id){
   }
  }
  for(const {x,z} of choices.sort((p,q)=>p.score-q.score)){
-  const end=route(0,0,x,z).at(-1)
+  const end=route(1.15,1.5,x,z).at(-1)
   if(end&&Math.hypot(end.x-x,end.z-z)<.19)return [x,z,Math.atan2(a.x-x,a.z-z)]
  }
- return [0,0,Math.atan2(a.x,a.z)]
+ return [1.15,-.55,Math.atan2(a.x-1.15,a.z+.55)]
 }
 function dressGuest(w,k,s,id,age,phase,dt,extras){
  const design=s.designs[k],kind=design?.kind??k
@@ -3266,10 +3356,18 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  w.arms[1].rotation.x=-.62
  w.elbows[1].rotation.x=-.88
  }
- o.worn.visible=!!w.changed
- if(w.skirt)w.skirt.visible=!(w.changed&&kind!==0)
- w.body.visible=kind===1||!w.changed
- w.sleeves.forEach(m=>m.visible=kind===1||!w.changed)
+ if(w.isGLB){
+  // Never slap a stiff hanger-garment shell over our realistic 7-head sculpted GLB humans!
+  o.worn.visible=false
+  if(w.skirt)w.skirt.visible=true
+  w.body.visible=true
+  w.sleeves.forEach(m=>m.visible=true)
+ }else{
+  o.worn.visible=!!w.changed
+  if(w.skirt)w.skirt.visible=!(w.changed&&kind!==0)
+  w.body.visible=kind===1||!w.changed
+  w.sleeves.forEach(m=>m.visible=kind===1||!w.changed)
+ }
  if(w.selected&&phase!=='离店'&&phase!=='排队'&&phase!=='自助结账'){
  if(shelf.length>1){
  const a=shelf[Math.floor(id/3)%shelf.length];a.claim=true;a.node.visible=false
@@ -3310,11 +3408,11 @@ function queueCells(lanes,count){
   if(!free(x,z)||lanes.some(l=>Math.hypot(x-l.tx,z-l.tz)<.72))return
   cells.push([x,z,angle])
  }
- for(let j=0;j<7;j++)add(-.5,-2.5+j,pi)
- for(let j=0;j<7;j++)add(.5,3.5-j,j?0:-pi/2)
- for(let j=0;cells.length<count&&j<7;j++)add(1.5,-2.5+j,j?pi:-pi/2)
+ // Shoppers queue neatly facing the Left Curved Fluted Walnut Checkout Counter (zero marble island overlap!)
+ for(const [qx,qz,qa] of [[-3.75,-2.16,pi],[-2.95,-2.16,pi],[-2.15,-2.16,-pi/2],[-1.55,-1.55,-pi*.75],[-1.55,-.65,pi],[-1.55,.25,pi],[-1.55,1.15,pi],[-1.55,2.05,pi],[-.95,2.55,pi],[-.95,3.45,pi]])add(qx,qz,qa)
+ for(let j=0;cells.length<count&&j<6;j++)add(1.15,-2.25+j,j?pi:-pi/2)
  for(let z=4.5;cells.length<count&&z<4.56+depth;z+=1)
-  for(const x of [-.5,.5,1.5])add(x,z,pi)
+  for(const x of [-.95,.95,1.65])add(x,z,pi)
  return cells
 }
 function withinReach(lane,p){
@@ -3415,9 +3513,9 @@ function animatePeople(dt){
  }else if(age>=20){
  ;[X,Z,angle]=cells[q]||[0,3.5+depth,pi];phase='排队'
  }else if(age>=18&&carryingTrial){
- X=3.05+id%2*1.45;Z=-2.49;angle=sin(age*3)*.45;phase='展示'
+ X=3.55+id%2*1.40;Z=-2.52;angle=sin(age*3)*.45;phase='展示'
  }else if(age>9&&carryingTrial){
- X=3.05+id%2*1.45;Z=-2.59;angle=pi;phase='试穿'
+ X=3.55+id%2*1.40;Z=-2.62;angle=pi;phase='试穿'
  }else{
  if(!w?.spot||w.spotKey!==signature||w.pick!==pick){
  const spot=shoppingSpot(pick,id)
@@ -3957,7 +4055,7 @@ function updateFocus(t,dt){
 function brake(dx,dz){
  if(edit||grip)return false
  const places=heldCargo()?hit.filter(b=>b.k===heldCargo().i).map(b=>[b.x,b.z,1.08]):
- [[.05,-1.98,.28],[2.12,-2.12,.31],[.68,-1.96,.27],[-3.65,-2.03,.29],[3.15,3.32,.35],[-1.07,3.56+depth,deliveries[0].visible?1.08:0]]
+ [[-4.05,-2.18,.28],[3.12,-2.35,.31],[-3.25,-2.18,.27],[-4.15,3.35,.32],[3.15,3.32,.35],[-1.07,3.56+depth,deliveries[0].visible?1.08:0]]
  return places.some(([x,z,r])=>Math.hypot(player.x-x,player.z-z)>r&&Math.hypot(player.x+dx-x,player.z+dz-z)<=r)
 }
 
@@ -3976,11 +4074,53 @@ function moveItem(v){
  draft[sel][1]=Math.round(clamp(v.x,-5,5)*2)/2;draft[sel][2]=Math.round(clamp(v.z,-3,4.5+depth)*2)/2
  updateEdit()
 }
-// Upgraded Anatomical First-Person Hands (3-segment sculpted fingers + pale nails + sage linen cuffs + watch/bangle!)
-const fpSkinMat=new T.MeshPhysicalMaterial({color:'#e5b89a',roughness:.52,metalness:0,sheen:.34,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.70,envMapIntensity:.48})
-const fpNailMat=new T.MeshStandardMaterial({color:'#f3d4c4',roughness:.24,metalness:.02})
-const fpSleeveMat=new T.MeshPhysicalMaterial({color:'#6a7a65',normalMap:weaveNormalTex,normalScale:new T.Vector2(.4,.4),roughness:.88,sheen:.42,sheenColor:new T.Color('#d8e2d2')})
-const fpCuffMat=new T.MeshPhysicalMaterial({color:'#f0e6d6',normalMap:weaveNormalTex,normalScale:new T.Vector2(.35,.35),roughness:.86})
+// Sculpted Realistic First-Person Hands GLB (Image #1 foreground hands holding cream boutique hang-tag + 1K skin pore PBR + rolled sage-linen cuffs!)
+const fpHandsRig=group(camera)
+fpHandsRig.visible=false
+let fpHandL=null,fpHandR=null,fpHangTag=null,fpHandsV3Ready=false
+loadGLB(new URL('./models/fp_hands_v3.glb?v='+GLB_VER,import.meta.url).href).then(pack=>{
+ const skMat=new T.MeshPhysicalMaterial({
+  color:'#ecc4aa',map:fleurPBR.skinAlb,normalMap:fleurPBR.skinNorm,normalScale:new T.Vector2(.68,.68),
+  roughnessMap:fleurPBR.skinRough,roughness:.74,metalness:0,
+  sheen:.32,sheenColor:new T.Color('#ffc8ae'),sheenRoughness:.74,vertexColors:true,envMapIntensity:.22
+ })
+ const nlMat=new T.MeshPhysicalMaterial({color:'#f2d6c8',roughness:.30,metalness:.01,clearcoat:.52,clearcoatRoughness:.22,envMapIntensity:.55})
+ const slMat=new T.MeshPhysicalMaterial({color:'#8b9d85',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.88,.88),roughnessMap:fleurPBR.linenRough,roughness:.90,sheen:.52,sheenColor:new T.Color('#d8e2d2'),vertexColors:true,envMapIntensity:.44})
+ const cfMat=new T.MeshPhysicalMaterial({color:'#efe6d8',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.75,.75),roughnessMap:fleurPBR.linenRough,roughness:.88,vertexColors:true,envMapIntensity:.44})
+ const brMat=new T.MeshStandardMaterial({color:'#d4af63',roughness:.20,metalness:.92,envMapIntensity:1.65})
+ const leMat=new T.MeshStandardMaterial({color:'#5a3822',roughness:.48,metalness:.04,vertexColors:true})
+ const tgMat=new T.MeshPhysicalMaterial({color:'#f7f0e2',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.28,.28),roughness:.86,vertexColors:true,envMapIntensity:.42})
+ pack.traverse(o=>{
+  if(!o.isMesh||!o.material)return
+  const mn=o.material.name||''
+  if(mn==='Mat_HumanSkin')o.material=skMat
+  else if(mn==='Mat_Nail')o.material=nlMat
+  else if(mn==='Mat_SleeveLinen')o.material=slMat
+  else if(mn==='Mat_SleeveCuff'||mn==='Mat_CuffLinen')o.material=cfMat
+  else if(mn==='Mat_BrushedBrass'||mn==='Mat_BrassWatch')o.material=brMat
+  else if(mn==='Mat_LeatherStrap')o.material=leMat
+  else if(mn==='Mat_TagPaper'||mn==='Mat_HangTag')o.material=tgMat
+  o.frustumCulled=false
+ })
+ fpHandsRig.add(pack)
+ fpHandL=pack.getObjectByName('FP_Hand_L')
+ fpHandR=pack.getObjectByName('FP_Hand_R')
+ fpHangTag=pack.getObjectByName('FP_HangTag')
+ // Image #1 foreground pose: Left & Right sculpted hands sweeping in from lower corners to gently pinch the cream boutique hang-tag!
+ if(fpHandL){fpHandL.position.set(-.100,-.020,.012);fpHandL.rotation.set(.18,-.36,-.26)}
+ if(fpHandR){fpHandR.position.set(.100,-.022,.012);fpHandR.rotation.set(.18,.36,.26)}
+ if(fpHangTag){fpHangTag.position.set(0,.010,-.130);fpHangTag.rotation.set(-.26,.02,-.06)}
+ fpHandsRig.position.set(0,-.155,-.355)
+ fpHandsRig.rotation.set(.08,0,0)
+ fpHandsRig.scale.setScalar(.84)
+ fpHandsV3Ready=true
+}).catch(e=>console.warn('FP hands V3 load fallback:',e))
+
+// Upgraded Procedural Fallback First-Person Hands (used during sample/grip manipulation!)
+const fpSkinMat=new T.MeshPhysicalMaterial({color:'#f2d4be',map:fleurPBR.skinAlb,normalMap:fleurPBR.skinNorm,normalScale:new T.Vector2(.44,.44),roughnessMap:fleurPBR.skinRough,roughness:.50,metalness:0,sheen:.38,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.68,envMapIntensity:.48})
+const fpNailMat=new T.MeshPhysicalMaterial({color:'#f6ddd0',roughness:.18,clearcoat:.75,clearcoatRoughness:.14})
+const fpSleeveMat=new T.MeshPhysicalMaterial({color:'#8b9d85',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.7,.7),roughness:.88,sheen:.44,sheenColor:new T.Color('#d8e2d2')})
+const fpCuffMat=new T.MeshPhysicalMaterial({color:'#f0e6d6',map:fleurPBR.linenAlb,normalMap:fleurPBR.linenNorm,normalScale:new T.Vector2(.5,.5),roughness:.86})
 const hands=[-1,1].map(side=>{
  const h=group(camera)
  h.scale.set(side*.92,.92,.92)
@@ -4247,7 +4387,17 @@ function updateHands(t,dt,held){
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
  const sx=Math.min(.244,camera.aspect*.21)
- const showHands=!!(grip||sample||work.active())
+ const showHands=!!(grip||sample)
+ // Display realistic sculpted Image #1 foreground hands holding cream hang-tag while browsing the boutique!
+ const showBrowseRig=fpHandsV3Ready&&!showHands&&!work.active()&&!held&&!edit&&!watching&&!ride&&!(data?.shop?.closed)
+ fpHandsRig.visible=showBrowseRig
+ if(showBrowseRig){
+  const sway=t*.0014
+  const walkBob=(Math.abs(velX)+Math.abs(velZ))>.05?sin(t*.011)*.007:0
+  fpHandsRig.position.set(.004*sin(sway*.8),-.158+.0035*sin(sway)+walkBob,-.355)
+  fpHandsRig.rotation.set(.08+.012*sin(sway*.9),.010*cos(sway*.7),.006*sin(sway*.6))
+  if(fpHangTag)fpHangTag.rotation.z=-.07+.020*sin(sway*1.1)
+ }
  for(const [n,h] of hands.entries()){
  h.visible=showHands&&!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
@@ -4697,10 +4847,10 @@ const transitShoppers=Array.from({length:4},(_,i)=>{
 })
 let velX=0,velZ=0,floorGlide=0,prevFloor=1,ride=null,rideCooldown=0
 function staffHome(role,idx){
- if(role==='cashier')return [-.45,-4.28,0]
- if(role==='tailor')return [-3.35,-2.35,pi]
- if(role==='promoter'&&data?.shop?.currentFloor===1)return [1.55,-2.25,0]
- if(role==='barista')return [2.15,-2.15,0]
+ if(role==='cashier')return [-3.95,-3.88,0]
+ if(role==='tailor')return [-4.42,3.35,-pi/2]
+ if(role==='promoter'&&data?.shop?.currentFloor===1)return [1.45,-2.15,0]
+ if(role==='barista')return [2.25,-2.15,0]
  return pickBrowseSpot(idx+3)
 }
 const PITCH_LINES=[
@@ -4719,7 +4869,7 @@ function pickPitchRack(seed,preferredSku=-1){
  for(const [ox,oz] of [[0,.82],[0,-.82],[.82,0],[-.82,0]]){
   if(free(chosen.x+ox,chosen.z+oz))return {x:chosen.x+ox,z:chosen.z+oz,aim:Math.atan2(chosen.x-(chosen.x+ox),chosen.z-(chosen.z+oz)),sku:chosen.k,rx:chosen.x,rz:chosen.z}
  }
- return {x:0,z:0,aim:0,sku:chosen.k,rx:chosen.x,rz:chosen.z}
+ return {x:1.15,z:-.55,aim:0,sku:chosen.k,rx:chosen.x,rz:chosen.z}
 }
 function pickPitchCustomer(fromPos){
  const fl=data?.shop?.currentFloor??1
@@ -5714,7 +5864,7 @@ const actions={
  stopMotion()
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
- player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.19;goal=[]
+ player.set(-1.05,1.56,1.42+(d.shop.expanded?2.2:0));yaw=-.16;pitch=-.04;goal=[]
  }
  if(!data&&(d.shop.expanded||d.shop.scale))player.z+=(d.shop.scale>=2?6:3)
  const nextFl=d.shop.currentFloor??1
@@ -5746,6 +5896,8 @@ const actions={
  },
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
+ // Add camera debug helper for multi-angle verification (read-only visual testing)
+ setCamera(x,z,yYaw,pPitch){player.set(x,1.56,z);yaw=yYaw;pitch=pPitch;goal=[]},
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
  fov:()=>camera.fov,zoom:()=>camera.zoom,
  edit(){document.querySelector('#merch').innerHTML=stockOptions();edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
@@ -5877,36 +6029,33 @@ upgradeReadyCB=()=>{
 if(Object.keys(charGLBs).length>0)upgradeReadyCB()
 function refreshSalonDecor(){
  clear(archSalonDecor)
- // Photographic round braided natural jute rug right in front of the Fitting Salon (Image #4 Panel 02!)
+ // Photographic round braided natural jute rug right in front of the Back-Right Fitting Salon (Image #4 Panel 02!)
  const photoRug=new T.Mesh(new T.PlaneGeometry(1.95,1.95),juteRugMat)
- photoRug.rotation.x=-pi/2;photoRug.position.set(3.75,.009,-2.45);photoRug.receiveShadow=true;archSalonDecor.add(photoRug)
+ photoRug.rotation.x=-pi/2;photoRug.position.set(4.25,.009,-2.65);photoRug.receiveShadow=true;archSalonDecor.add(photoRug)
  if(propGLBs.steamer){
-  const st=groundObject(clonePropGLB(propGLBs.steamer),0);st.position.set(-2.22,st.position.y,-4.08);st.rotation.y=.35;upgradePropPBR(st);archSalonDecor.add(st)
+  const st=groundObject(clonePropGLB(propGLBs.steamer),0);st.position.set(-5.20,st.position.y,4.28);st.rotation.y=pi/2+.25;upgradePropPBR(st);archSalonDecor.add(st)
  }
  if(propGLBs.spool_rack){
-  const sr=clonePropGLB(propGLBs.spool_rack);sr.position.set(-4.88,1.58,-4.80);sr.rotation.y=0;upgradePropPBR(sr);archSalonDecor.add(sr)
+  const sr=clonePropGLB(propGLBs.spool_rack);sr.position.set(-5.70,1.62,2.52);sr.rotation.y=pi/2;upgradePropPBR(sr);archSalonDecor.add(sr)
  }
  if(propGLBs.gift_boxes){
-  const gb=groundObject(clonePropGLB(propGLBs.gift_boxes),1.075);gb.position.set(-1.38,gb.position.y,-3.52);gb.scale.setScalar(.72);upgradePropPBR(gb);archSalonDecor.add(gb)
+  const gb=groundObject(clonePropGLB(propGLBs.gift_boxes),.96);gb.position.set(-5.05,gb.position.y,-3.62);gb.scale.setScalar(.66);upgradePropPBR(gb);archSalonDecor.add(gb)
  }
  if(propGLBs.sketch_frame){
-  const sf=groundObject(clonePropGLB(propGLBs.sketch_frame),1.03);sf.position.set(-5.30,sf.position.y,-.05);sf.rotation.y=pi/2;sf.scale.setScalar(.78);upgradePropPBR(sf);archSalonDecor.add(sf)
- }
- if(propGLBs.pos_terminal){
-  const posM=groundObject(clonePropGLB(propGLBs.pos_terminal),1.075);posM.position.set(.62,posM.position.y,-3.14);posM.rotation.y=-.24;upgradePropPBR(posM);archSalonDecor.add(posM)
+  const sf=groundObject(clonePropGLB(propGLBs.sketch_frame),1.58);sf.position.set(-5.68,sf.position.y,-.55);sf.rotation.y=pi/2;sf.scale.setScalar(.74);upgradePropPBR(sf);archSalonDecor.add(sf)
  }
  if(propGLBs.ribbon_rack){
-  const rr=groundObject(clonePropGLB(propGLBs.ribbon_rack),1.075);rr.position.set(-.34,rr.position.y,-3.64);rr.scale.setScalar(.82);upgradePropPBR(rr);archSalonDecor.add(rr)
+  const rr=groundObject(clonePropGLB(propGLBs.ribbon_rack),.96);rr.position.set(-3.04,rr.position.y,-4.15);rr.rotation.y=pi/2;rr.scale.setScalar(.76);upgradePropPBR(rr);archSalonDecor.add(rr)
  }
  if(propGLBs.vintage_trunk){
-  const vt=groundObject(clonePropGLB(propGLBs.vintage_trunk),0);vt.position.set(-4.82,vt.position.y,2.25);vt.rotation.y=pi/2;vt.scale.setScalar(.78);upgradePropPBR(vt);archSalonDecor.add(vt)
+  const vt=groundObject(clonePropGLB(propGLBs.vintage_trunk),0);vt.position.set(-5.25,vt.position.y,1.15);vt.rotation.y=pi/2;vt.scale.setScalar(.74);upgradePropPBR(vt);archSalonDecor.add(vt)
  }
  if(propGLBs.retro_pc){
   const pcHost=furnishings.find(o=>o.userData.place==='电脑')
   if(pcHost&&!pcHost.userData.glbUpgraded){
    pcHost.userData.glbUpgraded=true
    for(const ch of [...pcHost.children])if(!ch.userData.racked)pcHost.remove(ch)
-   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(.86);upgradePropPBR(m);pcHost.add(m)
+   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(.82);upgradePropPBR(m);pcHost.add(m)
   }
  }
  if(propGLBs.bell_phone){
@@ -5914,12 +6063,90 @@ function refreshSalonDecor(){
   if(phHost&&!phHost.userData.glbUpgraded){
    phHost.userData.glbUpgraded=true
    for(const ch of [...phHost.children])if(!ch.userData.racked)phHost.remove(ch)
-   const m=groundObject(clonePropGLB(propGLBs.bell_phone),0);m.scale.setScalar(1.08);upgradePropPBR(m);phHost.add(m)
+   const m=groundObject(clonePropGLB(propGLBs.bell_phone),0);m.scale.setScalar(1.02);upgradePropPBR(m);phHost.add(m)
   }
  }
  shadows(archSalonDecor)
  scheduleMirrorCapture()
 }
+// Load Full-Game 1F Parisian Boutique Architectural Shell V3 (Dual-UV Cycles 2K Irradiance Lightmap + Image #1 Layout!)
+loadGLB(new URL('./models/fleur_main_shell_v3.glb?v='+GLB_VER,import.meta.url).href).then(shellPack=>{
+ const lm=fleurPBR.lmMainShellV3
+ const mkLM=(opts,hasUV1)=>hasUV1?{...opts,lightMap:lm,lightMapIntensity:1.18}:opts
+ shellPack.traverse(o=>{
+  if(!o.isMesh||!o.material)return
+  const mn=o.material.name||''
+  const hasUV1=!!o.geometry?.attributes?.uv1
+  if(mn==='Mat_OakHerringbone'){
+   o.material=new T.MeshPhysicalMaterial(mkLM({color:'#ffffff',map:fleurPBR.shellOakAlb,normalMap:fleurPBR.shellOakNorm,normalScale:new T.Vector2(.68,.68),roughnessMap:fleurPBR.shellOakRough,roughness:.72,clearcoat:.28,clearcoatRoughness:.30,envMapIntensity:.88},hasUV1))
+  }else if(mn==='Mat_VenetianPlaster'){
+   o.material=new T.MeshStandardMaterial(mkLM({color:'#f6f0e4',map:fleurPBR.shellPlasterAlb,normalMap:fleurPBR.shellPlasterNorm,normalScale:new T.Vector2(.42,.42),roughnessMap:fleurPBR.shellPlasterRough,roughness:.92,metalness:0,envMapIntensity:.40},hasUV1))
+  }else if(mn==='Mat_TrimCream'||mn==='Mat_CeilingPlaster'){
+   o.material=new T.MeshStandardMaterial(mkLM({color:'#f7f2e8',roughness:mn==='Mat_CeilingPlaster'?.92:.52,metalness:0,envMapIntensity:.38},hasUV1))
+  }else if(mn==='Mat_CalacattaMarble'){
+   o.material=new T.MeshPhysicalMaterial(mkLM({color:'#ffffff',map:fleurPBR.shellMarbleAlb,normalMap:fleurPBR.shellMarbleNorm,normalScale:new T.Vector2(.28,.28),roughnessMap:fleurPBR.shellMarbleRough,roughness:.36,clearcoat:.56,clearcoatRoughness:.16,envMapIntensity:1.12},hasUV1))
+  }else if(mn==='Mat_WalnutWood'){
+   o.material=new T.MeshPhysicalMaterial(mkLM({color:'#c6a07e',map:fleurPBR.shellWalnutAlb,normalMap:fleurPBR.shellWalnutNorm,normalScale:new T.Vector2(.62,.62),roughnessMap:fleurPBR.shellWalnutRough,roughness:.54,clearcoat:.32,clearcoatRoughness:.28,envMapIntensity:.88},hasUV1))
+  }else if(mn==='Mat_BrushedBrass'||mn==='Mat_AntiqueBrass'){
+   o.material=new T.MeshStandardMaterial({color:mn==='Mat_BrushedBrass'?'#d8b468':'#aa8646',roughness:mn==='Mat_BrushedBrass'?.20:.30,metalness:.93,envMapIntensity:1.65})
+  }else if(mn==='Mat_MilkGlass'){
+   o.material=new T.MeshPhysicalMaterial({color:'#fffaf0',emissive:'#ffdf9e',emissiveIntensity:1.55,roughness:.20,clearcoat:.45,clearcoatRoughness:.18})
+  }else if(mn==='Mat_Mirror'){
+   o.material=fittingMirror
+  }else if(mn==='Mat_WroughtIron'){
+   o.material=new T.MeshStandardMaterial({color:'#26282a',roughness:.44,metalness:.76,envMapIntensity:1.05})
+  }else if(mn==='Mat_CableKnit'){
+   o.material=stackPBRMats[0]
+  }else if(mn==='Mat_LinenCream'){
+   o.material=stackPBRMats[1]
+  }else if(mn==='Mat_LinenSage'){
+   o.material=stackPBRMats[2]
+  }else if(mn==='Mat_LinenOat'){
+   o.material=stackPBRMats[3]
+  }else if(mn==='Mat_LeatherTaupe'){
+   o.material=new T.MeshPhysicalMaterial({color:'#bfa68b',roughness:.46,clearcoat:.18,clearcoatRoughness:.40,envMapIntensity:.75})
+  }else if(mn==='Mat_Stoneware'){
+   o.material=new T.MeshStandardMaterial({color:'#eae2d4',roughness:.76,envMapIntensity:.45})
+  }else if(mn==='Mat_CreamPaper'){
+   o.material=new T.MeshStandardMaterial({color:'#f7f0e2',roughness:.84,envMapIntensity:.38})
+  }
+  o.receiveShadow=true
+  o.castShadow=o.name!=='MainShell_Baked'
+ })
+ mainShellV3.add(shellPack)
+ // Lush 3D curved photographic silver-dollar eucalyptus seated inside the stoneware vase on the marble oval island!
+ buildEucalyptusBouquet(mainShellV3,-.04,1.16,-.69,1.08)
+ // Subtle warm additive glow halos on the 6 milk-glass Sputnik chandelier globes!
+ for(let j=0;j<6;j++){
+  const a=j*(pi/3)+.28,r=.56,dz=j%2===0?.055:-.038
+  const halo=new T.Sprite(new T.SpriteMaterial({map:glowSpriteTex,transparent:true,opacity:.48,blending:T.AdditiveBlending,depthWrite:false}))
+  halo.position.set(r*cos(a),3.02+dz,-.55-r*sin(a));halo.scale.set(.56,.56,1);mainShellV3.add(halo)
+ }
+ // Mount 24 Couture V3 Sculpted Garments directly onto the 3 Back Arched Alcoves + 4th Right Wall Arched Alcove!
+ const alcovePalette=['#f4ece0','#e2d4be','#d5bea2','#ebe2d4','#c8a98a','#b8c4b2']
+ for(let ai=0;ai<3;ai++){
+  const nx=[-1.75,0,1.75][ai]
+  for(let gi=0;gi<6;gi++){
+   const k=[1,2,3,4,0,5][(gi+ai*2)%6],c=alcovePalette[(gi+ai)%6]
+   const anchor=group(mainShellV3,nx+(gi-2.5)*.205,1.98,-5.04)
+   anchor.rotation.y=-.86+.08*sin(gi*3+ai)
+   archNicheSlots.push({anchor,k,c,i:gi,index:ai})
+   garment(anchor,k,c,0,{trim:0,length:gi%3===0?2:1,pattern:0,sleeve:1})
+  }
+ }
+ for(let gi=0;gi<6;gi++){
+  const k=[1,4,2,3,0,5][gi],c=alcovePalette[(gi+1)%6]
+  const anchor=group(mainShellV3,5.94,1.98,(gi-2.5)*.205)
+  anchor.rotation.y=-pi/2-.84+.08*sin(gi*2.7)
+  archNicheSlots.push({anchor,k,c,i:gi,index:3})
+  garment(anchor,k,c,0,{trim:0,length:gi%2===0?2:1,pattern:0,sleeve:1})
+ }
+ mainShellV3Ready=true
+ const fl=data?.shop?.currentFloor??1
+ const show1F=(fl===1)
+ mainShellV3.visible=show1F;legacyShell1F.visible=!show1F;ceiling.visible=!show1F;archCounter.visible=!show1F;archChandelier.visible=!show1F
+ scheduleMirrorCapture()
+}).catch(e=>console.warn('MainShell V3 load fallback:',e))
 coutureReadyCB=()=>{
  // Hot-swap every arched-niche wall display & live shop floor rack to Couture V3 sculpted 3D garments!
  for(const slot of archNicheSlots){

@@ -4,18 +4,18 @@ const carrying=()=>s.cargo&&s.cargo.job===(activeJob()?.id||null)?s.cargo:null
 const door=()=>((s.scale||0)>=2?10.25:s.expanded?7.25:4.25)
 function dest(a){
  if(a==='rack')return floor3d.rackPlace(carrying().i)
- if(a==='整理')return [2.12,-2.12]
- if(a==='进货'||a==='电脑')return [.68,-1.96]
+ if(a==='整理')return [3.12,-2.35]
+ if(a==='进货'||a==='电脑')return [-3.25,-2.18]
  if(a==='设计')return [3.15,3.32]
- if(a==='裁剪')return [-3.65,-2.03]
+ if(a==='裁剪')return [-4.15,3.35]
  if(a==='补货'||a==='理货')return [-.48,door()-.36]
  if(['扩建','宣传','推销宣传','退箱','poster'].includes(a))return [0,door()]
- if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[.05,-1.98]}
- if(a==='service_desk'||a==='服务台服务')return [.68,-2.1]
- if(a==='serve_tea'){const f=((s.currentFloor??1)===1?s.layout:s.floorLayouts?.[s.currentFloor])?.find(x=>x[0]===12);return f?[f[1],f[2]]:[.68,-2.1]}
+ if(a==='self_checkout'){const f=s.layout.find(x=>x[0]===8);return f?[f[1],f[2]]:[-4.05,-2.18]}
+ if(a==='service_desk'||a==='服务台服务')return [-3.25,-2.18]
+ if(a==='serve_tea'){const f=((s.currentFloor??1)===1?s.layout:s.floorLayouts?.[s.currentFloor])?.find(x=>x[0]===12);return f?[f[1],f[2]]:[-3.25,-2.18]}
  if(a==='商城')return [-4.85,-1.04]
  if(a==='推销')return [0,0]
- return [.05,-1.98]
+ return [-4.05,-2.18]
 }
 function jobContext(){
  return {day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:activeJob()?.id||null}
@@ -62,11 +62,11 @@ const isOutOfReach=(a,x,z)=>{
  if(a==='rack')return !floor3d.byRack(carrying()?.i)
  if(a==='推销'||a==='推销宣传')return nearTask(a)>3.4
  if(['poster','self_checkout','serve_tea','service_desk','服务台服务'].includes(a))return nearTask(a)>2.15
- if(['电脑','进货','收银','定价','skip'].includes(a))return Math.hypot(x-.68,+z+2.5)>1.42||nearTask(a)>1.35
- if(a==='裁剪')return Math.hypot(+x+3.65,+z+2.5)>1.42||nearTask(a)>1.35
- return nearTask(a)>1.35
+ if(['电脑','进货','收银','定价','skip'].includes(a))return Math.hypot(+x+3.75,+z+2.45)>1.75&&nearTask(a)>1.42
+ if(a==='裁剪')return Math.hypot(+x+4.35,+z-3.35)>1.55&&nearTask(a)>1.40
+ return nearTask(a)>1.38
 }
-const captions={电脑:'店务电脑',整理:'试衣间整理',rack:'对应衣架',收银:'收银台',裁剪:'左后改衣台',设计:'右侧原创设计台',补货:'门口领箱',理货:'门口理货',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',推销宣传:'推销宣传',self_checkout:'自助收银机',serve_tea:'香氛茶歇',service_desk:'服务台礼宾',服务台服务:'服务台服务',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
+const captions={电脑:'店务电脑',整理:'试衣沙龙整理',rack:'对应衣架',收银:'胡桃木收银台',裁剪:'左前裁缝工坊',设计:'右侧原创设计台',补货:'门口领箱',理货:'门口理货',扩建:'门口扩建',退箱:'门口退箱',宣传:'门口宣传',poster:'店外海报',推销:'持衣推销',推销宣传:'推销宣传',self_checkout:'自助收银机',serve_tea:'香氛茶歇',service_desk:'服务台礼宾',服务台服务:'服务台服务',定价:'收银台定价',进货:'电脑订货',skip:'柜台送客'}
 function nearTask(a){
  let [x,z]=dest(a),[X,Z]=floor3d.pose()
  return Math.hypot(x-X,z-Z)
@@ -122,7 +122,7 @@ function taskResult(p){
  if(a==='gacha'){window.sfx?.play('gacha');const [gx,gz]=dest('gacha');window.floor3d?.burst(gx,1.5,gz,'#f4c85b');openPage('gacha')}
  if(a==='self_checkout'){window.sfx?.play('cash');const [sx,sz]=dest('self_checkout');window.floor3d?.burst(sx,1.5,sz,'#88e6b4')}
  if(a==='photo'){window.sfx?.play('camera');const [px,pz]=dest('photo');window.floor3d?.burst(px,1.5,pz,'#f59ab0');openPage('photo');toast('📸 咔嚓！打卡人气 +¥20 · 满意度 +3 · 预算 +4')}
- if(a==='service_desk'){window.sfx?.play('tea');window.floor3d?.burst(.68,1.35,-2.1,'#ffe7b3');toast('🛎 服务台礼宾接待完成 · 排队焦躁已清空 · 满意度 +5 · +¥15')}
+ if(a==='service_desk'){window.sfx?.play('tea');window.floor3d?.burst(-3.55,1.35,-2.95,'#ffe7b3');toast('🛎 服务台礼宾接待完成 · 排队焦躁已清空 · 满意度 +5 · +¥15')}
  if(a==='b1_event'||a==='store_event'||a==='fashion_show'){
   window.sfx?.play('runway_start')
   window.floor3d?.burst(0,1.8,1.5,'#ffd972')

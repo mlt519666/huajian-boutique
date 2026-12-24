@@ -1,7 +1,8 @@
 // Interactive meshes share the store camera and lighting. Only the hint and object captions are HTML.
 export function createWorkshop(lib){
  const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
- const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
+ const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-5.25,.92,3.35),table=group(root)
+ machine.rotation.y=pi/2
  let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
  const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices')
  const requests=['这条裤子太长了，帮我收短 3 厘米吧。','腰围有些松，帮我收紧 2 厘米吧。','拉链卡住了，可以换条新的吗？','袖口磨破了，能帮我补一下吗？']
@@ -33,7 +34,7 @@ export function createWorkshop(lib){
  cyl(wheel,gold,0,0,0,.102,.064).rotation.z=pi/2
  box(wheel,walnut,.036,0,0,.007,.141,.013)
  for(let i=0;i<3;i++)cyl(machine,i===0?gold:ink,.69,.33-i*.052,.202,.018,.017).rotation.x=pi/2
- const counter=group(scene,0,1.08,-3.38)
+ const counter=group(scene,-4.15,.96,-3.08)
  function folded(p,x,y,z,k=0,spec=null){
  let g=group(p,x,y,z),c=textile(spec?.color||shadeColors[k],spec?.pattern||0,spec?.motif)
  for(let i=0;i<3;i++)box(g,c,0,.014+i*.025,0,.389-i*.004,.026,.31)
@@ -60,9 +61,15 @@ export function createWorkshop(lib){
  return b
  }
  const hand=group(root)
- const skinMat=new T.MeshPhysicalMaterial({color:'#e5b89a',roughness:.52,metalness:0,sheen:.34,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.70})
- const nailMat=new T.MeshStandardMaterial({color:'#f3d4c4',roughness:.24})
- const sleeveMat=new T.MeshStandardMaterial({color:'#6a7a65',roughness:.88})
+ const _tl=new T.TextureLoader()
+ const _skAlb=_tl.load(new URL('./assets/fleur_pbr/human_skin_albedo.jpg',import.meta.url).href);_skAlb.colorSpace=T.SRGBColorSpace;_skAlb.wrapS=_skAlb.wrapT=T.RepeatWrapping;_skAlb.repeat.set(2,2)
+ const _skNorm=_tl.load(new URL('./assets/fleur_pbr/human_skin_normal.jpg',import.meta.url).href);_skNorm.wrapS=_skNorm.wrapT=T.RepeatWrapping;_skNorm.repeat.set(2,2)
+ const _skRough=_tl.load(new URL('./assets/fleur_pbr/human_skin_rough.jpg',import.meta.url).href);_skRough.wrapS=_skRough.wrapT=T.RepeatWrapping;_skRough.repeat.set(2,2)
+ const _slAlb=_tl.load(new URL('./assets/fleur_pbr/washed_linen_albedo.jpg',import.meta.url).href);_slAlb.colorSpace=T.SRGBColorSpace;_slAlb.wrapS=_slAlb.wrapT=T.RepeatWrapping
+ const _slNorm=_tl.load(new URL('./assets/fleur_pbr/washed_linen_normal.jpg',import.meta.url).href);_slNorm.wrapS=_slNorm.wrapT=T.RepeatWrapping
+ const skinMat=new T.MeshPhysicalMaterial({color:'#f2d4be',map:_skAlb,normalMap:_skNorm,normalScale:new T.Vector2(.42,.42),roughnessMap:_skRough,roughness:.52,metalness:0,sheen:.38,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.68})
+ const nailMat=new T.MeshPhysicalMaterial({color:'#f7ded1',roughness:.18,clearcoat:.75,clearcoatRoughness:.15})
+ const sleeveMat=new T.MeshPhysicalMaterial({color:'#8b9c85',map:_slAlb,normalMap:_slNorm,normalScale:new T.Vector2(.6,.6),roughness:.88,sheen:.42,sheenColor:new T.Color('#d8e2d2')})
  oval(hand,skinMat,.036,-.010,.012,.048,.022,.058)
  for(let k=0;k<4;k++){
   const y=.018-k*.015
@@ -99,7 +106,7 @@ export function createWorkshop(lib){
  box(machine,cream,.437,.595,.014,.302,.028,.041)
  for(let x of [.293,.575])box(machine,cream,x,.565,.014,.026,.075,.041)
  let cashierBoy=person(0),buyer=cashierBoy.root,buyerId=0
- buyer.position.set(-.69,0,-4.36);buyer.visible=false
+ buyer.position.set(-4.68,0,-4.02);buyer.visible=false
  const gift=folded(counter,-.66,.156,-.27,0);gift.visible=false
  // Local +Z faces the aisle. Keep the animation pivots distinct on the two machines.
  needle.name='needle';wheel.name='flywheel'
@@ -360,7 +367,7 @@ export function createWorkshop(lib){
  root.position.set(x,y,z);root.rotation.y=rot;root.updateMatrixWorld()
 
  }
- const returnCart=group(scene,2.22,0,-3.155)
+ const returnCart=group(scene,3.12,0,-3.15)
  const returnsPile=group(returnCart)
  const rail=group(returnCart)
  for(let x of [-.39,.39])for(let z of [-.21,.21]){
@@ -408,7 +415,7 @@ export function createWorkshop(lib){
  function waveGoodbye(w,s){
  const bag=w.bag
  bag.visible=true
- const path=[pos(-5.1,0,-4.4),pos(-5.1,0,-3),pos(-4.93,0,-2.58),...route(-4.93,-2.58,.12,s.expanded?10.6:7.6)]
+ const path=[pos(-4.55,0,2.25),pos(-3.65,0,2.95),...route(-3.65,2.95,.12,s.expanded?10.6:7.6)]
  leaving.push({w,path,wait:.52})
  }
  function update(d){
@@ -426,8 +433,8 @@ export function createWorkshop(lib){
  else if(client)scene.remove(client.root)
  clientDay=key;client=person(2+d.shop.cut);client.root.scale.setScalar(1.02)
  client.root.position.set(.3,0,d.shop.expanded?7.4:4.4)
- walking=route(client.root.position.x,client.root.position.z,-4.95,-2.55)
- walking.push(pos(-5.13,0,-3.03),pos(-5.12,0,-4.42),pos(-4.38,0,-4.45))
+ walking=route(client.root.position.x,client.root.position.z,-4.15,3.25)
+ walking.push(pos(-4.55,0,2.55),pos(-5.15,0,2.35))
  if(d.now>=d.shop.clientAt){client.root.position.copy(walking.at(-1));walking=[]}
  }
  }
@@ -456,11 +463,11 @@ export function createWorkshop(lib){
  hanging.visible=t<hangerUntil
  if(hanging.visible)hanging.rotation.z=.126*sin((hangerUntil-t)*.011)*(hangerUntil-t)/950
  machineTray.visible=s.setup&&!s.closed&&!action&&!walking.length
- speech.hidden=!!(!action&&Math.hypot(player.x+3.65,player.z+2.5)>2.6||!s.setup||s.closed||walking.length||action&&action!=='裁剪')
+ speech.hidden=!!(!action&&Math.hypot(player.x+4.25,player.z-3.35)>2.6||!s.setup||s.closed||walking.length||action&&action!=='裁剪')
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){
- speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+3.65,player.z+2.5)<2?requests[(s.day+s.cut)%4]:'想改件衣服…'
+ speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+4.25,player.z-3.35)<2?requests[(s.day+s.cut)%4]:'想改件衣服…'
  project(client.root,speech,1.87)
  }
  if(!action)return
@@ -540,7 +547,7 @@ export function createWorkshop(lib){
  phase='serving'
  if(buyerId!==g.n){
  scene.remove(buyer);clear(buyer);buyerId=g.n
- cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
+ cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-4.68,0,-4.02)
  }
  stand.visible=false;buyer.visible=true
  const pieces=g.basket.map((id,n)=>{
@@ -857,16 +864,16 @@ export function createWorkshop(lib){
  close();action=a;document.body.classList.add('working');document.querySelector('#toast').textContent=''
  phase='';root.visible=true
  if(a==='裁剪'){
- locateStation(-3.65,.967,-3.8,0)
+ locateStation(machine.position.x,machine.position.y,machine.position.z,machine.rotation.y)
  repair()
  }else if(a==='设计'){
  sample.visible=false
  locateStation(studio.position.x,studio.position.y,studio.position.z,studio.rotation.y)
  design()
  }else if(a==='整理'){
- locateStation(2.22,0,-3.155,0);sortReturns()
+ locateStation(3.12,0,-3.15,0);sortReturns()
  }else if(a==='收银'){
- locateStation(0,1.08,-3.38,0)
+ locateStation(-4.15,.96,-3.08,0)
  checkout()
  }else{
  locateStation(0,0,4.48+(data.shop.expanded?3:0),pi)
