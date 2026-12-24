@@ -12,7 +12,7 @@ const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='14'
+const GLB_VER='15'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -244,7 +244,7 @@ function grain(isWood){
 }
 const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(5,5)
 const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.015,roughness:.48,metalness:.03,envMapIntensity:.68})
-const stone=new T.MeshStandardMaterial({map:pbrLib.MAT.calMaps.hbAlbedo,normalMap:pbrLib.MAT.calMaps.hbNorm,normalScale:new T.Vector2(0.36,0.36),color:'#f6f2eb',roughness:.50,metalness:.02,envMapIntensity:.68})
+const stone=new T.MeshStandardMaterial({map:pbrLib.MAT.calMaps.hbAlbedo,normalMap:pbrLib.MAT.calMaps.hbNorm,normalScale:new T.Vector2(0.82,0.82),roughnessMap:pbrLib.MAT.calMaps.hbRough,color:'#f4f0e8',roughness:1.0,metalness:.03,envMapIntensity:.76})
 const lamp=new T.MeshStandardMaterial({color:0xfff9ee,emissive:0xffebc2,emissiveIntensity:1.05,roughness:.24})
 const sky=new T.HemisphereLight(0xfffcf7,0xc2b8a8,.78);scene.add(sky)
 const sun=new T.DirectionalLight(0xfff8ec,1.74);sun.position.set(-3.8,7.6,8.6);scene.add(sun)
@@ -770,10 +770,11 @@ const panelFinish=new T.MeshStandardMaterial({color:'#e5dfd4',roughness:.90})
 const trimFinish=new T.MeshStandardMaterial({color:'#c4a468',roughness:.36,metalness:.72})
 const bayHbAlbedo=pbrLib.MAT.calMaps.hbAlbedo.clone();bayHbAlbedo.repeat.set(5,1.6);bayHbAlbedo.needsUpdate=true
 const bayHbNorm=pbrLib.MAT.calMaps.hbNorm.clone();bayHbNorm.repeat.set(5,1.6);bayHbNorm.needsUpdate=true
+const bayHbRough=pbrLib.MAT.calMaps.hbRough.clone();bayHbRough.repeat.set(5,1.6);bayHbRough.needsUpdate=true
 const bayMarbleAlbedo=pbrLib.MAT.calMaps.marbleTileAlbedo.clone();bayMarbleAlbedo.repeat.set(4,1.3);bayMarbleAlbedo.needsUpdate=true
 const bayMarbleNorm=pbrLib.MAT.calMaps.marbleTileNorm.clone();bayMarbleNorm.repeat.set(4,1.3);bayMarbleNorm.needsUpdate=true
 const bayStone=stone.clone()
-bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm
+bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm;bayStone.roughnessMap=bayHbRough
 const fittingMirror=new T.MeshStandardMaterial({color:'#e4e8e6',metalness:.92,roughness:.10})
 const linen=['#e6dfd3','#d5c8b6','#c2b59f','#a4a092','#888378','#b89f8d']
 const entryDoors=[]
@@ -1374,19 +1375,19 @@ function backdrop(t){
  trimFinish.color.set('#c5a46b')
  const useMarble=(fl===2||fl===3||fl===5||fl===7)
  if(fl===0){
-  stone.map=pbrLib.MAT.calMaps.hbAlbedo;stone.normalMap=pbrLib.MAT.calMaps.hbNorm;stone.normalScale.set(0.55,0.55)
-  stone.color.set('#7a7066');stone.roughness=0.34;stone.metalness=0.05;stone.envMapIntensity=1.10
-  bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm;bayStone.normalScale.set(0.55,0.55)
+  stone.map=pbrLib.MAT.calMaps.hbAlbedo;stone.normalMap=pbrLib.MAT.calMaps.hbNorm;stone.roughnessMap=pbrLib.MAT.calMaps.hbRough;stone.normalScale.set(0.80,0.80)
+  stone.color.set('#7a7066');stone.roughness=0.88;stone.metalness=0.05;stone.envMapIntensity=0.95
+  bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm;bayStone.roughnessMap=bayHbRough;bayStone.normalScale.set(0.80,0.80)
   bayStone.color.copy(stone.color);bayStone.roughness=stone.roughness;bayStone.metalness=stone.metalness
  }else if(useMarble){
-  stone.map=pbrLib.MAT.calMaps.marbleTileAlbedo;stone.normalMap=pbrLib.MAT.calMaps.marbleTileNorm;stone.normalScale.set(0.38,0.38)
+  stone.map=pbrLib.MAT.calMaps.marbleTileAlbedo;stone.normalMap=pbrLib.MAT.calMaps.marbleTileNorm;stone.roughnessMap=null;stone.normalScale.set(0.45,0.45)
   stone.color.set('#f6f2eb');stone.roughness=0.34;stone.metalness=0.04;stone.envMapIntensity=0.72
-  bayStone.map=bayMarbleAlbedo;bayStone.normalMap=bayMarbleNorm;bayStone.normalScale.set(0.38,0.38)
+  bayStone.map=bayMarbleAlbedo;bayStone.normalMap=bayMarbleNorm;bayStone.roughnessMap=null;bayStone.normalScale.set(0.45,0.45)
   bayStone.color.copy(stone.color);bayStone.roughness=stone.roughness;bayStone.metalness=stone.metalness
  }else{
-  stone.map=pbrLib.MAT.calMaps.hbAlbedo;stone.normalMap=pbrLib.MAT.calMaps.hbNorm;stone.normalScale.set(0.36,0.36)
-  stone.color.set('#f6f2eb');stone.roughness=0.50;stone.metalness=0.02;stone.envMapIntensity=0.68
-  bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm;bayStone.normalScale.set(0.36,0.36)
+  stone.map=pbrLib.MAT.calMaps.hbAlbedo;stone.normalMap=pbrLib.MAT.calMaps.hbNorm;stone.roughnessMap=pbrLib.MAT.calMaps.hbRough;stone.normalScale.set(0.82,0.82)
+  stone.color.set('#f4f0e8');stone.roughness=1.0;stone.metalness=0.03;stone.envMapIntensity=0.76
+  bayStone.map=bayHbAlbedo;bayStone.normalMap=bayHbNorm;bayStone.roughnessMap=bayHbRough;bayStone.normalScale.set(0.82,0.82)
   bayStone.color.copy(stone.color);bayStone.roughness=stone.roughness;bayStone.metalness=stone.metalness
  }
  stone.needsUpdate=true;bayStone.needsUpdate=true
@@ -2277,7 +2278,15 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8,depthWrite:false})
   box(g,gl,0,1.38,0,.8,.76,.68)
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
-  const gg=group(g,0,1.28,0);accessoryModel(gg,10+(fx.id%5),c,0);markPick(gg,'💎 玻璃展柜珍品')
+  const gg=group(g,0,1.08,0)
+  const gSku=[263,270,279,242][fx.id%4]
+  const gIt=BD?.CATALOG_200?.[gSku]||{id:gSku,name:'💎 玻璃展柜珍品',color:c,dept:5}
+  sampleModel(gg,gIt,['necklace','ring','watch','bag'][fx.id%4])
+  gg.scale.setScalar(.22)
+  if(live){
+   gg.traverse(m=>{m.userData.racked=true})
+   displayItems.push({node:gg,k:gSku,home:gg.position.clone(),homeRot:gg.rotation.clone(),homeScale:gg.scale.clone(),label:gIt.name})
+  }
  }else if(sh==='step_stand'){
   if(propGLBs.bag_rack){
    const m=clonePropGLB(propGLBs.bag_rack);m.scale.set(1.22,1.02,1.02);g.add(groundObject(m,0));markGlbPickables(m,'👜 阶梯展台包袋')
@@ -2287,9 +2296,18 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
  }else if(sh==='tower'){
   cyl(g,walnut,0,.1,0,.44,.2);cyl(g,gold,0,.98,0,.04,1.76)
+  const towerSkus=[217,215,242] // Sculpted silk scarf, Parisian wide-brim hat, Kelly handbag (zero flat procedural boards!)
+  const towerLabels=['🧣 法式真丝围巾','👒 法式宽檐草礼帽','👜 荔枝纹小牛皮包']
   for(let l=0;l<3;l++){
    cyl(g,c,0,.55+l*.45,0,.38-l*.05,.04)
-   const tg=group(g,0,.72+l*.45,0);accessoryModel(tg,10+((fx.id+l)%5),c,0).scale.setScalar(.75);markPick(tg,'🧣 精致服饰配件')
+   const tg=group(g,0,.57+l*.45,0)
+   const skuId=towerSkus[l],catIt=BD?.CATALOG_200?.[skuId]||{id:skuId,name:towerLabels[l],color:c,dept:4}
+   sampleModel(tg,catIt,['scarf','hat','bag'][l])
+   tg.scale.setScalar(.18)
+   if(live){
+    tg.traverse(m=>{m.userData.racked=true})
+    displayItems.push({node:tg,k:skuId,home:tg.position.clone(),homeRot:tg.rotation.clone(),homeScale:tg.scale.clone(),label:towerLabels[l]})
+   }
   }
  }else if(sh==='duo_mannequin'){
   box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
@@ -5453,6 +5471,47 @@ window.__fleurStudioAPI={
    }
   }
   return best?buildEntry(best):null
+ },
+ getAllCatalogItems(){
+  const s=data?.shop||{}
+  const deptNames=['核心精选','女装区','男装区','童装区','饰包鞋区','珠宝高定']
+  const list=[]
+  const cat200=BD?.CATALOG_200||[]
+  for(let i=0;i<cat200.length;i++){
+   const it=cat200[i]
+   const price=(i<6?s.price?.[i]:s.extPrice?.[String(i)])??it.price??98
+   const onShelf=(i<6?s.shelf?.[i]:s.extShelf?.[String(i)])??0
+   const inStock=(i<6?s.stock?.[i]:s.extStock?.[String(i)])??0
+   const tags=[deptNames[it.dept]||'精品单品']
+   if(it.season)tags.push(it.season)
+   if(it.style)tags.push(it.style)
+   const fixObj=it.fix!==undefined?BD?.FIXTURES_60?.[it.fix]:null
+   list.push({
+    mode:'sku',sku:i,name:it.name,code:it.code||('S'+String(i).padStart(3,'0')),
+    dept:it.dept??0,deptName:deptNames[it.dept]||'精品单品',
+    price,onShelf,stock:onShelf+inStock,kind:i<6?i:0,
+    color:it.color||'#b89f86',spec:i<6?(s.designs?.[i]||null):null,
+    catalogItem:it,shape:it.shape||['tee','skirt','qipao','gown','coat','hanfu'][i%6],
+    tags,fixtureHint:fixObj?.name||'法式精品陈列架'
+   })
+  }
+  // Append player's custom original studio designs (i >= 6 in s.designs)
+  if(Array.isArray(s.designs)){
+   for(let i=6;i<s.designs.length;i++){
+    const sp=s.designs[i]
+    if(!sp||typeof sp!=='object')continue
+    const price=s.price?.[i]??168,onShelf=s.shelf?.[i]??0,inStock=s.stock?.[i]??0
+    list.unshift({
+     mode:'sku',sku:i,name:sp.name||('原创高定 #'+(i-5)),code:'ORIG-'+(i-5),
+     dept:6,deptName:'原创高定',price,onShelf,stock:onShelf+inStock,
+     kind:sp.kind??0,color:sp.color||'#b5463a',spec:sp,
+     catalogItem:{id:i,name:sp.name||'原创高定',color:sp.color||'#b5463a',dept:1},
+     shape:['tee','skirt','qipao','gown','coat','hanfu'][sp.kind??0],
+     tags:['原创设计工坊','限量手绘高定'],fixtureHint:'法式拱形黄铜衣架'
+    })
+   }
+  }
+  return list
  }
 }
 window.dispatchEvent(new Event('floorready'))

@@ -3,7 +3,7 @@
 import * as T from './three.module.min.js'
 import { loadGLB, clonePropGLB } from './glb.js'
 
-const GLB_VER = '12'
+const GLB_VER = '15'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null
@@ -212,34 +212,34 @@ function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
       color: col,
       map: patTex || null,
       normalMap: pbr?.MAT?.calMaps?.leatherNorm || null,
-      normalScale: new T.Vector2(0.55, 0.55),
-      roughness: 0.44,
+      normalScale: new T.Vector2(0.88, 0.88),
+      roughness: 0.36,
       metalness: 0.02,
-      clearcoat: 0.16,
-      clearcoatRoughness: 0.42,
-      envMapIntensity: 0.62,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 0.84,
       side: T.DoubleSide
     })
     owned.add(m); return m
   }
 
   let normalMap = pbr?.FAB?.linenNorm || null
-  let normalScale = 0.72, roughness = 0.84, sheen = 0.44, sheenRoughness = 0.72
+  let normalScale = 1.15, roughness = 0.78, sheen = 0.56, sheenRoughness = 0.62, clearcoat = 0.0
   if (craft.weaveKey === 'satin') {
-    normalMap = pbr?.FAB?.FABRICS?.jacquard?.normalMap || null
-    normalScale = 0.22; roughness = 0.38; sheen = 0.85; sheenRoughness = 0.28
+    normalMap = pbr?.FAB?.FABRICS?.jacquard?.normalMap || pbr?.FAB?.linenNorm || null
+    normalScale = 0.58; roughness = 0.32; sheen = 0.92; sheenRoughness = 0.24; clearcoat = 0.16
   } else if (craft.weaveKey === 'knit') {
     normalMap = pbr?.MAT?.calMaps?.knitNorm || null
-    normalScale = 0.88; roughness = 0.90; sheen = 0.54; sheenRoughness = 0.80
+    normalScale = 1.25; roughness = 0.86; sheen = 0.62; sheenRoughness = 0.74
   } else if (craft.weaveKey === 'velvet') {
     normalMap = pbr?.FAB?.FABRICS?.velvet?.normalMap || null
-    normalScale = 0.48; roughness = 0.74; sheen = 0.94; sheenRoughness = 0.30
+    normalScale = 0.85; roughness = 0.68; sheen = 1.0; sheenRoughness = 0.26
   } else if (craft.weaveKey === 'jacquard') {
     normalMap = pbr?.FAB?.FABRICS?.jacquard?.normalMap || null
-    normalScale = 0.42; roughness = 0.56; sheen = 0.76; sheenRoughness = 0.36
+    normalScale = 0.78; roughness = 0.46; sheen = 0.84; sheenRoughness = 0.32; clearcoat = 0.08
   } else if (craft.weaveKey === 'twill') {
     normalMap = pbr?.MAT?.calMaps?.twillNorm || null
-    normalScale = 0.68; roughness = 0.80; sheen = 0.38; sheenRoughness = 0.65
+    normalScale = 1.05; roughness = 0.74; sheen = 0.48; sheenRoughness = 0.58
   }
 
   const m = new T.MeshPhysicalMaterial({
@@ -252,7 +252,9 @@ function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
     sheen,
     sheenRoughness,
     sheenColor: sheenTint,
-    envMapIntensity: 0.48,
+    clearcoat,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 0.66,
     side: T.DoubleSide
   })
   owned.add(m)
@@ -330,8 +332,8 @@ export function sampleModel(parent, item, key, spec = null) {
     owned.add(trimMat)
 
     const metalMat = new T.MeshStandardMaterial({
-      color: cls.silver ? '#d8dde3' : '#caa462',
-      roughness: 0.24, metalness: 0.90, envMapIntensity: 1.05
+      color: cls.silver ? '#dde2e8' : '#cfa85e',
+      roughness: 0.20, metalness: 0.94, envMapIntensity: 1.48
     })
     owned.add(metalMat)
 

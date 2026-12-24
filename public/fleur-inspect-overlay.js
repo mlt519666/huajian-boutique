@@ -1,6 +1,6 @@
-// FLEUR · Proximity-Triggered Single-Item 360° Atelier Inspect Studio
-// ONLY appears when standing next to a stocked rack/fixture (<= 2.35m) or holding an item!
-// Inspects ONLY THAT ONE SINGLE ITEM with real sculpted Blender PBR, Price, Fabric, Tags & Macro Detail Presets!
+// FLEUR · Dual-Mode 360° Atelier Inspect Studio
+// Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
+// Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
 import * as T from './three.module.min.js'
 import { initParisianPBR, loadGLB, applyCalibratedPropPBR } from './glb.js'
 import { sampleModel, preloadCatalogGLBs, setCatalogPBR, describeItemCraft } from './samples.js'
@@ -12,22 +12,39 @@ styleEl.textContent = `
   position: fixed; left: 22px; bottom: 26px; z-index: 6;
   display: none; align-items: center; gap: 8px;
   padding: 9px 16px; border-radius: 999px; cursor: pointer;
-  background: rgba(244, 239, 230, 0.94); color: #2b2520;
-  border: 1px solid rgba(186, 154, 100, 0.72);
+  background: rgba(246, 242, 234, 0.95); color: #2b2520;
+  border: 1px solid rgba(192, 160, 106, 0.78);
   box-shadow: 0 6px 20px rgba(28, 22, 16, 0.18);
   font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  backdrop-filter: blur(8px); transition: transform .15s ease, opacity .18s ease;
+  backdrop-filter: blur(8px); transition: transform .15s ease;
 }
 #fleurInspectBtn.near { display: inline-flex; }
-#fleurInspectBtn:hover { transform: translateY(-1px); background: #faf6ee; }
+#fleurInspectBtn:hover { transform: translateY(-1px); background: #fffdf8; }
 #fleurInspectBtn:active { transform: scale(0.97); }
 #fleurInspectBtn .fi-btn-price { color: #8c6a35; font-family: "Cascadia Mono", "Consolas", monospace; }
-body.editing #fleurInspectBtn, body.working #fleurInspectBtn { display: none !important; }
-@media (max-width: 720px) { #fleurInspectBtn { left: 14px; bottom: 112px; padding: 7px 12px; font-size: 12px; } }
+
+#fleurMasterStationBtn {
+  position: fixed; right: 86px; top: 18px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 6px; height: 42px;
+  padding: 0 15px; border-radius: 999px; cursor: pointer;
+  background: rgba(246, 242, 234, 0.94); color: #2b241e;
+  border: 1px solid rgba(192, 160, 106, 0.75);
+  box-shadow: 0 4px 16px rgba(28, 22, 16, 0.14);
+  font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  backdrop-filter: blur(10px); transition: transform .14s ease, background .14s ease;
+}
+#fleurMasterStationBtn:hover { transform: translateY(-1px); background: #fffdf8; }
+#fleurMasterStationBtn:active { transform: scale(0.97); }
+body.editing #fleurInspectBtn, body.working #fleurInspectBtn,
+body.editing #fleurMasterStationBtn, body.working #fleurMasterStationBtn { display: none !important; }
+@media (max-width: 720px) {
+  #fleurInspectBtn { left: 14px; bottom: 112px; padding: 7px 12px; font-size: 12px; }
+  #fleurMasterStationBtn { right: 62px; top: 10px; height: 36px; padding: 0 11px; font-size: 12px; }
+}
 
 #fleurInspectOverlay {
   position: fixed; inset: 0; z-index: 60; display: none;
-  background: radial-gradient(circle at 42% 48%, rgba(54, 47, 40, 0.78), rgba(28, 24, 20, 0.92));
+  background: radial-gradient(circle at 46% 48%, rgba(56, 48, 41, 0.80), rgba(24, 20, 16, 0.94));
   backdrop-filter: blur(14px);
 }
 #fleurInspectOverlay.open { display: block; }
@@ -35,29 +52,68 @@ body.editing #fleurInspectBtn, body.working #fleurInspectBtn { display: none !im
 #fleurInspectCanvas:active { cursor: grabbing; }
 
 .fi-topbar {
-  position: absolute; top: 18px; left: 22px; right: 22px;
-  display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none;
+  position: absolute; top: 16px; left: 20px; right: 20px;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; z-index: 3;
 }
 .fi-topbar > * { pointer-events: auto; }
 .fi-brand-pill {
-  background: rgba(244, 239, 230, 0.93); color: #2b241e;
-  border: 1px solid rgba(186, 154, 100, 0.65); border-radius: 999px;
+  background: rgba(246, 241, 232, 0.95); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.68); border-radius: 999px;
   padding: 8px 18px; font: 600 12.5px/1.2 "Georgia", "PingFang SC", "Microsoft YaHei", sans-serif;
-  letter-spacing: 0.04em; box-shadow: 0 6px 20px rgba(18, 14, 10, 0.22);
+  letter-spacing: 0.04em; box-shadow: 0 6px 20px rgba(18, 14, 10, 0.24);
 }
 .fi-close {
-  background: #2b241e; color: #f4eee2; border: 1px solid rgba(196, 162, 104, 0.65);
+  background: #2b241e; color: #f6f0e4; border: 1px solid rgba(198, 164, 106, 0.70);
   border-radius: 999px; padding: 9px 18px; cursor: pointer; font-weight: 600; font-size: 13px;
 }
 .fi-close:hover { background: #3b3128; }
 
-/* Right-side Editorial Boutique Hang-Tag Detail Card (Single Item Only!) */
+/* Left All-Store Master Catalog Drawer (ONLY shown in Master Station Mode!) */
+.fi-master-drawer {
+  position: absolute; left: 20px; top: 68px; bottom: 76px; width: 288px; z-index: 3;
+  display: none; flex-direction: column; gap: 9px;
+  background: rgba(246, 241, 232, 0.95); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.65); border-radius: 16px;
+  padding: 13px; box-shadow: 0 16px 40px rgba(14, 10, 6, 0.34);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#fleurInspectOverlay.master .fi-master-drawer { display: flex; }
+.fi-search {
+  width: 100%; padding: 8px 11px; border-radius: 9px; font-size: 12.5px;
+  border: 1px solid rgba(164, 138, 96, 0.45); background: #fffdf8; color: #2b241e; outline: none;
+}
+.fi-search:focus { border-color: #b48a46; }
+.fi-dept-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.fi-dept-tabs button {
+  padding: 4px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  background: rgba(43, 36, 30, 0.06); color: #463a2e; border: 1px solid rgba(43, 36, 30, 0.10); box-shadow: none;
+}
+.fi-dept-tabs button.on { background: #2b241e; color: #f6f0e4; border-color: #2b241e; }
+.fi-count-bar { font-size: 11px; color: #7e6d59; display: flex; justify-content: space-between; }
+.fi-item-list {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 3px;
+}
+.fi-item-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 7px 9px; border-radius: 9px; cursor: pointer;
+  background: rgba(255, 253, 248, 0.78); color: #2b241e;
+  border: 1px solid rgba(180, 152, 108, 0.25); box-shadow: none;
+  justify-content: flex-start;
+}
+.fi-item-row:hover { background: #fffdf9; border-color: rgba(180, 152, 108, 0.65); }
+.fi-item-row.on { background: #2b241e; color: #f8f2e6; border-color: #2b241e; }
+.fi-item-row .fi-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.22); }
+.fi-item-row .fi-rn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; }
+.fi-item-row .fi-rp { font-size: 11.5px; font-family: "Cascadia Mono", monospace; color: #8c6a35; flex-shrink: 0; }
+.fi-item-row.on .fi-rp { color: #f0cf88; }
+
+/* Right-side Editorial Boutique Hang-Tag Detail Card */
 .fi-card {
-  position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
-  width: min(336px, calc(100vw - 36px)); max-height: calc(100vh - 150px); overflow-y: auto;
-  background: rgba(245, 240, 231, 0.95); color: #2b241e;
-  border: 1px solid rgba(188, 156, 104, 0.62); border-radius: 16px;
-  padding: 20px 20px 18px; box-shadow: 0 18px 46px rgba(14, 10, 6, 0.34);
+  position: absolute; right: 22px; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: min(326px, calc(100vw - 36px)); max-height: calc(100vh - 150px); overflow-y: auto;
+  background: rgba(246, 241, 232, 0.95); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.65); border-radius: 16px;
+  padding: 19px 19px 17px; box-shadow: 0 18px 46px rgba(14, 10, 6, 0.34);
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 .fi-kicker {
@@ -65,7 +121,7 @@ body.editing #fleurInspectBtn, body.working #fleurInspectBtn { display: none !im
   font-size: 11px; letter-spacing: 0.14em; color: #8b7355; text-transform: uppercase; margin-bottom: 6px;
 }
 .fi-item-name {
-  margin: 0 0 10px; font-size: 21px; font-weight: 700; color: #241e18;
+  margin: 0 0 10px; font-size: 20px; font-weight: 700; color: #241e18;
   font-family: "Georgia", "Songti SC", "PingFang SC", serif;
 }
 .fi-price-row {
@@ -75,35 +131,39 @@ body.editing #fleurInspectBtn, body.working #fleurInspectBtn { display: none !im
 }
 .fi-price-main { font: 700 22px/1 "Georgia", "Cascadia Mono", serif; color: #7c5b28; }
 .fi-stock-meta { font-size: 12px; color: #675a4b; }
-.fi-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.fi-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 13px; }
 .fi-tag {
   font-size: 11.5px; font-weight: 600; color: #463a2e;
   background: rgba(255, 252, 246, 0.85); border: 1px solid rgba(182, 154, 110, 0.45);
   border-radius: 6px; padding: 3px 8px;
 }
-.fi-sec { border-top: 1px solid rgba(43, 36, 30, 0.10); padding-top: 11px; margin-top: 11px; }
+.fi-sec { border-top: 1px solid rgba(43, 36, 30, 0.10); padding-top: 10px; margin-top: 10px; }
 .fi-sec-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #826b4f; margin-bottom: 5px; }
 .fi-sec-body { font-size: 12.5px; line-height: 1.55; color: #362e26; margin: 0; }
 .fi-swatch-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: #5b4e40; }
 .fi-swatch-dot { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(43, 36, 30, 0.25); }
 
-/* Bottom slim camera-angle & detail macro dock ONLY for this single item (NO other items!) */
 .fi-view-dock {
-  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 3;
   display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
-  background: rgba(244, 239, 230, 0.94); border: 1px solid rgba(188, 156, 104, 0.65);
+  background: rgba(246, 241, 232, 0.95); border: 1px solid rgba(190, 158, 104, 0.68);
   border-radius: 999px; padding: 6px 10px; box-shadow: 0 10px 28px rgba(14, 10, 6, 0.28);
   max-width: 94vw;
 }
 .fi-view-dock button {
-  border: 1px solid rgba(45, 38, 30, 0.14); background: #fbf8f2; color: #362e26;
-  border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
+  border: 1px solid rgba(45, 38, 30, 0.14); background: #fffdf8; color: #362e26;
+  border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: none;
 }
 .fi-view-dock button.on { background: #2b241e; color: #f6f0e4; border-color: #2b241e; }
 .fi-sep { width: 1px; height: 18px; background: rgba(45, 38, 30, 0.16); margin: 0 2px; }
 
-@media (max-width: 860px) {
-  .fi-card { top: auto; bottom: 72px; right: 12px; left: 12px; width: auto; transform: none; max-height: 36vh; padding: 14px; }
+@media (max-width: 960px) {
+  .fi-master-drawer { width: 220px; }
+  .fi-card { width: 256px; padding: 13px; }
+}
+@media (max-width: 720px) {
+  .fi-master-drawer { top: 62px; bottom: auto; left: 12px; right: 12px; width: auto; height: 190px; }
+  .fi-card { top: auto; bottom: 68px; right: 12px; left: 12px; width: auto; transform: none; max-height: 28vh; padding: 12px; }
 }
 `
 document.head.appendChild(styleEl)
@@ -114,14 +174,27 @@ triggerBtn.type = 'button'
 triggerBtn.innerHTML = '<span>🔍</span><span id="fiBtnTxt">近景检视</span>'
 document.body.appendChild(triggerBtn)
 
+const masterBtn = document.createElement('button')
+masterBtn.id = 'fleurMasterStationBtn'
+masterBtn.type = 'button'
+masterBtn.title = '打开全店藏品汇总检视台（可检视全店 280+ 商品与精模）'
+masterBtn.innerHTML = '<span>🏛</span><span>全店检视台</span>'
+document.body.appendChild(masterBtn)
+
 const overlay = document.createElement('div')
 overlay.id = 'fleurInspectOverlay'
 overlay.innerHTML = `
   <canvas id="fleurInspectCanvas"></canvas>
   <div class="fi-topbar">
-    <div class="fi-brand-pill">FLEUR · 单品 360° 工艺与面料检视台（拖动旋转 · 滚轮放大）</div>
-    <button class="fi-close" id="fiCloseBtn" type="button">返回货架 (ESC)</button>
+    <div class="fi-brand-pill" id="fiTopBanner">FLEUR · 单品 360° 工艺与面料检视台（拖动旋转 · 滚轮放大）</div>
+    <button class="fi-close" id="fiCloseBtn" type="button">返回店铺 (ESC)</button>
   </div>
+  <aside class="fi-master-drawer" id="fiMasterDrawer">
+    <input class="fi-search" id="fiSearchInput" type="search" placeholder="搜索款号 / 品名 / 类别..." />
+    <div class="fi-dept-tabs" id="fiDeptTabs"></div>
+    <div class="fi-count-bar"><span id="fiListCount">全店藏品</span><span>点击任意单品 360° 精模检视</span></div>
+    <div class="fi-item-list" id="fiItemList"></div>
+  </aside>
   <aside class="fi-card" id="fiDetailCard"></aside>
   <div class="fi-view-dock" id="fiViewDock">
     <button data-cam="full" class="on" type="button">全身轮廓</button>
@@ -134,11 +207,12 @@ overlay.innerHTML = `
 `
 document.body.appendChild(overlay)
 
-let initialized = false, isOpen = false, rafId = 0
+let initialized = false, isOpen = false, isMasterMode = false, rafId = 0
 let renderer, scene, camera, pbr, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
+let masterItems = [], masterDept = -1, masterQuery = '', activeMasterSku = -1
 
 function buildDefaultEmbroidery() {
   return makeCanvas(320, 140, c => {
@@ -171,23 +245,24 @@ async function initStage() {
   renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.90
+  renderer.toneMappingExposure = 0.96
   pbr = initParisianPBR(renderer)
   setCatalogPBR(pbr)
   preloadCatalogGLBs()
 
   scene = new T.Scene()
   scene.environment = pbr.envTex
-  scene.environmentIntensity = 0.66
+  scene.environmentIntensity = 0.86
   camera = new T.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.02, 24)
 
-  scene.add(new T.HemisphereLight(0xfcf4e6, 0x8f7e6a, 0.72))
-  const key = new T.DirectionalLight(0xffeed6, 1.78)
-  key.position.set(-2.4, 2.6, 2.6); scene.add(key)
-  const rim = new T.DirectionalLight(0xffe1b8, 0.85)
-  rim.position.set(2.4, 1.4, -2.2); scene.add(rim)
-  const fill = new T.DirectionalLight(0xe2ebf5, 0.34)
-  fill.position.set(2.0, -0.4, 2.0); scene.add(fill)
+  // Bag-Level Specular & Micro-Relief 3-Point Atelier Lighting!
+  scene.add(new T.HemisphereLight(0xfffaf0, 0x7c6c5a, 0.74))
+  const key = new T.DirectionalLight(0xfff2dc, 2.15)
+  key.position.set(-2.4, 2.8, 2.6); scene.add(key)
+  const rim = new T.DirectionalLight(0xffe0b0, 1.15)
+  rim.position.set(2.4, 1.6, -2.2); scene.add(rim)
+  const specAccent = new T.DirectionalLight(0xeef4ff, 0.52)
+  specAccent.position.set(1.8, 2.4, 2.2); scene.add(specAccent)
 
   pivot = new T.Group()
   stageHolder = new T.Group()
@@ -219,7 +294,7 @@ async function initStage() {
     lx = e.clientX; ly = e.clientY
   })
   cv.addEventListener('pointerup', () => { drag = false })
-  cv.addEventListener('wheel', e => { dist = T.MathUtils.clamp(dist * (1 + e.deltaY * 0.0007), 0.38, 2.2) }, { passive: true })
+  cv.addEventListener('wheel', e => { dist = T.MathUtils.clamp(dist * (1 + e.deltaY * 0.0007), 0.36, 2.2) }, { passive: true })
   window.addEventListener('resize', () => {
     if (!renderer) return
     camera.aspect = window.innerWidth / window.innerHeight
@@ -268,18 +343,30 @@ function renderDetailCard(tgt) {
   `
 }
 
-function mountSingleTarget(tgt) {
+// Auto-detect if a raw shelf mesh should be rendered via our HD sculpted Blender catalog GLB (never flat boards!)
+function resolveSculptedFallback(tgt) {
+  if (tgt.mode === 'sku' && tgt.sku >= 0) return null
+  const nm = tgt.name || ''
+  if (/围巾|丝巾|配件|帽|带|镜/.test(nm)) return { id: /帽/.test(nm) ? 215 : /带/.test(nm) ? 221 : 217, name: nm, color: tgt.color || '#b7c7c4', dept: 4, shape: /帽/.test(nm) ? 'hat' : 'scarf' }
+  if (/珠宝|项链|珍珠|戒指|耳|表/.test(nm)) return { id: /戒/.test(nm) ? 270 : /表/.test(nm) ? 279 : 263, name: nm, color: tgt.color || '#d9c6a3', dept: 5, shape: 'necklace' }
+  if (/礼服|连衣裙|成衣|童装/.test(nm)) return { id: 3, name: nm, color: tgt.color || '#c7a49a', dept: 1, shape: 'gown' }
+  if (/裤/.test(nm)) return { id: 54, name: nm, color: tgt.color || '#4a5058', dept: 2, shape: 'pants' }
+  return null
+}
+
+function mountTarget(tgt) {
   if (releaseCurrent) { releaseCurrent(); releaseCurrent = null }
   stageHolder.clear()
 
-  // Offset slightly left on desktop so the right-side detail card never obscures the garment!
-  const desktopShift = window.innerWidth > 860 ? -0.15 : 0.0
-  targetX = desktopShift
+  // Center cleanly between left drawer (in master mode) and right detail card!
+  if (window.innerWidth > 860) targetX = isMasterMode ? -0.02 : -0.15
+  else targetX = 0.0
   targetY = 0.0
-  yaw = 0.16; pitch = 0.05; dist = 1.08
+  yaw = 0.16; pitch = 0.05; dist = 1.06
 
-  if (tgt.mode === 'sku' && tgt.sku >= 0) {
-    const isClassicBlouse = (tgt.kind === 0 && heroHanger && heroBlouse)
+  const upgradedFallback = resolveSculptedFallback(tgt)
+  if ((tgt.mode === 'sku' && tgt.sku >= 0) || upgradedFallback) {
+    const isClassicBlouse = (!upgradedFallback && tgt.sku === 0 && heroHanger && heroBlouse)
     if (isClassicBlouse) {
       const decal = (tgt.spec?.motif && typeof window.drawPrint === 'function')
         ? makeCanvas(320, 140, ctx => { ctx.save(); ctx.translate(90, 0); window.drawPrint(ctx, tgt.spec.motif, 140); ctx.restore() })
@@ -306,9 +393,9 @@ function mountSingleTarget(tgt) {
       stageHolder.add(grp)
     } else {
       const catWrap = new T.Group()
-      const catItem = tgt.catalogItem || { id: tgt.sku, name: tgt.name, color: tgt.color || '#b89f86', dept: 0 }
-      releaseCurrent = sampleModel(catWrap, catItem, tgt.shape || ['tee', 'skirt', 'qipao', 'gown', 'coat', 'hanfu'][tgt.kind ?? 0], tgt.spec)
-      // sampleModel centers around y=1.24 with height ~2.2; normalize cleanly into inspect stage!
+      const catItem = upgradedFallback || tgt.catalogItem || { id: tgt.sku, name: tgt.name, color: tgt.color || '#b89f86', dept: 0 }
+      const shapeKey = upgradedFallback?.shape || tgt.shape || ['tee', 'skirt', 'qipao', 'gown', 'coat', 'hanfu'][tgt.kind ?? 0]
+      releaseCurrent = sampleModel(catWrap, catItem, shapeKey, tgt.spec)
       catWrap.scale.setScalar(0.30)
       catWrap.position.set(0, -1.24 * 0.30, 0)
       stageHolder.add(catWrap)
@@ -326,6 +413,34 @@ function mountSingleTarget(tgt) {
   }
 
   renderDetailCard(tgt)
+}
+
+function renderMasterDrawer() {
+  const tabsEl = document.getElementById('fiDeptTabs')
+  const listEl = document.getElementById('fiItemList')
+  const countEl = document.getElementById('fiListCount')
+  const tabs = [
+    [-1, '全部'], [0, '核心'], [1, '女装'], [2, '男装'],
+    [3, '童装'], [4, '饰包鞋'], [5, '珠宝'], [6, '原创']
+  ]
+  tabsEl.innerHTML = tabs.map(([d, lbl]) =>
+    `<button type="button" data-dept="${d}" class="${masterDept === d ? 'on' : ''}">${lbl}</button>`
+  ).join('')
+
+  const q = masterQuery.trim().toLowerCase()
+  const filtered = masterItems.filter(it => {
+    if (masterDept !== -1 && it.dept !== masterDept) return false
+    if (q && !(it.name + ' ' + it.code + ' ' + (it.tags || []).join(' ')).toLowerCase().includes(q)) return false
+    return true
+  })
+  countEl.textContent = `共 ${filtered.length} 件藏品`
+  listEl.innerHTML = filtered.slice(0, 120).map(it => `
+    <button type="button" class="fi-item-row ${it.sku === activeMasterSku ? 'on' : ''}" data-sku="${it.sku}">
+      <span class="fi-dot" style="background:${it.color || '#b89f86'};"></span>
+      <span class="fi-rn">${it.code} · ${it.name}</span>
+      <span class="fi-rp">¥${it.price}</span>
+    </button>
+  `).join('')
 }
 
 let prevT = null
@@ -346,23 +461,40 @@ function loop(now) {
   renderer.render(scene, camera)
 }
 
-async function openInspect() {
-  const api = window.__fleurStudioAPI
-  const tgt = api?.getNearbyRackInspectTarget?.() || cachedNearTarget
+async function openSingleInspect() {
+  const tgt = window.__fleurStudioAPI?.getNearbyRackInspectTarget?.() || cachedNearTarget
   if (!tgt) return
+  isMasterMode = false
+  overlay.classList.remove('master')
   overlay.classList.add('open')
-  isOpen = true
-  prevT = null
+  document.getElementById('fiTopBanner').textContent = 'FLEUR · 货架单品 360° 工艺检视台（拖动旋转 · 滚轮放大）'
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === 'full'))
+  isOpen = true; prevT = null
   await initStage()
-  mountSingleTarget(tgt)
+  mountTarget(tgt)
+  rafId = requestAnimationFrame(loop)
+}
+
+async function openMasterStation() {
+  masterItems = window.__fleurStudioAPI?.getAllCatalogItems?.() || []
+  if (!masterItems.length) return
+  isMasterMode = true
+  overlay.classList.add('master', 'open')
+  document.getElementById('fiTopBanner').textContent = `FLEUR · 全店藏品汇总检视总台（共 ${masterItems.length} 款精模 · 拖动旋转 · 滚轮放大）`
+  document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === 'full'))
+  isOpen = true; prevT = null
+  await initStage()
+  const initItem = masterItems.find(x => x.sku === activeMasterSku) || masterItems[0]
+  activeMasterSku = initItem.sku
+  renderMasterDrawer()
+  mountTarget(initItem)
   rafId = requestAnimationFrame(loop)
 }
 
 function closeInspect() {
   isOpen = false
   cancelAnimationFrame(rafId)
-  overlay.classList.remove('open')
+  overlay.classList.remove('open', 'master')
 }
 
 // Responsive 100ms aim + proximity polling: highlights enlarged crosshair when locked onto an item!
@@ -385,8 +517,31 @@ setInterval(() => {
   }
 }, 100)
 
-triggerBtn.addEventListener('click', openInspect)
+triggerBtn.addEventListener('click', openSingleInspect)
+masterBtn.addEventListener('click', openMasterStation)
 document.getElementById('fiCloseBtn').addEventListener('click', closeInspect)
+
+document.getElementById('fiSearchInput').addEventListener('input', e => {
+  masterQuery = e.target.value || ''
+  renderMasterDrawer()
+})
+document.getElementById('fiDeptTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-dept]')
+  if (!b) return
+  masterDept = Number(b.dataset.dept)
+  renderMasterDrawer()
+})
+document.getElementById('fiItemList').addEventListener('click', e => {
+  const row = e.target.closest('button[data-sku]')
+  if (!row) return
+  const sku = Number(row.dataset.sku)
+  const found = masterItems.find(x => x.sku === sku)
+  if (!found) return
+  activeMasterSku = sku
+  document.querySelectorAll('#fiItemList .fi-item-row').forEach(r => r.classList.toggle('on', Number(r.dataset.sku) === sku))
+  mountTarget(found)
+})
+
 document.getElementById('fiViewDock').addEventListener('click', e => {
   const btn = e.target.closest('button')
   if (!btn) return
@@ -399,10 +554,10 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
   const cam = btn.dataset.cam
   if (!cam) return
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b === btn))
-  if (cam === 'full') { yaw = 0.16; pitch = 0.05; dist = 1.08; targetY = 0.0 }
-  else if (cam === 'collar') { autoSpin = false; yaw = 0.06; pitch = 0.10; dist = 0.54; targetY = 0.16 }
-  else if (cam === 'fabric') { autoSpin = false; yaw = -0.18; pitch = 0.02; dist = 0.44; targetY = -0.05 }
-  else if (cam === 'back') { autoSpin = false; yaw = Math.PI + 0.12; pitch = 0.06; dist = 1.04; targetY = 0.0 }
+  if (cam === 'full') { yaw = 0.16; pitch = 0.05; dist = 1.06; targetY = 0.0 }
+  else if (cam === 'collar') { autoSpin = false; yaw = 0.06; pitch = 0.10; dist = 0.52; targetY = 0.16 }
+  else if (cam === 'fabric') { autoSpin = false; yaw = -0.18; pitch = 0.02; dist = 0.42; targetY = -0.04 }
+  else if (cam === 'back') { autoSpin = false; yaw = Math.PI + 0.12; pitch = 0.06; dist = 1.02; targetY = 0.0 }
   const sp = document.getElementById('fiSpinBtn')
   sp.textContent = autoSpin ? '缓转: 开' : '缓转: 关'
   sp.classList.toggle('on', autoSpin)
@@ -410,7 +565,11 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && isOpen) { e.preventDefault(); closeInspect() }
-  else if ((e.key === 'v' || e.key === 'V') && !isOpen && !document.querySelector('dialog[open]') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
-    if (cachedNearTarget || window.__fleurStudioAPI?.getNearbyRackInspectTarget?.()) openInspect()
+  else if (!isOpen && !document.querySelector('dialog[open]') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+    if (e.key === 'v' || e.key === 'V') {
+      if (cachedNearTarget || window.__fleurStudioAPI?.getNearbyRackInspectTarget?.()) openSingleInspect()
+    } else if (e.key === 'b' || e.key === 'B') {
+      openMasterStation()
+    }
   }
 })

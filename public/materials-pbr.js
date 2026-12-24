@@ -278,51 +278,114 @@ export function createFabricLibrary(renderer) {
 export function createBoutiqueMaterials(renderer) {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  // Style A Matte Saint-Germain: Pale Desaturated French White-Oak Herringbone Parquet (zero orange/yellow cast!)
-  const hbAlbedo = toTex(makeCanvas(512, 512, (c, W, H) => {
-    c.fillStyle = '#d6cec0'; c.fillRect(0, 0, W, H);
+  // Style A Museum-Grade 1024px Tactile French White-Oak Herringbone Parquet (Albedo + Dual-Layer Normal + PBR RoughnessMap!)
+  const hbAlbedo = toTex(makeCanvas(1024, 1024, (c, W, H) => {
+    c.fillStyle = '#cfc4b3'; c.fillRect(0, 0, W, H);
     const cols = 8, rows = 16, cw = W / cols, rh = H / rows;
     for (let r = -2; r < rows + 2; r++) for (let col = 0; col < cols; col++) {
       const even = col % 2 === 0;
-      const sh = ((r * 37 + col * 19) % 19) - 9;
-      const warm = ((r * 13 + col * 29) % 7) - 3;
-      c.save();
-      c.beginPath();
+      const seed = Math.abs((r * 73 + col * 31) * 19);
+      const sh = (seed % 25) - 12;
+      const warm = ((seed >> 3) % 9) - 4;
       const x0 = col * cw, y0 = r * rh + (even ? 0 : rh * 0.5);
-      if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
-      else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
-      c.closePath();
-      c.fillStyle = `rgb(${(215+sh+warm)|0},${(207+sh*0.90)|0},${(194+sh*0.82)|0})`;
+      const pathPlank = () => {
+        c.beginPath();
+        if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
+        else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
+        c.closePath();
+      };
+      c.save();
+      pathPlank();
+      // Subtle lengthwise oak gradient within each board (authentic sawn timber tonal shift!)
+      const gPlank = c.createLinearGradient(x0, y0, x0 + cw, y0 + rh * 2);
+      const r0 = (212 + sh + warm) | 0, g0 = (202 + sh * 0.90) | 0, b0 = (186 + sh * 0.80) | 0;
+      gPlank.addColorStop(0, `rgb(${r0+5},${g0+4},${b0+3})`);
+      gPlank.addColorStop(0.55, `rgb(${r0},${g0},${b0})`);
+      gPlank.addColorStop(1, `rgb(${r0-6},${g0-5},${b0-4})`);
+      c.fillStyle = gPlank;
       c.fill();
       c.clip();
       const ang = even ? Math.atan2(rh, cw) : Math.atan2(-rh, cw);
       c.translate(x0 + cw * 0.5, y0 + rh);
       c.rotate(ang);
-      for (let g = -16; g <= 16; g += 2.6) {
-        c.fillStyle = (Math.round(g) % 5 === 0) ? 'rgba(128,116,100,0.085)' : 'rgba(252,249,244,0.065)';
-        c.fillRect(-cw, g, cw * 2, 1.2);
+      // Organic wavy cathedral oak grain & fine dark oak pores!
+      for (let g = -36; g <= 36; g += 2.2) {
+        const wave = Math.sin((g + (seed % 17)) * 0.24) * 5.5;
+        c.strokeStyle = (Math.abs(Math.round(g)) % 5 === 0) ? 'rgba(98,80,58,0.19)' : 'rgba(255,250,242,0.11)';
+        c.lineWidth = (Math.abs(Math.round(g)) % 7 === 0) ? 1.8 : 1.0;
+        c.beginPath();
+        c.moveTo(-cw * 1.1, g);
+        c.quadraticCurveTo(0, g + wave, cw * 1.1, g - wave * 0.45);
+        c.stroke();
+      }
+      // Fine dark medullary pores & occasional subtle oak pin-knot
+      for (let p = 0; p < 18; p++) {
+        const px = (((seed * 13 + p * 41) % 180) - 90);
+        const py = (((seed * 7 + p * 23) % 52) - 26);
+        c.fillStyle = 'rgba(84,66,46,0.22)';
+        c.fillRect(px, py, 9 + (p % 11), 1.2);
+      }
+      if (seed % 7 === 0) {
+        c.fillStyle = 'rgba(104,84,60,0.24)';
+        c.beginPath(); c.ellipse((seed % 40) - 20, ((seed >> 2) % 18) - 9, 6.5, 2.8, 0.1, 0, Math.PI * 2); c.fill();
       }
       c.restore();
-      c.beginPath();
-      if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
-      else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
-      c.closePath();
-      c.strokeStyle = 'rgba(136,124,108,0.16)'; c.lineWidth = 0.85; c.stroke();
+      // Crisp micro-bevel V-groove seam + subtle bright top edge bevel!
+      pathPlank();
+      c.strokeStyle = 'rgba(88,72,54,0.34)'; c.lineWidth = 2.0; c.stroke();
     }
   }), true, [5, 5], aniso);
 
-  const hbNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
-    c.fillStyle = '#c4c4c4'; c.fillRect(0, 0, W, H);
-    c.strokeStyle = '#686868'; c.lineWidth = 1.5;
+  const hbNorm = heightToNormal(makeCanvas(512, 512, (c, W, H) => {
+    c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, W, H);
     const cols = 8, rows = 16, cw = W / cols, rh = H / rows;
     for (let r = -2; r < rows + 2; r++) for (let col = 0; col < cols; col++) {
       const even = col % 2 === 0, x0 = col * cw, y0 = r * rh + (even ? 0 : rh * 0.5);
-      c.beginPath();
-      if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
-      else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
-      c.closePath(); c.stroke();
+      const pathPlank = () => {
+        c.beginPath();
+        if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
+        else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
+        c.closePath();
+      };
+      c.save(); pathPlank(); c.clip();
+      const ang = even ? Math.atan2(rh, cw) : Math.atan2(-rh, cw);
+      c.translate(x0 + cw * 0.5, y0 + rh); c.rotate(ang);
+      for (let g = -22; g <= 22; g += 2.4) {
+        c.fillStyle = (Math.abs(Math.round(g)) % 4 === 0) ? '#9a9a9a' : '#dcdcdc';
+        c.fillRect(-cw, g, cw * 2, 1.1);
+      }
+      c.restore();
+      pathPlank();
+      c.strokeStyle = '#303030'; c.lineWidth = 2.6; c.stroke();
     }
-  }), 0.78, [5, 5], aniso);
+  }), 1.45, [5, 5], aniso);
+
+  // Dedicated PBR RoughnessMap for Parquet: satin hand-oiled oak planks (0.38..0.52) vs matte V-grooves & wood pores (0.82)!
+  const hbRough = toTex(makeCanvas(512, 512, (c, W, H) => {
+    c.fillStyle = '#767676'; c.fillRect(0, 0, W, H);
+    const cols = 8, rows = 16, cw = W / cols, rh = H / rows;
+    for (let r = -2; r < rows + 2; r++) for (let col = 0; col < cols; col++) {
+      const even = col % 2 === 0, x0 = col * cw, y0 = r * rh + (even ? 0 : rh * 0.5);
+      const rv = 104 + ((r * 29 + col * 17) % 34); // 0.41..0.54 per-plank sheen variation!
+      const pathPlank = () => {
+        c.beginPath();
+        if (even) { c.moveTo(x0,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0+cw,y0+rh*2); c.lineTo(x0,y0+rh); }
+        else { c.moveTo(x0,y0+rh); c.lineTo(x0+cw,y0); c.lineTo(x0+cw,y0+rh); c.lineTo(x0,y0+rh*2); }
+        c.closePath();
+      };
+      c.save(); pathPlank();
+      c.fillStyle = `rgb(${rv},${rv},${rv})`; c.fill(); c.clip();
+      const ang = even ? Math.atan2(rh, cw) : Math.atan2(-rh, cw);
+      c.translate(x0 + cw * 0.5, y0 + rh); c.rotate(ang);
+      for (let g = -22; g <= 22; g += 3) {
+        c.fillStyle = 'rgba(205,205,205,0.28)';
+        c.fillRect(-cw, g, cw * 2, 1.0);
+      }
+      c.restore();
+      pathPlank();
+      c.strokeStyle = '#d4d4d4'; c.lineWidth = 2.6; c.stroke();
+    }
+  }), false, [5, 5], aniso);
 
   // Style A: Soft Warm Light-Walnut Satin (harmonizes cleanly with pale white-oak & limestone walls!)
   const walnutAlbedo = toTex(makeCanvas(512, 512, (c, W, H) => {
@@ -512,7 +575,7 @@ export function createBoutiqueMaterials(renderer) {
   }), true, [1.4, 1.4], aniso);
 
   return {
-    floor: new T.MeshStandardMaterial({ map: hbAlbedo, normalMap: hbNorm, normalScale: new T.Vector2(0.36, 0.36), roughness: 0.50, metalness: 0.02, envMapIntensity: 0.68 }),
+    floor: new T.MeshStandardMaterial({ map: hbAlbedo, normalMap: hbNorm, normalScale: new T.Vector2(0.82, 0.82), roughnessMap: hbRough, roughness: 1.0, metalness: 0.03, envMapIntensity: 0.76 }),
     plasterCream: new T.MeshStandardMaterial({ color: '#efeae1', normalMap: plasterNorm, normalScale: new T.Vector2(0.22, 0.22), roughness: 0.88, metalness: 0.0, envMapIntensity: 0.38 }),
     limewashPlaster: new T.MeshStandardMaterial({ map: limewashAlbedo, normalMap: plasterNorm, normalScale: new T.Vector2(0.22, 0.22), roughness: 0.88, metalness: 0.0, envMapIntensity: 0.38 }),
     gypsumTrim: new T.MeshStandardMaterial({ color: '#f5f1ea', roughness: 0.82, metalness: 0.0, envMapIntensity: 0.40 }),
@@ -539,6 +602,6 @@ export function createBoutiqueMaterials(renderer) {
     nail: new T.MeshStandardMaterial({ color: '#f5d8ca', roughness: 0.22, metalness: 0.02 }),
     aoTex,
     glowTex,
-    calMaps: { hbAlbedo, hbNorm, walnutAlbedo, walnutNorm, leatherNorm, knitNorm, twillNorm, wickerAlbedo, wickerNorm, marbleTileAlbedo, marbleTileNorm }
+    calMaps: { hbAlbedo, hbNorm, hbRough, walnutAlbedo, walnutNorm, leatherNorm, knitNorm, twillNorm, wickerAlbedo, wickerNorm, marbleTileAlbedo, marbleTileNorm }
   };
 }
