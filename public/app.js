@@ -491,9 +491,51 @@ function fashionFlat(item,key){
  if(['skirt','dress','gown','hanfu','qipao','hoodDress'].includes(key)&&!has(/上衣|衬衫|外套/))return dress()
  return top()
 }
+const REAL_AP_THUMBS=['AP01','AP02','AP03','AP04','AP05','AP06','AP07','AP08','AP09','AP10','AP11','AP12']
+const REAL_FB_THUMBS=['FB01','FB02','FB03','FB04','FB05','FB06']
+const REAL_CORE_AP=['AP01','AP05','AP08','AP06','AP10','AP04']
+const REAL_CORE_FIX=['PR01','PR02','PR09','PR08','PR03','EQ02','EQ05','EQ11','PR07','EQ12','EQ10']
+function realThumbForItem(item){
+ if(typeof item==='number'){
+  if(item>=0&&item<6)return 'assets/thumbs/'+REAL_CORE_AP[item]+'.webp'
+  const fk=item-6
+  if(fk>=0&&fk<REAL_CORE_FIX.length)return 'assets/thumbs/'+REAL_CORE_FIX[fk]+'.webp'
+  return 'assets/thumbs/PR'+String(((Math.abs(item)%36)+1)).padStart(2,'0')+'.webp'
+ }
+ const id=item?.id??0
+ if(id>=0&&id<6)return 'assets/thumbs/'+REAL_CORE_AP[id]+'.webp'
+ const nm=(item?.name||'')+' '+(item?.sub||'')
+ if(/旗袍|礼服|婚纱|缎面/.test(nm))return 'assets/thumbs/AP08.webp'
+ if(/风衣|大衣|外套|夹克|西装|派克|羽绒|冲锋/.test(nm))return 'assets/thumbs/AP10.webp'
+ if(/针织|毛衣|开衫|羊绒/.test(nm))return 'assets/thumbs/AP03.webp'
+ if(/马甲|背心|汉服|汉裳|唐装|盘扣|中式/.test(nm))return 'assets/thumbs/AP04.webp'
+ if(/牛仔|丹宁|半裙|短裙/.test(nm))return 'assets/thumbs/AP05.webp'
+ if(/百褶|长裙|纱裙|伞裙|马面/.test(nm))return 'assets/thumbs/AP06.webp'
+ if(/裤|西裤|阔腿|工装|背带|连体/.test(nm))return 'assets/thumbs/AP07.webp'
+ if(/连衣裙|茶歇|公主|裙/.test(nm))return 'assets/thumbs/AP09.webp'
+ if(/衬衫|衬衣|泡泡袖|雪纺/.test(nm))return 'assets/thumbs/AP02.webp'
+ if(/碎花|短衫|T恤|上衣|卫衣|Polo|POLO|打底/.test(nm))return 'assets/thumbs/AP01.webp'
+ if(/包|鞋|靴|帽|丝巾|围巾|眼镜|腰带|袜|手套/.test(nm))return 'assets/thumbs/'+(id%2?'AP11':'AP12')+'.webp'
+ if(/戒指|项链|耳|手链|手镯|胸针|玉|腕表|表|发/.test(nm))return 'assets/thumbs/AP12.webp'
+ return 'assets/thumbs/'+REAL_AP_THUMBS[Math.abs(id)%REAL_AP_THUMBS.length]+'.webp'
+}
+function realThumbForFixture(fx){
+ if(typeof fx==='number'){
+  if(fx>=0&&fx<REAL_CORE_FIX.length)return 'assets/thumbs/'+REAL_CORE_FIX[fx]+'.webp'
+  if(fx<36)return 'assets/thumbs/PR'+String(((fx%36)+1)).padStart(2,'0')+'.webp'
+  return 'assets/thumbs/EQ'+String((((fx-36)%16)+1)).padStart(2,'0')+'.webp'
+ }
+ const id=fx?.id??0
+ if(id>=0&&id<REAL_CORE_FIX.length)return 'assets/thumbs/'+REAL_CORE_FIX[id]+'.webp'
+ const sh=fx?.shape||'',cat=fx?.cat||''
+ if(cat==='service'||/kiosk|tea|photo|gacha|desk|register|pos|cash/.test(sh))return 'assets/thumbs/EQ'+String(((id%16)+1)).padStart(2,'0')+'.webp'
+ return 'assets/thumbs/PR'+String(((id%36)+1)).padStart(2,'0')+'.webp'
+}
+window.realThumbForItem=realThumbForItem
+window.realThumbForFixture=realThumbForFixture
 function catIcon(item){
- const key=itemShapeKey(item)
- return '<svg class="mini fashionFlat" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round" style="fill:'+item.color+';color:'+item.color+'">'+fashionFlat(item,key)+'</svg>'
+ const src=realThumbForItem(item)
+ return '<span class="mini realThumbBox"><img class="realThumbImg" src="'+src+'" loading="lazy" alt="'+(item?.name||'')+'"></span>'
 }
 
 function desk(){
@@ -1513,7 +1555,10 @@ const drawings=[
  '<rect x="8" y="21" width="32" height="20" rx="3" fill="#235449"/><rect x="6" y="18" width="36" height="5" rx="2" fill="#f6e7cb"/><rect x="11" y="9" width="11" height="9" rx="2" fill="#24312e"/><path d="M27 13h8v5a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3Z" fill="#fff5e0"/><path class="trim" d="M29 9c0-2 2-2 2-4M33 9c0-2 2-2 2-4"/>'
 ]
 const iconColors=['#d77d68','#58839b','#bf804c','#c999a8','#335147','#a9c1c7','#417567','#32574c','#497550','#b77947','#c97a63','#bf8c54','#2b675b','#e6c779','#9ab8be','#d97890','#3d7063']
-window.productIcon=(i,c)=>i>=0&&i<6&&window.BOUTIQUE_DATA?.CATALOG_200?.[i]?catIcon({...window.BOUTIQUE_DATA.CATALOG_200[i],color:c||window.BOUTIQUE_DATA.CATALOG_200[i].color}):'<svg class="mini" viewBox="0 0 48 48" style="fill:'+(c||iconColors[i]||'#58839b')+'">'+drawings[i]+'</svg>'
+window.productIcon=(i,c)=>{
+ const src=realThumbForItem(i)
+ return '<span class="mini realThumbBox"><img class="realThumbImg" src="'+src+'" loading="lazy" alt=""></span>'
+}
 let featured=6,mktTab='core',extFix=11
 function market(){
  const BD=window.BOUTIQUE_DATA
@@ -1537,7 +1582,7 @@ function market(){
  return tabBar+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+cur.name+'</h3><div class="prdMetaPill">'+cur.code+' · '+cur.capRule+'</div><small>'+cur.desc+'</small>'+
  (cur.lvl>s.level?'<strong>需店铺 Lv.'+cur.lvl+' 解锁</strong>':btn('购入 ¥'+cur.price,'buyFix60:'+cur.id,'gold','coin'))+
  '</div><div class="shelves"><b>'+tabs.find(t=>t[0]===mktTab)[1]+'（已拥有 '+owned+' 件）</b><div class="shelfGrid extFixGrid">'+
- list.map(fx=>{const ow=fx.id<s.owned.length?s.owned[fx.id]:(s.extOwned?.[fx.id]||0);return '<button type="button" data-a="pickFix60:'+fx.id+'" class="swatch '+(fx.id===cur.id?'chosen':'')+'">'+productIcon(fx.id<11?fx.id+6:iconIdx,fx.color)+'<span>'+fx.name+'</span><small>¥'+fx.price+(ow?' · ×'+ow:'')+'</small></button>'}).join('')+
+ list.map(fx=>{const ow=fx.id<s.owned.length?s.owned[fx.id]:(s.extOwned?.[fx.id]||0);return '<button type="button" data-a="pickFix60:'+fx.id+'" class="swatch '+(fx.id===cur.id?'chosen':'')+'"><span class="mini realThumbBox"><img class="realThumbImg" src="'+realThumbForFixture(fx)+'" loading="lazy" alt="'+fx.name+'"></span><span>'+fx.name+'</span><small>¥'+fx.price+(ow?' · ×'+ow:'')+'</small></button>'}).join('')+
  '</div>'+btn('进入 3D 装修摆放','edit','green wide','shop')+'</div></div>'
 }
 function buildTools(){
@@ -1553,7 +1598,7 @@ window.showBuilder=(draft,sel)=>{
  return '<button aria-label="'+t+'" title="'+t+'" data-a="place'+i+'" '+(!available?'disabled':'')+'>'+productIcon(i+BASE_COUNT)+'<em>'+available+'</em></button>'
  }).join('')+extList.map(fx=>{
  const available=(s.extOwned?.[fx.id]||0)-draft.filter(a=>Math.max(0,a[0]-2)===fx.id).length
- return '<button aria-label="'+fx.name+'" title="'+fx.name+'" data-a="place'+fx.id+'" '+(!available?'disabled':'')+'>'+productIcon(fx.cat==='rack'?6:fx.cat==='cabinet'?7:fx.cat==='mannequin'?11:8,fx.color)+'<em>'+available+'</em></button>'
+ return '<button aria-label="'+fx.name+'" title="'+fx.name+'" data-a="place'+fx.id+'" '+(!available?'disabled':'')+'><span class="mini realThumbBox"><img class="realThumbImg" src="'+realThumbForFixture(fx)+'" loading="lazy" alt="'+fx.name+'"></span><em>'+available+'</em></button>'
  }).join('')
  const kind=sel>=0?draft[sel][0]:-1
  $('#goods').innerHTML=catalog().map(i=>{
@@ -1687,11 +1732,14 @@ function draw(){
  if(!editingControls){
   if(!$('#head').dataset.built){
    $('#head').dataset.built='1'
-   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="门店主题活动" aria-label="主题活动">'+icon('crown')+'</button><button class="clock perkChip" id="perkBtn" data-a="perks" title="可选激励视频福利站" aria-label="店铺福利">'+icon('video')+'<span>福利</span></button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account" title="账号与存档管理" aria-label="账号与存档"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide" title="玩法说明书与操作指南" aria-label="玩法说明">'+icon('sign')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+   $('#head').innerHTML='<div class="headLeft"><div class="linenPill"><button class="clock brandClock" data-a="时间"><i class="led" id="clkLed"></i><span class="pillBrand">FLEUR</span><span class="pillSep">·</span><span id="clkTxt"></span></button><span class="pillBar"></span><button class="clock satPill" data-a="经营"><i class="coinDot">¥</i><span id="satTxt"></span></button></div><div class="headTray" hidden><button class="clock floorChip" id="branchBtn" data-a="分店"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机"><span id="frTxt">好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show">'+icon('crown')+'</button><button class="clock iconChip" id="audioBtn" data-a="audio">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide">'+icon('sign')+'</button></div></div><div class="headRight"><button class="clock floorChip" id="flBtn" data-a="floors" title="楼层与扩建"><span id="flTxt">1F</span></button><button class="clock perkChip" id="perkBtn" data-a="perks" title="可选激励视频福利站" aria-label="店铺福利">'+icon('video')+'<span>福利</span></button><button class="round" data-a="菜单" aria-label="店铺总控与地图">'+icon('map')+'</button></div>'
+   if($('#nav')){
+    $('#nav').innerHTML=btn('<span>衣架</span>','电脑','dockItem','shirt')+btn('<span>布艺</span>','edit','dockItem','hammer')+btn('<span>工具</span>','收银','dockItem','cash')+btn('<span>账本</span>','经营','dockItem','chart')
+   }
   }
   $('#clkLed').classList.toggle('paused',spd===0)
-  set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
-  set('#satTxt','¥ '+fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货 '+d.shortage+'%':''))
+  set('#clkTxt','DAY '+s.day+' · <b>'+clockText(minute)+'</b>'+(spdBadge&&spd!==1?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
+  set('#satTxt',fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货':''))
   const curF=s.currentFloor??1,fmList=Object.values(s.floorMeta||{})
   const curLbl=s.floorMeta?.[String(curF)]?.label||(curF===0?'B1':curF+'F')
   set('#flTxt',curLbl)

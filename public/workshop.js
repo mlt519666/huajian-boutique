@@ -14,22 +14,25 @@ export function createWorkshop(lib){
  const now=()=>data.now+(performance.now()-stateStamp)/1000
  let stateStamp=0
  const needle=group(machine,.14,.19,.11),wheel=group(machine,.825,.43,.02)
- box(machine,'#f2e8d0',.38,.059,0,.98,.113,.51)
- box(machine,'#787e79',.146,.121,.083,.23,.015,.24)
- box(machine,cream,.695,.293,.015,.235,.444,.35)
- box(machine,cream,.426,.45,.02,.768,.206,.344)
- box(machine,sage,.42,.453,.197,.675,.054,.013)
- label(machine,'F L E U R',.42,.453,.207,.327,.051)
- box(machine,white,.14,.388,.036,.19,.24,.29)
+ const walnut='#8c5735'
+ // Fig 3: Vintage Cream-Enamel & Brushed-Gold Sewing Machine on Walnut Base (keeps exact needle/flywheel animation pivots!)
+ box(machine,walnut,.38,.025,0,1.02,.048,.54)
+ box(machine,'#efe7d6',.38,.072,0,.96,.085,.49)
+ box(machine,gold,.146,.121,.083,.23,.015,.24)
+ box(machine,'#efe7d6',.695,.293,.015,.235,.444,.35)
+ box(machine,'#efe7d6',.426,.45,.02,.768,.206,.344)
+ box(machine,gold,.42,.453,.197,.675,.054,.013)
+ label(machine,'F L E U R',.42,.453,.207,.327,.051,'#1e4238','#f5dfb0')
+ box(machine,'#efe7d6',.14,.388,.036,.19,.24,.29)
  cyl(machine,gold,.146,.589,0,.038,.12)
- cyl(machine,'#a74734',.146,.593,0,.05,.087)
+ cyl(machine,'#b56552',.146,.593,0,.05,.087)
  link(machine,white,[.146,.65,0],[.134,.33,.19],.0024)
  cyl(needle,ink,0,.028,0,.011,.13)
  cyl(needle,'#c7c9cc',0,-.042,0,.003,.079)
- box(machine,ink,.14,.145,.13,.052,.014,.09)
- cyl(wheel,ink,0,0,0,.096,.064).rotation.z=pi/2
- box(wheel,gold,.036,0,0,.007,.141,.013)
- for(let i=0;i<3;i++)cyl(machine,i===0?'#ad5136':ink,.69,.33-i*.052,.202,.018,.017).rotation.x=pi/2
+ box(machine,gold,.14,.145,.13,.052,.014,.09)
+ cyl(wheel,gold,0,0,0,.102,.064).rotation.z=pi/2
+ box(wheel,walnut,.036,0,0,.007,.141,.013)
+ for(let i=0;i<3;i++)cyl(machine,i===0?gold:ink,.69,.33-i*.052,.202,.018,.017).rotation.x=pi/2
  const counter=group(scene,0,1.08,-3.38)
  function folded(p,x,y,z,k=0,spec=null){
  let g=group(p,x,y,z),c=textile(spec?.color||shadeColors[k],spec?.pattern||0,spec?.motif)
@@ -56,7 +59,6 @@ export function createWorkshop(lib){
  label(b,'F L E U R',0,.21,.129,.36,.083,'','#fff4e0')
  return b
  }
- const walnut='#8c5735'
  const hand=group(root)
  const skin='#cd9168'
  oval(hand,skin,.043,-.012,.012,.064,.048,.087)
@@ -70,13 +72,14 @@ export function createWorkshop(lib){
  link(hand,sage,[.16,-.09,.141],[.58,-.46,.71],.093)
  link(hand,cream,[.146,-.079,.128],[.17,-.103,.156],.067)
  hand.visible=false
+ // Fig 3: Ergonomic Charcoal & Brushed-Brass Barcode Scanner (preserves exact laser beam alignment!)
  function gun(parent,x,z){
  let g=group(parent,x,.06,z)
- box(g,'#242b2e',0,.126,0,.083,.255,.105).rotation.x=-.35
- box(g,ink,0,.243,-.069,.169,.102,.221)
- box(g,'#546363',0,.247,-.156,.184,.104,.069)
+ box(g,'#303438',0,.126,0,.083,.255,.105).rotation.x=-.35
+ box(g,'#2d3236',0,.243,-.069,.169,.102,.221)
+ box(g,gold,0,.247,-.156,.184,.106,.055)
  box(g,'#b72c1a',0,.247,-.195,.145,.049,.007)
- box(g,'#c48532',0,.156,-.065,.051,.054,.04)
+ box(g,gold,0,.156,-.065,.051,.054,.04)
  return g
  }
  const stand=gun(counter,.166,.163)
@@ -98,16 +101,16 @@ export function createWorkshop(lib){
  const studio=machine.clone(true)
  studio.position.set(4.87,.967,3.32);studio.rotation.y=-pi/2;scene.add(studio)
  const studioNeedle=studio.getObjectByName('needle'),studioWheel=studio.getObjectByName('flywheel')
- box(studio,wood,0,-.056,0,2.32,.11,1.02)
- box(studio,sage,0,-.47,.415,2.24,.77,.087)
+ box(studio,cream,0,-.048,0,2.32,.095,1.02)
+ box(studio,walnut,0,-.47,.415,2.24,.77,.087)
+ for(let i=-16;i<=16;i++)box(studio,wood,i*.064,-.47,.458,.038,.66,.024)
  for(let a of [-1,1]){
- box(studio,wood,1.06*a,-.48,0,.13,.96,.89)
- box(studio,gold,1.034*a,-.47,.465,.022,.75,.014)
- box(studio,gold,0,-.47+.34*a,.465,2.08,.018,.014)
+ box(studio,walnut,1.06*a,-.48,0,.13,.96,.89)
+ box(studio,gold,1.034*a,-.47,.472,.022,.75,.014)
+ box(studio,gold,0,-.47+.34*a,.472,2.08,.018,.014)
  }
- label(studio,'F L E U R    /    原 创',0,-.43,.465,1.38,.24)
- box(studio,wood,0,1.22,-.437,1.94,.369,.063)
- label(studio,'原 创 设 计 台',0,1.22,-.396,1.89,.32,sage)
+ label(studio,'F L E U R  ·  原 创 工 坊',0,-.46,.482,1.18,.18,'#1c443c','#23201b')
+ label(studio,'原 创 设 计 台',0,1.02,-.42,1.08,.18,'#1c443c','#23201b')
  for(let i=0;i<6;i++){
  const fabric=['#cc7259','#e3b981',cream,'#718a77','#365574','#72455d'][i]
  cyl(studio,fabric,-1+i*.134,.255,-.328,.061,.5+i*.026)
@@ -361,9 +364,9 @@ export function createWorkshop(lib){
  }
  box(returnCart,wood,0,.715,0,.90,.06,.52)
  box(returnCart,gold,0,.752,0,.915,.018,.535)
- box(returnCart,sage,0,.46,.22,.82,.38,.05)
+ box(returnCart,walnut,0,.46,.22,.82,.38,.05)
  box(returnCart,gold,0,.26,0,.80,.02,.42)
- label(returnCart,'试 衣 回 收',0,.47,.252,.60,.13,'#1a473e','#ffebb5')
+ label(returnCart,'试 衣 回 收',0,.47,.252,.56,.12,'#1a473e','#ffebb5')
  for(let a of [.06,.40])cyl(rail,gold,a,1.08,-.09,.014,.66)
  link(rail,gold,[.06,1.405,-.09],[.40,1.405,-.09],.015)
  let hanging=garment(rail,0,'#d08c69',1.27)

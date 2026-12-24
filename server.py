@@ -815,8 +815,10 @@ def run(world,u,p,now):
     if a=='starter':
         check(not w and not fi,'协作服务期间不能重置店铺')
         st=store();floor.init_store(st,now)
-        st.update(setup=True,theme=0,lightMode=0,suppliers=[0],shelf=[3,0,0,0,0,0],layout=[[0,-3,1,0]],last='《人靠衣装》1F 女装标准店开张！')
-        st['ledgerIn']=[3,0,0,0,0,0];st['ledgerSold']=[0]*6
+        st.update(setup=True,theme=0,lightMode=0,suppliers=[0],owned=[1,0,1,1,1,0,0,0,1,0,0],shelf=[8,0,0,0,0,0],
+                  layout=[[0,-3,1,0],[6,2.5,0.5,0,0],[10,4.5,-1.5,3],[5,-3.5,-1.5,0],[4,-1.5,-1.5,0]],
+                  last='《人靠衣装》1F 女装标准店开张！')
+        st['ledgerIn']=[8,0,0,0,0,0];st['ledgerSold']=[0]*6
         me.update(name='人靠衣装初心店',cash=880,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
                   sharedSuppliers=[0],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],shops=[st],at=0)
         sync_account_shared(me)
@@ -2484,9 +2486,11 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
             return super().do_GET()
-        if re.fullmatch(r'/assets/(?:thumbs/)?[A-Za-z0-9_-]+[.]webp',req_path):
+        if re.fullmatch(r'/assets/(?:(?:thumbs|layers)/)?[A-Za-z0-9_-]+[.]webp',req_path):
             return super().do_GET()
-        if req_path not in ['/','/index.html','/mobile.html','/engine.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb']:
+        if re.fullmatch(r'/models/[a-z0-9_]+[.]glb',req_path):
+            return super().do_GET()
+        if req_path not in ['/','/index.html','/mobile.html','/slice.html','/slice.js','/atelier_parallax.js','/engine.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

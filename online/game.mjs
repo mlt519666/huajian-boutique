@@ -998,7 +998,7 @@ function applyCommand(world,u,p,now,live,pose){
  }
  if(a==='starter'){
  check(!w&&!fi,'协作服务期间不能重置店铺')
- const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],shelf:[3,0,0,0,0,0],ledgerIn:[3,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],layout:[[0,-3,1,0]],last:'《人靠衣装》1F 女装标准店开张！'})
+ const st=shop(now,1,{setup:true,theme:0,lightMode:0,suppliers:[0],owned:[1,0,1,1,1,0,0,0,1,0,0],shelf:[8,0,0,0,0,0],ledgerIn:[8,0,0,0,0,0],ledgerSold:[0,0,0,0,0,0],layout:[[0,-3,1,0],[6,2.5,0.5,0,0],[10,4.5,-1.5,3],[5,-3.5,-1.5,0],[4,-1.5,-1.5,0]],last:'《人靠衣装》1F 女装标准店开张！'})
  Object.assign(me,{name:'人靠衣装初心店',cash:880,speedLevel:1,soldBranches:[],transfers:[],brandReviews:0,brandLevel:1,
   sharedSuppliers:[0],sharedWholesalers:['W01','W02','W03'],sharedExtUnlocked:[],shops:[st],at:0})
  syncAccountShared(me)

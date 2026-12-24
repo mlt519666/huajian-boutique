@@ -87,27 +87,105 @@ export async function loadGLB(url) {
     return tex
   })
 
-  // Build PBR materials (preserve baseColorFactor tint, emissive glow, crystal glass & IBL sheen!)
+// Shared procedural woven-linen micro-normal map so 3D GLB clothing & curtains show real tactile fabric weave
+let _glbWeaveNormal = null
+function getGlbWeaveNormal() {
+  if (_glbWeaveNormal) return _glbWeaveNormal
+  const w = 128, h = 128
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#8080ff'; ctx.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += 4) {
+    for (let x = 0; x < w; x += 4) {
+      const odd = ((x + y) >> 2) & 1
+      ctx.fillStyle = odd ? 'rgb(148,128,248)' : 'rgb(108,128,248)'
+      ctx.fillRect(x, y, 2, 4)
+      ctx.fillStyle = odd ? 'rgb(128,108,248)' : 'rgb(128,148,248)'
+      ctx.fillRect(x + 2, y, 2, 4)
+    }
+  }
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.NoColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.repeat.set(9, 9)
+  _glbWeaveNormal = t
+  return t
+}
+
+// Harmonize overly saturated cartoon GLB colors into authentic sunlit Parisian editorial tones
+function refineTone(col, maxSat = 0.36, minL = 0.14, maxL = 0.86) {
+  const hsl = { h: 0, s: 0, l: 0 }
+  col.getHSL(hsl)
+  if (hsl.s > maxSat) hsl.s = maxSat + (hsl.s - maxSat) * 0.25
+  hsl.l = Math.max(minL, Math.min(maxL, hsl.l))
+  col.setHSL(hsl.h, hsl.s, hsl.l)
+  return col
+}
+
+  // Build PBR materials (support KHR_materials_unlit for Cycles-baked GI lightmaps + physical sheen for live PBR!)
+  const weaveNorm = getGlbWeaveNormal()
   const materials = (json.materials || []).map((m) => {
     const pbr = m.pbrMetallicRoughness || {}
     const bc = pbr.baseColorFactor || [1, 1, 1, 1]
+    const isUnlit = !!(m.extensions && m.extensions.KHR_materials_unlit) || (m.name || '').endsWith('_BakedMat')
+    if (isUnlit) {
+      const um = new T.MeshBasicMaterial({
+        name: m.name || '',
+        color: new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace),
+        side: m.doubleSided ? T.DoubleSide : T.FrontSide,
+        toneMapped: false,
+      })
+      if (pbr.baseColorTexture) {
+        const tex = textures[pbr.baseColorTexture.index]
+        if (tex) {
+          tex.anisotropy = 8
+          um.map = tex
+        }
+      }
+      return um
+    }
     const isTrans = m.alphaMode === 'BLEND' || bc[3] < 0.99
-    const isMetal = (pbr.metallicFactor ?? 0) > 0.5 || m.name === 'Mat_Brass' || m.name === 'Mat_Mirror' || m.name === 'Mat_Chrome'
+    const isMetal = (pbr.metallicFactor ?? 0) > 0.5 || /Mat_(Brass|Mirror|Chrome)/i.test(m.name || '')
     const isGlass = m.name === 'Mat_Glass' || m.name === 'Mat_Crystal'
-    const isFabric = m.name === 'Mat_Top' || m.name === 'Mat_Bottom' || m.name === 'Mat_Skirt' || m.name === 'Mat_Linen'
+    const isMilk = m.name === 'Mat_MilkGlass' || m.name === 'Mat_CreamEnamel'
+    const isMarble = m.name === 'Mat_Marble'
+    const isLeather = m.name === 'Mat_Leather'
+    const isFabric = /Mat_(Top|Bottom|Skirt|Linen|Fabric|Curtain|Cloth|Velvet|Dress|Jute|Rattan|Ribbon|Sp)/i.test(m.name || '')
+    const isVelvet = /Velvet/i.test(m.name || '')
     const isSkin = m.name === 'Mat_Skin' || m.name === 'Mat_Face'
-    const rawRough = pbr.roughnessFactor ?? 0.62
-    const mat = new T.MeshStandardMaterial({
+    const isWood = /Mat_(Wood|Walnut|Oak|Bench)/i.test(m.name || '')
+    const rawRough = pbr.roughnessFactor ?? 0.68
+    const baseCol = new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace)
+    if (isFabric) refineTone(baseCol, 0.34, 0.16, 0.86)
+    else if (!isSkin && !isMetal && !isGlass && !isMilk && m.name !== 'Mat_Face') refineTone(baseCol, 0.40, 0.12, 0.88)
+
+    const matOpts = {
       name: m.name || '',
-      color: new T.Color().setRGB(bc[0], bc[1], bc[2], T.LinearSRGBColorSpace),
-      roughness: isFabric ? Math.min(0.82, Math.max(0.58, rawRough)) : isSkin ? Math.min(0.66, Math.max(0.48, rawRough)) : rawRough,
-      metalness: pbr.metallicFactor ?? 0.0,
+      color: baseCol,
+      roughness: isFabric ? (isVelvet ? 0.82 : 0.88) : isSkin ? 0.62 : isWood ? 0.42 : isMarble ? 0.18 : isLeather ? 0.36 : isMetal ? 0.24 : isMilk ? 0.22 : Math.max(0.42, rawRough),
+      metalness: isFabric || isSkin ? 0.0 : isMetal ? Math.max(0.86, pbr.metallicFactor ?? 0.88) : (pbr.metallicFactor ?? 0.0),
       transparent: isTrans,
       opacity: bc[3],
       depthWrite: m.name === 'Mat_Glass' ? false : true,
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: isGlass ? 1.95 : isMetal ? 1.7 : m.name === 'Mat_Hair' ? 1.15 : m.name === 'Mat_Accent' ? 1.4 : m.name === 'Mat_Marble' ? 1.25 : isFabric ? 0.92 : isSkin ? 0.62 : 0.88,
-    })
+      envMapIntensity: isGlass ? 1.9 : isMetal ? 1.55 : m.name === 'Mat_Hair' ? 0.55 : isMarble ? 1.25 : isLeather ? 1.05 : isFabric ? 0.50 : isSkin ? 0.42 : 0.78,
+    }
+    const mat = (isFabric || isSkin)
+      ? new T.MeshPhysicalMaterial({
+          ...matOpts,
+          sheen: isVelvet ? 0.88 : isFabric ? 0.54 : 0.28,
+          sheenRoughness: isVelvet ? 0.58 : isFabric ? 0.78 : 0.72,
+          sheenColor: new T.Color(isVelvet ? '#a9bfa4' : isFabric ? '#f4ebdc' : '#f7ccb4'),
+          ...(isFabric ? { normalMap: weaveNorm, normalScale: new T.Vector2(0.44, 0.44) } : {}),
+        })
+      : (isMarble || isWood || isLeather || isMilk || isGlass)
+      ? new T.MeshPhysicalMaterial({
+          ...matOpts,
+          clearcoat: isMarble ? 0.55 : isMilk ? 0.48 : isLeather ? 0.40 : isWood ? 0.26 : 0.2,
+          clearcoatRoughness: isMarble ? 0.16 : isMilk ? 0.18 : 0.34,
+          ...(isGlass ? { transmission: 0.72, ior: 1.48, thickness: 0.03 } : {}),
+        })
+      : new T.MeshStandardMaterial(matOpts)
     if (m.emissiveFactor && (m.emissiveFactor[0] > 0 || m.emissiveFactor[1] > 0 || m.emissiveFactor[2] > 0)) {
       mat.emissive = new T.Color().setRGB(m.emissiveFactor[0], m.emissiveFactor[1], m.emissiveFactor[2], T.LinearSRGBColorSpace)
       mat.emissiveIntensity = 1.15
