@@ -2066,13 +2066,23 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k>=13&&BD?.FIXTURES_60?.[k-2]){
  const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
  shade(g,0,0,smallKinds.includes(k)?1.4:2.8,1.4)
- const markPick=(node,lbl)=>{
+ const markPick=(node,lbl,inspectSku=-1)=>{
   if(!live||!node)return
   node.traverse(m=>{m.userData.racked=true})
-  displayItems.push({node,k:-1,home:node.position.clone(),homeRot:node.rotation.clone(),homeScale:node.scale.clone(),label:lbl})
+  // Capture the mesh's real surface tint so 360° inspect matches the exact item color on the shelf!
+  let pickColor=null
+  node.traverse(m=>{if(!pickColor&&m.isMesh&&m.material?.color&&!/brass|gold|sole|wood|hanger/i.test(m.name))pickColor='#'+m.material.color.getHexString()})
+  displayItems.push({node,k:-1,inspectSku,pickColor,home:node.position.clone(),homeRot:node.rotation.clone(),homeScale:node.scale.clone(),label:lbl})
  }
- const markGlbPickables=(root,lbl)=>{
-  root.traverse(o=>{if(o.name&&o.name.startsWith('Pick_'))markPick(o,lbl)})
+ const markGlbPickables=(root,lbl,skuPool=null)=>{
+  let idx=0
+  root.traverse(o=>{
+   if(o.name&&o.name.startsWith('Pick_')){
+    const sId=skuPool&&skuPool.length?skuPool[idx%skuPool.length]:-1
+    const sName=sId>=0?(BD?.CATALOG_200?.[sId]?.name||lbl):lbl
+    markPick(o,sName,sId);idx++
+   }
+  })
  }
  if(fx.id===49){
   box(g,walnut,0,.06,0,.72,.12,.46)
@@ -2122,7 +2132,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   if(propGLBs.rack){
    const m=groundObject(clonePropGLB(propGLBs.rack),0)
    g.add(m)
-   markGlbPickables(m,fx.name+' · 礼服成衣')
+   markGlbPickables(m,fx.name+' · 礼服成衣',[3,63,2,64,5,72])
   }else{
    box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
    for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
@@ -2138,7 +2148,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
  }else if(sh==='pants_rack'){
   if(propGLBs.pants_rack){
-   const m=clonePropGLB(propGLBs.pants_rack);m.scale.set(1.24,1.06,1.12);g.add(groundObject(m,0));markGlbPickables(m,fx.name+' · 精选裤装')
+   const m=clonePropGLB(propGLBs.pants_rack);m.scale.set(1.24,1.06,1.12);g.add(groundObject(m,0));markGlbPickables(m,fx.name+' · 精选裤装',[53,56,58,52,105,111])
   }else{
    box(g,walnut,0,.07,0,1.88,.14,.72)
    for(const sx of [-.84,.84])cyl(g,c,sx,.62,0,.028,1.08)
@@ -2187,7 +2197,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
  }else if(sh==='shoe_rack'){
   if(propGLBs.shoe_rack){
-   const m=clonePropGLB(propGLBs.shoe_rack);m.scale.set(1.26,1.08,1.18);g.add(groundObject(m,0));markGlbPickables(m,'👟 精品鞋履')
+   const m=clonePropGLB(propGLBs.shoe_rack);m.scale.set(1.26,1.08,1.18);g.add(groundObject(m,0));markGlbPickables(m,'👟 精品鞋履',[250,252,255,259,253,258])
   }else{
    box(g,walnut,0,.07,0,1.9,.14,.72);box(g,gold,0,.15,0,1.86,.024,.68)
    for(const sx of [-.86,.86])box(g,c,sx,.85,0,.06,1.56,.64)
@@ -2212,7 +2222,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
  }else if(sh==='bag_rack'){
   if(propGLBs.bag_rack){
-   const m=clonePropGLB(propGLBs.bag_rack);m.scale.set(1.26,1.06,1.04);g.add(groundObject(m,0));markGlbPickables(m,'👜 奢华皮具包袋')
+   const m=clonePropGLB(propGLBs.bag_rack);m.scale.set(1.26,1.06,1.04);g.add(groundObject(m,0));markGlbPickables(m,'👜 奢华皮具包袋',[238,246,240,245])
   }else{
    box(g,walnut,0,.08,0,1.9,.16,.72);box(g,gold,0,.17,0,1.86,.025,.68)
    for(const sx of [-.88,.88])cyl(g,gold,sx,.96,0,.028,1.68)
@@ -2296,7 +2306,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   }
  }else if(sh==='step_stand'){
   if(propGLBs.bag_rack){
-   const m=clonePropGLB(propGLBs.bag_rack);m.scale.set(1.22,1.02,1.02);g.add(groundObject(m,0));markGlbPickables(m,'👜 阶梯展台包袋')
+   const m=clonePropGLB(propGLBs.bag_rack);m.scale.set(1.22,1.02,1.02);g.add(groundObject(m,0));markGlbPickables(m,'👜 阶梯展台包袋',[238,246,240,245])
   }else{
    box(g,walnut,0,.22,0,1.9,.44,.76);box(g,c,0,.58,-.12,1.6,.28,.46);box(g,gold,0,.82,-.24,1.2,.2,.24)
    for(let n=0;n<3;n++){const sg=group(g,(n-1)*.52,.58+n*.18,0);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')}
@@ -5450,31 +5460,50 @@ window.__fleurStudioAPI={
   const pool=inspectOnlyItems.length?displayItems.concat(inspectOnlyItems):displayItems
   const visiblePool=pool.filter(it=>it.node&&it.node.parent&&isWorldVisible(it.node))
   if(!visiblePool.length)return null
-  // Multi-ray 9-point crosshair cone checking ALL visible items directly + true solid-rack occlusion (never blocked by item's own fixture/tray!)
-  const conePts=[[0,0],[0.036,0],[-0.036,0],[0,0.044],[0,-0.044],[0.026,0.032],[-0.026,0.032],[0.026,-0.032],[-0.026,-0.032]]
+  // Multi-ray 9-point crosshair cone locked STRICTLY to the aimed fixture (never jumps to a different rack!)
+  const conePts=[[0,0],[0.032,0],[-0.032,0],[0,0.038],[0,-0.038],[0.022,0.028],[-0.022,0.028],[0.022,-0.028],[-0.022,-0.028]]
   ray.setFromCamera({x:0,y:0},camera)
   const centerDecorHits=ray.intersectObject(decor,true).filter(h=>isWorldVisible(h.object)&&!h.object.material?.transparent)
-  let best=null,bestDist=4.2
+  // Identify the EXACT top-level fixture directly under center crosshair (if within 4.0m)
+  let aimedFixture=null
+  if(centerDecorHits.length&&centerDecorHits[0].distance<=4.0){
+   aimedFixture=centerDecorHits[0].object
+   while(aimedFixture.parent&&aimedFixture.parent!==decor)aimedFixture=aimedFixture.parent
+  }
+  const sameFixturePool=aimedFixture?visiblePool.filter(it=>isDescendantOf(it.node,aimedFixture)):[]
+  const searchPool=sameFixturePool.length?sameFixturePool:visiblePool
+  let best=null,bestDist=4.0
   for(const [nx,ny] of conePts){
    ray.setFromCamera({x:nx,y:ny},camera)
-   const penalty=(nx===0&&ny===0)?0:0.16
-   for(const item of visiblePool){
+   const penalty=(nx===0&&ny===0)?0:0.15
+   for(const item of searchPool){
     const hits=ray.intersectObject(item.node,true)
     if(!hits.length)continue
     const rawD=hits[0].distance
-    if(rawD>4.2)continue
-    // Find nearest solid UNRELATED fixture blocker (ignore the item itself & its own rack/tower host!)
+    if(rawD>4.0)continue
     let fixtureRoot=item.node
     while(fixtureRoot.parent&&fixtureRoot.parent!==decor)fixtureRoot=fixtureRoot.parent
     const blocker=centerDecorHits.find(ch=>!isDescendantOf(ch.object,fixtureRoot))
-    if(blocker&&rawD>blocker.distance+0.32)continue
+    if(blocker&&rawD>blocker.distance+0.28)continue
     const score=rawD+penalty
     if(score<bestDist){bestDist=score;best=item}
    }
-   if(best&&nx===0&&ny===0&&bestDist<2.8)break
+   if(best&&nx===0&&ny===0&&bestDist<3.2)break
   }
-  if(!best){
-   // Fallback: true world Box3 center proximity (<= 3.0m) strongly favoring what is directly ahead of camera!
+  if(!best&&sameFixturePool.length){
+   // Aimed at a valid fixture's frame/shelf: pick the closest item ON THAT EXACT FIXTURE ONLY!
+   const hitPt=centerDecorHits[0].point,cen=new V(),tmpBox=new T.Box3()
+   let bestD=Infinity
+   for(const item of sameFixturePool){
+    tmpBox.setFromObject(item.node)
+    if(tmpBox.isEmpty())item.node.getWorldPosition(cen)
+    else tmpBox.getCenter(cen)
+    const d=cen.distanceTo(hitPt)
+    if(d<bestD){bestD=d;best=item}
+   }
+  }
+  if(!best&&!aimedFixture){
+   // Only when NOT aiming at any rack, gently lock to closest item strictly directly ahead (<= 2.2m, dot >= 0.72)
    const pPos=new V(player.x,1.25,player.z),cen=new V(),camDir=new V(),tmpBox=new T.Box3()
    camera.getWorldDirection(camDir)
    let bestScore=Infinity
@@ -5483,11 +5512,11 @@ window.__fleurStudioAPI={
     if(tmpBox.isEmpty())continue
     tmpBox.getCenter(cen)
     const dd=cen.distanceTo(pPos)
-    if(dd>3.0)continue
+    if(dd>2.2)continue
     const dir=cen.clone().sub(camera.position).normalize()
     const dot=dir.dot(camDir)
-    if(dot<0.42&&dd>1.35)continue
-    const score=dd+(1-Math.max(0,dot))*2.2
+    if(dot<0.72)continue
+    const score=dd+(1-dot)*2.4
     if(score<bestScore){bestScore=score;best=item}
    }
   }
@@ -5509,7 +5538,7 @@ window.__fleurStudioAPI={
    if(it.season)tags.push(it.season)
    const fixObj=it.fix!==undefined?BD?.FIXTURES_60?.[it.fix]:null
    list.push({
-    mode:'sku',sku:i,name:it.name,code:it.code||('S'+String(i).padStart(3,'0')),
+    uid:'cat-'+i,mode:'sku',sku:i,name:it.name,code:it.code||('S'+String(i).padStart(3,'0')),
     dept:uiDept,deptName:deptNames[uiDept]||'精品单品',
     price,onShelf,stock:onShelf+inStock,kind:i<6?i:(it.kind??0),
     color:it.color||'#b89f86',spec:i<6?(s.designs?.[i]||null):null,
@@ -5517,17 +5546,17 @@ window.__fleurStudioAPI={
     tags,fixtureHint:fixObj?.name||'法式精品陈列架'
    })
   }
-  // Append player's custom original studio designs (i >= 6 in s.designs)
+  // Append player's custom original studio designs (i >= 6 in s.designs) with unique uid so they NEVER collide with U01/U02!
   if(Array.isArray(s.designs)){
    for(let i=6;i<s.designs.length;i++){
     const sp=s.designs[i]
     if(!sp||typeof sp!=='object')continue
     const price=s.price?.[i]??168,onShelf=s.shelf?.[i]??0,inStock=s.stock?.[i]??0
     list.unshift({
-     mode:'sku',sku:i,name:sp.name||('原创高定 #'+(i-5)),code:'ORIG-'+(i-5),
+     uid:'orig-'+i,mode:'sku',sku:i,name:sp.name||('原创高定 #'+(i-5)),code:'ORIG-'+(i-5),
      dept:6,deptName:'原创高定',price,onShelf,stock:onShelf+inStock,
      kind:sp.kind??0,color:sp.color||'#b5463a',spec:sp,
-     catalogItem:{id:i,name:sp.name||'原创高定',color:sp.color||'#b5463a',dept:0},
+     catalogItem:{id:-100-i,name:sp.name||'原创高定',color:sp.color||'#b5463a',dept:0},
      shape:['tee','skirt','qipao','gown','coat','hanfu'][sp.kind??0],
      tags:['原创设计工坊','限量手绘高定'],fixtureHint:'法式拱形黄铜衣架'
     })

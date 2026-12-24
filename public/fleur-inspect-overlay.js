@@ -212,7 +212,7 @@ let renderer, scene, camera, pbr, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
-let masterItems = [], masterDept = -1, masterQuery = '', activeMasterSku = -1
+let masterItems = [], masterDept = -1, masterQuery = '', activeMasterUid = ''
 
 function buildDefaultEmbroidery() {
   return makeCanvas(320, 140, c => {
@@ -437,7 +437,7 @@ function renderMasterDrawer() {
   })
   countEl.textContent = `共 ${filtered.length} 件藏品`
   listEl.innerHTML = filtered.slice(0, 320).map(it => `
-    <button type="button" class="fi-item-row ${it.sku === activeMasterSku ? 'on' : ''}" data-sku="${it.sku}">
+    <button type="button" class="fi-item-row ${it.uid === activeMasterUid ? 'on' : ''}" data-uid="${it.uid}">
       <span class="fi-dot" style="background:${it.color || '#b89f86'};"></span>
       <span class="fi-rn">${it.code} · ${it.name}</span>
       <span class="fi-rp">¥${it.price}</span>
@@ -492,8 +492,8 @@ async function openMasterStation() {
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === 'full'))
   isOpen = true; prevT = null
   await initStage()
-  const initItem = masterItems.find(x => x.sku === activeMasterSku) || masterItems[0]
-  activeMasterSku = initItem.sku
+  const initItem = masterItems.find(x => x.uid === activeMasterUid) || masterItems[0]
+  activeMasterUid = initItem.uid
   renderMasterDrawer()
   mountTarget(initItem)
   rafId = requestAnimationFrame(loop)
@@ -543,13 +543,13 @@ document.getElementById('fiDeptTabs').addEventListener('click', e => {
   renderMasterDrawer()
 })
 document.getElementById('fiItemList').addEventListener('click', e => {
-  const row = e.target.closest('button[data-sku]')
+  const row = e.target.closest('button[data-uid]')
   if (!row) return
-  const sku = Number(row.dataset.sku)
-  const found = masterItems.find(x => x.sku === sku)
+  const uid = row.dataset.uid
+  const found = masterItems.find(x => x.uid === uid)
   if (!found) return
-  activeMasterSku = sku
-  document.querySelectorAll('#fiItemList .fi-item-row').forEach(r => r.classList.toggle('on', Number(r.dataset.sku) === sku))
+  activeMasterUid = uid
+  document.querySelectorAll('#fiItemList .fi-item-row').forEach(r => r.classList.toggle('on', r.dataset.uid === uid))
   mountTarget(found)
 })
 
