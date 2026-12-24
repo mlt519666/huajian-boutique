@@ -221,6 +221,10 @@ function refineTone(col, maxSat = 0.36, minL = 0.14, maxL = 0.86) {
         const a = readAccessor(prim.attributes.TEXCOORD_1)
         geo.setAttribute('uv1', new T.BufferAttribute(a.array, a.itemSize, a.normalized))
       }
+      if (prim.attributes.COLOR_0 !== undefined) {
+        const a = readAccessor(prim.attributes.COLOR_0)
+        geo.setAttribute('color', new T.BufferAttribute(a.array, a.itemSize, a.normalized))
+      }
       if (prim.indices !== undefined) {
         const a = readAccessor(prim.indices)
         geo.setIndex(new T.BufferAttribute(a.array, 1))

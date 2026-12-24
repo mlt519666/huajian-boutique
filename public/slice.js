@@ -57,17 +57,17 @@ scene.environmentIntensity = 0.72
 const hemi = new T.HemisphereLight('#fff5e4', '#7e5f40', 0.16)
 scene.add(hemi)
 
-const sun = new T.DirectionalLight('#ffebd0', 0.72)
+const sun = new T.DirectionalLight('#ffebd0', 0.84)
 sun.position.set(7.5, 5.2, -1.8)
 sun.castShadow = true
-sun.shadow.mapSize.set(1024, 1024)
+sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.camera.near = 1.0
 sun.shadow.camera.far = 18.0
 sun.shadow.camera.left = -5.5
 sun.shadow.camera.right = 5.5
 sun.shadow.camera.top = 5.5
 sun.shadow.camera.bottom = -5.5
-sun.shadow.bias = -0.0006
+sun.shadow.bias = -0.0004
 scene.add(sun)
 
 const chandLight = new T.PointLight('#ffe0a8', 0.55, 8.5, 1.8)
@@ -114,6 +114,9 @@ const [
   knitAlb, knitNorm, knitRough,
   terraAlb, terraNorm, terraRough,
   velvetAlb, velvetNorm, velvetRough,
+  twillAlb, twillNorm, twillRough,
+  pleatAlb, pleatNorm, pleatRough,
+  jacqAlb, jacqNorm, jacqRough,
   eucTex, juteTex, juteNorm, facadeTex,
   lmShell, lmFurn,
 ] = await Promise.all([
@@ -125,6 +128,9 @@ const [
   loadTex(P + 'cable_knit_albedo.jpg'), loadTex(P + 'cable_knit_normal.jpg', { srgb: false }), loadTex(P + 'cable_knit_rough.jpg', { srgb: false }),
   loadTex(P + 'terracotta_linen_albedo.jpg'), loadTex(P + 'terracotta_linen_normal.jpg', { srgb: false }), loadTex(P + 'terracotta_linen_rough.jpg', { srgb: false }),
   loadTex(P + 'sage_velvet_albedo.jpg'), loadTex(P + 'sage_velvet_normal.jpg', { srgb: false }), loadTex(P + 'sage_velvet_rough.jpg', { srgb: false }),
+  loadTex(P + 'trench_twill_albedo.jpg'), loadTex(P + 'trench_twill_normal.jpg', { srgb: false }), loadTex(P + 'trench_twill_rough.jpg', { srgb: false }),
+  loadTex(P + 'ivory_pleat_albedo.jpg'), loadTex(P + 'ivory_pleat_normal.jpg', { srgb: false }), loadTex(P + 'ivory_pleat_rough.jpg', { srgb: false }),
+  loadTex(P + 'sage_jacquard_albedo.jpg'), loadTex(P + 'sage_jacquard_normal.jpg', { srgb: false }), loadTex(P + 'sage_jacquard_rough.jpg', { srgb: false }),
   loadTex(P + 'eucalyptus_atlas.png', { repeat: false }),
   loadTex(P + 'jute_rug.png', { repeat: false }), loadTex(P + 'jute_rug_normal.jpg', { srgb: false, repeat: false }),
   loadTex(P + 'paris_facade.jpg', { repeat: false, flipY: true }),
@@ -132,9 +138,10 @@ const [
   loadTex(P + 'lm_furniture.jpg', { srgb: true, repeat: false, flipY: false, channel: 1 }),
 ])
 
-// Track all lightmapped materials so Time-of-Day smoothly shifts GI exposure!
+// Track all lightmapped materials & live-reflection mirrors
 const lightmappedMats = []
 const milkGlassMats = []
+const mirrorMats = []
 
 function makeArchMat(matName, isShell, hasUV1 = true) {
   const lm = hasUV1 ? (isShell ? lmShell : lmFurn) : null
@@ -200,10 +207,13 @@ function makeArchMat(matName, isShell, hasUV1 = true) {
       milkGlassMats.push(m)
       return m
     }
-    case 'Mat_Mirror':
-      return new T.MeshStandardMaterial({
-        color: '#e6ece9', roughness: 0.05, metalness: 0.96, envMapIntensity: 1.9,
+    case 'Mat_Mirror': {
+      const m = new T.MeshPhysicalMaterial({
+        color: '#f2f0ea', roughness: 0.03, metalness: 0.96, clearcoat: 0.65, clearcoatRoughness: 0.04, envMapIntensity: 1.35,
       })
+      mirrorMats.push(m)
+      return m
+    }
     case 'Mat_DarkGlass':
       return new T.MeshPhysicalMaterial({
         color: '#1b2220', roughness: 0.08, metalness: 0.15, clearcoat: 0.85, clearcoatRoughness: 0.08,
@@ -506,79 +516,92 @@ function updateVelvetCurtains(time) {
 // =============================================================================
 // 5. 24 LIVE SWAYING SCULPTED 3D GARMENTS ACROSS ALL 4 ARCHED NICHES!
 // =============================================================================
-loadSub.textContent = '正在挂放 24 件高精雕塑立体实景成衣…'
-const garmentsPack = await loadGLB('models/fleur_garments_v2.glb?v=4')
+loadSub.textContent = '正在挂放 24 件高精定制成衣与 Cycles AO 质感…'
+const garmentsPack = await loadGLB('models/fleur_garments_v2.glb?v=7')
 
-// Curated Apparel Catalog (Images #1, #2, #3!)
+// Curated Apparel Catalog — EVERY garment has its own bespoke macro photographic PBR set + Cycles Vertex-AO!
 const CATALOG = [
   {
     key: 'Garment_TerracottaFloral', name: '碎花刺绣亚麻短衫', en: 'Embroidered Linen Top',
     fabric: '水洗赤陶亚麻 · 植物手绣', cost: 42, price: 148, stock: 5,
     swatch: P + 'terracotta_linen_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      map: terraAlb, normalMap: terraNorm, normalScale: new T.Vector2(0.85, 0.85),
-      roughnessMap: terraRough, roughness: 0.90, sheen: 0.55, sheenRoughness: 0.78, sheenColor: new T.Color('#e8b29b'),
-      side: T.DoubleSide, envMapIntensity: 0.48,
+      map: terraAlb, normalMap: terraNorm, normalScale: new T.Vector2(1.18, 1.18),
+      roughnessMap: terraRough, roughness: 0.90, sheen: 0.62, sheenRoughness: 0.76, sheenColor: new T.Color('#ebb49d'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.52,
     }),
   },
   {
     key: 'Garment_LinenMidi', name: '南法亚麻连衣裙', en: 'Linen Midi',
-    fabric: '法国天然亚麻 · 收腰系带', cost: 62, price: 168, stock: 6,
+    fabric: '法国天然亚麻 · 衬衫领珍珠扣系带', cost: 62, price: 168, stock: 6,
     swatch: P + 'washed_linen_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      color: '#f4ede1', map: linenAlb, normalMap: linenNorm, normalScale: new T.Vector2(0.72, 0.72),
-      roughnessMap: linenRough, roughness: 0.92, sheen: 0.52, sheenRoughness: 0.82, sheenColor: new T.Color('#faf3e6'),
-      side: T.DoubleSide, envMapIntensity: 0.45,
+      color: '#f5efe4', map: linenAlb, normalMap: linenNorm, normalScale: new T.Vector2(1.12, 1.12),
+      roughnessMap: linenRough, roughness: 0.92, sheen: 0.58, sheenRoughness: 0.80, sheenColor: new T.Color('#fcf5e8'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.48,
     }),
   },
   {
     key: 'Garment_CableCardigan', name: '绞花粗针织开衫', en: 'Cable Knit Cardigan',
-    fabric: '美利奴羊毛 · 立体麻花绞针', cost: 58, price: 188, stock: 4,
+    fabric: '美利奴羊毛 · V领罗纹琥珀扣', cost: 58, price: 188, stock: 4,
     swatch: P + 'cable_knit_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      map: knitAlb, normalMap: knitNorm, normalScale: new T.Vector2(1.05, 1.05),
-      roughnessMap: knitRough, roughness: 0.96, sheen: 0.62, sheenRoughness: 0.86, sheenColor: new T.Color('#f7efe2'),
-      side: T.DoubleSide, envMapIntensity: 0.42,
+      map: knitAlb, normalMap: knitNorm, normalScale: new T.Vector2(1.32, 1.32),
+      roughnessMap: knitRough, roughness: 0.96, sheen: 0.68, sheenRoughness: 0.85, sheenColor: new T.Color('#f8f0e2'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.44,
     }),
   },
   {
     key: 'Garment_PleatedDress', name: '象牙白细百褶长裙', en: 'Ivory Pleated Dress',
-    fabric: '垂感醋酸雪纺 · 刀褶剪裁', cost: 54, price: 178, stock: 5,
-    swatch: P + 'washed_linen_albedo.jpg',
+    fabric: '真丝微绉雪纺 · 48道立体刀褶', cost: 54, price: 178, stock: 5,
+    swatch: P + 'ivory_pleat_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      color: '#e8decb', map: linenAlb, normalMap: linenNorm, normalScale: new T.Vector2(0.62, 0.62),
-      roughnessMap: linenRough, roughness: 0.84, sheen: 0.60, sheenRoughness: 0.72, sheenColor: new T.Color('#f8f1e4'),
-      side: T.DoubleSide, envMapIntensity: 0.52,
+      map: pleatAlb, normalMap: pleatNorm, normalScale: new T.Vector2(1.42, 1.42),
+      roughnessMap: pleatRough, roughness: 0.80, sheen: 0.68, sheenRoughness: 0.66, sheenColor: new T.Color('#faf4e8'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.58,
     }),
   },
   {
     key: 'Garment_CamelTrench', name: '经典双排扣风衣', en: 'Camel Trench Coat',
-    fabric: '高支斜纹风衣棉 · 防风垂坠', cost: 78, price: 248, stock: 3,
-    swatch: P + 'washed_linen_albedo.jpg',
+    fabric: '高支45°卡其斜纹棉 · 戗驳领玳瑁扣腰带', cost: 78, price: 248, stock: 3,
+    swatch: P + 'trench_twill_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      color: '#c9af8e', map: linenAlb, normalMap: linenNorm, normalScale: new T.Vector2(0.60, 0.60),
-      roughnessMap: linenRough, roughness: 0.82, sheen: 0.44, sheenRoughness: 0.78, sheenColor: new T.Color('#e2cdb0'),
-      side: T.DoubleSide, envMapIntensity: 0.50,
+      map: twillAlb, normalMap: twillNorm, normalScale: new T.Vector2(1.22, 1.22),
+      roughnessMap: twillRough, roughness: 0.78, sheen: 0.48, sheenRoughness: 0.72, sheenColor: new T.Color('#e6d2b5'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.54,
     }),
   },
   {
-    key: 'Garment_SageVest', name: '青瓷亚麻马甲', en: 'Sage Linen Vest',
-    fabric: '复古青瓷色水洗棉麻', cost: 46, price: 136, stock: 4,
-    swatch: P + 'sage_velvet_albedo.jpg',
+    key: 'Garment_SageVest', name: '青瓷提花盘扣马甲', en: 'Sage Jacquard Vest',
+    fabric: '新中式青瓷提花织锦 · 立领手工盘扣', cost: 46, price: 136, stock: 4,
+    swatch: P + 'sage_jacquard_albedo.jpg',
     makeMat: () => new T.MeshPhysicalMaterial({
-      color: '#9db098', map: linenAlb, normalMap: linenNorm, normalScale: new T.Vector2(0.70, 0.70),
-      roughnessMap: linenRough, roughness: 0.90, sheen: 0.55, sheenRoughness: 0.76, sheenColor: new T.Color('#cad8c7'),
-      side: T.DoubleSide, envMapIntensity: 0.46,
+      map: jacqAlb, normalMap: jacqNorm, normalScale: new T.Vector2(1.28, 1.28),
+      roughnessMap: jacqRough, roughness: 0.76, sheen: 0.64, sheenRoughness: 0.64, sheenColor: new T.Color('#c8d9c5'),
+      vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.56,
     }),
   },
 ]
 
 const hangerWalnutMat = new T.MeshPhysicalMaterial({
-  map: walnutAlb, normalMap: walnutNorm, normalScale: new T.Vector2(0.5, 0.5),
-  roughness: 0.42, clearcoat: 0.25, envMapIntensity: 0.85,
+  map: walnutAlb, normalMap: walnutNorm, normalScale: new T.Vector2(0.75, 0.75),
+  roughnessMap: walnutRough, roughness: 0.42, clearcoat: 0.34, clearcoatRoughness: 0.28,
+  vertexColors: true, envMapIntensity: 0.92,
 })
 const hangerBrassMat = new T.MeshStandardMaterial({
-  color: '#d4ae64', roughness: 0.22, metalness: 0.94, envMapIntensity: 1.75,
+  color: '#d8b36a', roughness: 0.18, metalness: 0.95, envMapIntensity: 1.85,
+})
+const hornBtnMat = new T.MeshPhysicalMaterial({
+  color: '#432717', roughness: 0.18, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.14,
+  vertexColors: true, envMapIntensity: 1.25,
+})
+const pearlBtnMat = new T.MeshPhysicalMaterial({
+  color: '#f7f1e6', roughness: 0.14, metalness: 0.06, clearcoat: 0.90, clearcoatRoughness: 0.10,
+  iridescence: 0.45, vertexColors: true, envMapIntensity: 1.35,
+})
+const sageKnotMat = new T.MeshPhysicalMaterial({
+  color: '#6e866c', map: jacqAlb, normalMap: jacqNorm, normalScale: new T.Vector2(0.9, 0.9),
+  roughness: 0.68, sheen: 0.72, sheenColor: new T.Color('#bcd1b9'), vertexColors: true,
 })
 
 // Extract garment templates by name
@@ -587,22 +610,30 @@ for (const child of garmentsPack.children) {
   garmentTemplates.set(child.name, child)
 }
 
-function createGarmentInstance(itemIdx) {
-  const item = CATALOG[itemIdx]
-  const tpl = garmentTemplates.get(item.key)
-  const g = tpl.clone(true)
-  const clothMat = item.makeMat()
+function assignGarmentMaterials(g, clothMat, interactiveInfo = null) {
   g.traverse((o) => {
     if (!o.isMesh) return
     const mn = o.material?.name || ''
     if (mn === 'Mat_WalnutWood') o.material = hangerWalnutMat
     else if (mn === 'Mat_BrushedBrass') o.material = hangerBrassMat
+    else if (mn === 'Mat_HornButton') o.material = hornBtnMat
+    else if (mn === 'Mat_PearlButton') o.material = pearlBtnMat
+    else if (mn === 'Mat_SageKnot') o.material = sageKnotMat
     else o.material = clothMat
     o.castShadow = true
     o.receiveShadow = true
-    o.userData.interact = { type: 'garment', itemIdx, root: g }
-    clickableZones.push(o)
+    if (interactiveInfo) {
+      o.userData.interact = interactiveInfo
+      clickableZones.push(o)
+    }
   })
+}
+
+function createGarmentInstance(itemIdx) {
+  const item = CATALOG[itemIdx]
+  const tpl = garmentTemplates.get(item.key)
+  const g = tpl.clone(true)
+  assignGarmentMaterials(g, item.makeMat(), { type: 'garment', itemIdx, root: g })
   return g
 }
 
@@ -651,8 +682,22 @@ rightItems.forEach((itemIdx, i) => {
 // Keep boutique 100% unified at photorealistic architectural quality (no low-poly cartoon doll!)
 const customer = null
 
+// One-shot real-scene CubeCamera capture so the tall arched brass mirrors reflect the ACTUAL 3D boutique!
+if (mirrorMats.length > 0) {
+  const cubeRT = new T.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
+  const cubeCam = new T.CubeCamera(0.15, 25, cubeRT)
+  cubeCam.position.set(-2.15, 1.55, -1.55)
+  scene.add(cubeCam)
+  cubeCam.update(renderer, scene)
+  scene.remove(cubeCam)
+  for (const mm of mirrorMats) {
+    mm.envMap = cubeRT.texture
+    mm.needsUpdate = true
+  }
+}
+
 // =============================================================================
-// 7. INTERACTIVE LIVE 3D GARMENT TACTILE INSPECTOR (IMAGE #2 IN REAL-TIME 3D!)
+// 7. INTERACTIVE LIVE 3D GARMENT TACTILE INSPECTOR (STUDIO-GRADE RAKING LIGHT!)
 // =============================================================================
 const inspectCanvas = document.getElementById('inspectCanvas')
 const inspectUI = document.getElementById('inspectUI')
@@ -661,17 +706,26 @@ insRenderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2))
 insRenderer.setSize(innerWidth, innerHeight, false)
 insRenderer.outputColorSpace = T.SRGBColorSpace
 insRenderer.toneMapping = T.AgXToneMapping || T.ACESFilmicToneMapping
-insRenderer.toneMappingExposure = 1.08
+insRenderer.toneMappingExposure = 1.06
+insRenderer.shadowMap.enabled = true
+insRenderer.shadowMap.type = T.PCFShadowMap
 
 const insScene = new T.Scene()
 insScene.environment = buildParisianEnv(insRenderer)
-insScene.environmentIntensity = 0.95
-insScene.add(new T.HemisphereLight('#fff8eb', '#9b7b59', 0.95))
-const insSun = new T.DirectionalLight('#fff0d2', 2.2)
-insSun.position.set(2.4, 2.2, 2.6)
+insScene.environmentIntensity = 0.78
+// Studio fashion photography 3-point raking light so every twill rib, cable knit, lapel shadow & horn button POPS!
+insScene.add(new T.HemisphereLight('#fff9ee', '#7e6348', 0.62))
+const insSun = new T.DirectionalLight('#fff0d6', 2.45)
+insSun.position.set(2.8, 1.9, 2.0)
+insSun.castShadow = true
+insSun.shadow.mapSize.set(1024, 1024)
+insSun.shadow.bias = -0.0005
 insScene.add(insSun)
-const insRim = new T.DirectionalLight('#ffe4ba', 0.85)
-insRim.position.set(-2.0, 1.4, -1.8)
+const insFill = new T.DirectionalLight('#e8eff8', 0.55)
+insFill.position.set(-2.4, 0.8, 1.6)
+insScene.add(insFill)
+const insRim = new T.DirectionalLight('#ffe0ad', 1.15)
+insRim.position.set(-1.6, 1.8, -2.2)
 insScene.add(insRim)
 
 const insCam = new T.PerspectiveCamera(36, innerWidth / innerHeight, 0.05, 10)
@@ -700,6 +754,9 @@ function loadInspectGarment(idx) {
     const mn = o.material?.name || ''
     if (mn === 'Mat_WalnutWood') o.material = hangerWalnutMat
     else if (mn === 'Mat_BrushedBrass') o.material = hangerBrassMat
+    else if (mn === 'Mat_HornButton') o.material = hornBtnMat
+    else if (mn === 'Mat_PearlButton') o.material = pearlBtnMat
+    else if (mn === 'Mat_SageKnot') o.material = sageKnotMat
     else {
       o.geometry = o.geometry.clone()
       o.material = clothMat
@@ -708,6 +765,8 @@ function loadInspectGarment(idx) {
         insBasePos = new Float32Array(o.geometry.attributes.position.array)
       }
     }
+    o.castShadow = true
+    o.receiveShadow = true
   })
   // Frame vertical hanging garment right in the center like Image #2 close-up (curved brass hook + full hem visible!)
   const isLong = item.key === 'Garment_LinenMidi' || item.key === 'Garment_PleatedDress' || item.key === 'Garment_CamelTrench'
@@ -1123,7 +1182,7 @@ const projV = new T.Vector3()
 
 function loop(now) {
   requestAnimationFrame(loop)
-  const dt = Math.min(0.05, (now - last) / 1000)
+  const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000))
   last = now
   const time = now * 0.001
 
@@ -1171,8 +1230,8 @@ function loop(now) {
     if (dist < 1.15 && mag > 0.08) hg.swayVel += 0.35 * dt
     const targetAng = Math.sin(time * 1.15 + hg.phase) * 0.022
     const acc = (targetAng - hg.swayAng) * 18.0 - hg.swayVel * 3.8
-    hg.swayVel += acc * dt
-    hg.swayAng += hg.swayVel * dt
+    hg.swayVel = Math.max(-2.5, Math.min(2.5, hg.swayVel + acc * dt))
+    hg.swayAng = Math.max(-0.18, Math.min(0.18, hg.swayAng + hg.swayVel * dt))
     hg.group.rotation.z = hg.swayAng
     hg.group.rotation.x = Math.cos(time * 0.85 + hg.phase) * 0.012
   }

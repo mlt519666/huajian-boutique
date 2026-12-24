@@ -71,15 +71,20 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.evaluate("fleurSlice.goPreset('hall', true); fleurSlice.setTimeOfDay('evening')")
         snap("slice_07_evening")
 
-        # 7. Restore Golden Afternoon & Open Live 3D First-Person Garment Inspection (Image #2!)
-        page.evaluate("fleurSlice.setTimeOfDay('afternoon'); fleurSlice.openInspect(0)")
-        page.wait_for_timeout(500)
-        # Simulate dragging/pinching the embroidered hem to test real-time cloth ripple!
-        page.mouse.move(640, 440)
-        page.mouse.down()
-        page.mouse.move(595, 395, steps=6)
-        snap("slice_02_inspect")
-        page.mouse.up()
+        # 7. Restore Golden Afternoon & Capture ALL 6 Couture 3D Garments in Live Inspection!
+        page.evaluate("fleurSlice.setTimeOfDay('afternoon')")
+        garment_names = [
+            "inspect_0_terracotta",
+            "inspect_1_linenmidi",
+            "inspect_2_cableknit",
+            "inspect_3_pleated",
+            "inspect_4_trench",
+            "inspect_5_sagevest",
+        ]
+        for idx, gname in enumerate(garment_names):
+            page.evaluate(f"fleurSlice.openInspect({idx})")
+            page.wait_for_timeout(450)
+            snap(gname)
         page.evaluate("fleurSlice.closeInspect()")
 
         # 8. Exercise live interactions: scan checkout + curtain toggle + stats check
