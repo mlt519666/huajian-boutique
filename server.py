@@ -2488,6 +2488,8 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         if re.fullmatch(r'/assets/(?:(?:thumbs|layers)/)?[A-Za-z0-9_-]+[.]webp',req_path):
             return super().do_GET()
+        if re.fullmatch(r'/assets/fleur_pbr/[A-Za-z0-9_-]+[.](?:jpg|png|webp)',req_path):
+            return super().do_GET()
         if re.fullmatch(r'/models/[a-z0-9_]+[.]glb',req_path):
             return super().do_GET()
         if req_path not in ['/','/index.html','/mobile.html','/slice.html','/slice.js','/atelier_parallax.js','/engine.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js']:
