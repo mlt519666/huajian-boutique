@@ -3,7 +3,7 @@
 import * as T from './three.module.min.js'
 import { loadGLB, clonePropGLB } from './glb.js'
 
-const GLB_VER = '21'
+const GLB_VER = '22'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null
@@ -56,7 +56,7 @@ function derivePaletteColor(item) {
 export function describeItemCraft(item, spec = null) {
   const n = (item?.name || '') + ' ' + (spec?.name || '')
   const i = item?.id ?? 0
-  if (i >= 262 || /项链|珍珠|钻戒|戒指|耳|手镯|手链|脚链|玉|表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n)) {
+  if (i >= 262 || (i < 0 && !/衬衫|针织|发箍|半裙/.test(n) && /项链|珍珠|钻戒|戒指|耳钉|耳环|耳坠|手镯|手链|脚链|玉佩|平安扣|腕表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n))) {
     return {
       fabric: /玉|翡翠/.test(n) ? 'A货冰糯种翡翠 · 18K 拉丝金镶嵌' : /表/.test(n) ? '316L 镀18K金狗牙圈表壳 · 蓝宝石镜面 · 植鞣小牛皮表带' : /簪|钗|步摇/.test(n) ? '古法花丝点翠工艺 · 18K 镀金与淡水强光珍珠步摇' : '淡水强光珍珠 / 八心八箭切工锆钻 · 18K 香槟金',
       craft: '手工爪镶微雕工艺 · 哑光丝绒展示座 · 防氧化拉丝抛光',
@@ -70,7 +70,7 @@ export function describeItemCraft(item, spec = null) {
       weaveKey: 'patent'
     }
   }
-  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩|手拿|法棍|公文/.test(n)) {
+  if ((i >= 238 && i <= 249) || (i < 0 && !/包臀|半裙/.test(n) && /手提包|斜挎包|托特包|双肩包|手拿包|钱包|腋下包|水桶包|链条包|帆布包|公文包|行李包|包袋/.test(n))) {
     if (/帆布/.test(n)) {
       return {
         fabric: '16oz 重磅加密棉麻帆布 · 植鞣小牛皮提手滚边',
@@ -105,7 +105,7 @@ export function describeItemCraft(item, spec = null) {
       weaveKey: 'leather'
     }
   }
-  if (/机车|皮夹克|皮衣|皮半|皮带|手套/.test(n)) {
+  if (/机车|皮夹克|皮衣|皮半|皮带|腰带|腰封|手套/.test(n)) {
     return {
       fabric: '意大利进口水洗绵羊皮 / 头层荔枝纹小牛皮（柔韧肌理）',
       craft: '不对称斜门襟金属拉链 · 定制铆钉驳领与腰部金属针扣',
@@ -373,106 +373,138 @@ function buildCalibratedCatalogMat(item, baseHex, owned, spec = null) {
   return m
 }
 
-function classifySKU(item, key) {
-  const i = item?.id ?? 0
-  const n = (item?.name || '') + ' ' + (item?.sub || '')
+export function classifySKU(item, key) {
+  const i = item?.id ?? -1
+  const name = item?.name || ''
+  const sub = item?.sub || ''
+  const n = (name + ' ' + sub).trim()
 
-  // 1. Haute Joaillerie (7 distinct sculpted silhouettes)
-  if ((i >= 262 && i <= 279) || /项链|锁骨链|珍珠|钻戒|戒指|耳|手镯|手链|脚链|玉|表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n)) {
-    let sub = 'Var_Necklace'
-    if (i === 279 || /表/.test(n)) sub = 'Var_Watch'
-    else if (i === 270 || /戒/.test(n)) sub = 'Var_Ring'
-    else if ([273, 274].includes(i) || /簪|钗|步摇/.test(n)) sub = 'Var_Hairpin'
-    else if ([271, 278].includes(i) || /胸针|领针/.test(n)) sub = 'Var_Brooch'
-    else if ([265, 266, 267, 277].includes(i) || /耳|袖扣/.test(n)) sub = 'Var_Earrings'
-    else if ([268, 269, 272, 275, 276].includes(i) || /镯|手链|脚链|玉/.test(n)) sub = 'Var_Bracelet'
-    return { cat: 'jewelry', sub, silver: [265, 268, 270, 277, 279].includes(i) || /银|铂|钻/.test(n) }
+  // 1. Haute Joaillerie (7 distinct sculpted silhouettes: strictly id 262..279 or custom jewelry)
+  if ((i >= 262 && i <= 279) || (i < 0 && !/衬衫|针织|发箍|半裙/.test(n) && /项链|锁骨链|珍珠|钻戒|戒指|耳钉|耳环|耳坠|手镯|手链|脚链|玉佩|平安扣|腕表|胸针|领针|发簪|发钗|步摇|袖扣/.test(n))) {
+    let subVar = 'Var_Necklace'
+    if (i === 279 || /表/.test(n)) subVar = 'Var_Watch'
+    else if (i === 270 || /戒/.test(n)) subVar = 'Var_Ring'
+    else if ([273, 274].includes(i) || /簪|钗|步摇/.test(n)) subVar = 'Var_Hairpin'
+    else if ([271, 278].includes(i) || /胸针|领针/.test(n)) subVar = 'Var_Brooch'
+    else if ([265, 266, 267, 277].includes(i) || /耳|袖扣/.test(n)) subVar = 'Var_Earrings'
+    else if ([268, 269, 272, 275, 276].includes(i) || /镯|手链|脚链|玉/.test(n)) subVar = 'Var_Bracelet'
+    return { cat: 'jewelry', sub: subVar, silver: [265, 268, 270, 277, 279].includes(i) || /银|铂|钻/.test(n) }
   }
 
-  // 2. Sculpted Footwear Pairs (5 distinct silhouettes)
-  if ((i >= 250 && i <= 261) || /鞋|靴|高跟|乐福|玛丽珍|板鞋|芭蕾|凉鞋/.test(n)) {
-    let sub = 'Var_Loafer'
-    if (/高跟|粗跟|旗袍鞋/.test(n)) sub = 'Var_Heel'
-    else if (/靴/.test(n)) sub = 'Var_Boot'
-    else if (/运动鞋|跑动|板鞋/.test(n)) sub = 'Var_Sneaker'
-    else if (/凉鞋/.test(n)) sub = 'Var_Sandal'
-    return { cat: 'shoe', sub }
+  // 2. Sculpted Footwear Pairs (5 distinct silhouettes: 250..261)
+  if ((i >= 250 && i <= 261) || (i < 0 && /鞋|靴|高跟|乐福|玛丽珍|板鞋|芭蕾|凉鞋/.test(n))) {
+    let subVar = 'Var_Loafer'
+    if (/高跟|粗跟|旗袍鞋/.test(n)) subVar = 'Var_Heel'
+    else if (/靴/.test(n)) subVar = 'Var_Boot'
+    else if (/运动鞋|跑动|板鞋/.test(n)) subVar = 'Var_Sneaker'
+    else if (/凉鞋/.test(n)) subVar = 'Var_Sandal'
+    return { cat: 'shoe', sub: subVar }
   }
 
-  // 3. Luxury Leather Goods & Bags (6 distinct silhouettes)
-  if ((i >= 238 && i <= 249) || /包|托特|手提|斜挎|水桶|双肩|手拿|法棍|公文/.test(n)) {
-    let sub = 'Var_Kelly'
-    if (/链条|菱格|斜挎|马鞍/.test(n)) sub = 'Var_ChainFlap'
-    else if (/托特|帆布/.test(n)) sub = 'Var_Tote'
-    else if (/双肩/.test(n)) sub = 'Var_Backpack'
-    else if (/水桶/.test(n)) sub = 'Var_Bucket'
-    else if (/手拿|钱包|法棍|腋下/.test(n)) sub = 'Var_Clutch'
-    return { cat: 'bag', sub }
+  // 3. Luxury Leather Goods & Bags (6 distinct silhouettes: 238..249 — never match 包臀半裙!)
+  if ((i >= 238 && i <= 249) || (i < 0 && !/包臀|半裙/.test(n) && /手提包|斜挎包|托特包|双肩包|手拿包|钱包|腋下包|水桶包|链条包|帆布包|公文包|行李包|包袋/.test(n))) {
+    let subVar = 'Var_Kelly'
+    if (/链条|菱格|斜挎|马鞍/.test(n)) subVar = 'Var_ChainFlap'
+    else if (/托特|帆布/.test(n)) subVar = 'Var_Tote'
+    else if (/双肩/.test(n)) subVar = 'Var_Backpack'
+    else if (/水桶/.test(n)) subVar = 'Var_Bucket'
+    else if (/手拿|钱包|法棍|腋下/.test(n)) subVar = 'Var_Clutch'
+    return { cat: 'bag', sub: subVar }
   }
 
-  // 4. Accessories (8 distinct silhouettes — exclude hooded garments like 连帽卫衣 / 连帽浴袍!)
-  if ((i >= 212 && i <= 237) || (!/卫衣|浴袍|外套|羽绒|夹克|风衣|大衣/.test(n) && /棒球帽|渔夫帽|贝雷帽|草帽|礼帽|丝巾|围巾|领带|领结|腰带|皮带|腰封|墨镜|眼镜|平光镜|伞|折扇|发箍|发夹|抓夹|手套/.test(n))) {
-    let sub = 'Var_Scarf'
-    if (/棒球帽/.test(n)) sub = 'Var_Cap'
-    else if (/贝雷帽/.test(n)) sub = 'Var_Beret'
-    else if (/帽/.test(n)) sub = 'Var_WideHat'
-    else if (/领带|领结/.test(n)) sub = 'Var_Tie'
-    else if (/皮带|腰带|腰封/.test(n)) sub = 'Var_Belt'
-    else if (/镜/.test(n)) sub = 'Var_Glasses'
-    else if (/折扇|伞|发箍|发夹|抓夹/.test(n)) sub = 'Var_Fan'
-    return { cat: 'accessories', sub }
+  // 4. Accessories (13 distinct silhouettes: 211..237 — socks/gloves/headbands/umbrellas/bowties/hats/scarves/ties/belts/glasses/fans!)
+  if ((i >= 211 && i <= 237) || (!/卫衣|浴袍|外套|羽绒|夹克|风衣|大衣/.test(n) && /袜子|短袜|长筒袜|手套|发箍|发夹|抓夹|防晒伞|雨伞|领结|领带|棒球帽|渔夫帽|贝雷帽|草帽|礼帽|丝巾|围巾|披肩|发带|腰带|皮带|腰封|太阳镜|平光镜|眼镜|折扇/.test(n))) {
+    let subVar = 'Var_Scarf'
+    if (/袜/.test(n)) subVar = 'Var_Socks'
+    else if (/手套/.test(n)) subVar = 'Var_Gloves'
+    else if (/发箍|发夹|抓夹/.test(n)) subVar = 'Var_Headband'
+    else if (/伞/.test(n)) subVar = 'Var_Umbrella'
+    else if (/领结/.test(n)) subVar = 'Var_Bowtie'
+    else if (/领带/.test(n)) subVar = 'Var_Tie'
+    else if (/棒球帽/.test(n)) subVar = 'Var_Cap'
+    else if (/贝雷帽/.test(n)) subVar = 'Var_Beret'
+    else if (/帽/.test(n)) subVar = 'Var_WideHat'
+    else if (/皮带|腰带|腰封/.test(n)) subVar = 'Var_Belt'
+    else if (/镜/.test(n)) subVar = 'Var_Glasses'
+    else if (/折扇/.test(n)) subVar = 'Var_Fan'
+    return { cat: 'accessories', sub: subVar }
   }
 
-  // 5. Trousers & Bottoms (5 distinct silhouettes)
-  if (['pants', 'jeans', 'cargo', 'shorts', 'boxers', 'overalls', 'jumpsuit'].includes(key) || (/裤/.test(n) && !/套装/.test(n))) {
-    let sub = 'Var_Trousers'
-    if (/背带|连体/.test(n)) sub = 'Var_Overalls'
-    else if (/短裤|裙裤|平角|内裤/.test(n)) sub = 'Var_Shorts'
-    else if (/工装|运动|灯笼/.test(n)) sub = 'Var_Cargo'
-    else if (/牛仔/.test(n)) sub = 'Var_Jeans'
-    return { cat: 'trousers', sub }
+  // 5. Trousers, Jeans, Cargo, Shorts, Underpants & Overalls (5 distinct silhouettes)
+  if (/裤/.test(n) && !/套装/.test(n)) {
+    let subVar = 'Var_Trousers'
+    if (/背带|连体/.test(n)) subVar = 'Var_Overalls'
+    else if (/短裤|裙裤|平角|内裤/.test(n)) subVar = 'Var_Shorts'
+    else if (/工装|多袋|运动|灯笼/.test(n)) subVar = 'Var_Cargo'
+    else if (/牛仔/.test(n)) subVar = 'Var_Jeans'
+    return { cat: 'trousers', sub: subVar }
   }
 
   // 6. Skirts (4 distinct silhouettes)
-  if (key === 'skirt' || (/半裙|半身裙|百褶|伞裙|马面|包臀|皮半|纱裙|蛋糕裙|背带裙/.test(n) && !/连衣裙|长裙|公主裙|星光纱/.test(n))) {
-    let sub = 'Var_Pleated'
-    if (/马面/.test(n)) sub = 'Var_Mamian'
-    else if (/包臀|皮半|牛仔半/.test(n)) sub = 'Var_Pencil'
-    else if (/蛋糕|纱裙|伞裙|鱼尾半|背带裙/.test(n)) sub = 'Var_Tiered'
-    return { cat: 'skirt', sub }
+  if (/半裙|半身裙|百褶裙|伞裙|马面裙|包臀|皮半|蛋糕裙|背带裙|演出蓬蓬纱裙/.test(n) && !/连衣裙|长裙|公主裙|星光纱/.test(n)) {
+    let subVar = 'Var_Pleated'
+    if (/马面/.test(n)) subVar = 'Var_Mamian'
+    else if (/包臀|皮半|牛仔半/.test(n)) subVar = 'Var_Pencil'
+    else if (/蛋糕|纱裙|伞裙|鱼尾半|背带裙/.test(n)) subVar = 'Var_Tiered'
+    return { cat: 'skirt', sub: subVar }
   }
 
-  // 7. Dresses, Hanfu, Qipao & Gowns (6 distinct silhouettes)
-  if (['dress', 'qipao', 'gown', 'hoodDress', 'hanfu'].includes(key) || /连衣裙|长裙|礼服|婚纱|旗袍|汉服|汉裳|茶歇裙|小黑裙|公主裙|卫衣裙|棉衣裙|星光纱/.test(n)) {
-    let sub = 'Var_TeaDress'
-    if (/汉服|汉裳/.test(n) || key === 'hanfu') sub = 'Var_Hanfu'
-    else if (/旗袍/.test(n) || key === 'qipao') sub = 'Var_Qipao'
-    else if (/鱼尾礼服|小黑裙/.test(n)) sub = 'Var_Mermaid'
-    else if (/云纱|婚纱|晚礼服|缎面长礼|公主裙|演出礼服|星光纱/.test(n) || key === 'gown') sub = 'Var_Gown'
-    else if (/衬衫连衣|卫衣裙|牛仔连衣|针织连衣|棉衣裙/.test(n)) sub = 'Var_ShirtDress'
-    return { cat: 'dress', sub }
+  // 7. Dresses, Hanfu, Qipao & Evening Gowns (6 distinct silhouettes — exclude men's formal suits!)
+  if (!/西装|燕尾服|中山装|礼服套装|礼服外套|绅士礼服/.test(n) &&
+      /连衣裙|长裙|旗袍|汉服|汉裳|茶歇裙|小黑裙|公主裙|卫衣裙|棉衣裙|星光纱|婚纱|晚礼服|长礼服|礼服裙/.test(n)) {
+    let subVar = 'Var_TeaDress'
+    if (/汉服|汉裳/.test(n)) subVar = 'Var_Hanfu'
+    else if (/旗袍/.test(n)) subVar = 'Var_Qipao'
+    else if (/鱼尾礼服|小黑裙/.test(n)) subVar = 'Var_Mermaid'
+    else if (/云纱|婚纱|晚礼服|缎面长礼|公主裙|演出礼服|星光纱/.test(n)) subVar = 'Var_Gown'
+    else if (/衬衫连衣|卫衣裙|牛仔连衣|针织连衣|棉衣裙/.test(n)) subVar = 'Var_ShirtDress'
+    return { cat: 'dress', sub: subVar }
   }
 
-  // 8. Coats, Jackets, Puffer, Blazers & Cloaks (6 distinct silhouettes)
-  if (['coat', 'suit'].includes(key) || /风衣|大衣|西装|夹克|外套|羽绒|冲锋|小香风|开衫|棒球|派克|棉衣|棉服|披风|斗篷|两件套|校服|礼服套|运动套装|亲子/.test(n)) {
-    let sub = 'Var_Trench'
-    if (/羽绒|棉衣|棉服|冲锋/.test(n)) sub = 'Var_Puffer'
-    else if (/披风|斗篷/.test(n)) sub = 'Var_Cloak'
-    else if (/机车|皮夹克|皮衣|牛仔外套|飞行|棒球|夹克/.test(n)) sub = 'Var_Biker'
-    else if (/开衫/.test(n)) sub = 'Var_Cardigan'
-    else if (/西装|小香风|套装|校服|礼服套|亲子/.test(n)) sub = 'Var_Blazer'
-    return { cat: 'coat', sub }
+  // 8. Vests / Waistcoats (BEFORE puffer/coats so down vest stays sleeveless!)
+  if (/马甲/.test(n)) {
+    return { cat: 'shirt', sub: 'Var_Vest' }
   }
 
-  // 9. Shirts, Tees, Hoodies, Knits, Camisoles, Vests & Mandarin Tops (7 distinct silhouettes)
-  let sub = 'Var_Tee'
-  if (/卫衣|浴袍/.test(n)) sub = 'Var_Hoodie'
-  else if (/毛衣|针织|羊绒|马海毛|高领/.test(n)) sub = 'Var_Knit'
-  else if (/吊带|抹胸|内衣/.test(n)) sub = 'Var_Cami'
-  else if (/马甲/.test(n)) sub = 'Var_Vest'
-  else if (/新中式|盘扣|唐装|中山|国风/.test(n)) sub = 'Var_MandarinTop'
-  else if (/衬衫|Polo|POLO|睡衣|防晒/.test(n)) sub = 'Var_Shirt'
-  return { cat: 'shirt', sub }
+  // 9. Traditional Chinese Cloak vs Mandarin / Tang / Zhongshan Tops & Jackets
+  if (/披风|斗篷/.test(n)) {
+    return { cat: 'coat', sub: 'Var_Cloak' }
+  }
+  if (/中山装|唐装|新中式盘扣|新中式对襟|新中式礼服|立领新中式/.test(n)) {
+    return { cat: 'shirt', sub: 'Var_MandarinTop' }
+  }
+
+  // 10. Hoodies (BEFORE coats/suits so hoodie tracksuit renders a real Hoodie!)
+  if (/卫衣/.test(n)) {
+    return { cat: 'shirt', sub: 'Var_Hoodie' }
+  }
+
+  // 11. Coats, Blazers, Puffers, Bikers, Cardigans & Robes (6 distinct silhouettes)
+  if (/羽绒|冲锋/.test(n)) return { cat: 'coat', sub: 'Var_Puffer' }
+  if (/机车|皮夹克|牛皮夹克|牛仔外套|牛仔夹克|牛仔套装|飞行|棒球|夹克/.test(n)) return { cat: 'coat', sub: 'Var_Biker' }
+  if (/开衫/.test(n)) return { cat: 'coat', sub: 'Var_Cardigan' }
+  if (/西装|燕尾服|小香风|校服|绅士礼服套|婚礼礼服套装|两件套/.test(n)) return { cat: 'coat', sub: 'Var_Blazer' }
+  if (/风衣|大衣|浴袍/.test(n)) return { cat: 'coat', sub: 'Var_Trench' }
+
+  // 12. Tops: Camisoles, Polos, Square-Neck, Crop-Top, V-Neck, Knit Sweaters, Shirts, Long-Sleeve & Crewneck Tees (12 distinct silhouettes!)
+  if (/吊带|抹胸|背心|无痕亲肤内衣/.test(n)) return { cat: 'shirt', sub: 'Var_Cami' }
+  if (/Polo|POLO/.test(n)) return { cat: 'shirt', sub: 'Var_Polo' }
+  if (/方领|泡泡袖/.test(n)) return { cat: 'shirt', sub: 'Var_SquareTop' }
+  if (/露脐/.test(n)) return { cat: 'shirt', sub: 'Var_CropTee' }
+  if (/V领|亨利领/.test(n)) return { cat: 'shirt', sub: 'Var_VNeckTee' }
+  if (/高领|毛衣|羊绒|马海毛|一字肩/.test(n)) return { cat: 'shirt', sub: 'Var_Knit' }
+  if (/衬衫|防晒衣|睡衣|家居服/.test(n)) return { cat: 'shirt', sub: 'Var_Shirt' }
+  if (/长袖|打底|圆领针织|保暖内衣|儿童内衣|运动套装|亲子装/.test(n)) return { cat: 'shirt', sub: 'Var_LongTee' }
+  if (/T恤|短衫|童T/.test(n)) return { cat: 'shirt', sub: 'Var_Tee' }
+
+  // 13. Fallback ONLY for unnamed custom original studio designs (spec)
+  if (key === 'skirt') return { cat: 'skirt', sub: 'Var_Pleated' }
+  if (key === 'qipao') return { cat: 'dress', sub: 'Var_Qipao' }
+  if (key === 'hanfu') return { cat: 'dress', sub: 'Var_Hanfu' }
+  if (key === 'gown' || key === 'dress') return { cat: 'dress', sub: 'Var_Gown' }
+  if (key === 'coat' || key === 'suit') return { cat: 'coat', sub: 'Var_Trench' }
+  if (key === 'pants' || key === 'jeans') return { cat: 'trousers', sub: 'Var_Trousers' }
+  return { cat: 'shirt', sub: 'Var_Tee' }
 }
 
 export function sampleModel(parent, item, key, spec = null) {

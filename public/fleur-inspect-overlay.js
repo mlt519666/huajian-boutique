@@ -396,7 +396,7 @@ function mountTarget(tgt) {
     } else {
       const catWrap = new T.Group()
       const catItem = upgradedFallback || tgt.catalogItem || { id: tgt.sku, name: tgt.name, color: tgt.color || '#b89f86', dept: 0 }
-      const shapeKey = upgradedFallback?.shape || tgt.shape || ['tee', 'skirt', 'qipao', 'gown', 'coat', 'hanfu'][tgt.kind ?? 0]
+      const shapeKey = upgradedFallback?.shape || tgt.shape || (tgt.dept === 6 ? ['tee', 'skirt', 'qipao', 'gown', 'coat', 'hanfu'][tgt.kind ?? 0] : null)
       releaseCurrent = sampleModel(catWrap, catItem, shapeKey, tgt.spec)
       catWrap.scale.setScalar(0.30)
       catWrap.position.set(0, -1.24 * 0.30, 0)

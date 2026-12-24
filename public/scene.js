@@ -5435,7 +5435,7 @@ window.__fleurStudioAPI={
    return {
     mode:'sku',sku,name,price,onShelf,stock,kind,color:col,spec,catalogItem:catItem,
     code:isOrig?('ORIG-'+(sku-5)):(catItem?.code||('F0'+(sku+1))),
-    shape:catItem?.shape||['tee','skirt','qipao','gown','coat','hanfu'][kind],
+    shape:isOrig?['tee','skirt','qipao','gown','coat','hanfu'][kind]:null,
     tags,fixtureHint:fixObj?.name||'法式拱形黄铜衣架',node:item.node
    }
   }
@@ -5513,7 +5513,7 @@ window.__fleurStudioAPI={
     dept:uiDept,deptName:deptNames[uiDept]||'精品单品',
     price,onShelf,stock:onShelf+inStock,kind:i<6?i:(it.kind??0),
     color:it.color||'#b89f86',spec:i<6?(s.designs?.[i]||null):null,
-    catalogItem:it,shape:it.shape||['tee','skirt','qipao','gown','coat','hanfu'][i%6],
+    catalogItem:it,shape:null,
     tags,fixtureHint:fixObj?.name||'法式精品陈列架'
    })
   }
