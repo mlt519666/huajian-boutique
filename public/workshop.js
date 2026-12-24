@@ -60,17 +60,22 @@ export function createWorkshop(lib){
  return b
  }
  const hand=group(root)
- const skin='#cd9168'
- oval(hand,skin,.043,-.012,.012,.064,.048,.087)
+ const skinMat=new T.MeshPhysicalMaterial({color:'#e5b89a',roughness:.52,metalness:0,sheen:.34,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.70})
+ const nailMat=new T.MeshStandardMaterial({color:'#f3d4c4',roughness:.24})
+ const sleeveMat=new T.MeshStandardMaterial({color:'#6a7a65',roughness:.88})
+ oval(hand,skinMat,.036,-.010,.012,.048,.022,.058)
  for(let k=0;k<4;k++){
- let y=.023-k*.019
- link(hand,skin,[.069,y,-.032],[.005,y,-.063],.012)
- link(hand,skin,[.005,y,-.063],[-.026,y,-.041],.011)
+  const y=.018-k*.015
+  link(hand,skinMat,[.058,y,-.024],[.008,y,-.054],.009)
+  link(hand,skinMat,[.008,y,-.054],[-.020,y-.004,-.038],.008)
+  oval(hand,nailMat,-.023,y-.002,-.038,.005,.006,.004)
  }
- link(hand,skin,[.067,.011,.055],[-.017,.028,.066],.018)
- link(hand,skin,[.079,-.023,.06],[.19,-.116,.175],.05)
- link(hand,sage,[.16,-.09,.141],[.58,-.46,.71],.093)
- link(hand,cream,[.146,-.079,.128],[.17,-.103,.156],.067)
+ link(hand,skinMat,[.054,.010,.042],[-.010,.024,.054],.012)
+ link(hand,skinMat,[.068,-.020,.052],[.17,-.105,.155],.034)
+ const bangle=new T.Mesh(new T.TorusGeometry(.036,.0045,8,20),new T.MeshStandardMaterial({color:'#c9a05c',roughness:.24,metalness:.88}))
+ bangle.position.set(.105,-.052,.092);bangle.rotation.set(.7,.6,0);hand.add(bangle)
+ link(hand,cream,[.142,-.078,.125],[.168,-.102,.152],.052)
+ link(hand,sleeveMat,[.16,-.092,.142],[.54,-.42,.66],.076)
  hand.visible=false
  // Fig 3: Ergonomic Charcoal & Brushed-Brass Barcode Scanner (preserves exact laser beam alignment!)
  function gun(parent,x,z){

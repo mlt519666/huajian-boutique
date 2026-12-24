@@ -592,42 +592,43 @@ def build_character(style):
     is_man = style == 'man'
     is_kid = style in ('boy', 'girl')
 
-    skin_hex = {'woman': '#eecab2', 'man': '#e2bca2', 'boy': '#f0ccb4', 'girl': '#f2ceb6'}[style]
-    hair_hex = {'woman': '#3d2820', 'man': '#241c19', 'boy': '#2d221d', 'girl': '#462c22'}[style]
-    # Crisp, distinct boutique wardrobe colors (woman ivory-cream/rose instead of skin-colored peach!)
-    top_hex = {'woman': '#d98490', 'man': '#2b3e52', 'boy': '#5492c4', 'girl': '#ee9db0'}[style]
-    bot_hex = {'woman': '#4e3b38', 'man': '#222b36', 'boy': '#345274', 'girl': '#5a4050'}[style]
-    acc_hex = {'woman': '#d9b566', 'man': '#9c323b', 'boy': '#f2c852', 'girl': '#f07c98'}[style]
-    shoe_hex = {'woman': '#3b2b26', 'man': '#221d1b', 'boy': '#f4f1eb', 'girl': '#3f282c'}[style]
+    skin_hex = {'woman': '#e6bfa3', 'man': '#dbb296', 'boy': '#e8c2a6', 'girl': '#eac5aa'}[style]
+    hair_hex = {'woman': '#462c1f', 'man': '#261d19', 'boy': '#30241e', 'girl': '#4b3022'}[style]
+    # Parisian sunlit linen / oatmeal / charcoal / terracotta boutique wardrobe
+    top_hex = {'woman': '#efe5d4', 'man': '#464d47', 'boy': '#8ca092', 'girl': '#e5d4c0'}[style]
+    bot_hex = {'woman': '#5c4d42', 'man': '#2c3135', 'boy': '#4c5761', 'girl': '#8b6f5c'}[style]
+    acc_hex = {'woman': '#c9a05c', 'man': '#7c533c', 'boy': '#c9a05c', 'girl': '#b88573'}[style]
+    shoe_hex = {'woman': '#4a3529', 'man': '#2b221e', 'boy': '#ebe5da', 'girl': '#543b30'}[style]
 
-    mat_skin = make_mat('Mat_Skin', skin_hex, roughness=0.52, spec=0.36)
-    mat_face = make_mat('Mat_Face', skin_hex, roughness=0.50, image_path=TEX_DIR / f'face_{style}.png', multiply_tint=False, spec=0.34)
-    mat_hair = make_mat('Mat_Hair', hair_hex, roughness=0.34, image_path=TEX_DIR / 'hair_sheen.png', multiply_tint=True, spec=0.62)
-    mat_top = make_mat('Mat_Top', top_hex, roughness=0.60, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.35)
-    mat_bottom = make_mat('Mat_Bottom', bot_hex, roughness=0.66, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.32)
-    mat_accent = make_mat('Mat_Accent', acc_hex, roughness=0.28, metallic=0.40 if style == 'woman' else 0.08, spec=0.65)
-    mat_white = make_mat('Mat_White', '#f7f2ea', roughness=0.58, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.34)
-    mat_shoe = make_mat('Mat_Shoe', shoe_hex, roughness=0.32, spec=0.55)
+    mat_skin = make_mat('Mat_Skin', skin_hex, roughness=0.52, spec=0.34)
+    mat_face = make_mat('Mat_Face', skin_hex, roughness=0.50, image_path=TEX_DIR / f'face_{style}.png', multiply_tint=False, spec=0.32)
+    mat_hair = make_mat('Mat_Hair', hair_hex, roughness=0.42, image_path=TEX_DIR / 'hair_sheen.png', multiply_tint=True, spec=0.52)
+    mat_top = make_mat('Mat_Top', top_hex, roughness=0.82, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.22)
+    mat_bottom = make_mat('Mat_Bottom', bot_hex, roughness=0.84, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.20)
+    mat_accent = make_mat('Mat_Accent', acc_hex, roughness=0.28, metallic=0.65 if style == 'woman' else 0.12, spec=0.70)
+    mat_white = make_mat('Mat_White', '#f4eee2', roughness=0.80, image_path=TEX_DIR / 'fabric_weave.png', multiply_tint=True, spec=0.24)
+    mat_shoe = make_mat('Mat_Shoe', shoe_hex, roughness=0.36, spec=0.48)
 
     root = make_empty('Root', (0, 0, 0))
     torso = make_empty('Torso', (0, 0, 0), parent=root)
 
+    # Refined 6.5-head natural adult proportions (eliminates cartoon bobble-heads!)
     if style == 'woman':
-        hip_z, thigh_l, calf_l = 0.89, 0.445, 0.445
-        arm_z, upper_l, fore_l, arm_x = 1.305, 0.265, 0.235, 0.156
-        neck_z, head_z, head_s, rad_s = 1.385, 1.545, 1.12, 0.80
+        hip_z, thigh_l, calf_l = 0.90, 0.45, 0.45
+        arm_z, upper_l, fore_l, arm_x = 1.32, 0.275, 0.245, 0.154
+        neck_z, head_z, head_s, rad_s = 1.40, 1.565, 0.86, 0.78
     elif style == 'man':
-        hip_z, thigh_l, calf_l = 0.94, 0.47, 0.47
-        arm_z, upper_l, fore_l, arm_x = 1.40, 0.285, 0.255, 0.198
-        neck_z, head_z, head_s, rad_s = 1.48, 1.645, 1.10, 0.96
+        hip_z, thigh_l, calf_l = 0.95, 0.475, 0.475
+        arm_z, upper_l, fore_l, arm_x = 1.41, 0.295, 0.265, 0.196
+        neck_z, head_z, head_s, rad_s = 1.495, 1.665, 0.87, 0.94
     elif style == 'boy':
-        hip_z, thigh_l, calf_l = 0.59, 0.295, 0.295
-        arm_z, upper_l, fore_l, arm_x = 0.895, 0.188, 0.170, 0.124
-        neck_z, head_z, head_s, rad_s = 0.96, 1.11, 1.06, 0.68
+        hip_z, thigh_l, calf_l = 0.60, 0.30, 0.30
+        arm_z, upper_l, fore_l, arm_x = 0.91, 0.195, 0.175, 0.124
+        neck_z, head_z, head_s, rad_s = 0.98, 1.125, 0.88, 0.66
     else:  # girl
-        hip_z, thigh_l, calf_l = 0.57, 0.285, 0.285
-        arm_z, upper_l, fore_l, arm_x = 0.865, 0.182, 0.162, 0.118
-        neck_z, head_z, head_s, rad_s = 0.93, 1.075, 1.05, 0.66
+        hip_z, thigh_l, calf_l = 0.58, 0.29, 0.29
+        arm_z, upper_l, fore_l, arm_x = 0.88, 0.19, 0.17, 0.118
+        neck_z, head_z, head_s, rad_s = 0.95, 1.09, 0.87, 0.64
 
     # 1. Refined Fashion Torso & Tailored Outfits
     if style == 'woman':

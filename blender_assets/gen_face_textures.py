@@ -23,34 +23,34 @@ def render_single_expression(skin_rgb, style='woman', expr='happy'):
     is_kid = style in ('boy', 'girl')
     is_man = style == 'man'
 
-    # Soft cheek blush (stronger when excited, softer when happy, subtle warm flush when annoyed)
-    if style in ('woman', 'boy', 'girl') or expr == 'excited':
-        blush = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(blush, 'RGBA')
-        base_a = 64 if style == 'girl' else (50 if style == 'boy' else (44 if style == 'woman' else 24))
-        if expr == 'excited':
-            base_a = min(92, base_a + 32)
-        elif expr == 'annoyed':
-            base_a = max(18, base_a - 16)
-        for cx in (164, 348):
-            bd.ellipse((cx - 36, 278, cx + 36, 314), fill=(242, 128, 134, base_a))
-        blush = blush.filter(ImageFilter.GaussianBlur(17))
-        img = Image.alpha_composite(img, blush)
+    # Subtle sunlit cheek warmth (natural editorial tone, zero cartoon pink blobs)
+    blush = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(blush, 'RGBA')
+    base_a = 34 if style == 'girl' else (26 if style == 'boy' else (28 if style == 'woman' else 14))
+    if expr == 'excited':
+        base_a = min(48, base_a + 14)
+    elif expr == 'annoyed':
+        base_a = max(10, base_a - 10)
+    for cx in (176, 336):
+        bd.ellipse((cx - 34, 276, cx + 34, 308), fill=(214, 128, 112, base_a))
+    blush = blush.filter(ImageFilter.GaussianBlur(20))
+    img = Image.alpha_composite(img, blush)
 
-    eye_y = 256 if is_kid else 248
-    eye_dx = 57 if is_kid else 56
-    ew = 32 if is_kid else (30 if style == 'woman' else 28)
-    eh = 23 if is_kid else (20 if style == 'woman' else 15)
+    # Refined 6.5-head natural facial geometry (eliminates oversized doll eyes)
+    eye_y = 252 if is_kid else 248
+    eye_dx = 54 if is_kid else 56
+    ew = 22 if is_kid else (21 if style == 'woman' else 20)
+    eh = 13 if is_kid else (11 if style == 'woman' else 9)
 
-    iris_rx = 20 if is_kid else (17 if style == 'woman' else 14)
-    iris_ry = 22 if is_kid else (19 if style == 'woman' else 15)
+    iris_rx = 12 if is_kid else (10 if style == 'woman' else 9)
+    iris_ry = 12 if is_kid else (10 if style == 'woman' else 9)
 
-    # Distinct warm eye palettes per archetype
+    # Natural warm chestnut / espresso iris palettes
     palettes = {
-        'woman': ((44, 28, 34), (118, 70, 68), (192, 132, 108)),
-        'man':   ((32, 26, 30), (74, 58, 52),  (128, 104, 88)),
-        'boy':   ((38, 28, 24), (108, 74, 48), (186, 136, 82)),
-        'girl':  ((46, 28, 38), (124, 72, 82), (206, 144, 138)),
+        'woman': ((46, 30, 22), (96, 62, 44), (146, 102, 74)),
+        'man':   ((34, 24, 20), (70, 50, 38), (112, 86, 68)),
+        'boy':   ((40, 28, 22), (88, 60, 42), (138, 100, 68)),
+        'girl':  ((48, 30, 24), (102, 64, 48), (154, 108, 82)),
     }
     iris_top, iris_mid, iris_low = palettes[style]
     d = ImageDraw.Draw(img, 'RGBA')
@@ -80,64 +80,48 @@ def render_single_expression(skin_rgb, style='woman', expr='happy'):
             ImageDraw.Draw(mask).ellipse((cx - ew, cy - eh - 2, cx + ew, cy + eh + 1), fill=255)
             img.paste(eye_layer, (0, 0), mask)
             d = ImageDraw.Draw(img, 'RGBA')
-            lash_w = 6 if style == 'woman' else 5
-            d.arc((cx - ew - 2, cy - eh - 3, cx + ew + 2, cy + eh + 4), 192, 348, fill=(32, 22, 24, 255), width=lash_w)
-            if style in ('woman', 'girl'):
-                ox = cx + side * (ew - 1)
-                oy = cy - int(eh * 0.18)
-                d.line((ox, oy, ox + side * 8, oy - 5), fill=(32, 22, 24, 245), width=3)
+            lash_w = 4 if style == 'woman' else 3
+            d.arc((cx - ew - 1, cy - eh - 2, cx + ew + 1, cy + eh + 3), 192, 348, fill=(40, 26, 20, 240), width=lash_w)
         else:
-            # Almond eye (shifted gaze for curious, half-lidded droop for annoyed!)
-            gaze_dx = 6 if expr == 'curious' else 0
-            gaze_dy = -2 if expr == 'curious' else (2 if expr == 'annoyed' else 1)
+            # Refined natural almond eye
+            gaze_dx = 4 if expr == 'curious' else 0
+            gaze_dy = -1 if expr == 'curious' else (1 if expr == 'annoyed' else 0)
             eye_layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
             ed = ImageDraw.Draw(eye_layer, 'RGBA')
-            ed.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=(252, 249, 246, 255))
-            ed.rectangle((cx - ew, cy - eh, cx + ew, cy - int(eh * 0.25)), fill=(220, 212, 210, 125))
+            ed.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=(250, 245, 239, 255))
+            ed.rectangle((cx - ew, cy - eh, cx + ew, cy - int(eh * 0.25)), fill=(214, 204, 196, 110))
             ix, iy = cx + gaze_dx, cy + gaze_dy
             ed.ellipse((ix - iris_rx, iy - iris_ry, ix + iris_rx, iy + iris_ry), fill=(*iris_top, 255))
-            ed.ellipse((ix - iris_rx + 3, iy - iris_ry + 7, ix + iris_rx - 3, iy + iris_ry - 1), fill=(*iris_mid, 255))
-            ed.ellipse((ix - iris_rx + 5, iy + 1, ix + iris_rx - 5, iy + iris_ry - 2), fill=(*iris_low, 255))
-            pr = int(iris_rx * 0.45)
-            ed.ellipse((ix - pr, iy - pr, ix + pr, iy + pr), fill=(24, 18, 20, 255))
-            hl1 = 6 if is_kid else (5 if style == 'woman' else 4)
-            ed.ellipse((ix - int(iris_rx * 0.42) - hl1, iy - int(iris_ry * 0.34) - hl1,
-                        ix - int(iris_rx * 0.42) + hl1, iy - int(iris_ry * 0.34) + hl1), fill=(255, 255, 255, 248))
-            if expr != 'annoyed':
-                ed.ellipse((ix + int(iris_rx * 0.36) - 2, iy + int(iris_ry * 0.34) - 2,
-                            ix + int(iris_rx * 0.36) + 2, iy + int(iris_ry * 0.34) + 2), fill=(255, 252, 245, 230))
-            # Half-lidded impatient upper eyelid mask for annoyed!
+            ed.ellipse((ix - iris_rx + 2, iy - iris_ry + 4, ix + iris_rx - 2, iy + iris_ry - 1), fill=(*iris_mid, 255))
+            ed.ellipse((ix - iris_rx + 3, iy + 1, ix + iris_rx - 3, iy + iris_ry - 1), fill=(*iris_low, 255))
+            pr = int(iris_rx * 0.48)
+            ed.ellipse((ix - pr, iy - pr, ix + pr, iy + pr), fill=(26, 18, 16, 255))
+            hl1 = 3
+            ed.ellipse((ix - int(iris_rx * 0.38) - hl1, iy - int(iris_ry * 0.30) - hl1,
+                        ix - int(iris_rx * 0.38) + hl1, iy - int(iris_ry * 0.30) + hl1), fill=(255, 255, 255, 242))
             mask = Image.new('L', (W, H), 0)
             md = ImageDraw.Draw(mask)
             md.ellipse((cx - ew, cy - eh, cx + ew, cy + eh), fill=255)
             if expr == 'annoyed':
-                # Cut diagonal annoyed upper lid
                 poly = [(cx - ew - 4, cy - eh - 4), (cx + ew + 4, cy - eh - 4),
-                        (cx + ew + 4, cy - (4 if side > 0 else 10)),
-                        (cx - ew - 4, cy - (10 if side > 0 else 4))]
+                        (cx + ew + 4, cy - (2 if side > 0 else 6)),
+                        (cx - ew - 4, cy - (6 if side > 0 else 2))]
                 md.polygon(poly, fill=0)
             img.paste(eye_layer, (0, 0), mask)
             d = ImageDraw.Draw(img, 'RGBA')
-            lash_w = 6 if style == 'woman' else (5 if style == 'girl' else 4)
+            lash_w = 4 if style == 'woman' else 3
             if expr == 'annoyed':
-                # Sharp slanted upper eyelid crease
-                y_in = cy - 4
-                y_out = cy - 11
-                d.line((cx - side * (ew + 1), y_in, cx + side * (ew + 1), y_out), fill=(36, 24, 24, 255), width=lash_w)
+                d.line((cx - side * (ew + 1), cy - 2, cx + side * (ew + 1), cy - 7), fill=(42, 28, 22, 245), width=lash_w)
             else:
-                d.arc((cx - ew - 2, cy - eh - 1, cx + ew + 2, cy + eh + 4), 192, 348, fill=(34, 24, 24, 255), width=lash_w)
-                if style in ('woman', 'girl'):
-                    ox = cx + side * (ew - 1)
-                    oy = cy - int(eh * 0.16)
-                    d.line((ox, oy, ox + side * 7, oy - 4), fill=(34, 24, 24, 245), width=3)
+                d.arc((cx - ew - 1, cy - eh - 1, cx + ew + 1, cy + eh + 3), 192, 348, fill=(42, 28, 22, 240), width=lash_w)
 
-        # Double eyelid fold
+        # Delicate natural eyelid crease
         if expr != 'annoyed':
-            d.arc((cx - ew + 5, cy - eh - 7, cx + ew - 5, cy + eh - 3), 205, 335, fill=(154, 102, 86, 105), width=2)
+            d.arc((cx - ew + 3, cy - eh - 6, cx + ew - 3, cy + eh - 2), 205, 335, fill=(154, 108, 86, 85), width=2)
 
-        # Expressive eyebrows!
-        brow_y = cy - eh - (13 if is_kid else 15)
-        brow_w = 6 if is_man else (4 if style == 'woman' else 5)
+        # Natural feathered eyebrows
+        brow_y = cy - eh - (12 if is_kid else 14)
+        brow_w = 5 if is_man else 4
         brow_col = (48, 34, 28, 235) if is_man else (76, 52, 42, 225)
         if expr == 'annoyed':
             # Furrowed V-angled brows
@@ -156,37 +140,26 @@ def render_single_expression(skin_rgb, style='woman', expr='happy'):
             else:
                 d.arc((cx - 26, brow_y - 4, cx + 26, brow_y + 15), 208, 332, fill=brow_col, width=brow_w)
 
-    # Subtle nose shadow
-    d.arc((248, 284, 264, 297), 25, 155, fill=(164, 106, 86, 120), width=2)
+    # Natural warm rose-terracotta lips & delicate nose shadow
+    d.line((256, 258, 259, 279, 252, 286), fill=(158, 108, 82, 115), width=3)
 
-    # Expressive mouths!
-    my = 324 if is_kid else 323
+    # Expressive mouths (subtle natural scale)
+    my = 318 if is_kid else 316
     if expr == 'excited':
-        # Wide joyful open smile!
-        d.chord((226, my - 8, 286, my + 24), 4, 176, fill=(218, 96, 102, 235))
-        d.chord((234, my + 4, 278, my + 22), 10, 170, fill=(244, 146, 152, 220))
-        d.line((228, my + 7, 284, my + 7), fill=(255, 252, 248, 230), width=4)
-        d.arc((226, my - 8, 286, my + 24), 4, 176, fill=(144, 62, 66, 230), width=3)
+        d.chord((232, my - 5, 280, my + 16), 4, 176, fill=(192, 96, 94, 225))
+        d.arc((232, my - 5, 280, my + 16), 4, 176, fill=(138, 62, 58, 220), width=2)
     elif expr == 'curious':
-        # Cute thoughtful pursed 'o' or tilted pensive mouth
-        if is_man:
-            d.line((240, my + 4, 274, my + 1), fill=(138, 84, 70, 215), width=3)
-        else:
-            d.ellipse((247, my - 1, 265, my + 14), fill=(214, 114, 116, 205), outline=(154, 72, 74, 220), width=2)
+        d.line((242, my + 4, 270, my + 2), fill=(148, 86, 74, 215), width=3)
     elif expr == 'annoyed':
-        # Impatient downturned frown / pout
-        d.arc((232, my + 2, 280, my + 28), 200, 340, fill=(142, 74, 68, 235), width=4)
+        d.arc((236, my + 3, 276, my + 22), 202, 338, fill=(142, 74, 68, 225), width=3)
     else:
-        # Warm happy boutique smile
         if style == 'woman':
-            d.chord((234, my - 4, 278, my + 12), 6, 174, fill=(214, 118, 116, 205))
-            d.arc((232, my - 11, 280, my + 6), 20, 160, fill=(152, 74, 72, 220), width=3)
-            d.ellipse((249, my + 3, 263, my + 7), fill=(250, 198, 194, 140))
+            d.chord((234, my - 3, 278, my + 10), 6, 174, fill=(186, 102, 96, 205))
+            d.arc((233, my - 9, 279, my + 5), 20, 160, fill=(142, 70, 66, 215), width=2)
         elif is_man:
-            d.arc((231, my - 10, 281, my + 7), 22, 158, fill=(138, 86, 72, 215), width=3)
+            d.arc((234, my - 8, 278, my + 5), 22, 158, fill=(134, 84, 70, 210), width=3)
         else:
-            d.arc((234, my - 12, 278, my + 8), 18, 162, fill=(152, 76, 68, 230), width=3)
-            d.chord((238, my - 1, 274, my + 11), 12, 168, fill=(224, 126, 122, 175))
+            d.arc((236, my - 10, 276, my + 6), 18, 162, fill=(148, 76, 68, 220), width=3)
 
     return img.convert('RGB').resize((256, 256), Image.Resampling.LANCZOS)
 

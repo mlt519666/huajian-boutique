@@ -3,7 +3,7 @@ import {sampleModel} from './samples.js'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='7'
+const GLB_VER='8'
 const charGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 for(const k of ['woman','man','boy','girl']){
@@ -317,11 +317,35 @@ const marbleMap=texture(512,512,(c,W,H)=>{
 });marbleMap.wrapS=marbleMap.wrapT=T.RepeatWrapping;marbleMap.repeat.set(1.6,1.2)
 const plasterCreamMat=new T.MeshStandardMaterial({map:plasterCreamMap,normalMap:plasterNormal,normalScale:new T.Vector2(.04,.04),roughness:.88,metalness:0,envMapIntensity:.56})
 const plasterAlcoveMat=new T.MeshStandardMaterial({color:'#ebe1d1',map:plasterCreamMap,normalMap:plasterNormal,normalScale:new T.Vector2(.03,.03),roughness:.90,metalness:0,envMapIntensity:.50})
+const plasterEmeraldMap=texture(512,512,(c,W,H)=>{
+ c.fillStyle='#1d443c';c.fillRect(0,0,W,H)
+ for(let i=0;i<220;i++){
+  const warm=i%2===0,x=Math.random()*W,y=Math.random()*H,rad=42+Math.random()*95
+  const g=c.createRadialGradient(x,y,4,x,y,rad)
+  g.addColorStop(0,warm?'rgba(42,92,80,.18)':'rgba(14,34,29,.16)');g.addColorStop(1,'rgba(0,0,0,0)')
+  c.fillStyle=g;c.beginPath();c.arc(x,y,rad,0,pi*2);c.fill()
+ }
+});plasterEmeraldMap.wrapS=plasterEmeraldMap.wrapT=T.RepeatWrapping;plasterEmeraldMap.repeat.set(2,1)
+const plasterEmeraldMat=new T.MeshStandardMaterial({map:plasterEmeraldMap,normalMap:plasterNormal,normalScale:new T.Vector2(.08,.08),roughness:.85,metalness:0,envMapIntensity:.46})
+const glowSpriteTex=texture(128,128,(c,W,H)=>{
+ const g=c.createRadialGradient(W/2,H/2,4,W/2,H/2,W/2)
+ g.addColorStop(0,'rgba(255,242,205,.88)');g.addColorStop(.35,'rgba(255,220,156,.34)');g.addColorStop(1,'rgba(255,205,130,0)')
+ c.fillStyle=g;c.fillRect(0,0,W,H)
+})
+const fleurBrassTex=texture(1024,256,(c,W,H)=>{
+ c.clearRect(0,0,W,H);c.textAlign='center';c.textBaseline='middle'
+ c.shadowColor='rgba(6,16,13,.46)';c.shadowBlur=12;c.shadowOffsetY=5
+ const g=c.createLinearGradient(0,48,0,204)
+ g.addColorStop(0,'#f4dca0');g.addColorStop(.5,'#cfa054');g.addColorStop(1,'#9c7232')
+ c.fillStyle=g;c.font='600 132px Georgia,"Times New Roman",serif'
+ c.fillText('F L E U R',W/2,H/2)
+})
 const sunPoolMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,map:texture(256,256,(c,W,H)=>{
  const g=c.createRadialGradient(128,128,12,128,128,124)
  g.addColorStop(0,'rgba(255,244,214,.22)');g.addColorStop(.5,'rgba(255,236,194,.11)');g.addColorStop(1,'rgba(255,232,184,0)')
  c.fillStyle=g;c.fillRect(0,0,W,H)
 })})
+let sunMoteGeo=null,sunMoteCount=0
 const marbleMat=new T.MeshPhysicalMaterial({map:marbleMap,roughness:.18,metalness:.03,clearcoat:.56,clearcoatRoughness:.16,envMapIntensity:1.22})
 const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(3.5,2.92)
 const wood=new T.MeshPhysicalMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.016,roughness:.40,metalness:.03,clearcoat:.28,clearcoatRoughness:.36,envMapIntensity:.96})
@@ -696,12 +720,15 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  let fabric=textile(c,spec?.pattern??(k===0||k===2?3:0),spec?.motif,fk)
  let len=[.8,1,1.19][spec?.length??1]*([.58,.8,1.02,1.12,1.04,1.08][k]??.95), hem=[.238,.303,.303,.348,.292,.332][k]??.29
  if(!worn){
- for(let a of [-1,1])link(g,walnut,[0,.115,0],[a*.22,0,0],.018)
- cyl(g,gold,0,.143,0,.009,.087)
- for(let a=0;a<7;a++){
- let t=a*.51
- link(g,gold,[.029*(1-cos(t)),.177+.035*sin(t),0],[.029*(1-cos(t+.51)),.177+.035*sin(t+.51),0],.005)
+ // Sculpted curved walnut wooden hanger + brushed-brass hook (Image #2 / #3)
+ for(const a of [-1,1]){
+  link(g,walnut,[0,.112,0],[a*.135,.046,0],.014)
+  link(g,walnut,[a*.135,.046,0],[a*.215,-.004,0],.012)
  }
+ link(g,walnut,[-.165,.006,0],[.165,.006,0],.0065)
+ cyl(g,gold,0,.138,0,.007,.068)
+ const hk=mesh(g,new T.TorusGeometry(.026,.0045,8,18,pi*1.32),gold,.005,.192,0)
+ hk.rotation.z=-.35
  }
  for(let n=-8;n<=8;n++){
  const a=n*.152,rad=hem*(1+.012*sin(a*13))
@@ -916,8 +943,8 @@ const archCounter=group(scene), archChandelier=group(scene), archFitting=group(s
 // instances, including the extended bays, without rebuilding their geometry.
 const panelFinish=new T.MeshStandardMaterial({color:sage,normalMap:plasterNormal,normalScale:new T.Vector2(.14,.14),roughness:.88,metalness:0,envMapIntensity:.45})
 const trimFinish=new T.MeshStandardMaterial({color:gold,roughness:.26,metalness:.86,envMapIntensity:1.35})
-const velvetDrapeA=new T.MeshPhysicalMaterial({color:'#aa9075',normalMap:weaveNormalTex,normalScale:new T.Vector2(.38,.38),roughness:.85,sheen:.68,sheenRoughness:.72,sheenColor:new T.Color('#ede2ce'),envMapIntensity:.42})
-const velvetDrapeB=new T.MeshPhysicalMaterial({color:'#a38a71',normalMap:weaveNormalTex,normalScale:new T.Vector2(.38,.38),roughness:.87,sheen:.62,sheenRoughness:.75,sheenColor:new T.Color('#e8dac1'),envMapIntensity:.40})
+const velvetDrapeA=new T.MeshPhysicalMaterial({color:'#3b5a4b',normalMap:weaveNormalTex,normalScale:new T.Vector2(.42,.42),roughness:.82,sheen:.85,sheenRoughness:.62,sheenColor:new T.Color('#88ab98'),envMapIntensity:.45})
+const velvetDrapeB=new T.MeshPhysicalMaterial({color:'#2d473b',normalMap:weaveNormalTex,normalScale:new T.Vector2(.42,.42),roughness:.84,sheen:.78,sheenRoughness:.66,sheenColor:new T.Color('#749684'),envMapIntensity:.42})
 const bayTiles=tiles.clone()
 bayTiles.repeat.set(3.5,.875)
 const bayNormal=hbNormal.clone()
@@ -1041,7 +1068,21 @@ function room(){
  for(const wz of [-2.0,2.0]){
   const sunPatch=mesh(main,plane,sunPoolMat,3.45,.006,wz,3.8,2.15)
   sunPatch.rotation.set(-pi/2,0,-.18,'YXZ')
+  // Soft diagonal Parisian window Tyndall sunbeam shafts
+  const shaftMat=new T.MeshBasicMaterial({color:'#ffefce',transparent:true,opacity:.052,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+  const shaft=new T.Mesh(new T.PlaneGeometry(1.55,4.2),shaftMat)
+  shaft.position.set(4.15,1.82,wz);shaft.rotation.set(.12,-.42,.66)
+  scene.add(shaft)
  }
+ // Gently drifting warm golden dust motes in right-window afternoon light
+ sunMoteCount=72
+ sunMoteGeo=new T.BufferGeometry()
+ const mp=new Float32Array(sunMoteCount*3)
+ for(let i=0;i<sunMoteCount;i++){
+  mp[i*3]=1.4+Math.random()*4.1;mp[i*3+1]=.55+Math.random()*2.55;mp[i*3+2]=-3.2+Math.random()*6.4
+ }
+ sunMoteGeo.setAttribute('position',new T.BufferAttribute(mp,3))
+ scene.add(new T.Points(sunMoteGeo,new T.PointsMaterial({color:'#fff1cc',size:.024,transparent:true,opacity:.52,depthWrite:false,blending:T.AdditiveBlending})))
  box(ceiling,'#f7f3eb',0,3.87,0,12,.12,10)
  // Subtle Haussmann ceiling plaster picture-frame moldings
  for(const [bx,bz,bw,bd] of [[0,-3.95,9.2,.05],[0,3.95,9.2,.05],[-4.6,0,.05,7.9],[4.6,0,.05,7.9]]){
@@ -1141,9 +1182,14 @@ function room(){
   }
  }
  const rear=group(main,0,0,-4.99)
- for(let i=-1;i<=1;i++)collection(bay(rear,1.67*i,1.67,2.56,.46),i+1,.71)
+ // Image #1 Signature: Matte Venetian Emerald Plaster Hero Wall with Embossed Brushed-Brass "F L E U R" behind the counter!
+ box(rear,plasterEmeraldMat,0,1.9,.08,4.05,3.8,.16)
+ box(rear,cream,0,.085,.175,4.08,.17,.04)
+ const fleurWallSign=new T.Mesh(new T.PlaneGeometry(2.35,.58),new T.MeshBasicMaterial({map:fleurBrassTex,transparent:true,depthWrite:false}))
+ fleurWallSign.position.set(0,2.46,.172);rear.add(fleurWallSign)
  for(const side of [-1,1]){
-  box(rear,plasterCreamMat,side*4.25,1.9,.03,3.5,3.8,.1)
+  box(rear,plasterCreamMat,side*4.02,1.9,.03,4.0,3.8,.1)
+  box(rear,cream,side*4.02,.085,.095,4.0,.17,.04)
   const wall=group(main,side*5.99,0,0);wall.rotation.y=-side*pi/2
   for(let i=-2;i<=2;i++){
    const win=side===1&&Math.abs(i)===1
@@ -1305,86 +1351,121 @@ function room(){
  const pitchSample=garment(pitchStand,0,'#d77d68',.57)
  pitchSample.scale.setScalar(.38)
  proxLabel(pitchStand,'穿搭推荐',0,.78,0,.42,.11,'#6a3d24','#ffebb4',3.5)
- label(main,'收 银 台',0,.61,-2.956,.68,.16,'#1e4d42','#ffe4a8')
- const vase=group(main,-1.39,1.07,-3.53);plant(vase,0,0,.27)
+ label(main,'收 银 台',0,.61,-2.956,.62,.14,'#1e4d42','#ffe4a8')
+ // Ceramic bouquet on left end of marble counter (matching 01 Main Store Panorama!)
+ const vase=group(main,-1.40,1.075,-3.50)
+ form(vase,'#ece5d8',[[.055,0],[.105,.09],[.11,.20],[.065,.29],[.048,.33]],0,0,0,1)
+ for(let b=0;b<10;b++){
+  const a=b*2.399,r=.09+(b%3)*.045,h=.46+(b%4)*.05
+  link(vase,'#4c6348',[0,.28,0],[r*cos(a),h,r*sin(a)],.004)
+  oval(vase,['#f2e6d8','#d9b6a8','#e8d5c2','#6a8265'][b%4],r*cos(a),h,r*sin(a),.032,.028,.022)
+ }
+ // Image #1 (02 Fitting Salon): Open Parisian Curved-Brass Ceiling Rail + Deep Emerald Pleated Velvet Curtains + Arched Brass Mirrors!
  for(let i=0;i<2;i++){
- let g=group(archFitting,3.05+i*1.45,0,-4.14)
- box(g,wood,0,1.37,-.72,1.43,2.74,.12)
- for(let x of [-.71,.71])box(g,wood,x,1.34,0,.06,2.68,1.54)
- box(g,wood,0,2.68,0,1.46,.14,1.54)
- box(g,panelFinish,0,2.54,.778,1.427,.41,.091)
- box(g,trimFinish,0,2.756,.796,1.448,.027,.135)
- box(g,trimFinish,0,2.327,.801,1.433,.02,.126)
- box(g,trimFinish,0,1.325,-.635,.86,2.2,.029)
- box(g,fittingMirror,0,1.325,-.61,.81,2.12,.023)
- box(g,walnut,0,.04,0,1.39,.08,1.5)
- box(g,lamp,0,2.587,0,.52,.037,.35)
- for(const side of [-1,1]){
-  box(g,walnut,side*.685,1.175,.782,.07,2.35,.098)
-  box(g,lamp,side*.685,1.172,.836,.026,2.11,.013)
-  box(g,trimFinish,side*.544,1.443,-.6,.067,.127,.048)
-  link(g,trimFinish,[side*.544,1.423,-.59],[side*.544,1.496,-.502],.024)
+  const fx=3.05+i*1.45,fz=-4.14
+  const g=group(archFitting,fx,0,fz)
+  // Tall arched brushed-brass mirror mounted on the warm cream plaster rear wall
+  box(g,gold,0,1.06,-.72,.78,1.52,.032)
+  mesh(g,new T.TorusGeometry(.39,.022,10,32,pi),gold,0,1.82,-.72)
+  box(g,fittingMirror,0,1.06,-.702,.72,1.46,.014)
+  const mArch=new T.Mesh(new T.CircleGeometry(.36,28,0,pi),fittingMirror)
+  mArch.position.set(0,1.82,-.694);g.add(mArch)
+  // Brushed-brass suspended ceiling curtain rail aligned directly over the pleated velvet curtain rings
+  link(g,gold,[-.70,2.41,.70],[.70,2.41,.70],.020)
+  for(const sx of [-.70,.70]){
+   link(g,gold,[sx,2.41,-.70],[sx,2.41,.70],.018)
+   cyl(g,gold,sx,3.12,.70,.011,1.42)
+  }
+  cyl(g,gold,0,3.12,.70,.011,1.42)
+  // Subtle warm vanity sconce glow on plaster wall
+  cyl(g,gold,.54,1.68,-.72,.012,.22)
+  oval(g,lamp,.54,1.82,-.70,.055,.075,.055)
+  const fLabelHost=group(main,fx,0,fz)
+  proxLabel(fLabelHost,'试衣沙龙 0'+(i+1),0,2.58,.78,.56,.12,'#1e4d42','#ffe4a8',4.2)
+  shade(main,fx,-3.42,1.65,.88)
+  fitting.push(label(fLabelHost,'试 穿 中',0,1.72,.80,.78,.20,'#254d40'))
+  const halves=[]
+  for(const sign of [-1,1]){
+   const curtain=group(scene,fx+sign*.66,0,-3.44)
+   for(let n=0;n<8;n++){
+    const x=-sign*(.041+n*.081)
+    const fold=n%2?.026:-.014
+    cyl(curtain,n%2?velvetDrapeA:velvetDrapeB,x,1.21,fold,.068,2.34,.058)
+    cyl(curtain,gold,x,2.39,fold,.022,.024,.022)
+   }
+   batch(curtain);halves.push(curtain)
+  }
+  curtains.push(halves)
  }
- link(g,gold,[-.65,2.29,.69],[.65,2.29,.69],.021)
- const fLabelHost=group(main,3.05+i*1.45,0,-4.14)
- label(fLabelHost,'试 衣 间  0'+(i+1),0,2.54,.834, .74,.148,'#1e4d42','#ffe4a8')
- shade(main,3.05+i*1.45,-3.36,2.1,.94)
- fitting.push(label(fLabelHost,'试 穿 中',0,1.7,.814,.88,.24,'#254d40'))
- const halves=[]
- for(const sign of [-1,1]){
- const curtain=group(scene,3.05+i*1.45+sign*.65,0,-3.445)
- for(let n=0;n<8;n++){
- const x=-sign*(.041+n*.081)
- const fold=n%2?.022:-.012
- cyl(curtain,n%2?velvetDrapeA:velvetDrapeB,x,1.162,fold,.068,2.132,.058)
- for(const y of [.18,2.149])cyl(curtain,trimFinish,x,y,fold,.069,.017,.06)
- cyl(curtain,trimFinish,x,2.253,0,.012,.103)
+ // Warm boutique side table + glowing linen table lamp between the two fitting mirrors (02 Fitting Salon)
+ const fTable=group(archFitting,3.78,0,-4.45)
+ cyl(fTable,gold,0,.32,0,.016,.62);cyl(fTable,marbleMat,0,.64,0,.20,.025);cyl(fTable,gold,0,.02,0,.15,.03)
+ form(fTable,'#ece4d6',[[.05,.65],[.075,.73],[.052,.82]],0,0,0,1)
+ cyl(fTable,lamp,0,.92,0,.11,.17,.11)
+ // Image #1 (03 Atelier Design Corner): Clean Solid-Walnut Tailor Table + Floating Floral Fabric Shelves + Pinned Sketches on Plaster Wall!
+ const tailorDesk=group(archTailor,-3.76,0,-3.89)
+ box(tailorDesk,wood,0,.88,0,2.34,.085,.96)
+ box(tailorDesk,walnut,0,.78,0,2.22,.12,.84)
+ for(const lx of [-1.04,1.04])for(const lz of [-.38,.38])cyl(tailorDesk,walnut,lx,.42,lz,.034,.84)
+ for(const dx of [-.55,.55]){
+  box(tailorDesk,wood,dx,.78,.43,.86,.09,.022)
+  oval(tailorDesk,gold,dx,.78,.455,.018,.018,.014)
  }
- batch(curtain);halves.push(curtain)
- }
- curtains.push(halves)
- }
- // Work table & spool cabinet (Blender couture tailor bench & wall gallery swaps cleanly into archTailor)
- box(archTailor,wood,-3.76,.91,-3.89,2.43,.11,1)
- for(let x of [-4.8,-2.72])box(archTailor,walnut,x,.46,-3.88,.09,.92,.87)
- const tailor=group(archTailor,-3.76,0,-4.86)
- box(tailor,wood,0,1.984,0,2.32,1.878,.055)
- box(tailor,walnut,0,1.958,.036,2.21,1.68,.033)
- label(main,'顾 客 改 衣 台',-3.76,2.74,-4.732,1.02,.17,'#1e4d42','#ffe4a8')
- for(const y of [1.264,1.831]){
-  box(tailor,wood,0,y,.163,2.15,.063,.344)
-  box(tailor,trimFinish,0,y,.337,2.16,.02,.02)
- }
- for(let j=0;j<10;j++){
-  const x=-.92+j*.204,h=.29+(j%3)*.053
-  cyl(tailor,linen[j%linen.length],x,1.298+h/2,.162,.084,h)
-  cyl(tailor,cream,x,1.302+h,.162,.041,.02)
-  for(const y of [1.882,2.104])cyl(tailor,oak,x,y,.165,.056,.028)
-  cyl(tailor,linen[(j+3)%linen.length],x,1.988,.165,.074,.21)
- }
- for(const x of [-4.465,-3.055]){
-  box(archTailor,walnut,x,.471,-3.86,.57,.819,.84)
-  for(let j=0;j<3;j++){
-   box(archTailor,wood,x,.217+j*.254,-3.42,.54,.231,.026)
-   box(archTailor,gold,x,.231+j*.254,-3.393,.16,.018,.043)
+ // Floating walnut fabric shelves + rolled floral linen bolts + pinned couture sketches directly on cream plaster wall!
+ const tailorWall=group(archTailor,-3.76,0,-4.88)
+ for(const [sx,sw] of [[-.52,1.12],[.72,.82]]){
+  box(tailorWall,walnut,sx,2.26,.16,sw,.042,.34)
+  for(const br of [-sw*.36,sw*.36])box(tailorWall,walnut,sx+br,2.16,.12,.032,.18,.24)
+  for(let r=0;r<2;r++){
+   const boltCol=r===0?'#e6dac6':'#d4baa4'
+   cyl(tailorWall,boltCol,sx,2.34+r*.11,.16,.058,sw-.14).rotation.z=pi/2
   }
  }
- shade(main,-3.76,-3.74,3.8,1.93)
- plant(main,-2,-3.67,.94);plant(main,1.77,-4.4,.6)
- // Glazed storefront with sunlit pavement and trees
- box(storefront,'#d1c9b4',0,-.06,8,28,.1,8)
+ // Pinned fashion sketches & kraft sewing patterns on cream plaster wall (03 Atelier Design Corner!)
+ for(const [px,py,pw,ph,pc] of [[-.68,1.56,.34,.44,'#faf5ea'],[-.24,1.72,.28,.36,'#f4ece0'],[.14,1.52,.30,.40,'#e8dcc8'],[.68,1.64,.26,.46,'#c8ad8d'],[.96,1.56,.22,.36,'#bfa180']]){
+  box(tailorWall,pc,px,py,.02,pw,ph,.01)
+  oval(tailorWall,gold,px,py+ph*.42,.03,.01,.01,.008)
+  if(pc.startsWith('#f'))oval(tailorWall,'#b8886e',px,py-.02,.028,pw*.22,ph*.28,.006)
+ }
+ proxLabel(main,'裁缝改衣工坊',-3.76,2.62,-4.78,.72,.14,'#1e4d42','#ffe4a8',4.4)
+ // Sculpted linen dressmaker mannequin beside tailor corner (03 Atelier Design Corner)
+ const tailorForm=group(archTailor,-2.32,0,-4.28)
+ cyl(tailorForm,walnut,0,.48,0,.018,.94);cyl(tailorForm,walnut,0,.04,0,.20,.05)
+ form(tailorForm,'#ede4d4',[[.01,.94],[.15,.98],[.13,1.14],[.165,1.34],[.15,1.46],[.055,1.52]],0,0,0,.72)
+ oval(tailorForm,gold,0,1.56,0,.032,.048,.032)
+ shade(main,-3.76,-3.84,2.8,1.35)
+ plant(main,-2.05,-3.55,.82)
+ // Image #1 (04 Street Storefront & Facade): Deep Emerald Parisian Wood Storefront + Cream/Sage Striped Awning + Gold FLEUR + Rose Boxes!
+ box(storefront,'#cfc6b2',0,-.06,8,28,.1,8)
  frontWindows()
- for(let x of [-5.9,-3,-1,1,3,5.9])box(storefront,ink,x,1.9,4.94,.085,3.8,.09)
- box(storefront,ink,0,3,4.94,12,.1,.1)
+ for(let x of [-5.9,-3,-1,1,3,5.9])box(storefront,plasterEmeraldMat,x,1.9,4.96,.18,3.8,.16)
+ box(storefront,plasterEmeraldMat,0,3.34,4.98,12,.86,.18)
+ box(storefront,gold,0,2.92,5.08,12,.045,.06)
+ box(storefront,gold,0,3.72,5.08,12,.045,.06)
+ // Embossed gold FLEUR storefront fascia sign facing street (+Z)
+ const frontFleur=new T.Mesh(new T.PlaneGeometry(2.4,.52),new T.MeshBasicMaterial({map:fleurBrassTex,transparent:true,depthWrite:false}))
+ frontFleur.position.set(0,3.32,5.09);storefront.add(frontFleur)
+ // Striped cream & sage Parisian canvas awning projecting over display windows
+ for(let s=-14;s<=14;s++){
+  const st=box(storefront,s%2?cream:'#5b7667',s*.38,2.68,5.66,.37,.045,1.34)
+  st.rotation.x=.34
+ }
  const winGlass=new T.MeshStandardMaterial({color:'#e5f4f6',transparent:true,opacity:.14,roughness:.05,metalness:.16,envMapIntensity:1.8,depthWrite:false})
- for(let [gx,gw] of [[-4.45,2.82],[-2,1.92],[2,1.92],[4.45,2.82]])box(storefront,winGlass,gx,1.72,4.94,gw,2.46,.024)
- for(let x of [-3.55,3.55])box(storefront,'#895637',x,.23,4.93,5,.46,.12)
- label(storefront,'出 口   /   EXIT',0,3.25,4.865,1.3,.32,'#24493e').rotation.y=pi
+ for(let [gx,gw] of [[-4.45,2.76],[-2,1.88],[2,1.88],[4.45,2.76]])box(storefront,winGlass,gx,1.68,4.96,gw,2.42,.024)
+ for(let x of [-3.55,3.55])box(storefront,plasterEmeraldMat,x,.24,4.96,4.9,.48,.16)
+ // Exterior flower boxes with cream-white Parisian roses above awning
+ for(const wx of [-3.5,3.5]){
+  box(storefront,plasterEmeraldMat,wx,3.96,5.16,2.1,.24,.28)
+  for(let r=-4;r<=4;r++){
+   oval(storefront,'#476645',wx+r*.22,4.16,5.16,.14,.12,.14)
+   if(r%2===0)oval(storefront,'#faf4e8',wx+r*.22,4.24,5.24,.065,.06,.065)
+  }
+ }
+ label(storefront,'出 口   /   EXIT',0,3.25,4.85,1.15,.26,'#24493e').rotation.y=pi
  addBay();batch(storefront,true)
- // Ornate Haussmann Plaster Ceiling Medallion Rosette + 6-Globe Milk-Glass & Brushed-Brass Sputnik Chandelier (Fig 1 signature!)
- const milkGlow=new T.MeshPhysicalMaterial({color:'#fffaf0',emissive:'#ffdf9e',emissiveIntensity:1.35,roughness:.22,metalness:0,clearcoat:.45,clearcoatRoughness:.2})
+ // Ornate Haussmann Plaster Ceiling Medallion Rosette + 6-Globe Milk-Glass & Brushed-Brass Sputnik Chandelier with Additive Glow Halos!
+ const milkGlow=new T.MeshPhysicalMaterial({color:'#fffaf0',emissive:'#ffdf9e',emissiveIntensity:1.45,roughness:.22,metalness:0,clearcoat:.45,clearcoatRoughness:.2})
  for(const z of [-.74]){
- // Layered sculpted plaster ceiling rosette (medallion ring + fluted petals)
  cyl(archChandelier,plasterCreamMat,0,3.82,z,.52,.032)
  mesh(archChandelier,new T.TorusGeometry(.48,.026,10,36),plasterCreamMat,0,3.80,z).rotation.x=pi/2
  mesh(archChandelier,new T.TorusGeometry(.30,.022,10,32),plasterCreamMat,0,3.79,z).rotation.x=pi/2
@@ -1400,6 +1481,8 @@ function room(){
  link(archChandelier,gold,[0,3.06,z],[gx,y,gz],.011)
  cyl(archChandelier,gold,gx*.82,y*.98+3.06*.02,z+(gz-z)*.82,.024,.032)
  oval(archChandelier,milkGlow,gx,y,gz,.122,.122,.122)
+ const halo=new T.Sprite(new T.SpriteMaterial({map:glowSpriteTex,transparent:true,opacity:.52,blending:T.AdditiveBlending,depthWrite:false}))
+ halo.position.set(gx,y,gz);halo.scale.set(.58,.58,1);main.add(halo)
  }
  }
  batch(main,true);batch(ceiling,true);shadows(main)
@@ -1737,10 +1820,10 @@ function buildGLBPerson(id,staff,demoType){
  const root=group(scene)
  const {root:glbRoot,materials:matList}=cloneCharacterGLB(tmpl)
  root.add(glbRoot)
- const topPalette=staff?[sage]:isMan?['#2c3e52','#3b4d42','#5a463a','#2e323c','#496278','#7c6854']:isKid?['#e88b5a','#5998c5','#f2c14e','#e48ca5','#6db588','#8f7bc7']:['#d98490','#4f7588','#c26658','#e5c8a4','#6a856f','#9f789a']
- const botPalette=isMan?['#222b36','#3b352f','#26384a','#4d453d']:isKid?['#385980','#5e4a3d','#96546a','#3d6658']:['#4e3b38','#2c3c4c','#5e4a44','#3b4a42']
- const hairPalette=['#3d2820','#1f1818','#654032','#2a1e1a','#52372a']
- const accPalette=staff?['#e6c57a']:['#d9b566','#b5463a','#e08a5a','#62a09a','#c97c98']
+ const topPalette=staff?[sage]:isMan?['#474d47','#3b464f','#6e5a49','#35393e','#5c665f','#8c7965']:isKid?['#c48e76','#7f98a6','#d8be92','#d4a8ad','#8ea592','#a699b0']:['#efe5d4','#d7c3ae','#b98574','#95a492','#e4d4be','#8a7567']
+ const botPalette=isMan?['#2b3136','#463e36','#2e3a46','#544b42']:isKid?['#485b6e','#6c5a4d','#8c6870','#4c665a']:['#594a3f','#36424d','#6e5c50','#48574d']
+ const hairPalette=['#462c1f','#241b18','#6b4634','#32221b','#543829']
+ const accPalette=staff?['#d4ad64']:['#c9a05c','#9e6d53','#7a8f7c','#b89566','#8e6c64']
  const topCol=topPalette[Math.abs(id)%topPalette.length]
  const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
  const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
@@ -2119,40 +2202,53 @@ function showTerminal(k,stage,now){
 }
 function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===6){
- shade(g,0,0,2.8,1.4)
- const hasIslandGLB=!!propGLBs.island
- if(hasIslandGLB){
-  const isl=groundObject(clonePropGLB(propGLBs.island),0)
-  // Replace off-axis exported eucalyptus stems with a lush, properly rooted eucalyptus bouquet in the center ceramic vase
-  isl.traverse(o=>{if(o.isMesh&&/^Euc(Stem|Leaf)_/.test(o.name))o.visible=false})
-  g.add(isl)
-  const bouquet=group(g,0,1.16,0)
-  const leafDark='#4b6447',leafSage='#6c8466',stemCol='#44573e'
-  for(let b=0;b<11;b++){
-   const a=b*2.399,spread=.11+(b%3)*.065,h=.24+(b%4)*.075
-   const tx=spread*cos(a),tz=spread*sin(a)
-   link(bouquet,stemCol,[0,0,0],[tx,h,tz],.0045)
-   for(let s=.45;s<=1;s+=.26){
-    const lx=tx*s+(s<.9?cos(a+1.4)*.022:0),ly=h*s,lz=tz*s+(s<.9?sin(a+1.4)*.022:0)
-    const lf=oval(bouquet,b%2?leafSage:leafDark,lx,ly,lz,.034,.024,.008)
-    lf.rotation.set(.4*sin(a),a,.5*cos(a))
-   }
+ // Image #1 (01 Main Store Panorama) & Image #4 Signature: Sculptural Oval Calacatta Marble Island!
+ shade(g,0,0,2.55,1.35)
+ const ped=new T.Mesh(new T.CylinderGeometry(.56,.58,.80,40),marbleMat)
+ ped.scale.set(1.48,1,.68);ped.position.y=.40;g.add(ped)
+ const trim=new T.Mesh(new T.CylinderGeometry(.575,.575,.04,40),mat(gold))
+ trim.scale.set(1.49,1,.69);trim.position.y=.02;g.add(trim)
+ const slab=new T.Mesh(new T.CylinderGeometry(.64,.64,.062,40),marbleMat)
+ slab.scale.set(1.52,1,.74);slab.position.y=.83;g.add(slab)
+ // Center ceramic vase + sculpted eucalyptus bouquet (Image #4 signature!)
+ form(g,'#ece4d6',[[.055,.86],[.10,.94],[.105,1.06],[.06,1.15],[.048,1.19]],0,0,-.04,1)
+ const bouquet=group(g,0,1.16,-.04)
+ const leafDark='#4b6447',leafSage='#6c8466',stemCol='#44573e'
+ for(let b=0;b<12;b++){
+  const a=b*2.399,spread=.12+(b%3)*.065,h=.24+(b%4)*.075
+  const tx=spread*cos(a),tz=spread*sin(a)
+  link(bouquet,stemCol,[0,0,0],[tx,h,tz],.0045)
+  for(let s=.42;s<=1;s+=.25){
+   const lx=tx*s+(s<.9?cos(a+1.4)*.022:0),ly=h*s,lz=tz*s+(s<.9?sin(a+1.4)*.022:0)
+   const lf=oval(bouquet,b%2?leafSage:leafDark,lx,ly,lz,.034,.024,.008)
+   lf.rotation.set(.4*sin(a),a,.5*cos(a))
   }
- }else{
-  box(g,walnut,0,.43,0,1.94,.82,.78);box(g,gold,0,.85,0,1.98,.032,.82);box(g,marbleMat,0,.88,0,1.92,.05,.76)
  }
- // Live stock folded-linen stacks flanking the center ceramic eucalyptus vase (flush on marble slab!)
+ // Two brushed-brass jewelry trays on marble front edge
+ for(const tx of [-.18,.18]){
+  box(g,gold,tx,.872,.26,.22,.022,.14)
+  box(g,cream,tx,.878,.26,.19,.014,.11)
+ }
+ // Tasteful ambient folded linen stack on back-left & back-right of oval marble top
+ for(const [sx,sz,cols] of [[-.52,-.14,['#efe7da','#dfd2be','#93a48e']],[.52,-.14,['#dfd2be','#efe7da']]]){
+  cols.forEach((cc,ci)=>{
+   const fmat=textile(cc,0,'',0),cy=.882+ci*.044
+   box(g,fmat,sx,cy,sz,.34,.040,.24)
+   cyl(g,fmat,sx,cy,sz+.118,.020,.338).rotation.z=pi/2
+  })
+ }
+ // Live clickable stock folded stacks flanking the trays
  if(id>=0&&count>0){
   const spec=data?.shop?.designs?.[id]
   const stackN=Math.min(4,Math.max(1,Math.ceil(count/2)))
   for(const side of [-1,1]){
-   const stackG=group(g,side*.46,.905,hasIslandGLB?.20:0)
+   const stackG=group(g,side*.50,.862,.14)
    for(let n=0;n<stackN;n++){
     const col=spec?.color||palettes[id%6][(n+(side>0?3:0))%8]
     const fmat=textile(col,spec?.pattern??0,spec?.motif,0)
     const cy=.023+n*.044
-    box(stackG,fmat,0,cy,-.01,.34,.040,.24)
-    cyl(stackG,fmat,0,cy,.11,.020,.338).rotation.z=pi/2
+    box(stackG,fmat,0,cy,-.01,.32,.040,.22)
+    cyl(stackG,fmat,0,cy,.10,.020,.318).rotation.z=pi/2
    }
    if(live){
     stackG.traverse(m=>m.userData.racked=true);displayItems.push({node:stackG,k:id,home:stackG.position.clone()})
@@ -2162,8 +2258,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(id>=0&&live){
   for(const a of [0,pi]){
    const p2=group(g);p2.rotation.y=a
-   box(p2,cream,0,.968,.315,.42,.108,.010)
-   const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+' · ¥'+price,0,.968,.323,.42,.108,id>=6?'#664124':'#1c443c',id>=6?'#ffe39a':'#fff2ce')
+   box(p2,cream,0,.925,.39,.40,.105,.010)
+   const plate=label(p2,(id>=6?window.itemName(id):shortNames[id])+' · ¥'+price,0,.925,.398,.40,.105,id>=6?'#664124':'#1c443c',id>=6?'#ffe39a':'#fff2ce')
    plate.userData.sku=id;allPriceTags.push(plate)
    if(id>=6)priceTags.push(plate)
   }
@@ -3674,26 +3770,53 @@ function moveItem(v){
  draft[sel][1]=Math.round(clamp(v.x,-5,5)*2)/2;draft[sel][2]=Math.round(clamp(v.z,-3,4.5+depth)*2)/2
  updateEdit()
 }
+// Upgraded Anatomical First-Person Hands (3-segment sculpted fingers + pale nails + sage linen cuffs + watch/bangle!)
+const fpSkinMat=new T.MeshPhysicalMaterial({color:'#e5b89a',roughness:.52,metalness:0,sheen:.34,sheenColor:new T.Color('#ffcab0'),sheenRoughness:.70,envMapIntensity:.48})
+const fpNailMat=new T.MeshStandardMaterial({color:'#f3d4c4',roughness:.24,metalness:.02})
+const fpSleeveMat=new T.MeshPhysicalMaterial({color:'#6a7a65',normalMap:weaveNormalTex,normalScale:new T.Vector2(.4,.4),roughness:.88,sheen:.42,sheenColor:new T.Color('#d8e2d2')})
+const fpCuffMat=new T.MeshPhysicalMaterial({color:'#f0e6d6',normalMap:weaveNormalTex,normalScale:new T.Vector2(.35,.35),roughness:.86})
 const hands=[-1,1].map(side=>{
- const h=group(camera),skin='#e0a884'
- h.scale.set(side*.86,.86,.86)
- const sleeve=link(h,sage,[.11,-.145,.24],[.035,-.035,.072],.052)
+ const h=group(camera)
+ h.scale.set(side*.92,.92,.92)
+ // Tailored sage-green linen sleeve + rolled cream inner cuff
+ const sleeve=new T.Mesh(new T.CylinderGeometry(.039,.048,.24,20),fpSleeveMat)
+ sleeve.rotation.x=pi/2;sleeve.position.set(.014,-.012,.165);h.add(sleeve)
  h.userData.sleeve=sleeve
- link(h,cream,[.044,-.05,.09],[.029,-.029,.06],.043)
- link(h,gold,[.033,-.034,.067],[.029,-.029,.06],.045)
- oval(h,skin,0,0,.012,.042,.022,.064)
- oval(h,skin,-.04,.001,-.004,.018,.019,.036).rotation.y=.65
- oval(h,skin,-.056,.005,-.026,.012,.012,.022).rotation.y=.46
- for(let i=0;i<4;i++){
- const x=(i-1.5)*.019,z=-[.084,.092,.085,.071][i]
- oval(h,skin,x,0,-.043,.01,.012,.022)
- link(h,skin,[x,0,-.05],[x-.005,.005,z],.009)
- oval(h,skin,x-.005,.004,z,.009,.01,.011)
- link(h,skin,[x-.005,.005,z],[x-.01,-.013,z-.019],.0085)
- oval(h,skin,x-.01,-.013,z-.019,.0085,.0095,.0095)
- oval(h,'#f3c9b2',x-.01,-.007,z-.024,.006,.007,.0035)
+ const cuff=new T.Mesh(new T.CylinderGeometry(.038,.040,.032,20),fpCuffMat)
+ cuff.rotation.x=pi/2;cuff.position.set(.014,-.010,.048);h.add(cuff)
+ // Wrist + vintage gold watch (left) / brushed-gold bangle (right)
+ const wrist=new T.Mesh(new T.CylinderGeometry(.024,.029,.056,18),fpSkinMat)
+ wrist.rotation.x=pi/2-.12;wrist.position.set(.012,-.008,.020);h.add(wrist)
+ if(side<0){
+  const strap=new T.Mesh(new T.TorusGeometry(.028,.0038,8,22),mat(walnut))
+  strap.position.set(.012,-.007,.016);strap.rotation.x=-.12;h.add(strap)
+  cyl(h,gold,.012,.018,.014,.014,.006)
+  cyl(h,cream,.012,.019,.014,.011,.0065)
+ }else{
+  const bangle=new T.Mesh(new T.TorusGeometry(.030,.0034,8,24),mat(gold))
+  bangle.position.set(.012,-.007,.020);bangle.rotation.x=-.12;h.add(bangle)
  }
- h.rotation.set(-.29,side*.52,-side*.59);batch(h)
+ // Sculpted palm + thenar pad + 3-segment tapered fingers with pale fingernails
+ const palm=new T.Mesh(new T.CapsuleGeometry(.028,.042,8,16),fpSkinMat)
+ palm.scale.set(1.25,.50,1.05);palm.rotation.x=pi/2;palm.position.set(.005,-.004,-.028);h.add(palm)
+ oval(h,fpSkinMat,-.020,-.010,-.022,.020,.013,.028)
+ for(let i=0;i<4;i++){
+  const l1=[.024,.028,.026,.020][i],l2=[.016,.019,.017,.014][i],l3=[.012,.014,.013,.011][i]
+  const fx=-.022+i*.0165
+  const p1=new T.Mesh(new T.CapsuleGeometry(.0076,l1,8,12),fpSkinMat)
+  p1.position.set(fx,-.003,-.066-l1*.34);p1.rotation.x=pi/2+.14;h.add(p1)
+  const p2=new T.Mesh(new T.CapsuleGeometry(.0066,l2,8,12),fpSkinMat)
+  p2.position.set(fx,-.009,-.071-l1-l2*.3);p2.rotation.x=pi/2+.40;h.add(p2)
+  const p3=new T.Mesh(new T.CapsuleGeometry(.0056,l3,8,12),fpSkinMat)
+  const z3=-.074-l1-l2-l3*.2
+  p3.position.set(fx,-.017,z3);p3.rotation.x=pi/2+.64;h.add(p3)
+  oval(h,fpNailMat,fx,-.013,z3-.004,.0048,.002,.0062)
+ }
+ const th1=new T.Mesh(new T.CapsuleGeometry(.0088,.026,8,12),fpSkinMat)
+ th1.position.set(-.034,-.005,-.034);th1.rotation.set(pi/2+.16,0,-.64);h.add(th1)
+ const th2=new T.Mesh(new T.CapsuleGeometry(.0074,.017,8,12),fpSkinMat)
+ th2.position.set(-.048,-.009,-.054);th2.rotation.set(pi/2+.32,0,-.44);h.add(th2)
+ h.rotation.set(-.22,side*.36,-side*.22)
  return h
 })
 // A display copy stays in hand across shelf rebuilds. Only an accepted offer reserves stock.
@@ -5177,6 +5300,16 @@ function render(t){
  // Sync upper-floor customer demographics with current floor zone (men/kids/women/jewelry/accessories)
  const curZone=data?.shop?.floorMeta?.[String(curFl)]?.zone
  if(curFl!==1&&curZone)syncUpperDemographics(curZone)
+ // Gently drift sunlit Parisian golden dust motes
+ if(sunMoteGeo){
+  const mp=sunMoteGeo.attributes.position.array
+  for(let i=0;i<sunMoteCount;i++){
+   mp[i*3+1]+=dt*.016
+   mp[i*3]+=sin(t*.0005+i)*dt*.006
+   if(mp[i*3+1]>3.1)mp[i*3+1]=.55
+  }
+  sunMoteGeo.attributes.position.needsUpdate=true
+ }
  // Animate retractable 3D Runway Fashion Show (floor-aware, graceful ~0.95 m/s pace, pose pause, spotlights, flashes & cheers!)
  const nowSec=data?(data.now+(performance.now()-stamp)/1000):0
  const showLive=!!(data&&!data.shop.closed&&(data.shop.showUntil||0)>nowSec&&!work.active())
@@ -5567,7 +5700,7 @@ function refreshSalonDecor(){
   if(pcHost&&!pcHost.userData.glbUpgraded){
    pcHost.userData.glbUpgraded=true
    for(const ch of [...pcHost.children])if(!ch.userData.racked)pcHost.remove(ch)
-   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(1.22);pcHost.add(m)
+   const m=groundObject(clonePropGLB(propGLBs.retro_pc),0);m.scale.setScalar(.86);pcHost.add(m)
   }
  }
  if(propGLBs.bell_phone){
@@ -5598,17 +5731,14 @@ upgradePropCB=(k)=>{
   clear(archChandelier)
   for(const z of [-.74]){const m=clonePropGLB(propGLBs.chandelier);m.position.set(0,3.82,z);archChandelier.add(m)}
  }else if(k==='fitting_room'&&propGLBs.fitting_room){
-  clear(archFitting)
-  for(let i=0;i<2;i++){const m=groundObject(clonePropGLB(propGLBs.fitting_room),0);m.position.set(3.05+i*1.45,m.position.y,-4.14);m.traverse(o=>{if(o.isMesh&&o.material.color.g>o.material.color.r)o.material.color.set('#ad9278')})
-   archFitting.add(m)}
+  // Keep open Parisian curved-brass Fitting Salon (02 Fitting Salon) instead of boxy wooden booths!
   shadows(archFitting)
  }else if(k==='tailor_bench'&&propGLBs.tailor_bench){
-  clear(archTailor)
-  const m=groundObject(clonePropGLB(propGLBs.tailor_bench),0);m.position.set(-3.76,m.position.y,-3.89);m.traverse(o=>{if(o.isMesh&&o.material.color.g>o.material.color.r)o.material.color.set('#917761')})
-  archTailor.add(m);shadows(archTailor)
+  // Keep open Parisian Atelier Design Corner (03 Atelier Design Corner) instead of boxy backboard!
+  shadows(archTailor)
  }else if(k==='facade'&&propGLBs.facade){
-  clear(archFacade)
-  const m=clonePropGLB(propGLBs.facade);m.position.set(0,0,5);archFacade.add(m);shadows(archFacade)
+  // Keep emerald Parisian storefront with striped awning & rose boxes (04 Street Storefront)!
+  shadows(storefront)
  }else if(k==='streetlamp'&&propGLBs.streetlamp){
   clear(archStreetLamps)
   for(const lx of [-12.5,-6.2,6.2,12.5]){const m=groundObject(clonePropGLB(propGLBs.streetlamp),0);m.position.set(lx,m.position.y,7.05);archStreetLamps.add(m)}
