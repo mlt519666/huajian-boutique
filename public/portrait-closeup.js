@@ -84,6 +84,7 @@ class PortraitCloseupController {
     this.manualUntil = 0
     this.dismissedKey = ''
     this.currentKey = ''
+    this.zoomed = false
     this.preloaded = new Set()
     if (!this.el) return
     this.el.innerHTML =
@@ -91,6 +92,7 @@ class PortraitCloseupController {
       '<div class="pcPhotoWrap">' +
       '<img class="pcPhoto" id="pcPhoto" alt="" decoding="async">' +
       '<div class="pcVignette"></div>' +
+      '<button type="button" class="pcZoom" id="pcZoom" aria-label="推近镜头" title="平滑推近 3D 半身镜头">推近</button>' +
       '<button type="button" class="pcClose" id="pcClose" aria-label="收起特写框" title="收起特写">×</button>' +
       '<div class="pcTag" id="pcTag"></div>' +
       '</div>' +
@@ -103,6 +105,11 @@ class PortraitCloseupController {
     this.nameEl = this.el.querySelector('#pcName')
     this.badgeEl = this.el.querySelector('#pcBadge')
     this.lineEl = this.el.querySelector('#pcLine')
+    this.zoomBtn = this.el.querySelector('#pcZoom')
+    this.zoomBtn?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      this.setZoom(!this.zoomed)
+    })
     this.el.querySelector('#pcClose')?.addEventListener('click', (e) => {
       e.stopPropagation()
       this.dismissedKey = this.currentKey || 'manual'
@@ -111,6 +118,15 @@ class PortraitCloseupController {
     })
     this._bindInteractions()
     this._timer = setInterval(() => this.pollContext(), 280)
+  }
+
+  setZoom(on) {
+    this.zoomed = !!on
+    if (this.zoomBtn) {
+      this.zoomBtn.textContent = this.zoomed ? '全景' : '推近'
+      this.zoomBtn.classList.toggle('active', this.zoomed)
+    }
+    window.floor3d?.setPortraitZoom?.(this.zoomed ? 1.36 : 1.0)
   }
 
   preload(src) {
@@ -165,6 +181,7 @@ class PortraitCloseupController {
   }
 
   hide() {
+    if (this.zoomed) this.setZoom(false)
     if (!this.el || this.el.hidden) return
     this.el.classList.remove('open')
     if (typeof this.el.hidePopover === 'function') {
@@ -259,7 +276,40 @@ class PortraitCloseupController {
       return
     }
 
-    // 3. Auto-hide cleanly when back in free 3D roaming so viewport stays unobstructed
+    // 3. Live proximity & gaze-aware close-up when walking up to & facing a 3D staff member or VIP customer!
+    const near = window.floor3d?.nearbyActor?.()
+    if (near) {
+      if (near.kind === 'staff') {
+        const prof = pickProfileForStaff(near.role, near.name)
+        this.show(prof, {
+          context: 'near_' + near.id,
+          tag: near.roleName + ' · 近景',
+          line: near.activity ? `${near.activity}——有什么需要随时吩咐。` : prof.line,
+          auto: true,
+        })
+        return
+      }
+      if (near.isVip) {
+        this.show('cust_qipao', {
+          context: 'near_' + near.id,
+          tag: 'VIP 贵宾 · 近景',
+          line: '这件真丝提花的版型与光泽很高级，我想多看一会儿。',
+          auto: true,
+        })
+        return
+      }
+      if (near.demoType === 'woman') {
+        this.show('cust_commute', {
+          context: 'near_' + near.id,
+          tag: '到店顾客 · 近景',
+          line: '店里的陈列和灯光都很有质感，正在挑选合适尺码。',
+          auto: true,
+        })
+        return
+      }
+    }
+
+    // 4. Auto-hide cleanly when back in free 3D roaming so viewport stays unobstructed
     this.dismissedKey = ''
     this.hide()
   }

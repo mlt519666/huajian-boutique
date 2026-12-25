@@ -13,13 +13,16 @@ const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='18'
+const GLB_VER='19'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const SKINNED_SPECS=[
  ['hero_staff_female','hero_staff_female.glb'],
  ['hero_staff_male','hero_staff_male.glb'],
  ['hero_cust_qipao','hero_cust_qipao.glb'],
+ ['hero_staff_female_lod1','hero_staff_female_lod1.glb'],
+ ['hero_staff_male_lod1','hero_staff_male_lod1.glb'],
+ ['hero_cust_qipao_lod1','hero_cust_qipao_lod1.glb'],
  ['cust_woman_base','cust_woman_base_lod1.glb'],
  ['cust_man_base','cust_man_base_lod1.glb'],
  ['crowd_woman','cust_woman_base_lod2.glb'],
@@ -1607,6 +1610,10 @@ function setExpression(av,expr){
 }
 function pickSkinnedKey(id,staff,demoType,isCrowd=false){
  if(staff){
+  if(isCrowd){
+   if(demoType==='man')return skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+   return skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)
+  }
   if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':null
   return skinnedCharGLBs.hero_staff_female?'hero_staff_female':null
  }
@@ -1653,16 +1660,16 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  const sc=isKid?([.66,.70,.73][Math.abs(id)%3]):([.97,1.0,1.03][Math.abs(id)%3])
  rig.root.scale.setScalar(sc)
  groundObject(rig.root,0)
- shade(root,0,0,isKid?.58:.78,isKid?.48:.58)
- // Stable attachment hosts matching legacy scene.js coordinates (crateMount, holdMount, shopping bag)
+ shade(root,0,0,isKid?.56:.72,isKid?.46:.56,.008)
+ // Real bone-tracked attachment hosts (shopping bag hangs plumb-vertical directly from animated hand_r!)
  const torso=group(root)
  const head=rig.bones.head||group(torso,0,isKid?1.12:1.58,0)
  const armL=group(torso,.22,isKid?.92:1.34,0), armR=group(torso,-.22,isKid?.92:1.34,0)
  const elbowL=group(armL,0,isKid?-.18:-.28,.04), elbowR=group(armR,0,isKid?-.18:-.28,.04)
- const bag=group(elbowR,.075,isKid?-.16:-.26,.04)
- box(bag,'#c89964',0,-.115,0,.16,.285,.32)
- for(const a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
- label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
+ const bag=group(root,isKid?-.19:-.27,isKid?.48:.72,.05)
+ box(bag,'#c89964',0,-.135,0,.14,.25,.28)
+ for(const a of [-1,1])link(bag,walnut,[0,.095,0],[0,-.01,a*.105],.010)
+ label(bag,'衣装',.072,-.142,0,.22,.068,'','#513923').rotation.y=pi/2
  bag.visible=false
  if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.76,.22,'#19493f')
  root.userData.blink=id*.623
@@ -1675,9 +1682,9 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  }
  const animCtrl=new SkinnedAvatarController(rig,{tier})
  return {
-  root,glbRoot:rig.root,faceMat:null,expr:'happy',lids:[],moodSprite,
+  root,glbRoot:rig.root,rigBones:rig.bones,faceMat:null,expr:'happy',lids:[],moodSprite,
   legs:[],arms:[armL,armR],body:torso,bag,head,torso,knees:[],elbows:[elbowL,elbowR],sleeves:[],skirt:null,
-  demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,step:0
+  demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,animState:'',step:0
  }
 }
 function buildGLBPerson(id,staff,demoType,isCrowd=false){
@@ -2753,6 +2760,7 @@ function walk(pos,path,speed){
  }
  return moved
 }
+const _bonePos=new V()
 function avatar(w,dist,dt,angle){
  const spd=dt>.001?dist/dt:0
  const moving=spd>.14
@@ -2760,6 +2768,12 @@ function avatar(w,dist,dt,angle){
   const dx=player.x-w.root.position.x,dz=player.z-w.root.position.z
   w.animCtrl.update(dt,{moving,carryBox:!!w.carryBox,state:w.animState||'',speed:spd,distSq:dx*dx+dz*dz,playerPos:player,charRoot:w.root})
   const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
+  // Keep kraft shopping bag hanging plumb-vertical right below the animated right hand bone!
+  if(w.bag?.visible&&w.rigBones?.hand_r){
+   w.rigBones.hand_r.getWorldPosition(_bonePos)
+   w.root.worldToLocal(_bonePos)
+   w.bag.position.set(_bonePos.x,_bonePos.y-.04,_bonePos.z+.02)
+  }
   return
  }
  const amp=moving?clamp(spd/1.45,.22,1)*.41:0
@@ -2877,15 +2891,15 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  if(w.outfit){w.outfit.bundle.removeFromParent();w.outfit.held.removeFromParent();w.outfit.worn.removeFromParent()}
  const color=design?.color||palettes[k][Math.floor(id/3)%3]
  const clothMat=textile(color,design?.pattern??0,design?.motif)
- const held=group(w.root,.13,1.00,.20)
+ const held=group(w.root,w.isSkinned?.23:.13,w.isSkinned?.92:1.00,w.isSkinned?.12:.20)
  // Neatly folded draped boutique garment held snugly in the shopper's forearm (zero floating hanger or counter clipping!)
- box(held,clothMat,0,0,0,.22,.058,.17)
- cyl(held,clothMat,0,0,.082,.029,.22).rotation.z=pi/2
- box(held,cream,0,.034,0,.048,.012,.175)
- box(held,gold,0,.037,0,.022,.01,.18)
+ box(held,clothMat,0,0,0,.20,.052,.15)
+ cyl(held,clothMat,0,0,.074,.026,.20).rotation.z=pi/2
+ box(held,cream,0,.030,0,.044,.010,.155)
+ box(held,gold,0,.033,0,.020,.009,.16)
  const wornY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?(kind===1?.64:.92):w.demoType==='man'?(kind===1?1.02:1.45):(kind===1?.98:1.35)):(kind===1?.99:1.367)
  const worn=group(w.torso,0,wornY,0)
- garment(worn,kind,color,0,design,true)
+ if(!w.isSkinned)garment(worn,kind,color,0,design,true)
  const wornScale=w.isGLB&&(w.demoType==='boy'||w.demoType==='girl')?.68:1
  worn.scale.set((kind===1?1.04:1.00)*wornScale,(kind===2?.91:.94)*wornScale,(kind===1?1.24:1.34)*wornScale)
  const bundle=group(w.torso,-.245,1.127,.238)
@@ -3920,7 +3934,7 @@ addEventListener('wheel',e=>{
   setZoom(camera.zoom*Math.exp(-e.deltaY*.001))
  }
 },{passive:false})
-let shopZoom=1
+let shopZoom=1,portraitZoomTarget=1
 function setZoom(value){
  shopZoom=camera.zoom=Math.max(.7,Math.min(1.3,value))
  camera.updateProjectionMatrix()
@@ -5387,9 +5401,10 @@ function render(t){
  if(loc.z> -1.8&&Math.abs(loc.x)<1.1)w.root.visible=false
  }
  }
- // Fit the scanner, paper bag and customer in portrait, then restore the player's zoom.
- const deskZoom=work.active()==='收银'?Math.min(1,camera.aspect*1.28):shopZoom
- if(camera.zoom!==deskZoom){camera.zoom=deskZoom;camera.updateProjectionMatrix()}
+ // Fit the scanner, paper bag and customer in portrait, then restore the player's zoom (supports smooth portrait push-in!).
+ const targetZoom=work.active()==='收银'?Math.min(1,camera.aspect*1.28):(shopZoom*portraitZoomTarget)
+ const nextZoom=T.MathUtils.lerp(camera.zoom,targetZoom,Math.min(1,dt*8.5))
+ if(Math.abs(camera.zoom-nextZoom)>.0008){camera.zoom=nextZoom;camera.updateProjectionMatrix()}
  work.frame(t,dt)
  if(grip)document.querySelector('#thought').hidden=true
  updateHands(t,dt,held)
@@ -5498,6 +5513,33 @@ const actions={
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
  fov:()=>camera.fov,zoom:()=>camera.zoom,
+ setPortraitZoom(mul=1){portraitZoomTarget=clamp(Number(mul)||1,1,1.45)},
+ nearbyActor(){
+  if(work.active()||edit)return null
+  const dir=new V();camera.getWorldDirection(dir)
+  const fLen=Math.hypot(dir.x,dir.z)||1
+  const fwdX=dir.x/fLen,fwdZ=dir.z/fLen
+  let best=null,bestScore=99
+  const evalActor=(av,meta,maxDist)=>{
+   if(!av?.root?.visible)return
+   const dx=av.root.position.x-player.x,dz=av.root.position.z-player.z
+   const dist=Math.hypot(dx,dz)
+   if(dist<0.45||dist>maxDist)return
+   const dot=(dx*fwdX+dz*fwdZ)/dist
+   if(dot<0.76)return
+   const score=dist*(1.6-dot)
+   if(score<bestScore){bestScore=score;best={...meta,dist:Number(dist.toFixed(2)),skinKey:av.skinKey||''}}
+  }
+  for(const st of staffAvatars.values()){
+   const act=st.restockPhase==='carry_to_rack'?'搬箱前往货架补货':st.restockPhase==='stock_item'?'正在逐件整理上架':st.pitchPhase==='pitching'?'为顾客推介穿搭':st.role==='cashier'?'收银台值守迎宾':st.role==='tailor'?'裁缝台改衣量体':'巡店礼宾服务'
+   evalActor(st.av,{kind:'staff',id:st.id,name:st.name,role:st.role,roleName:st.roleName,activity:act},st.role==='cashier'?5.6:3.8)
+  }
+  for(const [wid,w] of walkers){
+   if(!w.entered)continue
+   evalActor(w,{kind:'customer',id:String(wid),demoType:w.demoType,phase:w.routeKey||'浏览',isVip:w.skinKey==='hero_cust_qipao'},3.1)
+  }
+  return best
+ },
  edit(){document.querySelector('#merch').innerHTML=stockOptions();edit=true;draft=structuredClone(data.shop.layout);theme=data.shop.theme;actions.rev=data.shop.revision;goal=[];document.body.classList.add('editing');updateEdit()},
  rotate(){if(sel>=0){draft[sel][3]=(draft[sel][3]+1)%4;updateEdit()}},
  assign(id){
@@ -5584,7 +5626,7 @@ upgradeReadyCB=()=>{
  upperShoppers.forEach((us,i)=>{us.av=swapAvatarGLB(us.av,42+i,null,us.av.demoType,true)})
  runwayModels.forEach((m,i)=>{
   const labels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],types=['woman','man','woman']
-  const next=swapAvatarGLB(m,11+i*2,labels[i],types[i])
+  const next=swapAvatarGLB(m,11+i*2,labels[i],types[i],true)
   if(next!==m){
    if(!next.isSkinned){
     const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
@@ -5622,15 +5664,15 @@ upgradeReadyCB=()=>{
    if(sku>=0)mountStaffGarment(stObj,sku)
   }
  }
- if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,'宣传员',streetPromoter.demoType)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
+ if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,'宣传员',streetPromoter.demoType,true)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
   mega.removeFromParent();promoterSign.removeFromParent()
-  streetPromoter=swapAvatarGLB(streetPromoter,7,'宣传员',streetPromoter.demoType)
+  streetPromoter=swapAvatarGLB(streetPromoter,7,'宣传员',streetPromoter.demoType,true)
   ;(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
   streetPromoter.root.add(promoterSign)
  }
- if(!pitchStaff.isSkinned&&(pickSkinnedKey(5,'推销顾问',pitchStaff.demoType)||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]))){
+ if(!pitchStaff.isSkinned&&(pickSkinnedKey(5,'推销顾问',pitchStaff.demoType,true)||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]))){
   pitchHold.removeFromParent();pitchSign.removeFromParent()
-  pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType)
+  pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType,true)
   ;(pitchStaff.elbows[0]||pitchStaff.torso).add(pitchHold)
   pitchStaff.root.add(pitchSign)
  }

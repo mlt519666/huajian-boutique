@@ -92,14 +92,35 @@ export class SkinnedAvatarController {
 
     this.mixer.update(stepDt)
 
-    // Subtle procedural upper-body gesture accent for talk / browse / checkout / fitting when clip falls back to Idle
+    // Subtle procedural upper-body & arm gesture accents for checkout / talk / fitting / hand_over / browse
     const headBone = this.bones.head
     const chestBone = this.bones.chest || this.bones.spine
-    if (chestBone && (desired === 'talk' || desired === 'checkout' || desired === 'fitting')) {
-      const sway = Math.sin(this.elapsed * 2.8) * 0.035
-      _euler.set(0.02 + Math.abs(sway) * 0.5, sway, 0, 'YXZ')
+    const armR = this.bones.lowerarm_r
+    const armL = this.bones.lowerarm_l
+    if (chestBone && (desired === 'talk' || desired === 'checkout' || desired === 'fitting' || desired === 'hand_over')) {
+      const sway = Math.sin(this.elapsed * 2.6) * 0.032
+      _euler.set(0.02 + Math.abs(sway) * 0.45, sway, 0, 'YXZ')
       _tmpQ.setFromEuler(_euler)
       chestBone.quaternion.multiply(_tmpQ)
+    }
+    if (armR && (desired === 'checkout' || desired === 'hand_over' || desired === 'fitting')) {
+      const wave = Math.sin(this.elapsed * (desired === 'fitting' ? 4.2 : 2.2))
+      const lift = desired === 'hand_over' ? 0.34 : desired === 'fitting' ? 0.28 + wave * 0.08 : 0.16 + wave * 0.06
+      _euler.set(lift, 0, wave * 0.05, 'XYZ')
+      _tmpQ.setFromEuler(_euler)
+      armR.quaternion.multiply(_tmpQ)
+    }
+    if (armL && (desired === 'fitting' || desired === 'hand_over')) {
+      const wave = Math.cos(this.elapsed * 3.4)
+      _euler.set(0.22 + wave * 0.05, 0, -wave * 0.04, 'XYZ')
+      _tmpQ.setFromEuler(_euler)
+      armL.quaternion.multiply(_tmpQ)
+    }
+    if (headBone && desired === 'browse' && distSq >= 10.2) {
+      const scanYaw = Math.sin(this.elapsed * 1.1) * 0.24
+      _euler.set(0.04, scanYaw, 0, 'YXZ')
+      _tmpQ.setFromEuler(_euler)
+      headBone.quaternion.multiply(_tmpQ)
     }
 
     // Natural clamped Head LookAt IK when player stands near a Hero/Shopper (< 3.2m)
