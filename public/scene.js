@@ -659,20 +659,56 @@ const deliveries=[]
 let baySign
 let packing=''
 function receive(s){
- const quantities=s.stock.slice()
- for(const q of s.orders)if(q.arrived)quantities[q.i]+=q.qty
- const key=quantities.join()
+ const fl=s.currentFloor??1
+ if(fl===0){
+  const key='B1'
+  if(key===packing)return
+  packing=key
+  baySign.visible=false
+  deliveries.forEach(p=>{p.visible=false;p.userData.sku=-1;p.userData.ticket?.removeFromParent()})
+  return
+ }
+ if(fl===1){
+  const quantities=s.stock.slice()
+  for(const q of s.orders)if(q.arrived)quantities[q.i]+=q.qty
+  const key='1F|'+quantities.join()
+  if(key===packing)return
+  packing=key
+  baySign.visible=quantities.some(Boolean)
+  const waiting=quantities.map((n,i)=>i).filter(i=>quantities[i])
+  deliveries.forEach((p,n)=>{
+   const i=waiting[n]
+   p.visible=i!==undefined;p.userData.sku=i;p.userData.extFloor=false
+   p.userData.ticket?.removeFromParent()
+   if(!p.visible)return
+   const text=i<6?shortNames[i]:'原创 '+(i-5)
+   p.userData.ticket=label(p,text,0,-.095,.251,.34,.117,sage)
+  })
+  return
+ }
+ // Upper floors (2F–7F): ONLY display waiting stock crates belonging to THIS floor's department (never other floors' boxes!)
+ const fm=s.floorMeta?.[String(fl)]
+ const zoneToDept={women:0,men:1,kids:2,acc:3,jewelry:4}
+ const targetDept=fm?.zone in zoneToDept?zoneToDept[fm.zone]:-1
+ const extStock=s.extStock||{}
+ const waitingExt=[]
+ if(targetDept>=0&&Array.isArray(BD?.CATALOG_200)){
+  for(const it of BD.CATALOG_200){
+   if(it.id<6||it.dept!==targetDept)continue
+   if((extStock[String(it.id)]||extStock[it.id]||0)>0)waitingExt.push(it)
+  }
+ }
+ const key=fl+'|'+targetDept+'|'+waitingExt.slice(0,3).map(x=>x.id).join(',')
  if(key===packing)return
  packing=key
- baySign.visible=quantities.some(Boolean)
- const waiting=quantities.map((n,i)=>i).filter(i=>quantities[i])
+ baySign.visible=waitingExt.length>0
  deliveries.forEach((p,n)=>{
- const i=waiting[n]
- p.visible=i!==undefined;p.userData.sku=i
- p.userData.ticket?.removeFromParent()
- if(!p.visible)return
- const text=i<6?shortNames[i]:'原创 '+(i-5)
- p.userData.ticket=label(p,text,0,-.095,.251,.34,.117,sage)
+  const it=waitingExt[n]
+  p.visible=!!it;p.userData.sku=it?it.id:-1;p.userData.extFloor=true
+  p.userData.ticket?.removeFromParent()
+  if(!it)return
+  const shortLbl=(it.name||'货箱').slice(0,5)
+  p.userData.ticket=label(p,shortLbl,0,-.095,.251,.38,.117,sage)
  })
 }
 let depth=0
@@ -3905,7 +3941,10 @@ canvas.onpointerup=e=>{
  }
  if(work.active())return
  if(stockY-e.clientY>Math.min(61,innerHeight*.12))return window.stockUp('swipe')
- if(!drag&&crate>=0)return window.takeBox(crate)
+ if(!drag&&crate>=0){
+  if((data?.shop?.currentFloor??1)!==1)return window.station('补货')
+  return window.takeBox(crate)
+ }
  if(drag)return
  let v=cast(e)
  if(edit){if(i<0)moveItem(v);return}

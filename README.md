@@ -6,13 +6,13 @@
 
 ## 本分支核心升级（`feat/realistic-3d-m43` · 仅升级 3D 建模与渲染前端，零玩法删减）
 
-| 巴黎左岸静奢 1F 实机旗舰店（柔哑光 Scheme A） | 54 款真实服装鞋包配饰细分精模 & 11 种物理面料抽检 |
+| 巴黎左岸静奢 1F 实机旗舰店（柔哑光 Scheme A） | v3 隐形人台曲面细分 + 真实中空鞋楦 16 款重点验收 |
 | :---: | :---: |
-| ![巴黎左岸静奢 3D 旗舰店](docs/screenshots/15-saint-germain-3d-lookdev.png) | ![54款真实细分款型与11种物理面料](docs/screenshots/17-54-real-silhouettes-fabrics.png) |
+| ![巴黎左岸静奢 3D 旗舰店](docs/screenshots/15-saint-germain-3d-lookdev.png) | ![v3隐形人台曲面细分与真实中空鞋楦](docs/screenshots/20-v3-ghost-mannequin-and-shoes.png) |
 
-| 全店藏品汇总检视总台（核心 6 款精准筛选 · 月白汉裳真汉服） | 店务电脑全品类 Blender 4.2.3 精模 PBR 渲染墙 |
+| 全店藏品汇总检视总台（核心 6 款精准筛选 · 月白汉裳真汉服） | 280/280 全量名实核对专项抽检墙 |
 | :---: | :---: |
-| ![全店检视台月白汉裳](docs/screenshots/18-master-station-hanfu-core6.png) | ![店务电脑全品类精模渲染](docs/screenshots/16-pc-catalog-hd-pbr.png) |
+| ![全店检视台月白汉裳](docs/screenshots/18-master-station-hanfu-core6.png) | ![280款名实一致专项抽检](docs/screenshots/19-280-sku-verified-tops-acc.png) |
 
 ### 1. 方案 A · 巴黎左岸圣日耳曼静奢空间与校准 PBR 材质（`public/materials-pbr.js` / `public/glb.js`）
 - **低饱和静奢色板 + 柔和柔哑光（Satin-Matte）曝光**：`1024px` 实木白橡人字拼地板（含木纹导管、V 型板缝法线与 `roughnessMap` 哑光/柔光分明质感）、暖石灰石哑光墙面（`#efeae1` / `#e6e0d4`）、燕麦亚麻试衣帘、奶油羊羔绒曲线沙发、温润拉丝香槟金与手擦哑光胡桃木；全店采用 `ACESFilmicToneMapping` + PMREM 巴黎工作室环境光（HDRI IBL）+ 柔和软阴影，消除过曝与塑料油光。

@@ -3,7 +3,7 @@
 import * as T from './three.module.min.js'
 import { loadGLB, clonePropGLB } from './glb.js'
 
-const GLB_VER = '22'
+const GLB_VER = '26'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null
@@ -184,7 +184,7 @@ export function describeItemCraft(item, spec = null) {
 
 function makeFabricCanvas(baseHex, item, craft, spec = null) {
   const n = item?.name || ''
-  const plaid = /格纹|华夫|英伦/.test(n) || spec?.pattern === 2
+  const plaid = (!/鞋|靴|包|皮/.test(n) && /格纹|华夫|英伦/.test(n)) || spec?.pattern === 2
   const stripes = /条纹/.test(n) || spec?.pattern === 1
   const floral = /碎花|印花|绣花|桃花|折扇/.test(n) || spec?.pattern === 3
   const quilt = /菱格|鳄鱼/.test(n)
@@ -391,10 +391,11 @@ export function classifySKU(item, key) {
     return { cat: 'jewelry', sub: subVar, silver: [265, 268, 270, 277, 279].includes(i) || /银|铂|钻/.test(n) }
   }
 
-  // 2. Sculpted Footwear Pairs (5 distinct silhouettes: 250..261)
+  // 2. Sculpted Footwear Pairs (6 true anatomical hollow-last silhouettes: 250..261)
   if ((i >= 250 && i <= 261) || (i < 0 && /鞋|靴|高跟|乐福|玛丽珍|板鞋|芭蕾|凉鞋/.test(n))) {
     let subVar = 'Var_Loafer'
     if (/高跟|粗跟|旗袍鞋/.test(n)) subVar = 'Var_Heel'
+    else if (/玛丽珍|芭蕾|绣花鞋/.test(n)) subVar = 'Var_MaryJane'
     else if (/靴/.test(n)) subVar = 'Var_Boot'
     else if (/运动鞋|跑动|板鞋/.test(n)) subVar = 'Var_Sneaker'
     else if (/凉鞋/.test(n)) subVar = 'Var_Sandal'
@@ -479,20 +480,24 @@ export function classifySKU(item, key) {
     return { cat: 'shirt', sub: 'Var_Hoodie' }
   }
 
-  // 11. Coats, Blazers, Puffers, Bikers, Cardigans & Robes (6 distinct silhouettes)
+  // 11. Coats, Blazers, Chanel Tweed, Puffers, Bikers, Cardigans & Robes (7 distinct silhouettes)
   if (/羽绒|冲锋/.test(n)) return { cat: 'coat', sub: 'Var_Puffer' }
+  if (/小香风/.test(n)) return { cat: 'coat', sub: 'Var_ChanelTweed' }
   if (/机车|皮夹克|牛皮夹克|牛仔外套|牛仔夹克|牛仔套装|飞行|棒球|夹克/.test(n)) return { cat: 'coat', sub: 'Var_Biker' }
   if (/开衫/.test(n)) return { cat: 'coat', sub: 'Var_Cardigan' }
-  if (/西装|燕尾服|小香风|校服|绅士礼服套|婚礼礼服套装|两件套/.test(n)) return { cat: 'coat', sub: 'Var_Blazer' }
+  if (/西装|燕尾服|校服|绅士礼服套|婚礼礼服套装|两件套/.test(n)) return { cat: 'coat', sub: 'Var_Blazer' }
   if (/风衣|大衣|浴袍/.test(n)) return { cat: 'coat', sub: 'Var_Trench' }
 
-  // 12. Tops: Camisoles, Polos, Square-Neck, Crop-Top, V-Neck, Knit Sweaters, Shirts, Long-Sleeve & Crewneck Tees (12 distinct silhouettes!)
-  if (/吊带|抹胸|背心|无痕亲肤内衣/.test(n)) return { cat: 'shirt', sub: 'Var_Cami' }
+  // 12. Tops: Strapless TubeTop, FauxTwoPiece, OffShoulder, Camisoles, Polos, Square-Neck, Crop-Top, V-Neck, Knit Sweaters, Shirts, Long-Sleeve & Crewneck Tees (15 distinct silhouettes!)
+  if (/抹胸/.test(n)) return { cat: 'shirt', sub: 'Var_TubeTop' }
+  if (/假两件/.test(n)) return { cat: 'shirt', sub: 'Var_FauxTwoPiece' }
+  if (/一字肩/.test(n)) return { cat: 'shirt', sub: 'Var_OffShoulder' }
+  if (/吊带|背心|无痕亲肤内衣/.test(n)) return { cat: 'shirt', sub: 'Var_Cami' }
   if (/Polo|POLO/.test(n)) return { cat: 'shirt', sub: 'Var_Polo' }
   if (/方领|泡泡袖/.test(n)) return { cat: 'shirt', sub: 'Var_SquareTop' }
   if (/露脐/.test(n)) return { cat: 'shirt', sub: 'Var_CropTee' }
   if (/V领|亨利领/.test(n)) return { cat: 'shirt', sub: 'Var_VNeckTee' }
-  if (/高领|毛衣|羊绒|马海毛|一字肩/.test(n)) return { cat: 'shirt', sub: 'Var_Knit' }
+  if (/高领|毛衣|羊绒|马海毛/.test(n)) return { cat: 'shirt', sub: 'Var_Knit' }
   if (/衬衫|防晒衣|睡衣|家居服/.test(n)) return { cat: 'shirt', sub: 'Var_Shirt' }
   if (/长袖|打底|圆领针织|保暖内衣|儿童内衣|运动套装|亲子装/.test(n)) return { cat: 'shirt', sub: 'Var_LongTee' }
   if (/T恤|短衫|童T/.test(n)) return { cat: 'shirt', sub: 'Var_Tee' }
@@ -579,36 +584,52 @@ export function sampleModel(parent, item, key, spec = null) {
       }
     }
 
-    // Apply calibrated Parisian PBR materials to every mesh in the chosen silhouette!
+    const innerShadowMat = new T.MeshStandardMaterial({
+      color: '#1f1b18', roughness: 0.96, metalness: 0.0, side: T.DoubleSide, envMapIntensity: 0.14
+    })
+    owned.add(innerShadowMat)
+
+    const mapOneMat = (matObj, meshName) => {
+      const mName = (matObj?.name || '').toLowerCase()
+      const oName = (meshName || '').toLowerCase()
+      if (mName.includes('inner_shadow')) return innerShadowMat
+      if (mName.includes('shoe_insole')) return _pbrRef?.MAT?.creamCloth || trimMat
+      if (mName.includes('shoe_sole')) return _pbrRef?.MAT_EXTRA?.darkLeather || darkRibbonMat
+      if (mName.includes('fabric_trim')) return trimMat
+      if (mName.includes('fabric_main') || mName.includes('shoe_upper')) return fabMat
+      const nm = oName + ' ' + mName
+      if (nm.includes('hat_ribbon') || nm.includes('bag_trim') || nm.includes('kelly_trim') || nm.includes('tote_trim') || nm.includes('backpack_trim') || nm.includes('bucket_trim')) {
+        return darkRibbonMat
+      } else if (nm.includes('hanger') || nm.includes('walnut')) {
+        return _pbrRef?.MAT?.walnut || trimMat
+      } else if (nm.includes('brass') || nm.includes('hardware') || nm.includes('gold') || nm.includes('buckle') || nm.includes('frame') || nm.includes('bandgold') || nm.includes('casegold')) {
+        return metalMat
+      } else if (nm.includes('velvet')) {
+        return velvetStandMat
+      } else if (nm.includes('pearl') || nm.includes('dial')) {
+        return pearlMat
+      } else if (nm.includes('gem') || nm.includes('solitaire') || nm.includes('bracelet_body') || nm.includes('jade')) {
+        return gemMat
+      } else if (nm.includes('sole') || nm.includes('outsole') || nm.includes('strap')) {
+        return _pbrRef?.MAT_EXTRA?.darkLeather || darkRibbonMat
+      } else if (nm.includes('insole')) {
+        return _pbrRef?.MAT?.creamCloth || trimMat
+      } else if (nm.includes('lens') || nm.includes('glass')) {
+        const gm = new T.MeshPhysicalMaterial({ color: '#1b2024', roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.78, clearcoat: 1.0, envMapIntensity: 1.4 })
+        owned.add(gm); return gm
+      } else if (nm.includes('trim')) {
+        return trimMat
+      }
+      return fabMat
+    }
+
+    // Apply calibrated Parisian PBR materials to every mesh (including multi-material single-mesh primitives!)
     const isRacked = !!root.userData.racked || !!parent?.userData?.racked
     m.traverse(o => {
       if (isRacked) o.userData.racked = true
       if (!o.isMesh || !o.visible) return
-      const nm = (o.name + ' ' + (o.material?.name || '')).toLowerCase()
-      if (nm.includes('hat_ribbon') || nm.includes('bag_trim') || nm.includes('kelly_trim') || nm.includes('tote_trim') || nm.includes('backpack_trim') || nm.includes('bucket_trim')) {
-        o.material = darkRibbonMat
-      } else if (nm.includes('hanger') || nm.includes('walnut')) {
-        o.material = _pbrRef?.MAT?.walnut || trimMat
-      } else if (nm.includes('brass') || nm.includes('hardware') || nm.includes('gold') || nm.includes('buckle') || nm.includes('frame') || nm.includes('bandgold') || nm.includes('casegold')) {
-        o.material = metalMat
-      } else if (nm.includes('velvet')) {
-        o.material = velvetStandMat
-      } else if (nm.includes('pearl') || nm.includes('dial')) {
-        o.material = pearlMat
-      } else if (nm.includes('gem') || nm.includes('solitaire') || nm.includes('bracelet_body') || nm.includes('jade')) {
-        o.material = gemMat
-      } else if (nm.includes('sole') || nm.includes('outsole') || nm.includes('strap')) {
-        o.material = _pbrRef?.MAT_EXTRA?.darkLeather || darkRibbonMat
-      } else if (nm.includes('insole')) {
-        o.material = _pbrRef?.MAT?.creamCloth || trimMat
-      } else if (nm.includes('lens') || nm.includes('glass')) {
-        const gm = new T.MeshPhysicalMaterial({ color: '#1b2024', roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.78, clearcoat: 1.0, envMapIntensity: 1.4 })
-        owned.add(gm); o.material = gm
-      } else if (nm.includes('trim')) {
-        o.material = trimMat
-      } else {
-        o.material = fabMat
-      }
+      if (Array.isArray(o.material)) o.material = o.material.map(mt => mapOneMat(mt, o.name))
+      else o.material = mapOneMat(o.material, o.name)
     })
 
     // Normalize scale & center cleanly inside the turntable!
