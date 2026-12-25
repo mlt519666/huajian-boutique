@@ -2589,8 +2589,9 @@ function rebuild(items,t){
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
+ const displayedCount=displayItems.length-startIndex
  for(let j=startIndex;j<displayItems.length;j++){displayItems[j].slot=i;displayItems[j].piece=j-startIndex}
- hit.push({i,k:id,fixture:k,turn:r*pi/2,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk})
+ hit.push({i,k:id,fixture:k,turn:r*pi/2,x,z,w:small?.4:(r%2?.4:1),d:small?.4:(r%2?1:.4),h,kiosk:g.userData.kiosk,displayedCount})
  if(edit&&i===sel){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
@@ -3038,7 +3039,14 @@ function animatePeople(dt){
  }
  w.bag.visible=!!depart?.[2]
  avatar(w,distance,elapsed,angle)
- if(phase=='挑选'&&!distance){w.arms[0].rotation.x=-.88+sin(now*2)*.15;w.elbows[0].rotation.x=-.73+cos(now*2)*.08;w.head.rotation.x=.17;w.head.rotation.y=.18*sin(now*1.4+id)}
+ const shelfHasPick=(s.shelf?.[pick]??0)>0
+ if(phase=='挑选'&&!distance){
+  if(shelfHasPick){
+   w.arms[0].rotation.x=-.88+sin(now*2)*.15;w.elbows[0].rotation.x=-.73+cos(now*2)*.08;w.head.rotation.x=.17;w.head.rotation.y=.18*sin(now*1.4+id)
+  }else{
+   w.arms[0].rotation.x=-.12;w.elbows[0].rotation.x=-.15;w.head.rotation.x=.06;w.head.rotation.y=.38*sin(now*6.0+id)
+  }
+ }
  const trying=inside&&basket.length>1&&age>12&&age<16.32
  const shown=trying?basket.at(-1):i
  dressGuest(w,shown,s,id,age,phase,dt,lane?[]:trying?basket.slice(0,-1):basket.slice(1))
@@ -3103,8 +3111,9 @@ function animatePeople(dt){
  if(w.waiting&&q<2&&performance.now()<serviceUntil){
   reply='谢谢招待！';w.head.rotation.x=.18*sin(now*5)
  }
+ if(phase==='挑选'&&!distance&&!shelfHasPick&&!reply)reply='货架空了，等理货员补货吧'
  if(!w.greeting)say(w,reply)
- const curMood=pitchRec?'happy':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now))
+ const curMood=pitchRec?'happy':(!shelfHasPick&&phase==='挑选'?'angry':(data.queueStatus?.[id]?.mood??guestMoodLocal(s,id,now)))
  // Dynamic live facial expressions synced to shopper emotions, browsing, try-on & staff pitches
  const liveExpr=(pitchRec||phase==='展示'||(depart&&w.bag?.visible))?'excited'
   :curMood==='angry'?'annoyed'
@@ -4177,17 +4186,46 @@ const streetCars=[
 ]
 streetCars.forEach(c=>{c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.dir>0?0:pi})
 // Real waypoint-driven upper-floor shoppers (enter from escalator/elevator, browse racks, pause, leave)
+function hasRealMerchandise(b){
+ if(!b)return false
+ const fl=data?.shop?.currentFloor??1
+ if(fl===1&&b.k>=0)return (data?.shop?.shelf?.[b.k]??0)>0&&(b.displayedCount??0)>0
+ return (b.displayedCount??0)>0
+}
 function pickBrowseSpot(seed){
- const stands=hit.filter(b=>b.k>=0)
+ const stocked=hit.filter(b=>hasRealMerchandise(b))
+ const stands=stocked.length?stocked:hit.filter(b=>[4,5,10,11,12].includes(b.fixture))
  if(stands.length){
-  const b=stands[seed%stands.length]
+  const b=stands[Math.abs(seed)%stands.length]
   for(const [ox,oz,ang] of [[.85,0,-pi/2],[-.85,0,pi/2],[0,.85,pi],[0,-.85,0]]){
    if(free(b.x+ox,b.z+oz))return [b.x+ox,b.z+oz,ang]
   }
  }
  const fallback=[[-1.5,1,pi/2],[1.5,1,-pi/2],[-1.5,-1,pi/2],[1.5,-1,-pi/2],[0,2.2,pi]]
- const f=fallback[seed%fallback.length]
+ const f=fallback[Math.abs(seed)%fallback.length]
  return free(f[0],f[1])?f:[0,1.2,pi]
+}
+function pickRestockRack(seed){
+ const fl=data?.shop?.currentFloor??1
+ const s=data?.shop
+ let racks=hit.filter(h=>displayKinds.includes(h.fixture)||h.k>=0)
+ if(!racks.length)return null
+ if(fl===1&&s){
+  const needy=racks.filter(h=>h.k>=0&&(s.stock?.[h.k]??0)>0&&(s.shelf?.[h.k]??0)<ShopDisplay.capacity(h.fixture))
+  if(needy.length){
+   needy.sort((a,b)=>(s.shelf?.[a.k]??0)-(s.shelf?.[b.k]??0))
+   racks=needy
+  }else{
+   racks=[...racks].sort((a,b)=>(a.displayedCount??0)-(b.displayedCount??0))
+  }
+ }else{
+  racks=[...racks].sort((a,b)=>(a.displayedCount??0)-(b.displayedCount??0))
+ }
+ const chosen=racks[Math.abs(seed)%Math.min(3,racks.length)]
+ for(const [ox,oz] of [[0,.86],[0,-.86],[.86,0],[-.86,0]]){
+  if(free(chosen.x+ox,chosen.z+oz))return {x:chosen.x+ox,z:chosen.z+oz,aim:Math.atan2(chosen.x-(chosen.x+ox),chosen.z-(chosen.z+oz)),sku:chosen.k>=0?chosen.k:0,rx:chosen.x,rz:chosen.z,fixture:chosen.fixture}
+ }
+ return {x:0,z:1.2,aim:0,sku:chosen.k>=0?chosen.k:0,rx:chosen.x,rz:chosen.z,fixture:chosen.fixture}
 }
 let upperShopperZone=''
 function zoneDemographics(zone){
@@ -4384,7 +4422,7 @@ function serviceCamera(dt){
   center.lerp(partner.root.position,.5);partner.root.visible=true
  }
  center.y=1.23
- const activity=st.visit?.kind||({to_rack:'前往货架',pick_garment:'取衣',to_customer:'走向顾客',pitching:'搭配推荐',return_rack:'归还样品'})[st.pitchPhase]||'值守'
+ const activity=st.visit?.kind||({to_bay:'前往收货区',pick_crate:'搬起货箱',carry_to_rack:'搬箱补货',stock_item:'逐件上架'})[st.restockPhase]||({to_rack:'前往货架',pick_garment:'取衣',to_customer:'走向顾客',pitching:'搭配推荐',return_rack:'归还样品'})[st.pitchPhase]||'值守'
  const title=st.name+' · '+activity+'  ×'
  if(watchButton.textContent!==title)watchButton.textContent=title
  // Prefer a side view of both faces. Reject sightlines that pass through racks.
@@ -4431,20 +4469,38 @@ function updateBadge(st,slot,title){
  st.badgeTitle=title;st.badgeSlot=slot
 }
 function syncStaff(s){
- const fl=s.currentFloor??1,list=(s.staff||[]).filter(st=>(st.floor??1)===fl)
+ const fl=s.currentFloor??1
+ const hired=(s.staff||[]).filter(st=>(st.floor??1)===fl)
+ const list=[...hired]
+ // Ensure every active upper floor (2F~7F) ALWAYS has a live uniformed counter cashier & active box-carrying restocker!
+ if(fl>=2&&s.setup){
+  const floorCashiers={2:'周屿白',3:'许知意',4:'叶清欢',5:'沈书瑶',6:'顾明川',7:'林星晚'}
+  const floorRestockers={2:'程慕远',3:'江砚辞',4:'陆清晏',5:'温知行',6:'苏景淮',7:'周明礼'}
+  if(!list.some(st=>st.role==='cashier')){
+   list.push({id:'res_cash_'+fl,name:floorCashiers[fl]||'楼层收银',role:'cashier',level:5,floor:fl,resident:true})
+  }
+  if(!list.some(st=>st.role==='merchandiser')){
+   list.push({id:'res_merch_'+fl,name:floorRestockers[fl]||'楼层理货',role:'merchandiser',level:5,floor:fl,resident:true})
+  }
+ }
  const keep=new Set(list.map(st=>st.id))
  for(const [sid,stObj] of staffAvatars){if(!keep.has(sid)){scene.remove(stObj.av.root);clear(stObj.av.root);staffAvatars.delete(sid)}}
  list.forEach((st,idx)=>{
   if(!staffAvatars.has(st.id)){
    const roleName=BD?.STAFF_ROLES?.find(r=>r.id===st.role)?.name||st.role
-   const av=person(20+idx,true,MALE_STAFF_NAMES.includes(st.name)?'man':'woman')
+   const av=person(20+idx+(fl*3),true,MALE_STAFF_NAMES.includes(st.name)?'man':'woman')
    const [hx,hz,ha]=staffHome(st.role,idx)
    av.root.position.set(hx,0,hz);av.root.rotation.y=ha
    const holdMount=group(av.elbows[0]||av.torso,.06,-.20,.22)
-   staffAvatars.set(st.id,{av,id:st.id,name:st.name,roleName,role:st.role,idx,path:[],wait:st.role==='stylist'||st.role==='promoter'?2.2:4+idx*1.5,aim:ha,stepCount:0,holdMount,pitchPhase:'idle',pitchRack:null,pitchTarget:null,pitchTimer:0,heldSku:-1,pitchBubble:null})
+   // Real visible 3D kraft cargo crate carried in both hands by merchandisers during restock!
+   const crateMount=group(av.torso,0,1.08,.36)
+   const carriedBox=parcel(crateMount)
+   carriedBox.scale.setScalar(.66)
+   crateMount.visible=false
+   staffAvatars.set(st.id,{av,id:st.id,name:st.name,roleName,role:st.role,idx,resident:!!st.resident,path:[],wait:st.role==='merchandiser'?0.8:(st.role==='stylist'||st.role==='promoter'?2.2:4+idx*1.5),aim:ha,stepCount:0,holdMount,crateMount,pitchPhase:'idle',pitchRack:null,pitchTarget:null,pitchTimer:0,heldSku:-1,pitchBubble:null,restockPhase:'idle',restockRack:null,restockTimer:0,restockStep:0})
   }
   const entry=staffAvatars.get(st.id)
-  updateBadge(entry,idx,st.name+' · '+entry.roleName+' Lv.'+st.level)
+  updateBadge(entry,idx,st.name+' · '+entry.roleName+(st.resident?' (当班)':' Lv.'+st.level))
  })
 }
 function burst(x,y,z,color='#ffd972'){
@@ -4498,7 +4554,12 @@ function describeStop(h){
  return {...h,shape,kind,ask,reply,role}
 }
 function visitTargets(){
- const list=hit.filter(h=>h.fixture!==8).map(describeStop)
+ const merchShapes=new Set(['rack','cabinet','island','pants_rack','kids_rack','tower','screen','glass_case','duo_mannequin','table','jewelry_case','shoe_rack','bag_rack','mannequin','clearance_bin'])
+ const list=hit.filter(h=>h.fixture!==8).map(describeStop).filter(h=>{
+  // NEVER send shoppers to inspect empty air on unstocked display racks!
+  if((merchShapes.has(h.shape)||h.k>=0)&&!hasRealMerchandise(h))return false
+  return true
+ })
  if(data?.shop?.currentFloor===1)list.push({i:-1,x:.85,z:-3,w:.45,d:.4,turn:0,shape:'desk',kind:'礼宾',ask:activities.desk[1],reply:activities.desk[2],role:'promoter'})
  const order=['tea','bench','sofa','desk','mirror','photo','gacha','plant']
  const rank=h=>order.includes(h.shape)?order.indexOf(h.shape):10
@@ -4928,8 +4989,16 @@ function render(t){
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   avatar(av,moved,dt,heading)
   av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
-  // Hold garment pose while carrying or presenting!
-  if(stObj.heldSku>=0){
+  // Hold garment OR carry 3D cargo crate pose while restocking!
+  if(stObj.crateMount&&stObj.crateMount.visible){
+   av.arms[0].rotation.x=-.96+.04*sin(t*.006);av.elbows[0].rotation.x=-.72
+   if(av.arms[1]){av.arms[1].rotation.x=-.96-.04*sin(t*.006);av.elbows[1].rotation.x=-.72}
+  }else if(stObj.restockPhase==='stock_item'){
+   const liftCycle=sin(t*.0055)
+   av.arms[0].rotation.x=-1.18+.38*liftCycle;av.elbows[0].rotation.x=-.42-.25*liftCycle
+   if(av.arms[1]){av.arms[1].rotation.x=-.72;av.elbows[1].rotation.x=-.55}
+   stObj.holdMount.rotation.y=.22*sin(t*.004)
+  }else if(stObj.heldSku>=0){
    if(stObj.pitchPhase==='pitching'){
     av.arms[0].rotation.x=-1.08+.08*sin(t*.0045)
     av.elbows[0].rotation.x=-.48
@@ -4942,7 +5011,55 @@ function render(t){
    }
   }
   if(!stObj.path.length){
-   if(stObj.pitchPhase==='to_rack'){
+   if(stObj.restockPhase==='to_bay'){
+    // Arrived at receiving bay: bend & lift real 3D kraft cargo crate!
+    stObj.restockPhase='pick_crate';stObj.restockTimer=1.0
+    stObj.aim=0;say(av,'搬起货箱准备补货')
+   }else if(stObj.restockPhase==='pick_crate'){
+    av.arms[0].rotation.x=-.75;av.elbows[0].rotation.x=-.35
+    if(av.arms[1]){av.arms[1].rotation.x=-.75;av.elbows[1].rotation.x=-.35}
+    stObj.restockTimer-=dt
+    if(stObj.restockTimer<=0){
+     if(stObj.crateMount)stObj.crateMount.visible=true
+     const rk=stObj.restockRack||pickRestockRack(stObj.stepCount)
+     if(rk){
+      stObj.restockRack=rk
+      stObj.restockPhase='carry_to_rack'
+      stObj.path=route(p.x,p.z,rk.x,rk.z)
+      stObj.aim=rk.aim
+      const nm=rk.sku>=0&&window.itemName?window.itemName(rk.sku):'新品货架'
+      say(av,'搬箱前往「'+nm+'」上架')
+     }else{
+      if(stObj.crateMount)stObj.crateMount.visible=false
+      stObj.restockPhase='idle';stObj.wait=2.5;say(av,'')
+     }
+    }
+   }else if(stObj.restockPhase==='carry_to_rack'){
+    // Reached target rack with crate: set box down & hang garments ONE BY ONE (1/3 -> 2/3 -> 3/3)!
+    if(stObj.crateMount)stObj.crateMount.visible=false
+    stObj.restockPhase='stock_item';stObj.restockTimer=3.9;stObj.restockStep=0
+    stObj.aim=stObj.restockRack?.aim??0
+    mountStaffGarment(stObj,stObj.restockRack?.sku??0)
+    say(av,'正在逐件上货 1/3')
+   }else if(stObj.restockPhase==='stock_item'){
+    stObj.restockTimer-=dt
+    const doneSteps=Math.min(3,Math.floor((3.9-stObj.restockTimer)/1.25)+1)
+    if(doneSteps>stObj.restockStep){
+     stObj.restockStep=doneSteps
+     const rk=stObj.restockRack
+     if(rk)burst(rk.rx,1.45,rk.rz,'#ffe28a')
+     say(av,doneSteps<3?('正在逐件上货 '+doneSteps+'/3'):'本箱补货上架完成！')
+     if(doneSteps===2&&curFl===1&&!stObj.resident){
+      const hasStock=(data.shop.stock||[]).some(v=>v>0)
+      if(hasStock)reportDuty(stObj,'restock')
+     }
+    }
+    if(stObj.restockTimer<=0){
+     clearStaffGarment(stObj)
+     stObj.restockPhase='idle';stObj.restockRack=null;stObj.wait=2.4;stObj.stepCount++
+     setTimeout(()=>{if(stObj.restockPhase==='idle')say(av,'')},1200)
+    }
+   }else if(stObj.pitchPhase==='to_rack'){
     if(Math.hypot(p.x-stObj.pitchRack.x,p.z-stObj.pitchRack.z)>.32){
      stObj.pitchPhase='idle';stObj.wait=1;continue
     }
@@ -5004,23 +5121,39 @@ function render(t){
      stObj.stepCount++
      if(role==='cashier'){
       const tx=stObj.stepCount%2?-.48:.48,tz=-4.28
-      stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=7+stObj.idx*1.5
-      if(curFl===1&&!data.shop.ticket&&data.guest?.ok&&data.now>=(data.shop.arrivals?.[data.guest.n]??Infinity)+34)reportDuty(stObj,'cashier')
+      stObj.path=free(tx,tz)?route(p.x,p.z,tx,tz):[];stObj.aim=0;stObj.wait=6+stObj.idx*1.2
+      if(curFl===1&&!stObj.resident&&!data.shop.ticket&&data.guest?.ok&&data.now>=(data.shop.arrivals?.[data.guest.n]??Infinity)+34)reportDuty(stObj,'cashier')
+      else if(curFl>=2){
+       say(av,stObj.stepCount%2?'欢迎光临本层精品区':'收银台随时为您结账')
+       setTimeout(()=>{if(!stObj.visit)say(av,'')},2600)
+      }
      }else if(role==='tailor'||role==='barista'){
       const [hx,hz,ha]=staffHome(role,stObj.idx)
       stObj.path=Math.hypot(p.x-hx,p.z-hz)>.25?route(p.x,p.z,hx,hz):[];stObj.aim=ha;stObj.wait=9
       if(role==='tailor'&&curFl===1&&!data.shop.repair)reportDuty(stObj,'tailor')
      }else if(role==='stylist'&&triggerStaffPitch(stObj)){
       // Autonomous garment-pickup & customer pitch started!
+     }else if(role==='merchandiser'){
+      const hasLeft=curFl===1&&Object.values(data.shop.trials||{}).some(t=>t.state==='left')
+      if(hasLeft&&!stObj.resident){
+       reportDuty(stObj,'tidy');stObj.wait=3.0
+      }else{
+       const rk=pickRestockRack(stObj.stepCount)
+       const bayX=free(-1.05,3.85+depth)?-1.05:0,bayZ=free(-1.05,3.85+depth)?3.85+depth:3.4+depth
+       if(rk){
+        stObj.restockRack=rk
+        stObj.restockPhase='to_bay'
+        stObj.path=route(p.x,p.z,bayX,bayZ)
+        stObj.aim=0
+        say(av,'去收货区搬货箱')
+       }else{
+        const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
+        stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=4.5
+       }
+      }
      }else{
       const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
       stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=5.5+(stObj.stepCount%3)*1.6
-      if(role==='merchandiser'&&curFl===1){
-       const hasLeft=Object.values(data.shop.trials||{}).some(t=>t.state==='left')
-       const hasStock=(data.shop.stock||[]).some(v=>v>0)
-       if(hasLeft)reportDuty(stObj,'tidy')
-       else if(hasStock)reportDuty(stObj,'restock')
-      }
      }
     }
    }
@@ -5196,7 +5329,7 @@ function render(t){
   }
  }
  camera.visible=!watching
- R.render(scene,view)
+ if(!document.querySelector('#fleurInspectOverlay.open'))R.render(scene,view)
  camera.visible=true
  requestAnimationFrame(render)
 }

@@ -32,7 +32,12 @@ function workPanel(title,body){
 function atTask(a){
  frame=jobContext()
  if(s.closed)return openPage('时间')
- if(a==='收银'&&!g.ok)return openPage('经营')
+ if(a==='收银'&&!g.ok){
+  const nm=lineName(g.i)
+  const reason=(s.shelf[g.i]||0)<=0?`顾客想买的「${nm}」货架已空，请先补货或等理货员上架`:`顾客预算 ¥${g.budget} 低于「${nm}」售价 ¥${s.price[g.i]}，可调价或点击「送客」`
+  toast('⚠ '+reason)
+  return openPage('经营')
+ }
  if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账')
  if(a==='扩建'&&(s.expanded||d.cash<360))return toast(s.expanded?'已完成扩建':'扩建需要 360 金币')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')

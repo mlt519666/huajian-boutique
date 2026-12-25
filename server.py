@@ -103,7 +103,8 @@ def flagship_store(now):
     atelier.init(s)
     total_skus=len(catalog.CATALOG_200)
     ext_unlocked=list(range(6,total_skus))
-    ext_shelf={str(k):6 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,250,262,269,270,279]}
+    ext_base_ids=[6,7,16,30,42,43,47,52,55,56,62,72,80,81,85,86,90,94,100,101,104,105,111,112,120,121,126,134,144,145,146,151,152,157,163,165,174,180,183,184,185,194,209,211,212,213,214,215,216,217,220,221,224,225,227,230,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279]
+    ext_shelf={str(k):6 for k in ext_base_ids}
     ext_stock={str(k):10 for k in [6,7,16,30,80,85,104,120,151,165,183,211,237,249,250,262,269,270,279]}
     ext_price={str(x['id']):x['price'] for x in catalog.CATALOG_200[6:]}
     ext_owned={str(k):2 for k in range(11,60)}
@@ -126,9 +127,9 @@ def flagship_store(now):
             dict(kind=0,color='#b5463a',pattern=1,length=1,sleeve=1,trim=2,motif='0180409555807065558040',name='醉桃春'),
             dict(kind=5,color='#2a6a61',pattern=3,length=2,sleeve=2,trim=2,motif='1170359050706550507035',name='青鸾锦'),
         ],
-        price=[68,88,118,142,168,208,96,228],
-        shelf=[6,6,6,6,6,1,6,1],
-        stock=[14,14,14,12,14,11,12,11],
+        price=[68,88,118,142,168,208,96,198],
+        shelf=[4,5,5,5,4,1,5,1],
+        stock=[16,15,15,13,16,11,13,11],
         layout=[
             [0,-3.5,-1.5,0,0],[3,-3.5,0.5,0,1],[20,-3.5,2.5,0,2],[3,-3.5,4.5,0,6],[19,-3.5,6.5,0,4],
             [7,3.0,-1.5,0,5],[7,4.5,-1.5,0,7],[19,3.5,0.5,0,3],
@@ -152,7 +153,7 @@ def flagship_store(now):
             dict(id='st1',name='沈念安',role='cashier',level=6,xp=40,floor=1),
             dict(id='st2',name='顾清辞',role='stylist',level=7,xp=60,floor=1),
             dict(id='st3',name='林婉柔',role='tailor',level=5,xp=20,floor=1),
-            dict(id='st4',name='陆景明',role='merchandiser',level=6,xp=30,floor=2),
+            dict(id='st4',name='陆景明',role='merchandiser',level=6,xp=30,floor=1),
             dict(id='st5',name='苏星禾',role='promoter',level=5,xp=50,floor=1),
             dict(id='st6',name='温知夏',role='barista',level=6,xp=70,floor=1),
         ],
