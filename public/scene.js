@@ -15,22 +15,30 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='20'
+const GLB_VER='22'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
 const SKINNED_SPECS=[
  ['hero_staff_female','clerk_female_lod0.glb'],
  ['hero_staff_male','clerk_male_lod0.glb'],
- ['hero_cust_qipao','cust_female_lod0.glb'],
+ ['hero_cust_qipao','user_custom_01_lod0.glb'],
  ['hero_staff_female_lod1','clerk_female_lod1.glb'],
  ['hero_staff_male_lod1','clerk_male_lod1.glb'],
- ['hero_cust_qipao_lod1','cust_female_lod1.glb'],
- ['cust_woman_base','cust_female_lod1.glb'],
+ ['hero_cust_qipao_lod1','user_custom_01_lod1.glb'],
+ ['cust_woman_base','user_custom_01_lod1.glb'],
  ['cust_man_base','clerk_male_lod1.glb'],
- ['crowd_woman','cust_female_lod1.glb'],
+ ['crowd_woman','user_custom_01_lod1.glb'],
  ['crowd_man','clerk_male_lod1.glb'],
 ]
+// Deduplicate GLB downloads by filename so shared LOD1 rigs only transfer once!
+const rawCharFileCache=new Map()
+const loadSharedCharGLB=fn=>{
+ if(!rawCharFileCache.has(fn)){
+  rawCharFileCache.set(fn,realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v='+GLB_VER,import.meta.url).href))
+ }
+ return rawCharFileCache.get(fn)
+}
 Promise.all([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb',import.meta.url).href,{idle:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb',import.meta.url).href,{walk:'*',walk_female:'*'}),
@@ -39,16 +47,11 @@ Promise.all([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb',import.meta.url).href,{browse:'*'}),
 ]).then(()=>{
  for(const [k,fn] of SKINNED_SPECS){
-  realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v='+GLB_VER,import.meta.url).href)
+  loadSharedCharGLB(fn)
    .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
    .catch(e=>console.warn('Real GLB character load fallback:',k,e))
  }
 }).catch(e=>console.warn('Optical mocap pack load warning:',e))
-for(const k of ['woman','man','boy','girl']){
- loadGLB(new URL('./models/char_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
-  .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
-  .catch(e=>console.warn('GLB character load fallback:',k,e))
-}
 for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']){
  loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
   .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
@@ -1625,20 +1628,20 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
    if(demoType==='man')return skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
    return skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)
   }
-  if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':null
-  return skinnedCharGLBs.hero_staff_female?'hero_staff_female':null
+  if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':null)
+  return skinnedCharGLBs.hero_staff_female?'hero_staff_female':(skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':null)
  }
  if(isCrowd){
-  if(demoType==='man'||demoType==='boy')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':null)
-  return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  if(demoType==='man'||demoType==='boy')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
+  return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
  }
  if(demoType==='woman'){
-  if(Math.abs(id)%3===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null
-  return skinnedCharGLBs.cust_woman_base?'cust_woman_base':null
+  if(Math.abs(id)%3===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
  }
- if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':null
- if(demoType==='girl')return skinnedCharGLBs.cust_woman_base?'cust_woman_base':null
- if(demoType==='boy')return skinnedCharGLBs.cust_man_base?'cust_man_base':null
+ if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+ if(demoType==='girl')return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
+ if(demoType==='boy')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
  return null
 }
 function buildSkinnedPerson(id,staff,demoType,skinKey){

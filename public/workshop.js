@@ -903,6 +903,15 @@ export function createWorkshop(lib){
    client=person(2+data.shop.cut);client.root.scale.setScalar(1.02)
    client.root.position.copy(pos);client.root.rotation.copy(rot);client.root.visible=vis
   }
+  for(const e of leaving){
+   if(e.w&&!e.w.isSkinned){
+    const pos=e.w.root.position.clone(),rot=e.w.root.rotation.clone(),vis=e.w.root.visible,bagVis=!!e.w.bag?.visible
+    scene.remove(e.w.root);clear(e.w.root)
+    e.w=person(2+(data?.shop?.cut||0));e.w.root.scale.setScalar(1.02)
+    e.w.root.position.copy(pos);e.w.root.rotation.copy(rot);e.w.root.visible=vis
+    if(e.w.bag)e.w.bag.visible=bagVis
+   }
+  }
   if(cashierBoy&&!cashierBoy.isSkinned){
    const pos=cashierBoy.root.position.clone(),rot=cashierBoy.root.rotation.clone(),vis=cashierBoy.root.visible
    const par=cashierBoy.root.parent||scene

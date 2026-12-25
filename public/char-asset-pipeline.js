@@ -198,8 +198,8 @@ export function classifyCharacterMaterial(matName = '', meshName = '', mat = nul
   if (/shoe|footwear|boot|heel|leather|calfskin|bag|belt/i.test(key)) return 'leather'
   if (/silk|satin|brocade|qipao|scarf/i.test(key)) return 'silk'
   if (/outfit|look_|cloth|fabric|wool|linen|tweed|blazer|vest|shirt|pants|trouser|skirt|dress|coat|sweater|jacket|top|bottom/i.test(key)) return 'fabric'
-  if (/^(std_skin|cc_base_body|skin_|wolf3d_skin|wolf3d_body|avatarbody|avatarhead|body|head)\b|(_skin_|_head_|_body_)/i.test(matName.toLowerCase()) ||
-      /^(body_mesh|head_mesh|avatarbody|avatarhead|wolf3d_head|wolf3d_body)\b/i.test(meshName.toLowerCase())) {
+  if (/^(std_skin|cc_base_body|skin_|wolf3d_skin|wolf3d_body|avatarbody|avatarhead|avaturn_body|body|head)\b|(_skin_|_head_|_body_|avaturn_body)/i.test(matName.toLowerCase()) ||
+      /^(body_mesh|head_mesh|avatarbody|avatarhead|avaturn_body|wolf3d_head|wolf3d_body)\b/i.test(meshName.toLowerCase())) {
     return 'skin'
   }
   return 'other'
