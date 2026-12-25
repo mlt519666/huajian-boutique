@@ -22,6 +22,7 @@ export class SkinnedAvatarController {
     this.mixer = rig.mixer
     this.actions = rig.actions || {}
     this.bones = rig.bones || {}
+    this.morphMeshes = rig.morphMeshes || []
     this.current = ''
     this.tier = opts.tier || 'hero'
     this.phaseOffset = Math.random() * 1.8
@@ -31,6 +32,13 @@ export class SkinnedAvatarController {
     this.lookPitch = 0
     this.play('idle', 0)
     if (this.mixer && this.phaseOffset > 0) this.mixer.update(this.phaseOffset)
+  }
+
+  _setMorph(name, val) {
+    for (const m of this.morphMeshes) {
+      const idx = m.morphTargetDictionary?.[name]
+      if (idx !== undefined) m.morphTargetInfluences[idx] = val
+    }
   }
 
   resolveAction(stateName) {
@@ -92,11 +100,39 @@ export class SkinnedAvatarController {
 
     this.mixer.update(stepDt)
 
-    // Subtle procedural upper-body & arm gesture accents for checkout / talk / fitting / hand_over / browse
+    // Real ARKit facial micro-life: natural periodic eye blink + warm boutique smile + gentle talking mouth
+    if (this.morphMeshes.length > 0 && distSq < 48) {
+      const tBlink = this.elapsed % 3.6
+      const blink = tBlink < 0.14 ? Math.sin((tBlink / 0.14) * Math.PI) : 0.0
+      this._setMorph('eyeBlinkLeft', blink)
+      this._setMorph('eyeBlinkRight', blink)
+      const smile = 0.22 + 0.04 * Math.sin(this.elapsed * 0.85)
+      this._setMorph('mouthSmileLeft', smile)
+      this._setMorph('mouthSmileRight', smile)
+      this._setMorph('mouthSmile', smile)
+      this._setMorph('cheekSquintLeft', smile * 0.5)
+      this._setMorph('cheekSquintRight', smile * 0.5)
+      this._setMorph('browInnerUp', 0.05)
+      const isTalk = desired === 'talk' || desired === 'checkout'
+      const jaw = isTalk ? Math.max(0, Math.sin(this.elapsed * 7.2) * 0.12) : 0
+      this._setMorph('jawOpen', jaw)
+      this._setMorph('mouthOpen', jaw)
+    }
+
+    // Subtle procedural upper-body & arm gesture accents for carry_box / checkout / talk / fitting / hand_over / browse
     const headBone = this.bones.head
     const chestBone = this.bones.chest || this.bones.spine
     const armR = this.bones.lowerarm_r
     const armL = this.bones.lowerarm_l
+    const uArmL = this.bones.upperarm_l
+    const uArmR = this.bones.upperarm_r
+    if (carryBox && uArmL && uArmR && armL && armR) {
+      // Natural two-hand crate carrying hold layered cleanly over real optical mocap Walk!
+      _euler.set(0.45, 0, -0.25, 'XYZ'); _tmpQ.setFromEuler(_euler); uArmL.quaternion.multiply(_tmpQ)
+      _euler.set(0.45, 0,  0.25, 'XYZ'); _tmpQ.setFromEuler(_euler); uArmR.quaternion.multiply(_tmpQ)
+      _euler.set(0.62, 0,  0.18, 'XYZ'); _tmpQ.setFromEuler(_euler); armL.quaternion.multiply(_tmpQ)
+      _euler.set(0.62, 0, -0.18, 'XYZ'); _tmpQ.setFromEuler(_euler); armR.quaternion.multiply(_tmpQ)
+    }
     if (chestBone && (desired === 'talk' || desired === 'checkout' || desired === 'fitting' || desired === 'hand_over')) {
       const sway = Math.sin(this.elapsed * 2.6) * 0.032
       _euler.set(0.02 + Math.abs(sway) * 0.45, sway, 0, 'YXZ')

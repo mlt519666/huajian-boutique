@@ -1,4 +1,5 @@
-import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR,loadSkinnedCharacterGLB,cloneSkinnedCharacter} from './glb.js'
+import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
+import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
 import {SkinnedAvatarController} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,preloadCatalogGLBs,setCatalogPBR} from './samples.js'
@@ -12,27 +13,37 @@ R.outputColorSpace=T.SRGBColorSpace
 const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
-// Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='19'
+// Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
+// + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
+const GLB_VER='20'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
+const realCharPipe=new RealCharacterPipeline()
 const SKINNED_SPECS=[
- ['hero_staff_female','hero_staff_female.glb'],
- ['hero_staff_male','hero_staff_male.glb'],
- ['hero_cust_qipao','hero_cust_qipao.glb'],
- ['hero_staff_female_lod1','hero_staff_female_lod1.glb'],
- ['hero_staff_male_lod1','hero_staff_male_lod1.glb'],
- ['hero_cust_qipao_lod1','hero_cust_qipao_lod1.glb'],
- ['cust_woman_base','cust_woman_base_lod1.glb'],
- ['cust_man_base','cust_man_base_lod1.glb'],
- ['crowd_woman','cust_woman_base_lod2.glb'],
- ['crowd_man','cust_man_base_lod2.glb'],
+ ['hero_staff_female','clerk_female_lod0.glb'],
+ ['hero_staff_male','clerk_male_lod0.glb'],
+ ['hero_cust_qipao','cust_female_lod0.glb'],
+ ['hero_staff_female_lod1','clerk_female_lod1.glb'],
+ ['hero_staff_male_lod1','clerk_male_lod1.glb'],
+ ['hero_cust_qipao_lod1','cust_female_lod1.glb'],
+ ['cust_woman_base','cust_female_lod1.glb'],
+ ['cust_man_base','clerk_male_lod1.glb'],
+ ['crowd_woman','cust_female_lod1.glb'],
+ ['crowd_man','clerk_male_lod1.glb'],
 ]
-for(const [k,fn] of SKINNED_SPECS){
- loadSkinnedCharacterGLB(new URL('./models/chars/'+fn+'?v='+GLB_VER,import.meta.url).href)
-  .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
-  .catch(e=>console.warn('Skinned character load fallback:',k,e))
-}
+Promise.all([
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb',import.meta.url).href,{idle:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb',import.meta.url).href,{walk:'*',walk_female:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb',import.meta.url).href,{walk_male:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb',import.meta.url).href,{browse:'*'}),
+]).then(()=>{
+ for(const [k,fn] of SKINNED_SPECS){
+  realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v='+GLB_VER,import.meta.url).href)
+   .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
+   .catch(e=>console.warn('Real GLB character load fallback:',k,e))
+ }
+}).catch(e=>console.warn('Optical mocap pack load warning:',e))
 for(const k of ['woman','man','boy','girl']){
  loadGLB(new URL('./models/char_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
   .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
@@ -1637,29 +1648,28 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  const isHero=skinKey.startsWith('hero_')
  const isCrowd=skinKey.startsWith('crowd_')
  const tier=isHero?'hero':isCrowd?'crowd':'shopper'
+ const targetHeightM=isKid?([1.18,1.24,1.29][Math.abs(id)%3]):isMan?([1.76,1.79,1.83][Math.abs(id)%3]):([1.62,1.66,1.70][Math.abs(id)%3])
  const root=group(scene)
- const rig=cloneSkinnedCharacter(tmpl,{tier,tintable:!isHero})
+ const rig=realCharPipe.buildRigInstance(tmpl,{tier,targetHeightM,materialPreset:'atelier_eb'})
+ // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
+ if(isMan&&rig.actions.walk_male)rig.actions.walk=rig.actions.walk_male
  root.add(rig.root)
- // Apply boutique color variety on tintable everyday shoppers (hero outfits keep their exact signature couture palette!)
+ // Subtle Parisian quiet-luxury outfit tint variety for everyday shoppers (keeps bisque-porcelain face/hair untouched!)
  if(!isHero){
-  const topPalette=isMan?['#324559','#415246','#6b5545','#383d47','#536c82','#8a7560']:isKid?['#e8946b','#6ca4cc','#e8c56b','#df9ab0','#74b590','#9d8bc7']:['#d9959c','#5a7c8f','#c77362','#e4caa8','#6d8773','#9c7c98']
-  const botPalette=isMan?['#262f3a','#3f3932','#2d3e4f','#504840']:isKid?['#3f5f85','#645042','#9e5d72','#426b5d']:['#52403c','#314252','#634e48','#3d4d45']
-  const hairPalette=['#3d2820','#1f1818','#654032','#2a1e1a','#52372a']
-  const accPalette=['#c8a45e','#a84c3e','#d48a5c','#5c9690','#b8748c']
-  const topCol=topPalette[Math.abs(id)%topPalette.length]
-  const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
-  const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
-  const accCol=accPalette[Math.abs(id)%accPalette.length]
-  for(const m of rig.materials){
-   if(m.name==='Mat_Top')m.color.set(topCol)
-   else if(m.name==='Mat_Bottom')m.color.set(botCol)
-   else if(m.name==='Mat_Hair'||m.name==='HairCard_Tint')m.color.set(hairCol)
-   else if(m.name==='Mat_Accent')m.color.set(accCol)
-  }
+  const fabricTints=isMan?['#d8d2c8','#c5cfd6','#d6cfc2','#b8c2bc','#d1c6be']:isKid?['#f5dec8','#d2e4f0','#f3e5c2','#edd4dc','#d1e6d8']:['#efe3dc','#d6e0e6','#ebd6cc','#e6dccb','#d3dfd7','#dfd5e2']
+  const tint=new T.Color(fabricTints[Math.abs(id)%fabricTints.length])
+  rig.root.traverse(o=>{
+   if(!o.isMesh||!o.material)return
+   const applyTint=m=>{
+    if(!m)return m
+    if(classifyCharacterMaterial(m.name||'',o.name||'',m)==='fabric'){
+     const c=m.clone(); c.color.multiply(tint); return c
+    }
+    return m
+   }
+   o.material=Array.isArray(o.material)?o.material.map(applyTint):applyTint(o.material)
+  })
  }
- const sc=isKid?([.66,.70,.73][Math.abs(id)%3]):([.97,1.0,1.03][Math.abs(id)%3])
- rig.root.scale.setScalar(sc)
- groundObject(rig.root,0)
  shade(root,0,0,isKid?.56:.72,isKid?.46:.56,.008)
  // Real bone-tracked attachment hosts (shopping bag hangs plumb-vertical directly from animated hand_r!)
  const torso=group(root)
