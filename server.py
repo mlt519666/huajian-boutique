@@ -2461,6 +2461,11 @@ class Handler(SimpleHTTPRequestHandler):
                 f'shop={fresh_u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
             ]
         )
+    def do_HEAD(self):
+        req_path=urlsplit(self.path).path
+        if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
+            return super().do_HEAD()
+        return self.send_error(404)
     def do_GET(self):
         req_path=urlsplit(self.path).path
         if req_path=='/api':
@@ -2473,9 +2478,11 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         if re.fullmatch(r'/models/chars/[a-z0-9_]+[.](?:glb|json)',req_path):
             return super().do_GET()
+        if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
+            return super().do_GET()
         if re.fullmatch(r'/vendor/[A-Za-z0-9_.-]+[.](?:js|wasm)',req_path):
             return super().do_GET()
-        if req_path not in ['/','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/char-anim.js','/materials-pbr.js','/fleur-inspect-overlay.js','/portrait-closeup.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb','/models/prop_shoe_rack.glb','/models/prop_bag_rack.glb','/models/prop_pants_rack.glb','/models/prop_grid_shelf.glb','/models/prop_garment_cart.glb','/models/prop_warehouse_rack.glb','/models/prop_escalator.glb','/models/prop_elevator.glb','/models/prop_sewing_machine.glb','/models/prop_design_bench.glb','/models/scanner_wireless_brass.glb','/models/hanger_walnut_brass.glb','/models/garment_blouse_linen.glb','/models/fp_hands.glb','/models/cat_shirt.glb','/models/cat_coat.glb','/models/cat_dress.glb','/models/cat_skirt.glb','/models/cat_trousers.glb','/models/cat_bag.glb','/models/cat_shoe.glb','/models/cat_accessories.glb','/models/cat_jewelry.glb']:
+        if req_path not in ['/','/real-character-stage.html','/char-asset-pipeline.js','/OrbitControls.js','/RoomEnvironment.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/char-anim.js','/materials-pbr.js','/fleur-inspect-overlay.js','/portrait-closeup.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb','/models/prop_shoe_rack.glb','/models/prop_bag_rack.glb','/models/prop_pants_rack.glb','/models/prop_grid_shelf.glb','/models/prop_garment_cart.glb','/models/prop_warehouse_rack.glb','/models/prop_escalator.glb','/models/prop_elevator.glb','/models/prop_sewing_machine.glb','/models/prop_design_bench.glb','/models/scanner_wireless_brass.glb','/models/hanger_walnut_brass.glb','/models/garment_blouse_linen.glb','/models/fp_hands.glb','/models/cat_shirt.glb','/models/cat_coat.glb','/models/cat_dress.glb','/models/cat_skirt.glb','/models/cat_trousers.glb','/models/cat_bag.glb','/models/cat_shoe.glb','/models/cat_accessories.glb','/models/cat_jewelry.glb']:
             return self.send_error(404)
         super().do_GET()
     def do_POST(self):

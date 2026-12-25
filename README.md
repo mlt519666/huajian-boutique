@@ -34,16 +34,30 @@
 - **彻底杜绝顾客在空货架前“买空气”**：实时统计每座展架真实在架件数 `displayedCount`，巡逛与互动目标严格过滤空架；若顾客想买的款式售罄，改为摇头皱眉并弹出「货架空了，等理货员补货吧」，绝不对着空气点头拿货。
 - **全楼层（1F–4F+）实时在岗收银员 + 收银零死锁**：`2F / 3F / 4F` 柜台后自动配置当班制服收银员与楼层理货员（玩家自行调派命名员工后无缝接管）；修复旗舰店初局高价/孤品导致队首 `ok=false` 阻塞排队死锁问题，并在缺货或预算不足时于收银提示明确告知具体原因。
 
-### 3. 双模式 360° 工艺检视系统与全店交互修复（`public/fleur-inspect-overlay.js` + `public/scene.js`）
+### 4. 双模式 360° 工艺检视系统与全店交互修复（`public/fleur-inspect-overlay.js` + `public/scene.js`）
 - **货架单品近身检视（`V` 或直接单击展架单品）**：修复 `batch(decor)` 复活隐藏占位衣导致串架误识别的根因，采用 9 点准星视锥 + 排除自身货架遮挡检测 + 300ms 锁定滞回，指哪件认哪件；单击任意包袋/鞋履/围巾/帽饰/珠宝展品即可直接呼出单品 360° 检视台。
 - **全店藏品汇总检视总台（右上角「🏛 全店检视台」 / 快捷键 `B`）**：修正分类映射（核心 6 / 女装 75 / 男装 71 / 童装 60 / 饰包鞋 50 / 珠宝 18 / 原创），支持全店 280+ 款全品类实时搜索与 360° 工艺微距检视。
 - **抓举防爆屏 & 防丢地**：拿起任意高台/展柜单品自动按真实包围盒归一为手持舒适尺寸（约 `0.30m`），绝不爆屏挡视野；松手自动精准归回原展架槽位，绝不掉落地面。
+
+### 5. 外部真实 GLB 人物资产管线 + 方案 E+B 温润素瓷雕塑预设 + 光学动捕验证台（`public/char-asset-pipeline.js`）
+| 方案 E+B 温润素瓷雕塑材质预设近景（Avaturn / AvatarSDK 实测） | 跨骨架真实光学动捕 3/4 步态（含手部实景挂件与右下角半身特写） |
+| :---: | :---: |
+| ![方案E+B温润素瓷雕塑近景](docs/screenshots/23-real-glb-eb-porcelain-closeup.png) | ![真实光学动捕3/4步态核验](docs/screenshots/24-real-glb-optical-mocap-walk.png) |
+
+- **彻底废弃程序化几何假人**：新增标准外部角色资产目录 `public/assets/`（`characters/character_manifest.json`、`animations/*.glb` 6 组真实光学动捕循环、`portraits/*.webp` 4 张电影级半身特写、以及 `placeholders/` 官方 MIT 开源验证模型），彻底禁止用球体/圆柱在代码里拼装假人。
+- **跨骨架动捕重定向 + ARKit 眨眼微笑 + 骨骼插槽（`public/char-asset-pipeline.js`）**：支持 `CC4 (CC_Base_*)` / `Mixamo (mixamorig:*)` / `ReadyPlayerMe / Avaturn / AvatarSDK` 骨架自动识别、光学动捕重定向（零同手同脚）、52 通道 ARKit 自然眨眼与微笑驱动、手部实景挂件（`cat_bag.glb` / `scanner_wireless_brass.glb`）与实时 VRAM 预算统计。
+- **一键「方案 E+B 温润素瓷雕塑材质预设 (`applyCharacterMaterialPreset('atelier_eb')`)」**：任意外部 `.glb` 拖入验证台即可一键无损切换为「温润哑光素瓷雕塑肌肤 × 高微绒超写实织物与皮革」，解决多源资产风格割裂与写实恐怖谷。
+- **配套资产规范文档与在线验证台**：
+  - 方案 E+B 6 人全年龄艺术圣经与外包/自制清单：[docs/PLAN_EB_HYBRID_ASSET_BIBLE.md](docs/PLAN_EB_HYBRID_ASSET_BIBLE.md)
+  - CC4 + Marvelous Designer + Mixamo 导出与压缩管线：[docs/REAL_CHARACTER_ASSET_PIPELINE.md](docs/REAL_CHARACTER_ASSET_PIPELINE.md)
+  - 本地拖拽热替换验证台：`http://127.0.0.1:8776/real-character-stage.html`
 
 ### 本地运行本分支
 
 ```bash
 python server.py --host 127.0.0.1 --port 8776
 # 旗舰店直达：http://127.0.0.1:8776/?showcase=1
+# 真实 GLB 人物与方案 E+B 材质拖拽验证台：http://127.0.0.1:8776/real-character-stage.html
 # 运行 34 项核心回归测试：
 python test_game.py
 ```
