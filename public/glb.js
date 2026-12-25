@@ -347,3 +347,188 @@ export function groundObject(obj, targetY = 0) {
   }
   return obj
 }
+
+// ============================================================================
+// Step 1 · Hybrid Photoreal Skinned Character GLB Loader (HM08_Game53 + Mixamo)
+// Additive upgrade: zero breaking changes to legacy loadGLB / cloneCharacterGLB.
+// ============================================================================
+import { GLTFLoader } from './vendor/GLTFLoader.js'
+import { cloneSkinnedHierarchy } from './vendor/SkeletonUtils.js'
+
+export const BONE_ALIAS = {
+  pelvis: ['pelvis', 'hips', 'mixamorig:Hips', 'Hips', 'Root'],
+  spine: ['spine_02', 'spine_01', 'spine', 'mixamorig:Spine1', 'Spine1'],
+  chest: ['spine_03', 'chest', 'mixamorig:Spine2', 'Spine2'],
+  neck: ['neck_01', 'neck', 'mixamorig:Neck', 'Neck'],
+  head: ['head', 'Head', 'mixamorig:Head'],
+  hand_l: ['hand_l', 'LeftHand', 'mixamorig:LeftHand'],
+  hand_r: ['hand_r', 'RightHand', 'mixamorig:RightHand'],
+  lowerarm_l: ['lowerarm_l', 'LeftForeArm', 'mixamorig:LeftForeArm'],
+  lowerarm_r: ['lowerarm_r', 'RightForeArm', 'mixamorig:RightForeArm'],
+}
+
+let _skinnedLoader = null
+const _skinnedCache = new Map()
+
+export function getSkinnedGLTFLoader(dracoDecoderPath = '') {
+  if (!_skinnedLoader) {
+    _skinnedLoader = new GLTFLoader()
+    if (dracoDecoderPath && window.DRACOLoader) {
+      const draco = new window.DRACOLoader()
+      draco.setDecoderPath(dracoDecoderPath)
+      _skinnedLoader.setDRACOLoader(draco)
+    }
+  }
+  return _skinnedLoader
+}
+
+export function upgradeCharacterMaterialPBR(mat, tier = 'hero') {
+  if (!mat) return mat
+  const nm = mat.name || ''
+  if (tier === 'crowd') {
+    mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.6, 0.55)
+    return mat
+  }
+  const base = {
+    name: nm,
+    color: mat.color,
+    map: mat.map,
+    roughness: mat.roughness,
+    roughnessMap: mat.roughnessMap,
+    metalness: mat.metalness,
+    metalnessMap: mat.metalnessMap,
+    normalMap: mat.normalMap,
+    normalScale: mat.normalScale ? mat.normalScale.clone() : new T.Vector2(1, 1),
+    side: mat.side,
+    alphaTest: mat.alphaTest,
+    transparent: mat.transparent,
+  }
+  if (/Skin/i.test(nm)) {
+    return new T.MeshPhysicalMaterial({
+      ...base,
+      sheen: 0.42,
+      sheenColor: new T.Color('#ffcab0'),
+      sheenRoughness: 0.68,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.52,
+      normalScale: new T.Vector2(0.18, 0.18),
+      envMapIntensity: 0.48,
+    })
+  }
+  if (/Eye/i.test(nm)) {
+    return new T.MeshPhysicalMaterial({
+      ...base,
+      roughness: 0.04,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.4,
+    })
+  }
+  if (/HairCard/i.test(nm)) {
+    return new T.MeshPhysicalMaterial({
+      ...base,
+      alphaTest: 0.34,
+      transparent: false,
+      side: T.DoubleSide,
+      roughness: 0.36,
+      sheen: 0.46,
+      sheenColor: new T.Color('#6a4a35'),
+      sheenRoughness: 0.44,
+      envMapIntensity: 0.68,
+    })
+  }
+  if (/Silk|Satin|Brocade/i.test(nm)) {
+    return new T.MeshPhysicalMaterial({
+      ...base,
+      sheen: 0.85,
+      sheenColor: new T.Color(/Emerald/i.test(nm) ? '#6eb89f' : '#ffe3cf'),
+      sheenRoughness: 0.36,
+      iridescence: 0.12,
+      envMapIntensity: 0.85,
+    })
+  }
+  if (/Linen|Wool|Vest|Twill/i.test(nm)) {
+    return new T.MeshPhysicalMaterial({
+      ...base,
+      sheen: 0.52,
+      sheenColor: new T.Color('#e9dfd1'),
+      sheenRoughness: 0.88,
+      envMapIntensity: 0.45,
+    })
+  }
+  return mat
+}
+
+export function resolveCharacterBones(root) {
+  const byName = new Map()
+  root.traverse((o) => {
+    if (o.isBone || /pelvis|spine|neck|head|hand|arm/i.test(o.name)) {
+      byName.set(o.name, o)
+    }
+  })
+  const resolved = {}
+  for (const [slot, candidates] of Object.entries(BONE_ALIAS)) {
+    for (const c of candidates) {
+      if (byName.has(c)) {
+        resolved[slot] = byName.get(c)
+        break
+      }
+    }
+  }
+  return resolved
+}
+
+export async function loadSkinnedCharacterGLB(url) {
+  if (_skinnedCache.has(url)) return _skinnedCache.get(url)
+  const loader = getSkinnedGLTFLoader()
+  const promise = new Promise((resolve, reject) => {
+    loader.load(url, (gltf) => {
+      resolve({
+        scene: gltf.scene,
+        animations: gltf.animations || [],
+        url,
+      })
+    }, undefined, reject)
+  })
+  _skinnedCache.set(url, promise)
+  return promise
+}
+
+export function cloneSkinnedCharacter(tmpl, opts = {}) {
+  const tier = opts.tier || 'hero'
+  const root = cloneSkinnedHierarchy(tmpl.scene)
+  const materials = []
+  const matCloneMap = new Map()
+  root.traverse((o) => {
+    if (!o.isMesh) return
+    o.castShadow = tier !== 'crowd'
+    o.receiveShadow = true
+    o.frustumCulled = false
+    const upgradeOne = (srcMat) => {
+      if (!srcMat) return srcMat
+      if (!matCloneMap.has(srcMat)) {
+        const cloned = upgradeCharacterMaterialPBR(srcMat.clone(), tier)
+        matCloneMap.set(srcMat, cloned)
+        materials.push(cloned)
+      }
+      return matCloneMap.get(srcMat)
+    }
+    o.material = Array.isArray(o.material) ? o.material.map(upgradeOne) : upgradeOne(o.material)
+  })
+  const bones = resolveCharacterBones(root)
+  const mixer = new T.AnimationMixer(root)
+  const actions = {}
+  for (const clip of tmpl.animations || []) {
+    actions[clip.name] = mixer.clipAction(clip)
+  }
+  return { root, materials, bones, mixer, actions, animations: tmpl.animations || [] }
+}
+
+export function createCharacterLOD(levels, distances = [0, 3.5, 8.0]) {
+  const lod = new T.LOD()
+  levels.forEach((obj, idx) => {
+    if (obj) lod.addLevel(obj, distances[idx] ?? idx * 4.0)
+  })
+  return lod
+}

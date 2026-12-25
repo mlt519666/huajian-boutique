@@ -1,4 +1,5 @@
-import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
+import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR,loadSkinnedCharacterGLB,cloneSkinnedCharacter} from './glb.js'
+import {SkinnedAvatarController} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,preloadCatalogGLBs,setCatalogPBR} from './samples.js'
 import {createWorkshop} from './workshop.js'
@@ -12,9 +13,14 @@ const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='15'
-const charGLBs={},propGLBs={}
+const GLB_VER='17'
+const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
+for(const k of ['hero_staff_female','hero_staff_male','hero_cust_qipao','cust_woman_base','cust_man_base']){
+ loadSkinnedCharacterGLB(new URL('./models/chars/'+k+'.glb?v='+GLB_VER,import.meta.url).href)
+  .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
+  .catch(e=>console.warn('Skinned character load fallback:',k,e))
+}
 for(const k of ['woman','man','boy','girl']){
  loadGLB(new URL('./models/char_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
   .then(g=>{charGLBs[k]=g;upgradeReadyCB?.()})
@@ -1590,7 +1596,82 @@ function setExpression(av,expr){
  const [ox,oy]=EXPR_UV[key]
  av.faceMat.map.offset.set(ox,oy)
 }
+function pickSkinnedKey(id,staff,demoType){
+ if(staff){
+  if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':null
+  return skinnedCharGLBs.hero_staff_female?'hero_staff_female':null
+ }
+ if(demoType==='woman'){
+  if(Math.abs(id)%3===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null
+  return skinnedCharGLBs.cust_woman_base?'cust_woman_base':null
+ }
+ if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':null
+ if(demoType==='girl')return skinnedCharGLBs.cust_woman_base?'cust_woman_base':null
+ if(demoType==='boy')return skinnedCharGLBs.cust_man_base?'cust_man_base':null
+ return null
+}
+function buildSkinnedPerson(id,staff,demoType,skinKey){
+ const tmpl=skinnedCharGLBs[skinKey]
+ if(!tmpl)return null
+ const isKid=demoType==='boy'||demoType==='girl',isMan=demoType==='man'||demoType==='boy'
+ const isHero=skinKey.startsWith('hero_')
+ const tier=isHero?'hero':'shopper'
+ const root=group(scene)
+ const rig=cloneSkinnedCharacter(tmpl,{tier})
+ root.add(rig.root)
+ // Apply boutique color variety on tintable everyday shoppers (hero outfits keep their exact signature couture palette!)
+ if(!isHero){
+  const topPalette=isMan?['#324559','#415246','#6b5545','#383d47','#536c82','#8a7560']:isKid?['#e8946b','#6ca4cc','#e8c56b','#df9ab0','#74b590','#9d8bc7']:['#d9959c','#5a7c8f','#c77362','#e4caa8','#6d8773','#9c7c98']
+  const botPalette=isMan?['#262f3a','#3f3932','#2d3e4f','#504840']:isKid?['#3f5f85','#645042','#9e5d72','#426b5d']:['#52403c','#314252','#634e48','#3d4d45']
+  const hairPalette=['#3d2820','#1f1818','#654032','#2a1e1a','#52372a']
+  const accPalette=['#c8a45e','#a84c3e','#d48a5c','#5c9690','#b8748c']
+  const topCol=topPalette[Math.abs(id)%topPalette.length]
+  const botCol=botPalette[Math.floor(Math.abs(id)/2)%botPalette.length]
+  const hairCol=hairPalette[Math.abs(id)%hairPalette.length]
+  const accCol=accPalette[Math.abs(id)%accPalette.length]
+  for(const m of rig.materials){
+   if(m.name==='Mat_Top')m.color.set(topCol)
+   else if(m.name==='Mat_Bottom')m.color.set(botCol)
+   else if(m.name==='Mat_Hair'||m.name==='HairCard_Tint')m.color.set(hairCol)
+   else if(m.name==='Mat_Accent')m.color.set(accCol)
+  }
+ }
+ const sc=isKid?([.66,.70,.73][Math.abs(id)%3]):([.97,1.0,1.03][Math.abs(id)%3])
+ rig.root.scale.setScalar(sc)
+ groundObject(rig.root,0)
+ shade(root,0,0,isKid?.58:.78,isKid?.48:.58)
+ // Stable attachment hosts matching legacy scene.js coordinates (crateMount, holdMount, shopping bag)
+ const torso=group(root)
+ const head=rig.bones.head||group(torso,0,isKid?1.12:1.58,0)
+ const armL=group(torso,.22,isKid?.92:1.34,0), armR=group(torso,-.22,isKid?.92:1.34,0)
+ const elbowL=group(armL,0,isKid?-.18:-.28,.04), elbowR=group(armR,0,isKid?-.18:-.28,.04)
+ const bag=group(elbowR,.075,isKid?-.16:-.26,.04)
+ box(bag,'#c89964',0,-.115,0,.16,.285,.32)
+ for(const a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
+ label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
+ bag.visible=false
+ if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.76,.22,'#19493f')
+ root.userData.blink=id*.623
+ let moodSprite=null
+ if(!staff){
+  moodSprite=new T.Sprite(moodMats.happy)
+  moodSprite.position.set(0,isKid?1.44:isMan?2.02:1.92,0)
+  moodSprite.scale.set(.25,.25,1);moodSprite.visible=false
+  root.add(moodSprite)
+ }
+ const animCtrl=new SkinnedAvatarController(rig,{tier})
+ return {
+  root,glbRoot:rig.root,faceMat:null,expr:'happy',lids:[],moodSprite,
+  legs:[],arms:[armL,armR],body:torso,bag,head,torso,knees:[],elbows:[elbowL,elbowR],sleeves:[],skirt:null,
+  demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,step:0
+ }
+}
 function buildGLBPerson(id,staff,demoType){
+ const sk=pickSkinnedKey(id,staff,demoType)
+ if(sk){
+  const skAv=buildSkinnedPerson(id,staff,demoType,sk)
+  if(skAv)return skAv
+ }
  const tmpl=charGLBs[demoType]
  if(!tmpl)return null
  const isKid=demoType==='boy'||demoType==='girl',isMan=demoType==='man'
@@ -2661,6 +2742,12 @@ function walk(pos,path,speed){
 function avatar(w,dist,dt,angle){
  const spd=dt>.001?dist/dt:0
  const moving=spd>.14
+ if(w.animCtrl){
+  const dx=player.x-w.root.position.x,dz=player.z-w.root.position.z
+  w.animCtrl.update(dt,{moving,carryBox:!!w.carryBox,speed:spd,distSq:dx*dx+dz*dz,playerPos:player,charRoot:w.root})
+  const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
+  return
+ }
  const amp=moving?clamp(spd/1.45,.22,1)*.41:0
  if(moving)w.step+=dist*4.45
  const blink=performance.now()*.001+w.root.userData.blink
@@ -4493,7 +4580,7 @@ function syncStaff(s){
  list.forEach((st,idx)=>{
   if(!staffAvatars.has(st.id)){
    const roleName=BD?.STAFF_ROLES?.find(r=>r.id===st.role)?.name||st.role
-   const av=person(20+idx+(fl*3),true,MALE_STAFF_NAMES.includes(st.name)?'man':'woman')
+   const av=person(20+idx+(fl*3),true,(st.role==='merchandiser'||MALE_STAFF_NAMES.includes(st.name))?'man':'woman')
    const [hx,hz,ha]=staffHome(st.role,idx)
    av.root.position.set(hx,0,hz);av.root.rotation.y=ha
    const holdMount=group(av.elbows[0]||av.torso,.06,-.20,.22)
@@ -4992,27 +5079,30 @@ function render(t){
   const ox=p.x,oz=p.z
   const moved=walk(p,stObj.path,1.22*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
+  av.carryBox=!!(stObj.crateMount&&stObj.crateMount.visible)
   avatar(av,moved,dt,heading)
   av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
-  // Hold garment OR carry 3D cargo crate pose while restocking!
-  if(stObj.crateMount&&stObj.crateMount.visible){
-   av.arms[0].rotation.x=-.96+.04*sin(t*.006);av.elbows[0].rotation.x=-.72
-   if(av.arms[1]){av.arms[1].rotation.x=-.96-.04*sin(t*.006);av.elbows[1].rotation.x=-.72}
-  }else if(stObj.restockPhase==='stock_item'){
-   const liftCycle=sin(t*.0055)
-   av.arms[0].rotation.x=-1.18+.38*liftCycle;av.elbows[0].rotation.x=-.42-.25*liftCycle
-   if(av.arms[1]){av.arms[1].rotation.x=-.72;av.elbows[1].rotation.x=-.55}
-   stObj.holdMount.rotation.y=.22*sin(t*.004)
-  }else if(stObj.heldSku>=0){
-   if(stObj.pitchPhase==='pitching'){
-    av.arms[0].rotation.x=-1.08+.08*sin(t*.0045)
-    av.elbows[0].rotation.x=-.48
-    if(av.arms[1]){av.arms[1].rotation.x=-.68+.06*cos(t*.004);av.elbows[1].rotation.x=-.62}
-    stObj.holdMount.rotation.y=.32*sin(t*.0032)
-   }else{
-    av.arms[0].rotation.x=-.78
-    av.elbows[0].rotation.x=-.62
-    stObj.holdMount.rotation.y=.08*sin(t*.004)
+  // Hold garment OR carry 3D cargo crate pose while restocking! (Legacy Euler arms only when not skinned)
+  if(!av.isSkinned){
+   if(stObj.crateMount&&stObj.crateMount.visible){
+    av.arms[0].rotation.x=-.96+.04*sin(t*.006);av.elbows[0].rotation.x=-.72
+    if(av.arms[1]){av.arms[1].rotation.x=-.96-.04*sin(t*.006);av.elbows[1].rotation.x=-.72}
+   }else if(stObj.restockPhase==='stock_item'){
+    const liftCycle=sin(t*.0055)
+    av.arms[0].rotation.x=-1.18+.38*liftCycle;av.elbows[0].rotation.x=-.42-.25*liftCycle
+    if(av.arms[1]){av.arms[1].rotation.x=-.72;av.elbows[1].rotation.x=-.55}
+    stObj.holdMount.rotation.y=.22*sin(t*.004)
+   }else if(stObj.heldSku>=0){
+    if(stObj.pitchPhase==='pitching'){
+     av.arms[0].rotation.x=-1.08+.08*sin(t*.0045)
+     av.elbows[0].rotation.x=-.48
+     if(av.arms[1]){av.arms[1].rotation.x=-.68+.06*cos(t*.004);av.elbows[1].rotation.x=-.62}
+     stObj.holdMount.rotation.y=.32*sin(t*.0032)
+    }else{
+     av.arms[0].rotation.x=-.78
+     av.elbows[0].rotation.x=-.62
+     stObj.holdMount.rotation.y=.08*sin(t*.004)
+    }
    }
   }
   if(!stObj.path.length){
@@ -5457,10 +5547,14 @@ const actions={
 }
 window.floor3d=actions
 function swapAvatarGLB(oldAv,id,staff,forcedType){
- if(!oldAv||oldAv.isGLB||!charGLBs[forcedType||oldAv.demoType])return oldAv
+ const dt=forcedType||oldAv?.demoType
+ const wantSkinned=pickSkinnedKey(id,staff,dt)
+ if(!oldAv)return oldAv
+ if(oldAv.isSkinned&&(!wantSkinned||oldAv.skinKey===wantSkinned))return oldAv
+ if(!wantSkinned&&(oldAv.isGLB||!charGLBs[dt]))return oldAv
  const parent=oldAv.root.parent||scene
  const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible,prevExpr=oldAv.expr
- const next=person(id,staff,forcedType||oldAv.demoType)
+ const next=person(id,staff,dt)
  if(parent!==scene)parent.add(next.root)
  next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
  if(next.bag)next.bag.visible=bagVis
@@ -5477,49 +5571,57 @@ upgradeReadyCB=()=>{
   const labels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],types=['woman','man','woman']
   const next=swapAvatarGLB(m,11+i*2,labels[i],types[i])
   if(next!==m){
-   const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
-   next.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
-   if(next.skirt)next.skirt.visible=false
-   const [kind,col,spec]=runwayOutfits[i]
-   const couture=garment(next.torso,kind,col,next.demoType==='man'?1.44:1.36,spec,true)
-   couture.scale.setScalar(next.demoType==='man'?1.06:1.02)
+   if(!next.isSkinned){
+    const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
+    next.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
+    if(next.skirt)next.skirt.visible=false
+    const [kind,col,spec]=runwayOutfits[i]
+    const couture=garment(next.torso,kind,col,next.demoType==='man'?1.44:1.36,spec,true)
+    couture.scale.setScalar(next.demoType==='man'?1.06:1.02)
+   }
    next.root.scale.multiplyScalar(1.04)
    next.posedCycle=-1
    runwayModels[i]=next
   }
  })
  for(const [wid,w] of walkers){
-  if(!w.isGLB&&charGLBs[w.demoType]){
+  if(!w.isSkinned&&(pickSkinnedKey(wid,null,w.demoType)||(!w.isGLB&&charGLBs[w.demoType]))){
    const next=swapAvatarGLB(w,wid,null,w.demoType)
    next.routeKey='';next.path=[];next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
    walkers.set(wid,next)
   }
  }
  for(const stObj of staffAvatars.values()){
-  if(!stObj.av.isGLB&&charGLBs[stObj.av.demoType]){
+  if(!stObj.av.isSkinned&&(pickSkinnedKey(20+stObj.idx,true,stObj.av.demoType)||(!stObj.av.isGLB&&charGLBs[stObj.av.demoType]))){
    const sku=stObj.heldSku
+   const crateVis=!!stObj.crateMount?.visible
    clearStaffGarment(stObj)
-   const roleName=stObj.roleName
+   stObj.crateMount?.removeFromParent()
    stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,true,stObj.av.demoType)
    updateBadge(stObj,stObj.badgeSlot,stObj.badgeTitle)
    stObj.holdMount=group(stObj.av.elbows[0]||stObj.av.torso,.06,-.20,.22)
+   stObj.crateMount=group(stObj.av.torso,0,1.08,.36)
+   const carriedBox=parcel(stObj.crateMount)
+   carriedBox.scale.setScalar(.66)
+   stObj.crateMount.visible=crateVis
    if(sku>=0)mountStaffGarment(stObj,sku)
   }
  }
- if(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]){
+ if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,'宣传员',streetPromoter.demoType)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
   mega.removeFromParent();promoterSign.removeFromParent()
   streetPromoter=swapAvatarGLB(streetPromoter,7,'宣传员',streetPromoter.demoType)
   ;(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
   streetPromoter.root.add(promoterSign)
  }
- if(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]){
+ if(!pitchStaff.isSkinned&&(pickSkinnedKey(5,'推销顾问',pitchStaff.demoType)||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]))){
   pitchHold.removeFromParent();pitchSign.removeFromParent()
   pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType)
   ;(pitchStaff.elbows[0]||pitchStaff.torso).add(pitchHold)
   pitchStaff.root.add(pitchSign)
  }
+ work.refreshAvatars?.()
 }
-if(Object.keys(charGLBs).length>0)upgradeReadyCB()
+if(Object.keys(charGLBs).length>0||Object.keys(skinnedCharGLBs).length>0)upgradeReadyCB()
 upgradePropCB=(k)=>{
  if(k==='sg_shell'&&propGLBs.sg_shell){
   clear(archShell)

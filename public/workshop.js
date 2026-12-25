@@ -896,5 +896,21 @@ export function createWorkshop(lib){
  document.querySelector('#leaveDesk').onclick=close
  addEventListener('keydown',e=>{if(e.code==='Escape'&&action)close()})
  speech.onclick=()=>window.station('裁剪')
- return {begin,update,frame,cartHit:()=>!!ray.intersectObject(returnCart,true).length,departing:()=>leaving.map(e=>e.w.root.position.toArray()),studioHit:()=>!!ray.intersectObject(studio,true).length,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
+ function refreshAvatars(){
+  if(client&&!client.isSkinned&&data){
+   const pos=client.root.position.clone(),rot=client.root.rotation.clone(),vis=client.root.visible
+   scene.remove(client.root);clear(client.root)
+   client=person(2+data.shop.cut);client.root.scale.setScalar(1.02)
+   client.root.position.copy(pos);client.root.rotation.copy(rot);client.root.visible=vis
+  }
+  if(cashierBoy&&!cashierBoy.isSkinned){
+   const pos=cashierBoy.root.position.clone(),rot=cashierBoy.root.rotation.clone(),vis=cashierBoy.root.visible
+   const par=cashierBoy.root.parent||scene
+   par.remove(cashierBoy.root);clear(cashierBoy.root)
+   cashierBoy=person(buyerId||0);buyer=cashierBoy.root
+   if(par!==scene)par.add(buyer)
+   buyer.position.copy(pos);buyer.rotation.copy(rot);buyer.visible=vis
+  }
+ }
+ return {begin,update,frame,refreshAvatars,cartHit:()=>!!ray.intersectObject(returnCart,true).length,departing:()=>leaving.map(e=>e.w.root.position.toArray()),studioHit:()=>!!ray.intersectObject(studio,true).length,engaged:()=>!!drag||busy||!!paymentKey,grip:()=>!!grab,down,move,up,close,active:()=>action,client:()=>client}
 }
