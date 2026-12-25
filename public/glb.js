@@ -356,38 +356,73 @@ import { GLTFLoader } from './vendor/GLTFLoader.js'
 import { cloneSkinnedHierarchy } from './vendor/SkeletonUtils.js'
 
 export const BONE_ALIAS = {
-  pelvis: ['pelvis', 'hips', 'mixamorig:Hips', 'Hips', 'Root'],
-  spine: ['spine_02', 'spine_01', 'spine', 'mixamorig:Spine1', 'Spine1'],
-  chest: ['spine_03', 'chest', 'mixamorig:Spine2', 'Spine2'],
-  neck: ['neck_01', 'neck', 'mixamorig:Neck', 'Neck'],
-  head: ['head', 'Head', 'mixamorig:Head'],
-  hand_l: ['hand_l', 'LeftHand', 'mixamorig:LeftHand'],
-  hand_r: ['hand_r', 'RightHand', 'mixamorig:RightHand'],
-  lowerarm_l: ['lowerarm_l', 'LeftForeArm', 'mixamorig:LeftForeArm'],
-  lowerarm_r: ['lowerarm_r', 'RightForeArm', 'mixamorig:RightForeArm'],
+  pelvis: ['pelvis', 'hips', 'CC_Base_Hip', 'mixamorig:Hips', 'Hips', 'DEF-spine', 'Root'],
+  spine: ['spine_02', 'spine_01', 'CC_Base_Spine01', 'CC_Base_Waist', 'mixamorig:Spine1', 'Spine1', 'DEF-spine.002'],
+  chest: ['spine_03', 'chest', 'CC_Base_Spine02', 'mixamorig:Spine2', 'Spine2', 'DEF-spine.003'],
+  neck: ['neck_01', 'neck', 'CC_Base_NeckTwist01', 'mixamorig:Neck', 'Neck', 'DEF-spine.004'],
+  head: ['head', 'Head', 'CC_Base_Head', 'mixamorig:Head', 'DEF-spine.006'],
+  hand_l: ['hand_l', 'CC_Base_L_Hand', 'LeftHand', 'mixamorig:LeftHand', 'DEF-hand.L'],
+  hand_r: ['hand_r', 'CC_Base_R_Hand', 'RightHand', 'mixamorig:RightHand', 'DEF-hand.R'],
+  lowerarm_l: ['lowerarm_l', 'CC_Base_L_Forearm', 'LeftForeArm', 'mixamorig:LeftForeArm', 'DEF-forearm.L'],
+  lowerarm_r: ['lowerarm_r', 'CC_Base_R_Forearm', 'RightForeArm', 'mixamorig:RightForeArm', 'DEF-forearm.R'],
 }
+
+const TINTABLE_MAT_RE = /^(Mat_Top|Mat_Bottom|Mat_Hair|HairCard_Tint|Mat_Accent)$/i
 
 let _skinnedLoader = null
 const _skinnedCache = new Map()
+let _manifestPromise = null
 
-export function getSkinnedGLTFLoader(dracoDecoderPath = '') {
+export function loadCharacterManifest(url = '/models/chars/manifest.json') {
+  if (!_manifestPromise) {
+    _manifestPromise = fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  }
+  return _manifestPromise
+}
+
+export function getSkinnedGLTFLoader(opts = {}) {
   if (!_skinnedLoader) {
     _skinnedLoader = new GLTFLoader()
-    if (dracoDecoderPath && window.DRACOLoader) {
+    if (opts.dracoDecoderPath && window.DRACOLoader) {
       const draco = new window.DRACOLoader()
-      draco.setDecoderPath(dracoDecoderPath)
+      draco.setDecoderPath(opts.dracoDecoderPath)
       _skinnedLoader.setDRACOLoader(draco)
+    }
+    if (opts.ktx2TranscoderPath && window.KTX2Loader && opts.renderer) {
+      const ktx2 = new window.KTX2Loader()
+      ktx2.setTranscoderPath(opts.ktx2TranscoderPath).detectSupport(opts.renderer)
+      _skinnedLoader.setKTX2Loader(ktx2)
     }
   }
   return _skinnedLoader
+}
+
+// Pre-integrated pseudo-Subsurface Scattering (SSS) wrap-diffuse & warm hemoglobin glow on living human skin
+function attachSkinPseudoSSS(mat) {
+  mat.customProgramCacheKey = () => 'huajian_skin_sss_v1'
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+       {
+         vec3 viewN = normalize(normal);
+         vec3 viewV = normalize(vViewPosition);
+         float rimSSS = pow(1.0 - max(dot(viewN, viewV), 0.0), 2.4);
+         float wrapLum = clamp(dot(reflectedLight.directDiffuse, vec3(0.3, 0.59, 0.11)), 0.0, 1.0);
+         vec3 hemoglobin = vec3(0.96, 0.42, 0.28);
+         reflectedLight.indirectDiffuse += hemoglobin * diffuseColor.rgb * (0.045 + 0.075 * rimSSS) * (0.55 + 0.45 * wrapLum);
+       }`
+    )
+  }
 }
 
 export function upgradeCharacterMaterialPBR(mat, tier = 'hero') {
   if (!mat) return mat
   const nm = mat.name || ''
   if (tier === 'crowd') {
-    mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.6, 0.55)
-    return mat
+    const lite = mat.clone()
+    lite.envMapIntensity = Math.min(lite.envMapIntensity ?? 0.52, 0.48)
+    return lite
   }
   const base = {
     name: nm,
@@ -404,7 +439,7 @@ export function upgradeCharacterMaterialPBR(mat, tier = 'hero') {
     transparent: mat.transparent,
   }
   if (/Skin/i.test(nm)) {
-    return new T.MeshPhysicalMaterial({
+    const skinMat = new T.MeshPhysicalMaterial({
       ...base,
       sheen: 0.42,
       sheenColor: new T.Color('#ffcab0'),
@@ -414,6 +449,8 @@ export function upgradeCharacterMaterialPBR(mat, tier = 'hero') {
       normalScale: new T.Vector2(0.18, 0.18),
       envMapIntensity: 0.48,
     })
+    attachSkinPseudoSSS(skinMat)
+    return skinMat
   }
   if (/Eye/i.test(nm)) {
     return new T.MeshPhysicalMaterial({
@@ -463,7 +500,7 @@ export function upgradeCharacterMaterialPBR(mat, tier = 'hero') {
 export function resolveCharacterBones(root) {
   const byName = new Map()
   root.traverse((o) => {
-    if (o.isBone || /pelvis|spine|neck|head|hand|arm/i.test(o.name)) {
+    if (o.isBone || /pelvis|spine|neck|head|hand|arm|hip/i.test(o.name)) {
       byName.set(o.name, o)
     }
   })
@@ -488,6 +525,7 @@ export async function loadSkinnedCharacterGLB(url) {
         scene: gltf.scene,
         animations: gltf.animations || [],
         url,
+        sharedMats: new Map(),
       })
     }, undefined, reject)
   })
@@ -497,24 +535,38 @@ export async function loadSkinnedCharacterGLB(url) {
 
 export function cloneSkinnedCharacter(tmpl, opts = {}) {
   const tier = opts.tier || 'hero'
+  const tintable = opts.tintable ?? (tier !== 'hero')
   const root = cloneSkinnedHierarchy(tmpl.scene)
   const materials = []
-  const matCloneMap = new Map()
+  const localTintMap = new Map()
+  const sharedBucketKey = tier === 'crowd' ? 'crowd' : 'pbr'
+  if (!tmpl.sharedMats.has(sharedBucketKey)) tmpl.sharedMats.set(sharedBucketKey, new Map())
+  const sharedMap = tmpl.sharedMats.get(sharedBucketKey)
+
   root.traverse((o) => {
     if (!o.isMesh) return
-    o.castShadow = tier !== 'crowd'
+    o.castShadow = tier === 'hero'
     o.receiveShadow = true
     o.frustumCulled = false
-    const upgradeOne = (srcMat) => {
+    const resolveOne = (srcMat) => {
       if (!srcMat) return srcMat
-      if (!matCloneMap.has(srcMat)) {
-        const cloned = upgradeCharacterMaterialPBR(srcMat.clone(), tier)
-        matCloneMap.set(srcMat, cloned)
-        materials.push(cloned)
+      // Share upgraded Skin/Eye/Hero fabrics across all instances (ZERO duplicate GPU textures!)
+      if (!sharedMap.has(srcMat)) {
+        sharedMap.set(srcMat, upgradeCharacterMaterialPBR(srcMat, tier))
       }
-      return matCloneMap.get(srcMat)
+      const upgraded = sharedMap.get(srcMat)
+      if (tintable && TINTABLE_MAT_RE.test(upgraded.name || '')) {
+        if (!localTintMap.has(upgraded)) {
+          const instMat = upgraded.clone()
+          localTintMap.set(upgraded, instMat)
+          materials.push(instMat)
+        }
+        return localTintMap.get(upgraded)
+      }
+      if (!materials.includes(upgraded)) materials.push(upgraded)
+      return upgraded
     }
-    o.material = Array.isArray(o.material) ? o.material.map(upgradeOne) : upgradeOne(o.material)
+    o.material = Array.isArray(o.material) ? o.material.map(resolveOne) : resolveOne(o.material)
   })
   const bones = resolveCharacterBones(root)
   const mixer = new T.AnimationMixer(root)

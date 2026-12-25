@@ -1,0 +1,88 @@
+{
+  "version": "2.0.0",
+  "targetBranch": "preview/qa-m43",
+  "skeletonStandard": "HM08_Game53 / Mixamo / CC4 Auto-Aliased",
+  "vramBudgetPerFloorMB": 42,
+  "lodDistancesMeters": [0, 4.2, 9.5],
+  "decoders": {
+    "dracoPath": "/vendor/draco/",
+    "ktx2Path": "/vendor/basis/"
+  },
+  "characters": {
+    "hero_staff_female": {
+      "label": "女店员 / 旗舰店长",
+      "tier": "hero",
+      "roles": ["cashier", "stylist", "tailor", "promoter", "barista"],
+      "lod": {
+        "lod0": "/models/chars/hero_staff_female.glb",
+        "lod1": "/models/chars/hero_staff_female_lod1.glb",
+        "lod2": "/models/chars/hero_staff_female_lod2.glb"
+      },
+      "portrait": "/portraits/staff_female_welcome.webp",
+      "trisBudget": [24000, 9500, 3500],
+      "vramMB": 9.5,
+      "tintable": false,
+      "clips": ["Idle", "Walk", "CarryBox", "Checkout", "Talk", "Tailor"]
+    },
+    "hero_staff_male": {
+      "label": "男店员 / 理货搬箱专员",
+      "tier": "hero",
+      "roles": ["merchandiser", "cashier_male"],
+      "lod": {
+        "lod0": "/models/chars/hero_staff_male.glb",
+        "lod1": "/models/chars/hero_staff_male_lod1.glb",
+        "lod2": "/models/chars/hero_staff_male_lod2.glb"
+      },
+      "portrait": "/portraits/staff_male_ready.webp",
+      "trisBudget": [22000, 8800, 3200],
+      "vramMB": 8.8,
+      "tintable": false,
+      "clips": ["Idle", "Walk", "CarryBox", "Restock", "Checkout", "HandOver"]
+    },
+    "hero_cust_qipao": {
+      "label": "旗舰女顾客 · 桃香槟缎面旗袍 VIP",
+      "tier": "hero",
+      "segments": ["guofeng", "formal", "vip"],
+      "lod": {
+        "lod0": "/models/chars/hero_cust_qipao.glb",
+        "lod1": "/models/chars/hero_cust_qipao_lod1.glb",
+        "lod2": "/models/chars/hero_cust_qipao_lod2.glb"
+      },
+      "portrait": "/portraits/cust_qipao_browse.webp",
+      "trisBudget": [23000, 8500, 3200],
+      "vramMB": 9.0,
+      "tintable": false,
+      "clips": ["Idle", "Walk", "HoldBag", "Browse", "Fitting"]
+    },
+    "cust_woman_base": {
+      "label": "日常法式女顾客（共享骨架换装变体）",
+      "tier": "shopper",
+      "segments": ["commute", "trend", "resort", "value", "family"],
+      "lod": {
+        "lod0": "/models/chars/cust_woman_base_lod1.glb",
+        "lod1": "/models/chars/cust_woman_base_lod1.glb",
+        "lod2": "/models/chars/cust_woman_base_lod2.glb"
+      },
+      "portrait": "/portraits/cust_commute_browse.webp",
+      "trisBudget": [11000, 8500, 3200],
+      "vramMB": 4.2,
+      "tintable": true,
+      "clips": ["Idle", "Walk", "Browse", "Fitting"]
+    },
+    "cust_man_base": {
+      "label": "日常绅士男顾客（共享骨架换装变体）",
+      "tier": "shopper",
+      "segments": ["commute", "formal", "trend", "value"],
+      "lod": {
+        "lod0": "/models/chars/cust_man_base_lod1.glb",
+        "lod1": "/models/chars/cust_man_base_lod1.glb",
+        "lod2": "/models/chars/cust_man_base_lod2.glb"
+      },
+      "portrait": "/portraits/staff_male_ready.webp",
+      "trisBudget": [10000, 8000, 3000],
+      "vramMB": 3.8,
+      "tintable": true,
+      "clips": ["Idle", "Walk", "Browse", "Fitting"]
+    }
+  }
+}

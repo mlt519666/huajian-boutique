@@ -1,9 +1,20 @@
-// Step 2 · Skinned Character Animation State Machine + Head LookAt IK + Distance Throttling
+// Step 2 · Full Action State Machine (CC4/Mixamo/HM08_Game53) + Head LookAt IK + Crowd Throttling
 import * as T from './three.module.min.js'
 
-const _tmpV = new T.Vector3()
 const _tmpQ = new T.Quaternion()
 const _euler = new T.Euler()
+
+const ACTION_ALIASES = {
+  idle: ['Idle', 'idle', 'Idle_Welcome', 'Idle_Browse', 'Idle_Ready', 'Stand'],
+  walk: ['Walk', 'walk', 'Walk_Bag', 'Walking', 'Run'],
+  carry_box: ['CarryBox', 'carry_box', 'Carry_Crate', 'Pick_Crate'],
+  hold_bag: ['HoldBag', 'hold_bag', 'Walk_Bag', 'Idle_Browse'],
+  checkout: ['Checkout', 'checkout', 'Checkout_Scan', 'scan', 'Scan'],
+  talk: ['Talk', 'talk', 'Pitch_Present', 'Welcome'],
+  hand_over: ['HandOver', 'hand_over', 'Hand_Bag'],
+  browse: ['Browse', 'browse', 'Inspect_Rack'],
+  fitting: ['Fitting', 'fitting', 'Tailor_Measure'],
+}
 
 export class SkinnedAvatarController {
   constructor(rig, opts = {}) {
@@ -15,70 +26,99 @@ export class SkinnedAvatarController {
     this.tier = opts.tier || 'hero'
     this.phaseOffset = Math.random() * 1.8
     this.accDt = 0
+    this.elapsed = this.phaseOffset
     this.lookYaw = 0
     this.lookPitch = 0
-    this.play('Idle', 0)
-    // Stagger animation phase so crowds never march in robotic lockstep
+    this.play('idle', 0)
     if (this.mixer && this.phaseOffset > 0) this.mixer.update(this.phaseOffset)
   }
 
-  play(name, fade = 0.22) {
-    const target = this.actions[name] || this.actions.Idle || Object.values(this.actions)[0]
-    if (!target) return
-    const key = Object.keys(this.actions).find((k) => this.actions[k] === target) || name
-    if (this.current === key) return
-    const prev = this.actions[this.current]
-    target.reset()
-    target.setEffectiveWeight(1)
-    target.play()
-    if (prev && prev !== target && fade > 0) {
-      prev.crossFadeTo(target, fade, false)
+  resolveAction(stateName) {
+    const key = (stateName || 'idle').toLowerCase()
+    const candidates = ACTION_ALIASES[key] || [stateName]
+    for (const c of candidates) {
+      if (this.actions[c]) return { name: c, action: this.actions[c] }
     }
-    this.current = key
+    const fallbackKey = Object.keys(this.actions)[0]
+    return fallbackKey ? { name: fallbackKey, action: this.actions[fallbackKey] } : null
+  }
+
+  play(stateName, fade = 0.22) {
+    const hit = this.resolveAction(stateName)
+    if (!hit) return
+    if (this.current === hit.name) return
+    const prev = this.actions[this.current]
+    hit.action.reset()
+    hit.action.setEffectiveWeight(1)
+    hit.action.play()
+    if (prev && prev !== hit.action && fade > 0) {
+      prev.crossFadeTo(hit.action, fade, false)
+    }
+    this.current = hit.name
   }
 
   update(dt, opts = {}) {
     if (!this.mixer) return
     const distSq = opts.distSq ?? 0
-    // Throttle distant background crowd animation (>11m) to ~15Hz to protect mobile FPS
-    if (distSq > 121 && this.tier === 'crowd') {
+    // Throttle distant crowd animation (>10.5m) to ~15Hz to protect mobile FPS
+    if (distSq > 110 && this.tier === 'crowd') {
       this.accDt += dt
       if (this.accDt < 0.066) return
       dt = this.accDt
       this.accDt = 0
     }
+    const stepDt = Math.min(dt, 0.06)
+    this.elapsed += stepDt
 
-    const { moving = false, carryBox = false, speed = 1.0, playerPos = null, charRoot = null } = opts
-    if (carryBox && this.actions.CarryBox) {
-      this.play('CarryBox', 0.2)
-      this.actions.CarryBox.timeScale = moving ? Math.max(0.65, Math.min(1.45, speed * 0.92)) : 0.15
-    } else if (moving && this.actions.Walk) {
-      this.play('Walk', 0.18)
-      this.actions.Walk.timeScale = Math.max(0.65, Math.min(1.55, speed * 0.95))
-    } else {
-      this.play('Idle', 0.24)
-      if (this.actions.Idle) this.actions.Idle.timeScale = 1.0
+    const { moving = false, carryBox = false, state = '', speed = 1.0, playerPos = null, charRoot = null } = opts
+    let desired = state
+    if (!desired) {
+      if (carryBox) desired = 'carry_box'
+      else if (moving) desired = 'walk'
+      else desired = 'idle'
     }
 
-    this.mixer.update(Math.min(dt, 0.06))
+    const hit = this.resolveAction(desired)
+    if (hit) {
+      this.play(desired, desired === 'walk' ? 0.18 : 0.22)
+      if (desired === 'carry_box') {
+        hit.action.timeScale = moving ? Math.max(0.65, Math.min(1.45, speed * 0.92)) : 0.12
+      } else if (desired === 'walk') {
+        hit.action.timeScale = Math.max(0.65, Math.min(1.55, speed * 0.95))
+      } else {
+        hit.action.timeScale = 1.0
+      }
+    }
+
+    this.mixer.update(stepDt)
+
+    // Subtle procedural upper-body gesture accent for talk / browse / checkout / fitting when clip falls back to Idle
+    const headBone = this.bones.head
+    const chestBone = this.bones.chest || this.bones.spine
+    if (chestBone && (desired === 'talk' || desired === 'checkout' || desired === 'fitting')) {
+      const sway = Math.sin(this.elapsed * 2.8) * 0.035
+      _euler.set(0.02 + Math.abs(sway) * 0.5, sway, 0, 'YXZ')
+      _tmpQ.setFromEuler(_euler)
+      chestBone.quaternion.multiply(_tmpQ)
+    }
 
     // Natural clamped Head LookAt IK when player stands near a Hero/Shopper (< 3.2m)
-    const headBone = this.bones.head
-    if (headBone && playerPos && charRoot && distSq < 10.2) {
+    if (headBone && playerPos && charRoot && distSq < 10.2 && this.tier !== 'crowd') {
       const dx = playerPos.x - charRoot.position.x
       const dz = playerPos.z - charRoot.position.z
       const worldAng = Math.atan2(dx, dz)
       let relYaw = worldAng - charRoot.rotation.y
       while (relYaw > Math.PI) relYaw -= Math.PI * 2
       while (relYaw < -Math.PI) relYaw += Math.PI * 2
-      const inFront = Math.abs(relYaw) < 1.15
-      const wantYaw = inFront ? T.MathUtils.clamp(relYaw, -0.45, 0.45) : 0
+      const inFront = Math.abs(relYaw) < 1.18
+      const wantYaw = inFront ? T.MathUtils.clamp(relYaw, -0.46, 0.46) : 0
       const dy = (playerPos.y || 1.6) - 1.56
       const dist = Math.sqrt(Math.max(0.16, dx * dx + dz * dz))
       const wantPitch = inFront ? T.MathUtils.clamp(-Math.atan2(dy, dist) * 0.5, -0.18, 0.18) : 0
-      const k = 1 - Math.exp(-7 * dt)
+      const talkNod = desired === 'talk' ? Math.sin(this.elapsed * 4.2) * 0.055 : 0
+      const k = 1 - Math.exp(-7 * stepDt)
       this.lookYaw = T.MathUtils.lerp(this.lookYaw, wantYaw, k)
-      this.lookPitch = T.MathUtils.lerp(this.lookPitch, wantPitch, k)
+      this.lookPitch = T.MathUtils.lerp(this.lookPitch, wantPitch + talkNod, k)
       if (Math.abs(this.lookYaw) > 0.004 || Math.abs(this.lookPitch) > 0.004) {
         _euler.set(this.lookPitch, this.lookYaw, 0, 'YXZ')
         _tmpQ.setFromEuler(_euler)

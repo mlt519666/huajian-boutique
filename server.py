@@ -2471,7 +2471,7 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         if re.fullmatch(r'/portraits/[a-z0-9_]+[.]webp',req_path):
             return super().do_GET()
-        if re.fullmatch(r'/models/chars/[a-z0-9_]+[.]glb',req_path):
+        if re.fullmatch(r'/models/chars/[a-z0-9_]+[.](?:glb|json)',req_path):
             return super().do_GET()
         if re.fullmatch(r'/vendor/[A-Za-z0-9_.-]+[.](?:js|wasm)',req_path):
             return super().do_GET()

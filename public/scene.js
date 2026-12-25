@@ -13,11 +13,20 @@ const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of Blender 4.2 character & boutique GLB assets (upgrades live scene per-model immediately!)
-const GLB_VER='17'
+const GLB_VER='18'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
-for(const k of ['hero_staff_female','hero_staff_male','hero_cust_qipao','cust_woman_base','cust_man_base']){
- loadSkinnedCharacterGLB(new URL('./models/chars/'+k+'.glb?v='+GLB_VER,import.meta.url).href)
+const SKINNED_SPECS=[
+ ['hero_staff_female','hero_staff_female.glb'],
+ ['hero_staff_male','hero_staff_male.glb'],
+ ['hero_cust_qipao','hero_cust_qipao.glb'],
+ ['cust_woman_base','cust_woman_base_lod1.glb'],
+ ['cust_man_base','cust_man_base_lod1.glb'],
+ ['crowd_woman','cust_woman_base_lod2.glb'],
+ ['crowd_man','cust_man_base_lod2.glb'],
+]
+for(const [k,fn] of SKINNED_SPECS){
+ loadSkinnedCharacterGLB(new URL('./models/chars/'+fn+'?v='+GLB_VER,import.meta.url).href)
   .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
   .catch(e=>console.warn('Skinned character load fallback:',k,e))
 }
@@ -1596,10 +1605,14 @@ function setExpression(av,expr){
  const [ox,oy]=EXPR_UV[key]
  av.faceMat.map.offset.set(ox,oy)
 }
-function pickSkinnedKey(id,staff,demoType){
+function pickSkinnedKey(id,staff,demoType,isCrowd=false){
  if(staff){
   if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':null
   return skinnedCharGLBs.hero_staff_female?'hero_staff_female':null
+ }
+ if(isCrowd){
+  if(demoType==='man'||demoType==='boy')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':null)
+  return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
  }
  if(demoType==='woman'){
   if(Math.abs(id)%3===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null
@@ -1615,9 +1628,10 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  if(!tmpl)return null
  const isKid=demoType==='boy'||demoType==='girl',isMan=demoType==='man'||demoType==='boy'
  const isHero=skinKey.startsWith('hero_')
- const tier=isHero?'hero':'shopper'
+ const isCrowd=skinKey.startsWith('crowd_')
+ const tier=isHero?'hero':isCrowd?'crowd':'shopper'
  const root=group(scene)
- const rig=cloneSkinnedCharacter(tmpl,{tier})
+ const rig=cloneSkinnedCharacter(tmpl,{tier,tintable:!isHero})
  root.add(rig.root)
  // Apply boutique color variety on tintable everyday shoppers (hero outfits keep their exact signature couture palette!)
  if(!isHero){
@@ -1666,8 +1680,8 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
   demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,step:0
  }
 }
-function buildGLBPerson(id,staff,demoType){
- const sk=pickSkinnedKey(id,staff,demoType)
+function buildGLBPerson(id,staff,demoType,isCrowd=false){
+ const sk=pickSkinnedKey(id,staff,demoType,isCrowd)
  if(sk){
   const skAv=buildSkinnedPerson(id,staff,demoType,sk)
   if(skAv)return skAv
@@ -1733,7 +1747,7 @@ function buildGLBPerson(id,staff,demoType){
  }
  return avObj
 }
-function person(id,staff,forcedType){
+function person(id,staff,forcedType,isCrowd=false){
  let demoType=forcedType
  if(!demoType){
   if(staff){
@@ -1744,7 +1758,7 @@ function person(id,staff,forcedType){
    demoType=['woman','man','woman','boy','man','girl','woman','man'][Math.abs(id)%8]
   }
  }
- const glbAv=buildGLBPerson(id,staff,demoType)
+ const glbAv=buildGLBPerson(id,staff,demoType,isCrowd)
  if(glbAv)return glbAv
  const root=group(scene),torso=group(root)
  const skin=['#ca906f','#e7b994','#ad7151','#e9b490','#d9a682'][id%5]
@@ -2744,7 +2758,7 @@ function avatar(w,dist,dt,angle){
  const moving=spd>.14
  if(w.animCtrl){
   const dx=player.x-w.root.position.x,dz=player.z-w.root.position.z
-  w.animCtrl.update(dt,{moving,carryBox:!!w.carryBox,speed:spd,distSq:dx*dx+dz*dz,playerPos:player,charRoot:w.root})
+  w.animCtrl.update(dt,{moving,carryBox:!!w.carryBox,state:w.animState||'',speed:spd,distSq:dx*dx+dz*dz,playerPos:player,charRoot:w.root})
   const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
   return
  }
@@ -5080,6 +5094,7 @@ function render(t){
   const moved=walk(p,stObj.path,1.22*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   av.carryBox=!!(stObj.crateMount&&stObj.crateMount.visible)
+  av.animState=av.carryBox?'carry_box':(stObj.pitchPhase==='pitching'?'talk':stObj.restockPhase==='stock_item'?'hand_over':role==='cashier'&&!stObj.path.length?'checkout':role==='tailor'&&!stObj.path.length?'fitting':'')
   avatar(av,moved,dt,heading)
   av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
   // Hold garment OR carry 3D cargo crate pose while restocking! (Legacy Euler arms only when not skinned)
@@ -5546,15 +5561,15 @@ const actions={
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
 window.floor3d=actions
-function swapAvatarGLB(oldAv,id,staff,forcedType){
+function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false){
  const dt=forcedType||oldAv?.demoType
- const wantSkinned=pickSkinnedKey(id,staff,dt)
+ const wantSkinned=pickSkinnedKey(id,staff,dt,isCrowd)
  if(!oldAv)return oldAv
  if(oldAv.isSkinned&&(!wantSkinned||oldAv.skinKey===wantSkinned))return oldAv
  if(!wantSkinned&&(oldAv.isGLB||!charGLBs[dt]))return oldAv
  const parent=oldAv.root.parent||scene
  const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible,prevExpr=oldAv.expr
- const next=person(id,staff,dt)
+ const next=person(id,staff,dt,isCrowd)
  if(parent!==scene)parent.add(next.root)
  next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
  if(next.bag)next.bag.visible=bagVis
@@ -5563,10 +5578,10 @@ function swapAvatarGLB(oldAv,id,staff,forcedType){
  return next
 }
 upgradeReadyCB=()=>{
- // Upgrade street pedestrians, transit shoppers, upper-floor shoppers, runway models, walkers & hired staff in-place!
- streetWalkers.forEach((sw,i)=>{sw.av=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType)})
- transitShoppers.forEach((ts,i)=>{ts.av=swapAvatarGLB(ts.av,60+i,null,ts.av.demoType)})
- upperShoppers.forEach((us,i)=>{us.av=swapAvatarGLB(us.av,42+i,null,us.av.demoType)})
+ // Upgrade street pedestrians, transit shoppers & upper-floor shoppers to lightweight LOD2 crowd tier!
+ streetWalkers.forEach((sw,i)=>{sw.av=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType,true)})
+ transitShoppers.forEach((ts,i)=>{ts.av=swapAvatarGLB(ts.av,60+i,null,ts.av.demoType,true)})
+ upperShoppers.forEach((us,i)=>{us.av=swapAvatarGLB(us.av,42+i,null,us.av.demoType,true)})
  runwayModels.forEach((m,i)=>{
   const labels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],types=['woman','man','woman']
   const next=swapAvatarGLB(m,11+i*2,labels[i],types[i])
