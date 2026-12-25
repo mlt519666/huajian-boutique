@@ -977,7 +977,7 @@ def run(world,u,p,now):
         'scan':'收银','pack':'收银','收银':'收银','self_checkout':'收银',
         '宣传':'推销宣传','poster':'推销宣传','推销':'推销宣传',
         'service_desk':'服务台服务','serve_tea':'服务台服务','整理':'服务台服务','resolve_after_sales':'服务台服务',
-        'pickup':'理货','unseal':'理货','return':'理货','补货':'理货','stock_ext':'理货',
+        'pickup':'理货','unseal':'理货','return':'理货','补货':'理货','stock_ext':'理货','restock_shelf':'理货',
     }.get(a)
     if fi:
         check(coop_role==fi['service'] or (a=='layout' and s.get('coopDecorAllowed')) or a=='rate_coop',f'仅可执行受邀指定的「{fi["service"]}」服务，一人不可兼任多职','E_PERMISSION')
@@ -1332,6 +1332,32 @@ def run(world,u,p,now):
         s['extShelf'][str(cid)]=s['extShelf'].get(str(cid),0)+qty
         add_staff_xp(s,6)
         s['last']=f'「{catalog.CATALOG_200[cid]["name"]}」×{qty} 已陈列上架'
+    elif a=='restock_shelf':
+        j=p.get('i');qty=p.get('qty',3)
+        check(type(j)==int and 0<=j<len(s['shelf']) and type(qty)==int and 1<=qty<=12,'无效补架参数')
+        check(floor.allowed(s,j),'请先签约该款货源')
+        c=s.get('cargo')
+        reserved=c['left'] if c and c['i']==j else 0
+        cap=floor.capacity(s,j)
+        space=cap-s['shelf'][j]-reserved
+        check(space>0,'该货架已陈列满员，无需继续补货','E_SHELF_CAPACITY')
+        nm=(catalog.CATALOG_200[j]['name'] if j<floor.BASE_COUNT else (s['designs'][j]['name'] if j<len(s['designs']) and s['designs'][j] else f'款式{j+1}'))
+        if s['stock'][j]>0:
+            n=min(qty,s['stock'][j],space)
+            s['stock'][j]-=n
+            s['shelf'][j]+=n
+            sync_sizes(s)
+            add_staff_xp(s,6)
+            s['last']=f'已从仓库直补「{nm}」×{n} 上架（在架 {s["shelf"][j]}/{cap}）'
+        else:
+            check(j<floor.BASE_COUNT,'原创款仓库暂无余货，请前往原创设计台复产后再上架','E_OUT_OF_STOCK')
+            n=min(qty,space)
+            debit(COST[j]*n)
+            s['shelf'][j]+=n
+            s['ledgerIn'][j]+=n
+            sync_sizes(s)
+            add_staff_xp(s,6)
+            s['last']=f'急单直补「{nm}」×{n} 已挂上架（−¥{COST[j]*n} · 在架 {s["shelf"][j]}/{cap}）'
     elif a=='price_ext':
         cid=p.get('id');val=p.get('value')
         check(type(cid)==int and cid in s['extUnlocked'] and type(val) in (int,float) and 1<=val<=999,'无效标价')
@@ -1945,6 +1971,7 @@ def run(world,u,p,now):
             idx_k,qty_k=picked
             s['stock'][idx_k]-=qty_k
             s['shelf'][idx_k]+=qty_k
+            sync_sizes(s)
             st['services']=st.get('services',0)+1
             st['restocked']=st.get('restocked',0)+qty_k
             st['xp']=st.get('xp',0)+8

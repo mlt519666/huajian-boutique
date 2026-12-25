@@ -2473,8 +2473,9 @@ function storeDisplay(g,k,id,count,price){
   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
   for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
   mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
+  link(g,gold,[-.86,1.64,0],[.86,1.64,0],.02)
   const span=count>1?1.32/(count-1):0
-  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.66+n*span:0,1.56,0,-.5,.96,false,n)
+  for(let n=0;n<count;n++)pushDisplayGarment(g,id,count>1?-.66+n*span:0,1.442,0,-.5,.96,false,n)
   priceTag(g,id,price,1.92,.03)
  }else if(sh==='double_rack'){
   box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
@@ -2550,7 +2551,7 @@ function storeDisplay(g,k,id,count,price){
 function rebuild(items,t){
  const curFloor=data?.shop?.currentFloor??1
  const activeItems=edit||curFloor===1?items:(data?.shop?.floorLayouts?.[String(curFloor)]||[])
- let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.floorMeta,data.shop.shelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
+ let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.floorMeta,data.shop.shelf,data.shop.extShelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
  if(key===signature)return
  signature=key
  if(grip)putDown()
@@ -4043,7 +4044,11 @@ canvas.onpointerup=e=>{
  }
  if(i>=0&&hit[i].k>=0){
  if(heldCargo())window.station('补货',hit[i].k)
- else window.feedback('请用移动轮盘走近货架后拖动拾取端详，或点价签调价')
+ else{
+  const dist=Math.hypot(player.x-hit[i].x,player.z-hit[i].z)
+  if(dist>2.65){window.feedback('请使用移动轮盘走近该货架后再互动或补货（还差 '+(dist-2.2).toFixed(1)+'m）');return}
+  window.inspectFixture?.(hit[i].fixture,hit[i].k)
+ }
  return
  }
  let back=ray.ray.intersectPlane(new T.Plane(new V(0,0,1),3),new V())

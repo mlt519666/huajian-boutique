@@ -837,6 +837,8 @@ function deviceAction(a){
  if(a.startsWith('unlockDept:')){sync({...jobContext(),action:'unlock_catalog',dept:+a.slice(11)});return true}
  if(a.startsWith('buyExt:')){const [,id,qty,del]=a.split(':');sync({...jobContext(),action:'buy_ext',id:+id,qty:+qty,delivery:del||'instant'});return true}
  if(a.startsWith('stockExt:')){sync({...jobContext(),action:'stock_ext',id:+a.slice(9)});return true}
+ if(a.startsWith('restockShelf:')){const [,id,qty]=a.split(':');sync({...jobContext(),action:'restock_shelf',i:+id,qty:+(qty||3)});return true}
+ if(a.startsWith('editRackLabel:')){modal.close();window.editLabel(+a.slice(14));return true}
  if(a.startsWith('priceExt:')){const [,id,val]=a.split(':');sync({...jobContext(),action:'price_ext',id:+id,value:+val});return true}
  if(a.startsWith('mktTab:')){mktTab=a.slice(7);openPage('商城');return true}
  if(a.startsWith('pickFix60:')){extFix=+a.slice(10);openPage('商城');return true}
@@ -1753,7 +1755,11 @@ function laneStatus(){
 }
 let inspectedFixture=null
 window.inspectFixture=(fk,skuId=-1)=>{
- const fx=window.BOUTIQUE_DATA?.FIXTURES_60?.[fk-2]
+ let fx=fk>=13?window.BOUTIQUE_DATA?.FIXTURES_60?.[fk-2]:null
+ if(!fx&&skuId>=0){
+  const baseName=fk===3?'胡桃木陈列柜':fk===6?'中岛叠衣台':fk===7?'橱窗模特台':'精品主展衣架'
+  fx={id:fk,name:baseName,shape:fk===3?'cabinet':fk===6?'island':fk===7?'mannequin':'rack'}
+ }
  if(!fx)return
  const sh=fx.shape
  if(sh==='sofa'||sh==='bench')return toast('🛋 '+fx.name+' · 为顾客提供试衣休憩与额外排队耐心')
@@ -1800,10 +1806,35 @@ function openPage(a){
  html='<p class="muted">点选货架现货或拖至屏幕下方拿样，走近顾客递出。搭配互补品类可触发成套连带溢价。</p>'+
  (items.length?'<div class="cardGrid">'+items.map(i=>'<button data-a="pitchSku'+i+'" class="itemCard">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>在架 '+s.shelf[i]+' · ¥'+s.price[i]+'</small></button>').join('')+'</div>':'<p class="muted">货架暂无现货，请先补货上架。</p>')
  }else if(a==='fixture_detail'&&inspectedFixture){
-  const {fx}=inspectedFixture,sh=fx.shape,BD=window.BOUTIQUE_DATA
+  const {fx,skuId=-1}=inspectedFixture,sh=fx.shape,BD=window.BOUTIQUE_DATA
   const all200=BD?.CATALOG_200||[],unlocked=new Set(s.extUnlocked||[])
-  const floorZone=s.floorMeta?.[String(s.currentFloor??1)]?.zone||'women'
-  if(sh==='warehouse_rack'||sh==='garment_cart'){
+  const curFloor=s.currentFloor??1
+  const floorZone=s.floorMeta?.[String(curFloor)]?.zone||'women'
+  if(curFloor===1&&skuId>=0&&skuId<s.shelf.length&&!['warehouse_rack','garment_cart','clearance_bin'].includes(sh)){
+   const nm=lineName(skuId),cap=capacity(skuId),onShelf=s.shelf[skuId]||0,inWh=s.stock[skuId]||0
+   const res=(s.cargo&&s.cargo.i===skuId)?s.cargo.left:0
+   const space=Math.max(0,cap-onShelf-res)
+   const isBase=skuId<BASE_COUNT,unitCost=isBase?cost[skuId]:30
+   title=fx.name+' · '+nm
+   let actionHtml=''
+   if(space<=0){
+    actionHtml='<span class="pillTag">货架已满 '+onShelf+'/'+cap+'</span>'
+   }else if(inWh>0){
+    const n3=Math.min(3,inWh,space),nAll=Math.min(inWh,space)
+    actionHtml=btn('从仓上架 ×'+n3,'restockShelf:'+skuId+':'+n3,'green')+(nAll>n3?btn('一键补满 ×'+nAll,'restockShelf:'+skuId+':'+nAll,'gold'):'')
+   }else if(isBase){
+    const n3=Math.min(3,space)
+    actionHtml=btn('直补上架 ×'+n3+' · ¥'+(unitCost*n3),'restockShelf:'+skuId+':'+n3,'green')+(space>n3?btn('一键补满 ×'+space+' · ¥'+(unitCost*space),'restockShelf:'+skuId+':'+space,'gold'):'')
+   }else{
+    actionHtml=btn('前往设计台复产','设计','gold')
+   }
+   html='<div class="splitCol">'+
+    '<p class="muted">本货架当前陈列 1F 主打款式「'+nm+'」，点击下方补货将立即挂满眼前 3D 货架并开放顾客选购与收银。</p>'+
+    '<div class="cleanCard accent"><div class="row"><div class="row" style="gap:10px">'+productIcon(s.designs[skuId]?.kind??skuId,s.designs[skuId]?.color)+
+    '<div><b>'+nm+'</b><small>在架 '+onShelf+' / '+cap+' 件 · 仓存 '+inWh+' 件 · 现价 ¥'+s.price[skuId]+'</small>'+sizeStockHtml(skuId)+'</div></div>'+
+    '<div class="actRow">'+actionHtml+'</div></div></div>'+
+    '<div class="actRow">'+btn('调整本款价签','editRackLabel:'+skuId,'btnSoft')+btn('去门口收货区补货','补货','btnSoft')+btn('打开女装区拓展图鉴','openDeskDept:0','gold','pc')+'</div></div>'
+  }else if(sh==='warehouse_rack'||sh==='garment_cart'){
    title=fx.name+' · 仓储库存'
    const baseRows=catalog().map(i=>'<div class="cleanCard"><div class="row"><div><b>'+lineName(i)+'</b><small>仓存 '+s.stock[i]+' 件 · 在架 '+s.shelf[i]+'/'+capacity(i)+'</small>'+sizeStockHtml(i)+'</div>'+(s.stock[i]>0?btn('门口扛箱','补货','green'):'<span class="locked">无仓存</span>')+'</div></div>').join('')
    const extRows=all200.filter(it=>(s.extStock?.[it.id]||0)>0||(s.extShelf?.[it.id]||0)>0).slice(0,12).map(it=>'<div class="cleanCard"><div class="row"><div><b>'+it.name+'</b><small>仓存 '+(s.extStock?.[it.id]||0)+' · 在架 '+(s.extShelf?.[it.id]||0)+' · ¥'+(s.extPrice?.[it.id]||it.price)+'</small></div>'+((s.extStock?.[it.id]||0)>0?btn('上架专柜','stockExt:'+it.id,'gold'):'<span class="pillTag">已上架</span>')+'</div></div>').join('')
@@ -1825,7 +1856,15 @@ function openPage(a){
    const dept=sh==='shoe_rack'||sh==='bag_rack'||sh==='tower'||sh==='step_stand'||sh==='screen'?3:sh==='kids_rack'?2:sh==='pants_rack'||floorZone==='men'?1:floorZone==='kids'?2:floorZone==='jewelry'?4:floorZone==='accessories'?3:0
    const deptName=BD?.DEPTS?.[dept]?.name||'精品专柜'
    title=fx.name+' · '+deptName
-   const items=all200.filter(it=>it.dept===dept&&(unlocked.has(it.id)||(s.extShelf?.[it.id]||0)>0||(s.extStock?.[it.id]||0)>0)).slice(0,10)
+   const matchScore=it=>{
+    const nm=it.name||''
+    if(sh==='shoe_rack')return /鞋|靴|跟|拖/.test(nm)?0:1
+    if(sh==='bag_rack'||sh==='step_stand')return /包|袋|箱/.test(nm)?0:1
+    if(sh==='pants_rack')return /裤|牛仔/.test(nm)?0:1
+    if(sh==='arch_rack')return /旗袍|连衣裙|礼服|长裙/.test(nm)?0:1
+    return 0
+   }
+   const items=all200.filter(it=>it.dept===dept&&(unlocked.has(it.id)||(s.extShelf?.[it.id]||0)>0||(s.extStock?.[it.id]||0)>0)).sort((a,b)=>matchScore(a)-matchScore(b)).slice(0,10)
    const rows=items.length?'<div class="cards2">'+items.map(it=>'<div class="cleanCard"><div class="row"><div><b>'+it.name+'</b><small>在架 '+(s.extShelf?.[it.id]||0)+' · 仓存 '+(s.extStock?.[it.id]||0)+' · ¥'+(s.extPrice?.[it.id]||it.price)+'</small></div>'+((s.extStock?.[it.id]||0)>0?btn('上架','stockExt:'+it.id,'gold'):btn('补货 ×3','buyExt:'+it.id+':3:instant','green'))+'</div></div>').join('')+'</div>':'<p class="muted">尚未解锁该专区拓展款式，可在店务电脑签约进货。</p>'
    html='<div class="splitCol"><p class="muted">走近货架可直接拿起 3D 商品端详，此处管理「'+deptName+'」库存与补货。</p>'+rows+'<div class="actRow">'+btn('打开'+deptName+'图鉴','openDeskDept:'+dept,'gold','pc')+'</div></div>'
   }
@@ -2206,7 +2245,7 @@ async function sync(p,force=false){
   coach.step=10;coach.fold=false;coachSave()
  }
  d=data;s=d.shop;g=d.guest
- const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','claim_offline','ad_offline_double']
+ const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','restock_shelf','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','claim_offline','ad_offline_double']
  if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
