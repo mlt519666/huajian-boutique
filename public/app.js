@@ -1138,46 +1138,41 @@ function startPractice(){
  if(!s?.setup||s.closed||activeJob()){toast('请先开门并结束协作，再开始练习');return}
  if(modal.open)modal.close()
  onboardDismissed=false
- coach={key:tourKey(),step:0,start:floor3d.pose().map(Number)}
+ coach={key:tourKey(),step:0,start:floor3d.pose().map(Number),soldBase:s.sold||0}
  coachSave();renderOnboardPopup()
 }
 function continueStoreLesson(){
  if(!s?.setup||activeJob())return toast('请先开店并结束协作')
  if(modal.open)modal.close()
  onboardDismissed=false
- if(!coach||coach.step<9)coach={key:tourKey(),step:s.closed?11:9}
+ const hasSold=s.sold>=1||s.ledgerSold?.some(n=>n>0)
+ if(!coach||coach.step<10)coach={key:tourKey(),step:s.closed?11:hasSold?10:2,soldBase:s.sold||0}
  coachSave();renderOnboardPopup()
 }
 function storeLesson(el){
  const floor=s.scale??(s.expanded?1:0),members=s.staff||[]
  const fee=floor===0?200:680
  const step=coach.step
- const available=g?.ok&&s.arrivals[g.n]+24<=d.now
- const atCounter=nearTask('收银')<.75
- const short=step===9&&carrying()
- const wait=step===9&&!available
  const lessons={
-  9:['完成第一笔收银',short?'先把货上架或退箱，空手再去收银。':!atCounter?'去收银台。顾客到柜台后，点「开始收银」。':wait?(g?.ok?'顾客正在走来，请在柜台等候。':'顾客还没选好。查看缺码、库存与预算，补货或调整售价。'):'拖商品到柜台，再把扫码枪拖到条码，停到变绿。','checkout',short?'经营':!atCounter?'walk':wait?'经营':'till',short?'查看库存':!atCounter?'带我过去':wait?'查看经营':'开始收银'],
-  10:['核对订单再打烊','已成交 '+s.sold+' 单。先处理在手订单。打烊将结算租金与工资，可先继续营业。','clock','关店','查看打烊'],
-  11:['查看日结小票','读收入、成本、日租和净利润，检查库存是否平衡，再开门。','receipt','日报','看日报'],
+  10:['核对订单再打烊','已成交 '+s.sold+' 单，且开业首日免租！核对在手订单后即可打烊结算。','clock','关店','查看打烊'],
+  11:['查看日结小票','读收入、成本、首日免租和净利润，检查五账平衡，再开门进入第 2 天。','receipt','日报','看日报'],
   12:['招聘第一位员工','现有 ¥'+fmt(d.cash)+'。收银专员招募 ¥180，日薪 ¥80。选择岗位会实际扣款。','staff','staff','员工管理'],
-  13:['扩大营业面积','先看可用资金和明日开支。扩建费 ¥'+fee+'，确认后不能撤销。','floor','floors','查看扩建'],
-  14:['店长上手了','已完成收银、日结、招聘与扩建。接下来检查货架动线和员工排班。','layout','finish','完成教学']
+  13:['扩大营业面积','先看可用资金和明日开支。首扩享开业补贴价 ¥'+fee+'，确认后不能撤销。','floor','floors','查看扩建'],
+  14:['店长上手了','已完成首单收银、进货补架、日结、招聘与扩建！接下来按左上角主线与 VIP 委托继续做大。','layout','finish','完成教学']
  }
  const [title,hint,pic,op,label]=lessons[step]
  const work=floor3d.work.active()
  if(work){
   el.hidden=true;clearPulse()
-  if(work==='收银'&&step===10&&!s.ticket&&$('#cue').textContent.includes('等待下一位'))$('#cue').textContent='已成交！点「离开工位」后可查看打烊。'
   return
  }
  if(modal.open){
   el.hidden=true
   if(['guide','帮助','account'].includes(page)){clearPulse();return}
   let tip='关闭面板，继续「'+title+'」。',focus='exit'
-  if(step===9&&page==='经营')tip='看看缺货、顾客预算和在架数量。调整后回收银台。'
-  if(step===10&&page==='关店'){tip='核对营业额与租金。确定今天不再接单，再拉下卷帘门。';focus='close'}
-  if(step===11&&page==='日报'){tip='净利润 ¥'+fmt(s.bill?.net??0)+'。检查五账和员工日薪，再开门营业。';focus='open'}
+  if(step===10&&page==='经营')tip='看清刚补好的在架数、尺码和当前余额 ¥'+fmt(d.cash)+'。点 × 返回卖场，准备打烊。'
+  if(step===10&&page==='关店'){tip='核对营业额与首日免租。确定今天不再接单，再拉下卷帘门。';focus='close'}
+  if(step===11&&page==='日报'){tip='净利润 ¥'+fmt(s.bill?.net??0)+'。检查五账与余额，点开门进入第 2 天。';focus='open'}
   if(step===12&&page==='staff'){
    tip=d.cash<180?'资金紧张，关闭面板继续赚钱。':'下滑到招募岗位，点收银专员立即入职当前楼层。招募 ¥180，另计日薪 ¥80。'
    if(d.cash>=180)focus='hireStaff:cashier'
@@ -1206,20 +1201,19 @@ function storeLesson(el){
 
 function coachMove(a){
  if(!coach)return
- if(coach.step>=9){
-  if(a==='walk'){target='收银';floor3d.goto(...dest(target));return}
-  if(a==='till')return visit('收银')
-  if(['经营','关店','日报','staff','floors'].includes(a))return openPage(a)
-  if(a==='book'){fieldBook.choose(['checkout','clock','receipt','staff','floor','layout'][coach.step-9]);return openPage('guide')}
- }
+ if(a==='walk'){target='收银';floor3d.goto(...dest(target));return}
+ if(a==='till')return visit('收银')
+ if(['经营','关店','日报','staff','floors'].includes(a))return openPage(a)
  if(a==='route'){
-  const destName=coach.step<5?'电脑':coach.step<7?'补货':'rack'
+  const destName=coach.step<6?'电脑':coach.step<8?'补货':'rack'
   if(destName==='rack'&&!carrying())return
   target=destName;floor3d.goto(...dest(destName))
  }else if(a==='finish'){dismissOnboard(false)}
- else if(a==='book'){fieldBook.choose(coach.step<2?'walk':coach.step<5?'pc':coach.step<9?'cargo':'checkout');openPage('guide')}
- else if(a==='fold'){coach.fold=!coach.fold;coachSave()}
- else if(a==='next'){coach.step=Math.min(9,coach.step+1);coachSave()}
+ else if(a==='book'){
+  const pics=['walk','walk','checkout','map','pc','pc','cargo','cargo','cargo','finance','clock','receipt','staff','floor','layout']
+  fieldBook.choose(pics[coach.step]||'checkout');openPage('guide')
+ }else if(a==='fold'){coach.fold=!coach.fold;coachSave()}
+ else if(a==='next'){coach.step=Math.min(2,coach.step+1);coachSave()}
  renderOnboardPopup()
 }
 function endCoach(){
@@ -1237,11 +1231,15 @@ function renderOnboardPopup(){
  const key=tourKey()
  if(coach&&coach.key!==key){coach=null;clearPulse()}
  if(!coach&&s?.setup)try{const old=JSON.parse(localStorage.getItem(key));if(old?.key===key)coach=old}catch{}
- if(coach?.step>=9&&s?.setup&&!activeJob()&&!editingControls){
+ if(coach&&s?.setup&&!activeJob()&&!editingControls&&floor3d.work.active()){
+  el.hidden=true;clearPulse()
+  if(floor3d.work.active()==='收银'&&coach.step===3&&!s.ticket&&$('#cue').textContent.includes('等待下一位'))$('#cue').textContent='首单成交！点「离开工位」后去电脑补货。'
+  return
+ }
+ if(coach?.step>=10&&s?.setup&&!activeJob()&&!editingControls){
   const n=coach.step
-  if(s.closed&&n===9)coach.resumeCheckout=true
   if(s.closed&&n<=10)coach.step=11
-  if(!s.closed&&n===11){coach.step=coach.resumeCheckout?9:12;delete coach.resumeCheckout}
+  if(!s.closed&&n===11)coach.step=12
   if(coach.step===12&&s.staff?.length)coach.step=13
   if(coach.step===13&&(s.scale||s.expanded))coach.step=14
   if(n!==coach.step){coach.fold=false;coachSave()}
@@ -1252,64 +1250,93 @@ function renderOnboardPopup(){
  const eligible=(!window.singlePreview||touchPlay())&&!editingControls&&s?.setup&&!s.closed&&!activeJob()&&!floor3d.work.active()&&
  (coach||(!d.guideSeen&&!seen&&!onboardDismissed&&(authUser||userCompletedSetup||qs.get('v')==='40'||qs.has('guide'))))
  if(!eligible){el.hidden=true;clearPulse();return}
- if(!coach){if(modal.open)return;$('#storyGuide').hidden=true;coach={key,step:0,start:floor3d.pose().map(Number)};coachSave()}
+ if(!coach){if(modal.open)return;$('#storyGuide').hidden=true;coach={key,step:0,start:floor3d.pose().map(Number),soldBase:s.sold||0};coachSave()}
  const pose=floor3d.pose().map(Number),prior=coach.step
  const order=s.orders.find(q=>q.dueDay==null||q.arrived)
  const stock=s.stock.findIndex((n,i)=>n>0&&capacity(i)>s.shelf[i])
  if(coach.step===0&&Math.hypot(pose[0]-coach.start[0],pose[1]-coach.start[1])>.22){coach.step=1;coach.start=pose}
  if(coach.step===1&&Math.abs(pose[2]-coach.start[2])>.09)coach.step=2
- if(coach.step<=2&&target==='电脑')coach.step=3
- if(coach.step<4&&modal.open&&page==='电脑')coach.step=4
- if(coach.step<=5&&order)coach.step=5
- if(coach.step===5&&!order&&stock<0)coach.step=4
- if(coach.step<=6&&stock>=0&&!order)coach.step=6
- if(carrying()){coach.step=7;coach.sku=carrying().i;coach.qty=s.shelf[coach.sku]}
- if(coach.step===7&&!carrying())coach.step=s.shelf[coach.sku]>coach.qty?8:stock>=0?6:4
- if(coach.step===8&&modal.open&&page==='经营')coach.step=9
+ if(coach.step===2&&s.sold>(coach.soldBase??0))coach.step=3
+ if(coach.step===3&&target==='电脑')coach.step=4
+ if(coach.step>=3&&coach.step<5&&modal.open&&page==='电脑')coach.step=5
+ if(coach.step>=3&&coach.step<=5&&order)coach.step=6
+ if(coach.step===6&&!order&&stock<0)coach.step=5
+ if(coach.step>=3&&coach.step<=6&&stock>=0&&!order)coach.step=7
+ if(coach.step>=3&&carrying()){coach.step=8;coach.sku=carrying().i;coach.qty=s.shelf[coach.sku]}
+ if(coach.step===8&&!carrying())coach.step=s.shelf[coach.sku]>coach.qty?9:stock>=0?7:5
+ if(coach.step===9&&modal.open&&page==='经营')coach.step=10
  if(prior!==coach.step){coach.fold=false;coachSave()}
- if(coach.step>=9)return storeLesson(el)
+ if(coach.step>=10)return storeLesson(el)
  let step=coach.step
- const lines=[
- ['向前走两步','苏掌柜：等你来开张！先按住 W 或推左下轮盘，去备首批货。','walk','#pad'],
- ['转头看柜台','在空白处左右拖动，或按方向键，找到柜台电脑。','walk','#world'],
- ['打开店铺地图','点右上角发光的地图键，再点上沿的「电脑」。','map','#head .round'],
- ['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
- ['订首批货','选已配架的首发款，核对 3 件的金额，点确认订货。会扣游戏金币。','pc','#service button'],
- ['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
- ['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
- ['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
- ['看看补货结果','点顶部「经营」，核对在架数量、缺码和顾客预算。','finance','#head [data-a="经营"]'],
-]
- let [title,hint,pic,selector]=lines[step]
- const route=[3,4,5,6,7].includes(step)
  const touch=touchPlay()
- if(touch){
-  hint=[
-   '苏掌柜：首单就交给你了！左手向上推轮盘，走两步。',
-   '用右拇指在画面空白处左右滑动，转向收银台。',
-   '点右上角发光的地图，再点地图上方的「电脑」。',
-   '正前往柜台。到达后若未打开订货页，点「店务电脑」。',
-   '点右侧「店务电脑」，核对数量和金额后再下单。',
-   '点「带我过去」到门口。货到了点右侧收货，再验收入库。',
-   '点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
-   '点「带我过去」到衣架旁，上划挂一件，或点整箱上货。',
-   '点顶部显示 ¥ 的余额键，看刚补好的款式和剩余尺码。',
-
-  ][step]
+ if(step===2){
+  const available=g?.ok&&s.arrivals[g.n]+24<=d.now
+  const atCounter=nearTask('收银')<.75
+  const short=carrying()
+  const wait=!available
+  const hint=short?'先把货上架或退箱，空手再去收银。':!atCounter?'第一位客人已在柜台等你结账！点「带我过去」走向收银台。':wait?(g?.ok?'客人正在走来，请在柜台稍候。':'顾客还没选好，先查经营库存和预算。'):'已到柜台！点「开始收银」，拖商品、扫码枪停到变绿再装袋。'
+  const op=short?'经营':!atCounter?'walk':wait?'经营':'till'
+  const label=short?'查看库存':!atCounter?'带我过去':wait?'查看经营':'开始收银'
+  if(modal.open){
+   el.hidden=true
+   if(['guide','帮助','account'].includes(page)){clearPulse();return}
+   const tip=page==='经营'?'核对货架现货与顾客预算，点 × 返回收银台。':'点 × 回到卖场，继续「完成第一笔收银」。'
+   const node=$('#panel [data-a="exit"]')
+   if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
+   if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
+   $('#coachLine').textContent=tip
+   return
+  }
+  if($('#coachLine')||el.dataset.step!=='2')clearPulse()
+  el.hidden=false;el.dataset.step='2'
+  const sig=[key,2,coach.fold,atCounter,available,op,hint].join('/')
+  if(el.dataset.rendered===sig)return
+  el.dataset.rendered=sig;el.classList.toggle('folded',!!coach.fold)
+  const action=(name,txt)=>'<button data-a="practice:'+name+'">'+txt+'</button>'
+  el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+'3 / 15　完成第一笔收银</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
+   (coach.fold?'':'<div class="coachTrack"><i style="width:'+(3/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src('checkout')+'" alt="完成第一笔收银"><i class="coachHand h2">☝</i></button><span>'+hint+'</span></div>'+
+   '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+action(op,label)+'</div>')
+  return
  }
- const ready=route&&(step===7?floor3d.byRack(carrying().i):nearTask(step<5?'电脑':'补货')<.67)
- if(ready&&touch)hint=step===7?'已到货架，点右侧「整箱上货」。':step<5?'已到柜台，点右侧「店务电脑」选货。':step===5&&!order?.arrived?'已到门口，等货到后点「门口领箱」。':'点右侧「门口领箱」，再验收或扛箱。'
- if(route&&!modal.open&&step!==7){target=step<5?'电脑':'补货';taskHud()}
+ const lines={
+  0:['向前走两步','苏掌柜：开张啦！第一位客人已在柜台等你，先按住 W 或推左下轮盘走两步。','walk','#pad'],
+  1:['转头看柜台','在空白处左右拖动，或按方向键，看向正前方收银台。','walk','#world'],
+  3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head .round'],
+  4:['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
+  5:['订首批补货','选已配架的首发款，核对 3 件金额后确认订货。会扣游戏金币。','pc','#service button'],
+  6:['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
+  7:['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
+  8:['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
+  9:['看看补货结果','点顶部「经营」，核对在架数量、缺码和当前余额。','finance','#head [data-a="经营"]'],
+ }
+ let [title,hint,pic,selector]=lines[step]
+ const route=[4,5,6,7,8].includes(step)
+ if(touch){
+  const touchHints={
+   0:'苏掌柜：首单客人已经在等你了！左手向上推轮盘，走两步。',
+   1:'用右拇指在画面空白处左右滑动，转向正前方收银台。',
+   3:'首单入账了！点右上角发光的地图，再点「电脑」订货补架。',
+   4:'正前往柜台。到达后若未打开订货页，点「店务电脑」。',
+   5:'点右侧「店务电脑」，核对数量和金额后再下单。',
+   6:'点「带我过去」到门口。货到了点右侧收货，再验收入库。',
+   7:'点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
+   8:'点「带我过去」到衣架旁，上划挂一件，或点整箱上货。',
+   9:'点顶部显示 ¥ 的余额键，看刚补好的款式和剩余尺码。',
+  }
+  if(touchHints[step])hint=touchHints[step]
+ }
+ const ready=route&&(step===8?floor3d.byRack(carrying().i):nearTask(step<6?'电脑':'补货')<.67)
+ if(ready&&touch)hint=step===8?'已到货架，点右侧「整箱上货」。':step<6?'已到柜台，点右侧「店务电脑」选货。':step===6&&!order?.arrived?'已到门口，等货到后点「门口领箱」。':'点右侧「门口领箱」，再验收或扛箱。'
+ if(route&&!modal.open&&step!==8){target=step<6?'电脑':'补货';taskHud()}
  if(modal.open){
   el.hidden=true
   if(page==='guide'||page==='帮助'||page==='account'){clearPulse();return}
-  let focus=step<=3&&page==='菜单'?'.mapPin[data-a="电脑"]':step===4&&page==='电脑'?'.orderBtn':step===5&&page==='task'?'[data-a^="accept:"]':step===6&&page==='task'?'[data-a="crate'+stock+'"]':null
-  if(page==='菜单'&&step<=3)hint='点地图上沿的「电脑」，按距离提示走到柜台。'
-  else if(page==='电脑'&&step===4)hint='选「核心 6」中已有货架的款，核对数量和价格后确认订货。'
-  else if(step===5&&page==='电脑')hint='订单已提交。点 × 退出电脑，去门口收货。'
-  else if(step===5&&page==='task')hint=order?.arrived?'点「验收并入库」。':'货还在途中，先等到货。'
-  else if(step===6&&page==='task')hint='点「扛箱」，接下来去对应衣架。'
-  else if(step===9&&page==='经营')hint='看在架数和尺码。点 × 返回卖场，准备收银。'
+  let focus=step<=4&&page==='菜单'?'.mapPin[data-a="电脑"]':step===5&&page==='电脑'?'.orderBtn':step===6&&page==='task'?'[data-a^="accept:"]':step===7&&page==='task'?'[data-a="crate'+stock+'"]':null
+  if(page==='菜单'&&step<=4)hint='点地图上沿的「电脑」，按距离提示走到柜台订货补架。'
+  else if(page==='电脑'&&step===5)hint='选「核心 6」中已有货架的款，核对数量和价格后确认订货。'
+  else if(step===6&&page==='电脑')hint='订单已提交。点 × 退出电脑，去门口收货。'
+  else if(step===6&&page==='task')hint=order?.arrived?'点「验收并入库」。':'货还在途中，先等到货。'
+  else if(step===7&&page==='task')hint='点「扛箱」，接下来去对应衣架。'
   else hint='点 × 回到卖场，继续「'+title+'」。'
   const node=focus&&$(focus)||$('#panel [data-a="exit"]')
   if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
@@ -1330,7 +1357,7 @@ function renderOnboardPopup(){
  const action=(name,label)=>'<button data-a="practice:'+name+'">'+label+'</button>'
  el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+(step+1)+' / 15　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
  (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
- '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+(route&&!ready?action('route','带我过去'):step<3?action('next','已会，下一步'):'')+'</div>')
+ '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+(route&&!ready?action('route','带我过去'):step<2?action('next','已会，下一步'):'')+'</div>')
 }
 
 function guideManualHtml(){return fieldBook.render()}
@@ -2301,8 +2328,8 @@ async function sync(p,force=false){
  let settled=!s?.closed&&data.shop.closed&&!data.work&&!data.activeInvite
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
- if(coach?.step===9&&coach.key===tourKey()&&p?.action==='收银'&&p.gesture==='bag'&&data.shop.sold>s.sold){
-  coach.step=10;coach.fold=false;coachSave()
+ if(coach?.step===2&&coach.key===tourKey()&&p?.action==='收银'&&p.gesture==='bag'&&data.shop.sold>s.sold){
+  coach.step=3;coach.fold=false;coachSave()
  }
  d=data;s=d.shop;g=d.guest
  const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','restock_shelf','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_restock_size','ad_auto_tidy','ad_design_bonus','claim_offline','ad_offline_double']

@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  assert p.locator('[data-field=lab],#rehearsal').count()==0
  p.evaluate("openPage('guide')")
  p.locator('[data-field=store]').tap()
- p.wait_for_function('!modal.open&&coach?.step===9')
+ p.wait_for_function('!modal.open&&coach?.step===2')
  assert not errors,errors
  print('Offline save, return to real store and no failed requests OK')
  b.close()

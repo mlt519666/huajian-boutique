@@ -2,7 +2,7 @@
 const fieldBook=(()=>{
 const base='/lessons/'
 const groups=['入门与存档','进货与成交','店务与创作','扩建与协作']
-const data=`0|login|开第一家店|33,48|切到新用户注册，填写账号和密码，昵称可选。|选短衫或半裙，再选墙色、货架位置和朝向。|点绿色开门迎客，从 ¥880 开始。金色旗舰馆适合考察高级玩法。
+const data=`0|login|开第一家店|33,48|切到新用户注册，填写账号和密码，昵称可选。|选短衫或半裙，再选墙色、货架位置和朝向。|点绿色开门迎客，从 ¥880 且首日免租开始；先完成首单收银再补货。
 0|walk|移动与看向柜台|11,77>11,66|电脑按 W 前进、S 后退、A D 横移。手机把左下轮盘往目标方向推。|在空白处按住拖动转头，双指捏合或滚轮调视野。看不见柜台就先原地转身。|靠近后点互动键或按 E。距离数字越小，离工位越近。
 0|map|用地图找工位|51,29|点右上角地图。上沿是改衣、收银、电脑和试衣间，下沿是收货区与设计台。|点电脑，关图后按距离提示走向柜台。站定再点店务电脑。|手里有箱子时优先补架或退箱，空手后再选其他工位。
 0|controls|轮盘和按钮布局|15,72>23,60|从地图进入轮盘设置。拖动轮盘、地图键和互动键，避开拇指遮挡。|用滑杆改变直径，点完成，再走几步检查手感。|布局只存在当前浏览器。遮住操作键时用重置恢复。
@@ -86,7 +86,7 @@ const render=()=>{
  '<div class="fBar"><button data-field="pause">'+(paused?'播放指示':'暂停指示')+'</button><button data-field="zoom">放大图解</button>'+(game?'<a href="/manual.html#'+key+'" target="_blank" rel="noopener">独立阅读 ↗</a>':'<a href="/#">进入游戏</a>')+'</div></div>'+
  '<div><h3>'+title+'</h3><div class="fSteps">'+steps.map((s,i)=>'<div><b>'+(i+1)+'</b><span>'+s+'</span></div>').join('')+'</div></div></div>'+
 
- (game&&s?.setup?'<div class="fBar"><button class="selected" data-field="train">重练首箱进货</button><button data-field="close">返回店铺</button></div>':'')+
+ (game&&s?.setup?'<div class="fBar"><button class="selected" data-field="train">重练首单收银与补货</button><button data-field="close">返回店铺</button></div>':'')+
  '<h4>'+groups[g]+' · 点图切换</h4><div class="fIndex">'+data.map((r,i)=>r[0]===g?'<button data-field="'+i+'" class="'+(i===index?'selected':'')+'"><img loading="lazy" alt="" src="'+src(r[1])+'">'+r[2]+'</button>':'').join('')+'</div></section>'
 }
 const choose=k=>{index=Math.max(0,data.findIndex(r=>r[1]===k))}
