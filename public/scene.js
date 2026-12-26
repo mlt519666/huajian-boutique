@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='26'
+const GLB_VER='27'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -28,9 +28,13 @@ const SKINNED_SPECS=[
  ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
  ['cust_man_base','user_custom_02_lod0.glb'],
+ ['cust_girl_base','kid_girl_lod0.glb'],
+ ['cust_boy_base','kid_boy_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
  ['crowd_woman_vip','user_custom_03_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
+ ['crowd_girl','kid_girl_lod1.glb'],
+ ['crowd_boy','kid_boy_lod1.glb'],
 ]
 // Deduplicate GLB downloads by filename so shared LOD1 rigs only transfer once!
 const rawCharFileCache=new Map()
@@ -1633,7 +1637,9 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
   return skinnedCharGLBs.hero_staff_female?'hero_staff_female':(skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':null)
  }
  if(isCrowd){
-  if(demoType==='man'||demoType==='boy')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
+  if(demoType==='boy')return skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_man?'crowd_man':null))
+  if(demoType==='girl')return skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_woman?'crowd_woman':null))
+  if(demoType==='man')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
   if(Math.abs(id)%2===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
   return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
  }
@@ -1642,8 +1648,8 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
   return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
  }
  if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
- if(demoType==='girl')return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
- if(demoType==='boy')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+ if(demoType==='girl')return skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null))
+ if(demoType==='boy')return skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_man_base?'cust_man_base':null))
  return null
 }
 function buildSkinnedPerson(id,staff,demoType,skinKey){
@@ -1660,8 +1666,8 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
  if(isMan&&rig.actions.walk_male)rig.actions.walk=rig.actions.walk_male
  root.add(rig.root)
- // Subtle Parisian quiet-luxury outfit tint variety for everyday shoppers (keeps bisque-porcelain face/hair untouched!)
- if(!isHero){
+ // Subtle Parisian quiet-luxury outfit tint variety for everyday adult shoppers (skip kids with unified skin+outfit atlas!)
+ if(!isHero&&!isKid){
   const fabricTints=isMan?['#d8d2c8','#c5cfd6','#d6cfc2','#b8c2bc','#d1c6be']:isKid?['#f5dec8','#d2e4f0','#f3e5c2','#edd4dc','#d1e6d8']:['#efe3dc','#d6e0e6','#ebd6cc','#e6dccb','#d3dfd7','#dfd5e2']
   const tint=new T.Color(fabricTints[Math.abs(id)%fabricTints.length])
   rig.root.traverse(o=>{

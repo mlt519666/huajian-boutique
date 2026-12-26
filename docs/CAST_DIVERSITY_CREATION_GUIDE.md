@@ -1,12 +1,13 @@
 # 花间衣舍（huajian-boutique）· 全年龄/全性别/全胖瘦/全气场角色捏人替换指南（Avaturn / CC4 专用）
 
-> **当前已替换进度（5 / 8，全店员工与基础男女客已 100% 告别欧美占位！）**：
+> **当前已替换进度（6 / 8 · 实际已上线 7 位独立自定义角色，包含男女双萌娃！）**：
 > - ✅ **女店长 / 收银主管（利落短发暖灰西装）**：`model (3).glb` → `user_custom_04.glb`（`10.3 MB / 3.9 MB VRAM`）
-> - ✅ **男理货 / 陈列师（白衬衫暖灰马甲领带）**：`model (4).glb` → `user_custom_05.glb`（`9.6 MB / 3.6 MB VRAM`，与女店长组成全套巴黎静奢制服！）
-> - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：`model.glb` → `user_custom_01.glb`（`10.3 MB / 3.9 MB VRAM`，1.60–1.64m 娇小甜美日常女客）
-> - ✅ **年轻亚洲男顾客（金丝眼镜卫衣夹克）**：`model (1).glb` → `user_custom_02.glb`（`10.3 MB / 3.9 MB VRAM`，1.77–1.83m 主店与街区男客）
-> - ✅ **轻熟 VIP 女顾客（法式大波浪红波点裙）**：`model (2).glb` → `user_custom_03.glb`（`9.6 MB / 3.6 MB VRAM`，1.69–1.73m 高挑明艳 VIP 女客）
-> - ⏳ **待你后续补充的剩余 3 个高辨识度全年龄角色**：丰腴熟龄名媛阿姨 `mature_woman`、宽肩微胖熟龄绅士 `mature_man`、亲子萌娃 `kid_girl/kid_boy`。
+> - ✅ **男理货 / 陈列师（白衬衫暖灰马甲领带）**：`model (4).glb` → `user_custom_05.glb`（`9.6 MB / 3.6 MB VRAM`）
+> - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：`model.glb` → `user_custom_01.glb`（`10.3 MB / 3.9 MB VRAM`，1.60–1.64m）
+> - ✅ **年轻亚洲男顾客（金丝眼镜卫衣夹克）**：`model (1).glb` → `user_custom_02.glb`（`10.3 MB / 3.9 MB VRAM`，1.77–1.83m）
+> - ✅ **轻熟 VIP 女顾客（法式大波浪红波点裙）**：`model (2).glb` → `user_custom_03.glb`（`9.6 MB / 3.6 MB VRAM`，1.69–1.73m）
+> - ✅ **亲子萌娃双角色（7 岁女童 + 7 岁男童）**：由混元 3D 200 万面原模经自动减面 + 22 骨 Mixamo 兼容热扩散绑骨生成 `opt/kid_girl_lod0/1.glb`（`1.3 MB / 8 MB VRAM`）与 `opt/kid_boy_lod0/1.glb`（`1.5 MB / 8 MB VRAM`），真实 1:5.2 儿童头身比、1.18–1.29m 身高，已在主店及童装楼层上线！
+> - ⏳ **最后仅剩 2 位熟龄微胖角色**：丰腴熟龄名媛阿姨 `mature_woman`、宽肩微胖熟龄绅士 `mature_man`。
 
 ---
 
