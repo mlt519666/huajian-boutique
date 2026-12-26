@@ -48,8 +48,8 @@ window.editLabel=i=>{
  target='';floor3d.stop()
  frame=jobContext()
  const orig=i>=BASE_COUNT,unitCost=orig?30:cost[i],below=s.price[i]<unitCost
- workPanel(orig?'★ 原创吊牌':'🏷 商品吊牌','<div class="hangTagCard"><div class="tagEyelet"></div><div class="tagEditor">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div class="tagFields">'+(orig?'<label>款名<input maxlength="12" id="rename" value="'+s.designs[i].name+'"></label>':'<b>'+names[i]+'</b><small>'+makers[i]+' · 进价 ¥'+cost[i]+'</small>')+
- '<div class="tagPriceRow"><button type="button" data-a="tagStep:-5">−5</button><button type="button" data-a="tagStep:-1">−1</button><label class="priceInput">¥<input type="number" step=".1" min="1" max="999" id="tagPrice" data-cost="'+unitCost+'" value="'+s.price[i]+'"></label><button type="button" data-a="tagStep:1">+1</button><button type="button" data-a="tagStep:5">+5</button></div><small id="costWarn" style="color:#d85a4a;font-weight:700">'+(below?'⚠ 低于成本价（¥'+unitCost+'）· 本款将亏损利润！':'')+'</small></div></div></div>'+btn('挂回吊牌','label'+i,'green wide','shirt'))
+ workPanel(orig?'★ 原创吊牌':'商品吊牌','<div class="hangTagCard"><div class="tagEyelet"></div><div class="tagEditor">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div class="tagFields">'+(orig?'<label>款名<input maxlength="12" id="rename" value="'+s.designs[i].name+'"></label>':'<b>'+names[i]+'</b><small>'+makers[i]+' · 进价 ¥'+cost[i]+'</small>')+
+ '<div class="tagPriceRow"><button type="button" data-a="tagStep:-5">−5</button><button type="button" data-a="tagStep:-1">−1</button><label class="priceInput">¥<input type="number" step=".1" min="1" max="999" id="tagPrice" data-cost="'+unitCost+'" value="'+s.price[i]+'"></label><button type="button" data-a="tagStep:1">+1</button><button type="button" data-a="tagStep:5">+5</button></div><small id="costWarn" style="color:#b54233;font-weight:700">'+(below?'低于成本价（¥'+unitCost+'）· 本款将亏损利润':'')+'</small></div></div></div>'+btn('挂回吊牌','label'+i,'green wide','shirt'))
 }
 window.itemName=lineName
 const catalog=()=>s.price.map((_,i)=>i).filter(i=>i>=BASE_COUNT||s.suppliers.includes(i))
@@ -167,7 +167,7 @@ const activeStoryIdx=()=>storiesData.findIndex((_,i)=>!s.stories.includes(i))
 const readyStoryIdx=()=>storiesData.findIndex((_,i)=>!s.stories.includes(i)&&storyReadyLocal(i))
 const pendingStories=()=>storiesData.filter((_,i)=>!s.stories.includes(i)&&storyReadyLocal(i)).length
 let guideCollapsed=false,celebrateDismissed=-1,lastGuideChapter=-1
-const moodFace=v=>v>=75?'😄':v>=45?'😐':'😠'
+const moodFace=v=>v>=75?'口碑极佳':v>=45?'口碑良好':'口碑偏低'
 function floorMap(){
  const pin=(a,name,img,x,y,cls='')=>'<button class="mapPin '+cls+'" data-a="'+a+'" style="left:'+x+'%;top:'+y+'%">'+icon(img)+'<span>'+name+'</span></button>'
  const actJob=d.activeInvite||d.work
@@ -1697,7 +1697,7 @@ function renderStoryHud(){
   const key=[chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady].join('/')
   if(track.dataset.key!==key){
    track.dataset.key=key
-   const commBtn=!guideCollapsed&&commTotal&&commDone<commTotal?'<button class="commRow'+(commReady?' ready':'')+'" data-a="commissions">'+(commReady?'🎁 VIP 委托 · 可领 '+commReady+' 项赏金 ›':'VIP 委托 '+commDone+'/'+commTotal+' ›')+'</button>':''
+   const commBtn=!guideCollapsed&&commTotal&&commDone<commTotal?'<button class="commRow'+(commReady?' ready':'')+'" data-a="commissions">'+(commReady?'VIP 委托 · 可领 '+commReady+' 项赏金 ›':'VIP 委托 '+commDone+'/'+commTotal+' ›')+'</button>':''
    track.innerHTML='<button data-a="剧情">'+(story?story.title+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'七章完结 · 剧情回顾')+'</button>'+
     (story?'<button data-a="toggleGuide" aria-label="展开或收起任务">'+(guideCollapsed?'＋':'−')+'</button>':'')+
     (story&&!guideCollapsed?'<button data-a="'+(next?'guideNext':'剧情')+'">'+(next?next.text+' ›':'本章目标达成 · 查看奖励')+'</button>':'')+
@@ -1762,7 +1762,7 @@ function draw(){
  if(!editingControls){
   if(!$('#head').dataset.built){
    $('#head').dataset.built='1'
-   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">🤝 好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="门店主题活动" aria-label="主题活动">'+icon('crown')+'</button><button class="clock perkChip" id="perkBtn" data-a="perks" title="可选激励视频福利站" aria-label="店铺福利">'+icon('video')+'<span>福利</span></button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account" title="账号与存档管理" aria-label="账号与存档"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide" title="玩法说明书与操作指南" aria-label="玩法说明">'+icon('sign')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
+   $('#head').innerHTML='<div class="headLeft"><button class="clock" data-a="时间"><i class="led" id="clkLed"></i><span id="clkTxt"></span></button><button class="clock satPill" data-a="经营"><span id="satTxt"></span></button><button class="clock floorChip" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span></button><button class="clock floorChip" id="branchBtn" data-a="分店" title="全局分店地图"><span id="brTxt">总店</span></button><button class="clock floorChip" id="friendBtn" data-a="联机" aria-label="好友" title="邀请制好友协作"><span id="frTxt">好友</span></button><button class="clock iconChip" id="staffBtn" data-a="staff" title="员工与原店托管" aria-label="员工管理">'+icon('shirt')+'</button><button class="clock iconChip" id="showBtn" data-a="fashion_show" title="门店主题活动" aria-label="主题活动">'+icon('crown')+'</button><button class="clock perkChip" id="perkBtn" data-a="perks" title="可选激励视频福利站" aria-label="店铺福利">'+icon('video')+'<span>福利</span></button><button class="clock iconChip" id="audioBtn" data-a="audio" title="音乐与音效" aria-label="音乐与音效">'+icon('music')+'</button><button class="clock floorChip" id="authBtn" data-a="account" title="账号与存档管理" aria-label="账号与存档"><span id="authTxt">登录</span></button><button class="clock iconChip" id="guideBtn" data-a="guide" title="玩法说明书与操作指南" aria-label="玩法说明">'+icon('sign')+'</button></div><button class="round" data-a="菜单" aria-label="店铺地图">'+icon('map')+'</button>'
   }
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
@@ -2095,7 +2095,7 @@ function openPage(a){
  }
  const hireHtml='<div class="hireGrid2">'+(BD?.STAFF_ROLES||[]).map(r=>'<button type="button" class="hireTile" data-a="hireStaff:'+r.id+'">'+staffPortrait(r.id)+'<div class="hireBody"><div class="hireTop"><b>'+r.name+'</b></div><small>'+(hireShort[r.id]||r.perk)+'</small><div class="hireCost">招募 ¥'+r.hireCost+' <span>日薪 ¥'+r.dailyWage+'</span></div></div></button>').join('')+'</div>'
  const boostLeft=Math.max(0,Math.ceil((s.staffBoostUntil||0)-d.now))
- const staffAdCard=roster.length?(boostLeft>0?'<div class="cleanCard accent"><div class="row"><b>⚡ 全员双倍服务提速生效中</b><span class="pillTag gold">剩余 '+boostLeft+'s</span></div><small>所有在岗员工服务冷却减半，加速收银、补架与改衣收益！</small></div>':window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adStaffLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>员工特训晋升 + 全员 3 分钟双倍提速</b><small>为最低级在岗员工免费升 1 级，并开启全员 180 秒双倍服务效率</small></div>'+adBtn('立即开启（余 '+(d.adStaffLeftToday??1)+'）','openAdStaffBoost','gold')+'</div></div>':''):''
+ const staffAdCard=roster.length?(boostLeft>0?'<div class="cleanCard accent"><div class="row"><b>全员双倍服务提速生效中</b><span class="pillTag gold">剩余 '+boostLeft+'s</span></div><small>所有在岗员工服务冷却减半，加速收银、补架与改衣收益！</small></div>':window.rewardedConstruction?.available()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adStaffLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>员工特训晋升 + 全员 3 分钟双倍提速</b><small>为最低级在岗员工免费升 1 级，并开启全员 180 秒双倍服务效率</small></div>'+adBtn('立即开启（余 '+(d.adStaffLeftToday??1)+'）','openAdStaffBoost','gold')+'</div></div>':''):''
  html='<div class="split2"><div class="splitCol"><div class="secHead"><b>在岗团队</b><small>'+roster.length+'/12 人 · 日薪合计 ¥'+totalDailyWage+'</small></div>'+staffAdCard+rosterHtml+'</div><div class="splitCol"><div class="secHead"><b>招募岗位</b><small>入职派驻当前 '+curLbl+'</small></div>'+hireHtml+'</div></div>'
  }else if(a==='commissions'){
  title='VIP 委托'
@@ -2112,7 +2112,7 @@ function openPage(a){
  const evs=window.BOUTIQUE_DATA?.STORE_EVENTS||window.BOUTIQUE_DATA?.B1_EVENTS||[]
  const hasB1=!!s.hasBasement
  const vipAmt=s.level>=6?360:s.level>=4?260:160
- const vipAdCard=window.rewardedConstruction?.available()&&s.level>=2&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adVipLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>🌟 时尚博主 / VIP 探店大单</b><small>零成本邀约知名博主到店拍摄下单：直入 ¥'+vipAmt+'（随店级提升）· 好评 +2 · 满意度 +6 · 35 秒热潮</small></div>'+adBtn('免费邀约（余 '+(d.adVipLeftToday??1)+'）','openAdVip','gold')+'</div></div>':''
+ const vipAdCard=window.rewardedConstruction?.available()&&s.level>=2&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adVipLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>时尚博主 / VIP 探店大单</b><small>零成本邀约知名博主到店拍摄下单：直入 ¥'+vipAmt+'（随店级提升）· 好评 +2 · 满意度 +6 · 35 秒热潮</small></div>'+adBtn('免费邀约（余 '+(d.adVipLeftToday??1)+'）','openAdVip','gold')+'</div></div>':''
  html='<div class="splitCol"><div class="runwayBanner"><b>门店主题活动</b><small>累计举办 '+(s.showCount||0)+' 场 · VIP 会员 '+(s.vipCount||0)+' 位 · 同一时段单次生效</small></div>'+vipAdCard+
  '<div class="cards2">'+evs.map(ev=>{
   const lockedB1=ev.reqB1&&!hasB1

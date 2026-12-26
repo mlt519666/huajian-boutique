@@ -300,14 +300,14 @@ const CAST_ROSTER = [
 const styleEl = document.createElement('style')
 styleEl.textContent = `
 #fleurCastBookBtn {
-  position: fixed; right: 214px; top: 18px; z-index: 25;
-  display: inline-flex; align-items: center; gap: 6px; height: 42px;
-  padding: 0 15px; border-radius: 999px; cursor: pointer;
-  background: rgba(246, 242, 234, 0.94); color: #2b241e;
-  border: 1px solid rgba(192, 160, 106, 0.75);
-  box-shadow: 0 4px 16px rgba(28, 22, 16, 0.14);
+  position: fixed; right: 204px; top: 18px; z-index: 25;
+  display: inline-flex; align-items: center; gap: 6px; height: 39px;
+  padding: 0 13px; border-radius: 8px; cursor: pointer;
+  background: rgba(250, 246, 238, 0.96); color: #231e18;
+  border: 1px solid #c7a466;
+  box-shadow: 0 3px 12px rgba(28, 22, 16, 0.12);
   font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  backdrop-filter: blur(10px); transition: transform .14s ease, background .14s ease;
+  transition: transform .14s ease, background .14s ease;
 }
 #fleurCastBookBtn:hover { transform: translateY(-1px); background: #fffdf8; }
 #fleurCastBookBtn:active { transform: scale(0.97); }
@@ -478,7 +478,7 @@ const triggerBtn = document.createElement('button')
 triggerBtn.id = 'fleurCastBookBtn'
 triggerBtn.type = 'button'
 triggerBtn.title = '查看已解锁客户与员工 3D 形象图鉴（含身份、年龄、购买力与消费偏好）'
-triggerBtn.innerHTML = `<span>👤</span><span>人物图鉴</span><span class="fcb-count">${unlockedTotal}</span>`
+triggerBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>人物图鉴</span><span class="fcb-count">${unlockedTotal}</span>`
 document.body.appendChild(triggerBtn)
 
 const overlay = document.createElement('div')
@@ -745,10 +745,10 @@ function renderCard(entry, stats = null) {
   const inStore = isInStoreNow(entry, live)
   const stars = '★'.repeat(entry.powerStars) + '☆'.repeat(5 - entry.powerStars)
   const stateLabel = !entry.unlocked
-    ? '🔒 待导入精模解锁'
+    ? '<i class="statusDot muted"></i>待导入精模解锁'
     : inStore
-      ? '🟢 已解锁 · 当前正在店内活动'
-      : '✅ 已解锁 · 随时到店光临'
+      ? '<i class="statusDot"></i>已解锁 · 当前正在店内活动'
+      : '<i class="statusDot gold"></i>已解锁 · 随时到店光临'
   const specTxt = stats
     ? `实景 3D 精模 · ${stats.tris.toLocaleString()} 三角面 · ${stats.boneCount} 根骨骼 · VRAM ~${stats.vramMB} MB`
     : entry.unlocked

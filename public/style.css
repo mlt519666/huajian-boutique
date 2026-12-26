@@ -1413,3 +1413,77 @@ dialog[data-screen="开店"] .openLayout .choiceRow button,dialog[data-screen="�
 dialog[data-screen="开店"] .openActions{gap:6px}
 dialog[data-screen="开店"] .openActions .vipBtn{font-size:12.5px;min-height:34px;opacity:.88}
 dialog[data-screen="开店"] .legalFootLink{margin-top:6px;padding-top:6px}
+
+/* ============================================================================
+ * Saint-Germain Quiet Luxury · Design Tokens & De-AI Visual Restraint Layer
+ * Unified 4/8/12px radii, warm paper/espresso tokens, tabular numerals, focus rings
+ * ============================================================================ */
+:root {
+  --bg-ivory: #faf6ee;
+  --bg-linen: #f3ece0;
+  --bg-paper: #fffdf8;
+  --bg-espresso: #2c241d;
+  --bg-emerald: #194439;
+  --accent-brass: #b88c46;
+  --accent-brass-soft: #e2c58a;
+  --text-ink: #231e18;
+  --text-muted: #65594b;
+  --border-hairline: #dfd2bc;
+  --border-brass: #c7a466;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --shadow-card: 0 1px 2px rgba(28, 22, 16, 0.06), 0 4px 12px rgba(28, 22, 16, 0.05);
+  --shadow-dialog: 0 16px 44px rgba(20, 16, 12, 0.28);
+  --ease-ui: 180ms cubic-bezier(.22, 1, .36, 1);
+}
+dialog {
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-brass);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-dialog);
+  color: var(--text-ink);
+}
+dialog::backdrop {
+  background: rgba(20, 17, 13, 0.56);
+  backdrop-filter: none;
+}
+button, select, input {
+  border-radius: var(--r-md);
+  transition: background-color var(--ease-ui), border-color var(--ease-ui), transform var(--ease-ui), color var(--ease-ui);
+}
+button:hover { filter: none; }
+dialog button:hover:not(:disabled) { border-color: var(--border-brass); }
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent-brass);
+  outline-offset: 2px;
+}
+button:disabled { opacity: 0.48; cursor: not-allowed; }
+.cleanCard, .boutiqueCard, .showcaseRackCard, .perkCard, .storyCard, .bpCard, .ledgerDrawer {
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+}
+.perkBanner, .boutiqueHero, .scaleBar, .elvPanel {
+  border-radius: var(--r-lg);
+}
+.pillTag, .npcBadge, .bpPrice, .adBtn .adTag {
+  border-radius: var(--r-sm);
+}
+#head button, #queue, #cue, #toast {
+  backdrop-filter: none;
+  border-radius: var(--r-md);
+}
+#head .clock { border-radius: var(--r-md); }
+#head .round { border-radius: 50%; }
+#head .perkChip.hasPending { box-shadow: 0 2px 10px rgba(184, 140, 70, 0.34); }
+.led { box-shadow: none; background: #2f8b63; }
+#satTxt, .kpiMini b, .receipt b, .cashEntry b, .pursePill, .bpPrice, .hireCost, .metaRow span, .perkRow span {
+  font-variant-numeric: tabular-nums;
+}
+.statusDot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: #2f8b63; margin-right: 5px; vertical-align: middle;
+}
+.statusDot.muted { background: #9b8d7a; }
+.statusDot.gold { background: var(--accent-brass); }

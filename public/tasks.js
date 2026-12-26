@@ -35,7 +35,7 @@ function atTask(a){
  if(a==='收银'&&!g.ok){
   const nm=lineName(g.i)
   const reason=(s.shelf[g.i]||0)<=0?`顾客想买的「${nm}」货架已空，请先补货或等理货员上架`:`顾客预算 ¥${g.budget} 低于「${nm}」售价 ¥${s.price[g.i]}，可调价或点击「送客」`
-  toast('⚠ '+reason)
+  toast('提示：'+reason)
   return openPage('经营')
  }
  if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账')
@@ -47,7 +47,7 @@ function atTask(a){
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
  return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'
  }).join('')
- return workPanel('📦 门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>收货区暂时没有纸箱</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
+ return workPanel('门口收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>收货区暂时没有纸箱</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
  if(['poster','推销','self_checkout','serve_tea','service_desk'].includes(a))return openPage(a)
@@ -57,7 +57,7 @@ function atTask(a){
  if(['整理','收银','裁剪','设计','扩建','宣传'].includes(a))return floor3d.work.begin(a)
  if(a==='退箱')hand('return')
  else if(a==='定价'){
-   workPanel('🏷 更换商品吊牌','<div class="hangTagGrid">'+catalog().map(i=>{const ref=i<BASE_COUNT?base[i]:140,uCost=i<BASE_COUNT?cost[i]:30,ratio=s.price[i]/ref,mood=s.price[i]<uCost?'⚠ 低于成本':ratio<=1.06?'😄 抢手':ratio<=1.28?'😐 适中':'😠 偏贵',margin=Math.round((s.price[i]-uCost)*10)/10;return '<div class="hangTagItem"><div class="tagEyelet"></div><span class="tagMood">'+mood+'</span>'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>架上 '+s.shelf[i]+' · '+(margin<0?'<span style="color:#d85a4a">⚠ 亏利润 ¥'+margin+'</span>':'单件毛利 ¥'+margin)+'</small><div class="tagPriceRow"><button type="button" data-a="priceStep:'+i+':-5">−5</button><label class="priceInput">¥<input aria-label="售价" step=".1" id="v'+i+'" type="number" value="'+s.price[i]+'"></label><button type="button" data-a="priceStep:'+i+':5">+5</button></div>'+btn('贴价签','price'+i,'green wide','coin')+'</div>'}).join('')+'</div>')
+   workPanel('更换商品吊牌','<div class="hangTagGrid">'+catalog().map(i=>{const ref=i<BASE_COUNT?base[i]:140,uCost=i<BASE_COUNT?cost[i]:30,ratio=s.price[i]/ref,mood=s.price[i]<uCost?'低于成本':ratio<=1.06?'抢手':ratio<=1.28?'适中':'偏贵',margin=Math.round((s.price[i]-uCost)*10)/10;return '<div class="hangTagItem"><div class="tagEyelet"></div><span class="tagMood">'+mood+'</span>'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>架上 '+s.shelf[i]+' · '+(margin<0?'<span style="color:#b54233">亏利润 ¥'+margin+'</span>':'单件毛利 ¥'+margin)+'</small><div class="tagPriceRow"><button type="button" data-a="priceStep:'+i+':-5">−5</button><label class="priceInput">¥<input aria-label="售价" step=".1" id="v'+i+'" type="number" value="'+s.price[i]+'"></label><button type="button" data-a="priceStep:'+i+':5">+5</button></div>'+btn('贴价签','price'+i,'green wide','coin')+'</div>'}).join('')+'</div>')
  }else if(['close','skip'].includes(a))hand(a)
  else openPage(a)
 }

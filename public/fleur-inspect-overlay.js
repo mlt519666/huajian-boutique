@@ -10,13 +10,13 @@ const styleEl = document.createElement('style')
 styleEl.textContent = `
 #fleurInspectBtn {
   position: fixed; left: 22px; bottom: 26px; z-index: 25;
-  display: none; align-items: center; gap: 8px;
-  padding: 9px 16px; border-radius: 999px; cursor: pointer;
-  background: rgba(246, 242, 234, 0.95); color: #2b2520;
-  border: 1px solid rgba(192, 160, 106, 0.78);
-  box-shadow: 0 6px 20px rgba(28, 22, 16, 0.18);
+  display: none; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  background: rgba(250, 246, 238, 0.96); color: #231e18;
+  border: 1px solid #c7a466;
+  box-shadow: 0 4px 14px rgba(28, 22, 16, 0.14);
   font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  backdrop-filter: blur(8px); transition: transform .15s ease;
+  transition: transform .15s ease, background .15s ease;
 }
 #fleurInspectBtn.near { display: inline-flex; }
 #fleurInspectBtn:hover { transform: translateY(-1px); background: #fffdf8; }
@@ -25,13 +25,13 @@ styleEl.textContent = `
 
 #fleurMasterStationBtn {
   position: fixed; right: 86px; top: 18px; z-index: 25;
-  display: inline-flex; align-items: center; gap: 6px; height: 42px;
-  padding: 0 15px; border-radius: 999px; cursor: pointer;
-  background: rgba(246, 242, 234, 0.94); color: #2b241e;
-  border: 1px solid rgba(192, 160, 106, 0.75);
-  box-shadow: 0 4px 16px rgba(28, 22, 16, 0.14);
+  display: inline-flex; align-items: center; gap: 6px; height: 39px;
+  padding: 0 13px; border-radius: 8px; cursor: pointer;
+  background: rgba(250, 246, 238, 0.96); color: #231e18;
+  border: 1px solid #c7a466;
+  box-shadow: 0 3px 12px rgba(28, 22, 16, 0.12);
   font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  backdrop-filter: blur(10px); transition: transform .14s ease, background .14s ease;
+  transition: transform .14s ease, background .14s ease;
 }
 #fleurMasterStationBtn:hover { transform: translateY(-1px); background: #fffdf8; }
 #fleurMasterStationBtn:active { transform: scale(0.97); }
@@ -171,14 +171,14 @@ document.head.appendChild(styleEl)
 const triggerBtn = document.createElement('button')
 triggerBtn.id = 'fleurInspectBtn'
 triggerBtn.type = 'button'
-triggerBtn.innerHTML = '<span>🔍</span><span id="fiBtnTxt">近景检视</span>'
+triggerBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span id="fiBtnTxt">近景检视</span>'
 document.body.appendChild(triggerBtn)
 
 const masterBtn = document.createElement('button')
 masterBtn.id = 'fleurMasterStationBtn'
 masterBtn.type = 'button'
 masterBtn.title = '打开全店藏品汇总检视台（可检视全店 280+ 商品与精模）'
-masterBtn.innerHTML = '<span>🏛</span><span>全店检视台</span>'
+masterBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M5 9v10M10 9v10M14 9v10M19 9v10M2 19h20M12 3 3 9h18Z"/></svg><span>全店检视台</span>'
 document.body.appendChild(masterBtn)
 
 const overlay = document.createElement('div')
