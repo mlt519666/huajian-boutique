@@ -133,7 +133,7 @@ export class SkinnedAvatarController {
     // Subtle biomechanically matched vertical hip stride bob (scales automatically for adults & kids!)
     if (this.bones.hips && this.hipRestY !== null) {
       const walkAct = this.actions.walk || this.actions.Walk
-      const walkWeight = walkAct ? walkAct.getEffectiveWeight() : 0
+      const walkWeight = walkAct?.isRunning() ? walkAct.getEffectiveWeight() : 0
       const dur = walkAct?.getClip?.()?.duration || 1.0
       const phase = walkAct ? (walkAct.time / dur) * Math.PI * 4.0 : 0
       // Two gentle peaks per full 2-step stride (left mid-stance & right mid-stance), ~1.4% of hip height

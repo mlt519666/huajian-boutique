@@ -93,6 +93,9 @@ export function retargetClipToSkeleton(sourceClip, targetRoot, opts = {}) {
   }
   targetRoot.updateMatrixWorld(true)
 
+  // Short custom rigs use the same track names but have different shoulder clearance.
+  const outfit = targetRoot.getObjectByName('kid_mesh')?.material?.name || ''
+  const fitted = /^(kid_(girl|boy)|cust_(qipao_lady|teen_girl))_(atlas|outfit)$/.test(outfit)
   const retargetedTracks = []
   const keepHipPosition = opts.keepHipPosition ?? false
   const qSrcParentW = new T.Quaternion()
@@ -156,6 +159,20 @@ export function retargetClipToSkeleton(sourceClip, targetRoot, opts = {}) {
           // Convert delta into target parent frame & apply onto target rest quaternion
           qOut.copy(qTgtParentWInv).multiply(qDeltaWorld).multiply(qTgtParentW).multiply(targetBone.quaternion)
           vals[i] = qOut.x; vals[i + 1] = qOut.y; vals[i + 2] = qOut.z; vals[i + 3] = qOut.w
+        }
+      }
+    }
+    if ((fitted || opts.upright) && prop === 'quaternion' && !opts.hasSkinnedBindPose) {
+      const arm = fitted && /^(Left|Right)Arm$/.test(targetBone.name)
+      const pitch = (fitted ? { Spine: -0.15, Spine1: -0.09, Neck: 0.15 }
+                              : { Spine: -0.12, Spine1: -0.05, Neck: 0.11 })[targetBone.name]
+      if (arm || pitch) {
+        const correction = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pitch || 0)
+        for (let i = 0; i < cloned.values.length; i += 4) {
+          qKey.fromArray(cloned.values, i)
+          if (arm) qKey.slerp(targetBone.quaternion, outfit.startsWith('kid') ? 0.17 : 0.09)
+          else qKey.premultiply(correction)
+          qKey.normalize().toArray(cloned.values, i)
         }
       }
     }
@@ -587,11 +604,36 @@ export class RealCharacterPipeline {
       if (!actions[canonical]) {
         const rt = retargetClipToSkeleton(entry.clip, root, {
           name: canonical,
+          upright: canonical === 'idle' && this.sharedClips.has('walk_female'),
           sourceScene: entry.sourceScene,
           hasSkinnedBindPose: entry.hasSkinnedBindPose,
           keepHipPosition: false,
         })
         if (rt.tracks.length > 0) actions[canonical] = mixer.clipAction(rt)
+      }
+    }
+
+    // Temper the shared shrug against the fitted idle pose. Clip aliases used
+    // at the counter must keep the same gesture as in the cast book.
+    const idle = actions.idle?.getClip()
+    const talk = this.sharedClips.get('talk')?.clip
+    if (idle && talk && this.sharedClips.has('walk_female')) {
+      const neutral = new Map(idle.tracks.map(t => [t.name, t.values]))
+      const q = new T.Quaternion()
+      const rest = new T.Quaternion()
+      for (const key of ['talk', 'checkout', 'hand_over', 'fitting']) {
+        if (this.sharedClips.get(key)?.clip !== talk || !actions[key]) continue
+        const clip = actions[key].getClip()
+        if (gltf.animations?.includes(clip)) continue
+        for (const track of clip.tracks) {
+          const base = neutral.get(track.name)
+          if (!base || !track.name.endsWith('.quaternion')) continue
+          rest.fromArray(base)
+          const amount = /ForeArm|Hand/.test(track.name) ? 0.29 : 0.62
+          for (let i = 0; i < track.values.length; i += 4) {
+            q.fromArray(track.values, i).slerp(rest, amount).normalize().toArray(track.values, i)
+          }
+        }
       }
     }
 
@@ -643,7 +685,10 @@ export class RealCharacterController {
     if (this.current === nextName) return
     const prev = this.rig.actions[this.current]
     act.reset().setEffectiveWeight(1).play()
-    if (prev && prev !== act && fade > 0) prev.crossFadeTo(act, fade, false)
+    if (prev && prev !== act) {
+      if (fade > 0) prev.crossFadeTo(act, fade, false)
+      else prev.stop()
+    }
     this.current = nextName
   }
 
@@ -663,7 +708,7 @@ export class RealCharacterController {
     const hips = this.rig.bones?.hips
     if (hips && this.hipRestY !== null) {
       const walkAct = this.rig.actions.walk
-      const w = walkAct ? walkAct.getEffectiveWeight() : 0
+      const w = walkAct?.isRunning() ? walkAct.getEffectiveWeight() : 0
       const dur = walkAct?.getClip?.()?.duration || 1.0
       const phase = walkAct ? (walkAct.time / dur) * Math.PI * 4.0 : 0
       const bobAmp = Math.max(0.006, Math.abs(this.hipRestY) * 0.015) * w

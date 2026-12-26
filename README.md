@@ -255,3 +255,11 @@ python verify_m1.py single
 Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐份校验、缓存和重试。旧浏览器缺少解压能力时保留 /mobile 入口。账号和存档先于 3D 模型读取，连接失败只重试只读请求，游戏动作不自动重放。玩家可直接看到当前阶段。站点本身无法连接时，客户端无法启动自救。
 
 本地运行 node online/build-pages.mjs 后使用 python verify_resume.py，公网使用 python verify_resume.py --remote。测试以触控模拟破坏和中断各一份资源，首次账号、游戏请求分别中断，确认可恢复并保留玩家身份。使用同一浏览器原有地址的账号存档，不更改数据库。
+
+## 角色蒙皮与动作复查
+
+基线 d498b67。对照 [修复前后](docs/pose-review/comparison.jpg)、[近景](docs/pose-review/roster0.jpg) 和 [远景](docs/pose-review/roster1.jpg)。前后图左两列为原版，右两列为修复版。全员图按文件名排序，每行依次为正面、侧面、背面、左右迈步和交流。图鉴实拍见 [旗袍](docs/pose-review/cust_qipao_lady.jpg)、[开衫](docs/pose-review/kid_girl.jpg)、[条纹衫](docs/pose-review/kid_boy.jpg)。
+
+原始 A 姿势完整，但腰腹被头和前臂带动。四套专用资产按腋下、脊柱和裙摆重分配权重。学生远景原始几何塌缩，另从近景重建并保留手部。站姿校正脊柱，交流减小抬臂，未播放的走路动作不再拉低骨盆。Chrome 离屏检查统一显示高度，覆盖 14 套资产两档各六帧。抽帧无法排除中间帧相交或手指细节瑕疵。
+
+在项目根目录用 Python 运行 blender_assets/character_pipeline/ 下的脚本。重新导出这四套相同姿势的资产后，先用 rebuild_teen_lod.py 重建学生远景，再用 repair_outfit_weights.py 修复两档权重，需 NumPy、SciPy、PyMeshLab 和 Pillow。不同姿势或骨架必须重新标定。检查图可用 python blender_assets/character_pipeline/check_poses.py 0 roster0 生成，远景参数为 1 roster1，需 Playwright、Chrome 和 Pillow。参见[脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/character-skinning-review.md)。
