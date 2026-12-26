@@ -14,15 +14,15 @@
   },
   "characters": {
     "clerk_female": {
-      "label": "女店员 · 精品店长",
-      "outfitSpec": "低发髻盘发 + 米灰毛呢西装 + 白衬衫 + 墨绿丝巾 + 西裤 + 胸牌",
+      "label": "亚洲女店长 / 收银主管 · 短发暖灰西装（自定义 Avaturn）",
+      "outfitSpec": "齐下巴利落深棕短发 + 知性黑框眼镜 + 暖灰米褐修身西装套装 + 白衬衫 + 深棕皮鞋",
       "tier": "hero",
-      "assetStatus": "optimized_external_glb_active",
-      "model": "/assets/characters/opt/clerk_female_lod0.glb",
+      "assetStatus": "user_custom_avaturn_glb_active",
+      "model": "/assets/characters/opt/user_custom_04_lod0.glb",
       "placeholderModel": "/assets/characters/placeholders/Michelle.glb",
       "portrait": "/assets/portraits/clerk_female_closeup.webp",
       "skeleton": "mixamo",
-      "heightMeters": 1.66,
+      "heightMeters": 1.67,
       "defaultAnimation": "idle",
       "animations": {
         "idle": "/assets/animations/idle.glb",

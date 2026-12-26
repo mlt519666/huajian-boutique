@@ -1,10 +1,11 @@
 # 花间衣舍（huajian-boutique）· 全年龄/全性别/全胖瘦/全气场角色捏人替换指南（Avaturn / CC4 专用）
 
-> **当前已替换进度（3 / 8）**：
+> **当前已替换进度（4 / 8，已过半！）**：
+> - ✅ **女店长 / 收银主管（利落短发暖灰西装）**：`model (3).glb` → `user_custom_04.glb`（`10.3 MB / 3.9 MB VRAM`，彻底替换原欧美西装女店员！）
 > - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：`model.glb` → `user_custom_01.glb`（`10.3 MB / 3.9 MB VRAM`，1.60–1.64m 娇小甜美日常女客）
 > - ✅ **年轻亚洲男顾客（金丝眼镜卫衣夹克）**：`model (1).glb` → `user_custom_02.glb`（`10.3 MB / 3.9 MB VRAM`，1.77–1.83m 主店与街区男客）
-> - ✅ **轻熟 VIP 女顾客（法式大波浪红波点裙）**：`model (2).glb` → `user_custom_03.glb`（`9.6 MB / 3.6 MB VRAM`，1.69–1.73m 高挑明艳 VIP 女客，与双麻花辫少女在主店与街区 1:1 交替登场！）
-> - ⏳ **待你后续逐个替换的剩余 5 个角色**：女店长 `clerk_female`、男理货员 `clerk_male`、丰腴熟龄名媛阿姨 `mature_woman`、宽肩微胖熟龄绅士 `mature_man`、亲子萌娃 `kid_girl/kid_boy`。
+> - ✅ **轻熟 VIP 女顾客（法式大波浪红波点裙）**：`model (2).glb` → `user_custom_03.glb`（`9.6 MB / 3.6 MB VRAM`，1.69–1.73m 高挑明艳 VIP 女客）
+> - ⏳ **待你后续逐个替换的剩余 4 个角色**：男理货员 `clerk_male`、丰腴熟龄名媛阿姨 `mature_woman`、宽肩微胖熟龄绅士 `mature_man`、亲子萌娃 `kid_girl/kid_boy`。
 
 ---
 
