@@ -108,8 +108,8 @@ export async function loadCharactersPhase2(
       root.position.y -= box.min.y;
     }
 
-    const shadow = createContactShadowMesh(contactShadowTex, 0.34, 0.3);
-    shadow.position.set(pos[0], 0.004, pos[2]);
+    const shadow = createContactShadowMesh(contactShadowTex, 0.28, 0.24);
+    shadow.position.set(pos[0], 0.002, pos[2]);
     group.add(shadow);
     group.add(root);
 
@@ -197,7 +197,7 @@ export async function loadCharactersPhase2(
         tr.object.rotation.y = 0;
         tag.basePosition.set(0, 0, 0.25);
         tag.baseRotationY = 0;
-        if (tag.contactShadow) tag.contactShadow.position.set(0, 0.004, 0.25);
+        if (tag.contactShadow) tag.contactShadow.position.set(0, 0.002, 0.25);
       }
     }
   };
@@ -347,8 +347,8 @@ export async function loadCharactersPhase2(
         const [x, y, z, rot] = CROWD_SLOTS[i];
         cloned.position.set(x, y, z);
         cloned.rotation.y = rot * DEG2RAD;
-        const shadow = createContactShadowMesh(contactShadowTex, 0.3, 0.26);
-        shadow.position.set(x, 0.004, z);
+        const shadow = createContactShadowMesh(contactShadowTex, 0.26, 0.22);
+        shadow.position.set(x, 0.002, z);
         crowdGroup.add(shadow);
         crowdGroup.add(cloned);
         const mixer = new THREE.AnimationMixer(cloned);

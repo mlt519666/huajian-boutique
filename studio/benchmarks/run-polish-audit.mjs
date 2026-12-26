@@ -286,9 +286,16 @@ async function main() {
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
 
     const consoleErrors = [];
+    const polishLogs = [];
     const pageErrors = [];
     const http404s = [];
-    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text());
+      else if (m.text().includes('[polish]')) {
+        polishLogs.push(m.text());
+        console.log(m.text());
+      }
+    });
     page.on('pageerror', (e) => pageErrors.push(String(e)));
     page.on('response', (res) => { if (res.status() >= 400) http404s.push(`${res.status()} ${res.url()}`); });
 
@@ -341,6 +348,7 @@ async function main() {
       url,
       gpu,
       consoleErrors,
+      polishLogs,
       pageErrors,
       http404s,
       totalShots: results.length,

@@ -82,19 +82,13 @@ function readVarint(bytes: Uint8Array, offset: number): { value: number; next: n
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
-  const b64 =
-    typeof Buffer !== 'undefined'
-      ? Buffer.from(bytes).toString('base64')
-      : btoa(String.fromCharCode(...bytes));
-  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 function base64UrlToBytes(b64Url: string): Uint8Array {
   const padded = b64Url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64Url.length + 3) % 4);
-  if (typeof Buffer !== 'undefined') {
-    const buf = Buffer.from(padded, 'base64');
-    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-  }
   const bin = atob(padded);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);

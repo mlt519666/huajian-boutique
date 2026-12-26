@@ -361,7 +361,8 @@ export class MockAdAdapter implements AdAdapter {
 export class WeChatAdAdapter implements AdAdapter {
   readonly platform: AdPlatform = 'wechat';
   private state: AdAdapterState = 'idle';
-  constructor(private readonly _adUnitId: string) {}
+  readonly adUnitId: string;
+  constructor(adUnitId: string) { this.adUnitId = adUnitId; }
   getState(): AdAdapterState { return this.state; }
   isReady(): boolean { return false; }
   async warmup(): Promise<void> { this.state = 'idle'; }
@@ -374,7 +375,8 @@ export class WeChatAdAdapter implements AdAdapter {
 export class DouyinAdAdapter implements AdAdapter {
   readonly platform: AdPlatform = 'douyin';
   private state: AdAdapterState = 'idle';
-  constructor(private readonly _adUnitId: string) {}
+  readonly adUnitId: string;
+  constructor(adUnitId: string) { this.adUnitId = adUnitId; }
   getState(): AdAdapterState { return this.state; }
   isReady(): boolean { return false; }
   async warmup(): Promise<void> { this.state = 'idle'; }
@@ -387,7 +389,8 @@ export class DouyinAdAdapter implements AdAdapter {
 export class WebAdAdapter implements AdAdapter {
   readonly platform: AdPlatform = 'web';
   private state: AdAdapterState = 'idle';
-  constructor(private readonly _adBreakFn?: (opts: Record<string, unknown>) => void) {}
+  readonly adBreakFn?: (opts: Record<string, unknown>) => void;
+  constructor(adBreakFn?: (opts: Record<string, unknown>) => void) { this.adBreakFn = adBreakFn; }
   getState(): AdAdapterState { return this.state; }
   isReady(): boolean { return false; }
   async warmup(): Promise<void> { this.state = 'idle'; }

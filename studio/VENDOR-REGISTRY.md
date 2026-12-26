@@ -71,6 +71,12 @@
 | V-18-2 | `ref` | `colyseus/colyseus` | `https://github.com/colyseus/colyseus` | `0.16/0.17` | MIT | `.studio-vendor/refs/colyseus/` | `18` | 备选 | Stage 6+ 国区/小游戏低 RTT 房间同步参考 |
 | V-18-3 | `ref` | `timostamm/protobuf-ts` | `https://github.com/timostamm/protobuf-ts` | latest | Apache-2.0 | `.studio-vendor/refs/protobuf-ts/` | `18` | 备选 | 备选强类型序列化 |
 | V-17-1 | `tool` | `KhronosGroup/glTF-Validator` | `https://github.com/KhronosGroup/glTF-Validator` | latest | Apache-2.0 | `.studio-vendor/tools/gltf-validator/` | `17`,`05` | 提名待入库 | CI 自动校验 GLB 结构/贴图/accessor 越界与材质规范 |
+| V-17-2 | `tool` | `aigc3d/LHM` | `https://github.com/aigc3d/LHM` | latest | Apache-2.0* | 远程 `/tmp/fleur-lab/track-a/`（严禁入本仓） | `17`,`06`,`04` | 实验室评估中 | Track A（GPU 6）可驱动 3DGS 人体；*注意：源码/权重 Apache-2.0，但底层依赖 **SMPL-X**（商用须单独核查 Max Planck 许可） |
+| V-17-3 | `tool` | `aigc3d/LAM` | `https://github.com/aigc3d/LAM` | latest | Apache-2.0* | 远程 `/tmp/fleur-lab/`（严禁入本仓） | `17`,`06` | 备选（Track A） | 头部高斯驱动备选；*同样受底层 **FLAME** 模型许可约束，商用前须单独核验 |
+| V-17-4 | `tool` | `Blender 4.2 LTS` (Portable Linux) | `https://www.blender.org/download/lts/` | `4.2 LTS` | GPL-2.0+（仅离线工具） | 远程 `/tmp/fleur-lab/blender/`（严禁入运行时） | `17`,`06`,`04` | 实验室评估中 | Track B（GPU 7）无头离线建模/烘焙/Geometry Nodes；导出资产归作者所有，工具本身绝不打包 |
+| V-17-5 | `tool` | `makehumancommunity/mpfb2` | `https://github.com/makehumancommunity/mpfb2` | latest | GPL（插件）/ **CC0 1.0（导出资产）** | 远程 `/tmp/fleur-lab/blender/`（仅离线调用） | `17`,`06` | 实验室评估中 | Track B 同拓扑模块化基底与 Hide-Under-Clothing 遮罩；依据 `LICENSE.ASSETS.md` 仅提交导出 `.glb`（CC0 1.0） |
+| V-17-6 | `tool` | `sparkjsdev/spark` (`@sparkjsdev/spark`) | `https://github.com/sparkjsdev/spark` | latest | MIT | `.studio-vendor/tools/spark/`（或按需 local dep） | `03`,`04`,`17` | 备选 | Three.js WebGL2/WebGPU 3DGS 回放备选（支持 `.ply/.spz/.splat` 与蒙皮驱动） |
+| V-17-7 | `tool` | `naruya/gaussian-vrm` | `https://github.com/naruya/gaussian-vrm` | latest | MIT（**仅源码**） | `.studio-vendor/refs/gaussian-vrm/` | `03`,`06`,`17` | 备选（严禁拷资产） | `.gvrm` Web 端骨骼驱动高斯参考；**严禁使用仓内 `./assets/` 研究资产** |
 
 ## 提名人选审核四条门禁
 1. **真实存在且活跃**：附 `search_web` 核验的 GitHub URL，避免死链或 hallucinated 仓库。

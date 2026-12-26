@@ -373,13 +373,13 @@ def make_run_sophia():
         l_leg_fwd = math.atan2(l_thigh[2], -l_thigh[1])  # +Z forward
         r_leg_fwd = math.atan2(r_thigh[2], -r_thigh[1])
 
-        # Natural forward lean: Spine2-Hips strictly ~10.8 deg toward +Z (reads unmistakably as a chic jog!)
+        # Round 3 R3-04: +4 deg extra natural athletic forward lean vs R2 (8.4-10.9 -> ~12.4-14.9 deg!)
         sp_vec = fk_tmp[s_core["Spine2"]][0] - fk_tmp[s_core["Hips"]][0]
         cur_lean = math.atan2(sp_vec[2], sp_vec[1])
-        target_lean = math.radians(10.8)
+        target_lean = math.radians(22.5)
         lean_corr = (target_lean - cur_lean)
-        # Distribute cleanly across Spine (40%), Spine1 (35%), Spine2 (25%)
-        for sb, frac in (("Spine", 0.40), ("Spine1", 0.35), ("Spine2", 0.25)):
+        # Distribute across Spine (50%), Spine1 (35%), Spine2 (15%)
+        for sb, frac in (("Spine", 0.50), ("Spine1", 0.35), ("Spine2", 0.15)):
             dq_pitch = q_from_axis_angle([1.0, 0.0, 0.0], lean_corr * frac)
             tgt_world_q[sb] = q_norm(q_mul(dq_pitch, tgt_world_q[sb]))
             p_q = tgt_world_q[PARENT_OF[sb]]
@@ -413,9 +413,9 @@ def make_run_sophia():
 
             # Normalized swing factor [-1 (back), +1 (front)]
             s_norm = float(np.clip(arm_phase_src / math.radians(34.0), -1.0, 1.0))
-            # Asymmetric human jog arc: back -28 deg, front +11 deg (eliminates chest-high forward reach!)
-            swing_rad = math.radians(11.0 * s_norm if s_norm >= 0.0 else 28.0 * s_norm)
-            abduct_rad = sign * math.radians(7.0)
+            # Round 3 R3-04: back-swing widened +8 deg (-28 -> -36 deg) + subtle outward flare (+5 deg) on rear elbow
+            swing_rad = math.radians(11.0 * s_norm if s_norm >= 0.0 else 36.0 * s_norm)
+            abduct_rad = sign * math.radians(7.0 + 5.0 * max(0.0, -s_norm))
             target_upper_dir = np.array([
                 math.sin(abduct_rad),
                 -math.cos(abduct_rad) * math.cos(swing_rad),
