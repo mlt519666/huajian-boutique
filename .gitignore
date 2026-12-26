@@ -5,3 +5,16 @@ __pycache__/
 *.log
 public/shop.png
 .wrangler/
+node_modules/
+spikes/*/node_modules/
+spikes/*/dist/
+packages/*/node_modules/
+packages/*/dist/
+apps/*/node_modules/
+apps/*/dist/
+studio/benchmarks/screenshots/
+assets-bench/lab-raw/
+assets-bench/characters/clerk_01_3dgs/raw/
+.studio-vendor/*
+!.studio-vendor/README.md
+!.studio-vendor/vendor.lock.json

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>FLEUR · Babylon.js 9 Bakeoff</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #ded9cb;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        -webkit-font-smoothing: antialiased;
+      }
+      #render-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+        touch-action: none;
+      }
+      .hud-corner {
+        position: fixed;
+        z-index: 10;
+        pointer-events: none;
+        user-select: none;
+        font-size: 11px;
+        line-height: 1.2;
+        letter-spacing: 0.03em;
+        color: rgba(28, 25, 22, 0.88);
+        background: rgba(246, 243, 235, 0.68);
+        border: 1px solid rgba(28, 25, 22, 0.14);
+        padding: 4px 8px;
+        white-space: nowrap;
+        backdrop-filter: blur(6px);
+      }
+      .hud-top-left {
+        top: max(10px, env(safe-area-inset-top));
+        left: max(10px, env(safe-area-inset-left));
+      }
+      .hud-bottom-right {
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+      .hud-hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="render-canvas"></canvas>
+    <div id="hud-tl" class="hud-corner hud-top-left">BABYLON 9 · PARITY · INIT</div>
+    <div id="hud-br" class="hud-corner hud-bottom-right">FPS -- · DC -- · VRAM --</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

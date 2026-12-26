@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="08c-flat-brass-plaque">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLEUR · 08C 纯平铜牌仪表（Flat Brass Plaque）</title>
+<!-- Icons sourced from .studio-vendor/tools/phosphor-icons/assets/regular/ (MIT License) -->
+<style>
+:root {
+  color-scheme: light;
+  --bg-page: #e5e0d6;
+  --plaque-dark: #122b26;
+  --stone: #f4f0e8;
+  --stone-2: #e7e1d5;
+  --stone-white: #fbf9f4;
+  --ink: #1a1a18;
+  --ink-2: #575249;
+  --ink-3: #787266;
+  --line: #cfc8b8;
+  --emerald: #19493F;
+  --emerald-hover: #215c50;
+  --brass: #C5A46B;
+  --crimson: #9c302d;
+  /* Strict architectural 4 / 8px radii; ZERO shadow, ZERO backdrop-filter */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --ease-mech: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow-x: clip; background: var(--bg-page); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; align-items: center; overflow: auto; }
+.tabular { font-variant-numeric: tabular-nums; }
+.cjk { line-height: 1.6; text-autospace: ideograph-alpha ideograph-numeric; }
+
+/* External Review Bar */
+.review-bar {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 18px; background: var(--stone); border-bottom: 1px solid var(--line);
+  font-size: 12px; flex-wrap: wrap; flex-shrink: 0;
+}
+body.embedded .review-bar { display: none; }
+body.embedded { background: #122b26; justify-content: center; }
+body.embedded .stage-wrap { padding: 0; width: 100%; height: 100%; }
+body.embedded .stage { width: 100% !important; height: 100% !important; border-radius: 0 !important; border: 0 !important; }
+.review-title { display: flex; align-items: baseline; gap: 10px; }
+.review-title strong { font-size: 14px; font-weight: 600; }
+.review-title span { color: var(--ink-2); font-family: var(--font-mono); font-size: 11px; }
+.review-groups { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 2px; background: var(--stone-2); border-radius: var(--r-sm); border: 1px solid var(--line); gap: 2px; }
+.seg button {
+  border: 0; background: transparent; color: var(--ink-2); padding: 5px 9px; border-radius: var(--r-sm);
+  font: 500 11px/1 var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  transition: background-color var(--dur-fast) var(--ease-mech), color var(--dur-fast) var(--ease-mech);
+  touch-action: manipulation;
+}
+.seg button svg { width: 13px; height: 13px; }
+.seg button[aria-pressed="true"] { background: var(--plaque-dark); color: var(--stone); }
+.seg button:focus-visible { outline: 2px solid var(--brass); outline-offset: -1px; }
+
+/* Stage Frame — 0 shadow, 1px hairline */
+.stage-wrap { flex: 1; display: grid; place-items: center; padding: 18px; width: 100%; }
+.stage {
+  position: relative; width: 1280px; height: 720px; overflow: hidden;
+  border-radius: var(--r-md); border: 1px solid var(--brass); background: #141b18;
+}
+.stage[data-viewport="mobile"] { width: 390px; height: 844px; border-radius: var(--r-md); }
+.scene-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  object-position: 50% 42%; transform: scale(1.46); transform-origin: 50% 38%;
+  filter: saturate(0.86) contrast(1.0) brightness(0.95);
+  pointer-events: none; user-select: none;
+}
+.stage[data-bg="drape"] .scene-bg { transform: scale(1.02); object-position: 50% 24%; }
+.stage[data-bg="sun"] .scene-bg { transform: scale(1.02); object-position: 50% 46%; filter: brightness(1.04) saturate(0.92); }
+
+/* Mobile hardware chrome markers */
+.safe-notch, .safe-capsule, .safe-home { display: none; position: absolute; pointer-events: none; }
+.stage[data-viewport="mobile"] .safe-notch {
+  display: block; top: 10px; left: 50%; transform: translateX(-50%); width: 112px; height: 26px;
+  border-radius: 999px; background: #0e0f0d; z-index: 2;
+}
+.stage[data-viewport="mobile"] .safe-capsule {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  top: 46px; right: 12px; width: 78px; height: 30px; border-radius: 999px;
+  background: rgba(244, 240, 232, 0.88); border: 1px solid var(--ink-3); z-index: 2;
+}
+.safe-capsule i { display: block; width: 4px; height: 4px; border-radius: 999px; background: var(--ink); }
+.safe-capsule b { display: block; width: 1px; height: 12px; background: var(--line); }
+.stage[data-viewport="mobile"] .safe-home {
+  display: block; bottom: 8px; left: 50%; transform: translateX(-50%); width: 126px; height: 4px;
+  border-radius: 999px; background: rgba(244, 240, 232, 0.72); z-index: 20;
+}
+
+/* =========================================================================
+ * GAME HUD — STRICTLY <= 4 RESTING GROUPS (0 shadow, 0 blur, 95% open!)
+ * ========================================================================= */
+.hud-group {
+  position: absolute; z-index: 6;
+  transition: opacity var(--dur-base) var(--ease-mech);
+}
+.stage[data-mode="inspect"] .hud-group:not(.hud-inspect-exit) { opacity: 0; pointer-events: none; }
+
+/* Group 1: Ultra-slim flat top status strip (height 32px = 4.4%h; mobile avoids capsule) */
+.hud-status {
+  top: 0; left: 0; right: 0; height: 32px; padding: 0 16px;
+  background: var(--plaque-dark); color: var(--stone);
+  border-bottom: 1px solid var(--brass);
+  display: flex; align-items: center; gap: 12px;
+}
+.stage[data-viewport="mobile"] .hud-status {
+  top: 46px; left: 12px; right: 100px; height: 30px; padding: 0 10px; gap: 8px;
+  border: 1px solid var(--brass); border-radius: var(--r-sm);
+}
+.brand-mark { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--brass); }
+.hud-sep { width: 1px; height: 12px; background: rgba(197, 164, 107, 0.35); }
+.hud-cash { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--stone); }
+/* GM02-inspired borderless floor label sits inside group 1 on desktop */
+.hud-floor { font-family: var(--font-mono); font-size: 11px; color: rgba(244, 240, 232, 0.72); }
+
+/* Group 2: Flat brass-bordered Store Book button */
+.hud-menu { top: 44px; right: 16px; }
+.stage[data-viewport="mobile"] .hud-menu { top: 84px; right: 12px; }
+.btn-plaque {
+  height: 32px; padding: 0 11px; border-radius: var(--r-sm);
+  background: var(--plaque-dark); color: var(--stone); border: 1px solid var(--brass);
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 500 12px/1 var(--font-sans); cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-mech), border-color var(--dur-fast) var(--ease-mech);
+}
+.btn-plaque:hover { background: var(--emerald-hover); border-color: #dec08a; }
+.btn-plaque:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.btn-plaque svg { width: 15px; height: 15px; color: var(--brass); }
+
+/* Group 3: Flat brass contextual plaque (hidden when roaming) */
+.hud-context {
+  right: 18px; bottom: 18px; opacity: 0; pointer-events: none;
+}
+.stage[data-mode="near"] .hud-context,
+.stage[data-mode="tag"] .hud-context { opacity: 1; pointer-events: auto; }
+.stage[data-viewport="mobile"] .hud-context { right: 14px; bottom: 32px; }
+.btn-action {
+  height: 40px; padding: 0 16px; border-radius: var(--r-sm);
+  background: var(--emerald); color: var(--stone); border: 1px solid var(--brass);
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 500 13px/1 var(--font-sans); cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-mech), border-color var(--dur-fast) var(--ease-mech);
+}
+.btn-action:hover { background: var(--emerald-hover); border-color: #dec08a; }
+.btn-action:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.btn-action svg { width: 16px; height: 16px; color: var(--brass); }
+.kbd { font-family: var(--font-mono); font-size: 10px; padding: 2px 4px; border: 1px solid rgba(197, 164, 107, 0.5); border-radius: var(--r-sm); color: var(--brass); }
+.stage[data-viewport="mobile"] .kbd { display: none; }
+
+/* Group 4: Zero-blur flat wireframe joystick (MOBILE ONLY) */
+.hud-joystick {
+  display: none; left: 18px; bottom: 28px;
+  width: 94px; height: 94px; border-radius: 999px;
+  border: 1px solid rgba(244, 240, 232, 0.65);
+  background: rgba(18, 43, 38, 0.24);
+  align-items: center; justify-content: center; touch-action: none;
+}
+.stage[data-viewport="mobile"] .hud-joystick { display: flex; }
+.hud-joystick i { width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--brass); background: rgba(244, 240, 232, 0.55); }
+
+/* Precision 6px Hairline Crosshair */
+.reticle {
+  position: absolute; top: 50%; left: 50%; width: 10px; height: 10px;
+  transform: translate(-50%, -50%); pointer-events: none; z-index: 4; opacity: 0.55;
+  transition: opacity var(--dur-fast) var(--ease-mech);
+}
+.reticle::before, .reticle::after {
+  content: ""; position: absolute; background: var(--stone);
+  transition: background-color var(--dur-fast) var(--ease-mech);
+}
+.reticle::before { left: 4.5px; top: 0; width: 1px; height: 10px; }
+.reticle::after { top: 4.5px; left: 0; height: 1px; width: 10px; }
+.stage[data-mode="near"] .reticle::before, .stage[data-mode="near"] .reticle::after,
+.stage[data-mode="tag"] .reticle::before, .stage[data-mode="tag"] .reticle::after { background: var(--brass); }
+.stage[data-mode="inspect"] .reticle { opacity: 0; }
+
+/* Clean-screen exit */
+.hud-inspect-exit { display: none; top: 14px; right: 16px; }
+.stage[data-mode="inspect"] .hud-inspect-exit { display: block; opacity: 1; }
+.stage[data-viewport="mobile"][data-mode="inspect"] .hud-inspect-exit { top: 84px; right: 12px; }
+
+/* Diegetic HangTag Mobile Fallback Strip (flat stone plaque, 0 shadow) */
+.hangtag-fallback {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+  width: min(358px, calc(100% - 24px)); padding: 10px 14px;
+  background: var(--stone); color: var(--ink); border: 1px solid var(--brass); border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  opacity: 0; pointer-events: none; z-index: 7;
+  transition: opacity var(--dur-fast) var(--ease-mech);
+}
+.stage[data-mode="tag"] .hangtag-fallback { opacity: 1; pointer-events: auto; }
+.stage[data-viewport="mobile"][data-mode="tag"] .hangtag-fallback { bottom: 136px; }
+.tag-meta strong { display: block; font-size: 13px; font-weight: 600; }
+.tag-meta small { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+.tag-price { text-align: right; flex-shrink: 0; }
+.tag-price b { display: block; font-family: var(--font-mono); font-size: 15px; color: var(--emerald); }
+.tag-price span { font-size: 10px; color: var(--ink-2); }
+
+/* =========================================================================
+ * FLAT ARCHITECTURAL DRAWERS (0 shadow, 0 blur, 1px brass hairline)
+ * ========================================================================= */
+.drawer-backdrop {
+  position: absolute; inset: 0; background: rgba(18, 22, 20, 0.34); z-index: 12;
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-mech);
+}
+.stage[data-drawer="book"] .drawer-backdrop,
+.stage[data-drawer="print"] .drawer-backdrop { opacity: 1; pointer-events: auto; }
+
+.drawer {
+  position: absolute; top: 32px; right: 0; bottom: 0; width: 344px;
+  background: var(--stone); color: var(--ink); border-left: 1px solid var(--brass);
+  z-index: 14; display: flex; flex-direction: column; overflow: hidden;
+  opacity: 0; pointer-events: none; transform: translateX(100%);
+  transition: transform var(--dur-base) var(--ease-mech), opacity var(--dur-base) var(--ease-mech);
+}
+.stage[data-viewport="mobile"] .drawer {
+  top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 74%;
+  border-left: 0; border-top: 1px solid var(--brass); transform: translateY(100%);
+}
+.stage[data-drawer="book"] .drawer-book,
+.stage[data-drawer="print"] .drawer-print { opacity: 1; pointer-events: auto; transform: translate(0, 0); }
+
+.drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; background: var(--plaque-dark); color: var(--stone);
+  border-bottom: 1px solid var(--brass); flex-shrink: 0;
+}
+.drawer-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; }
+.head-actions { display: flex; align-items: center; gap: 4px; }
+.icon-btn {
+  width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--stone); display: inline-grid; place-items: center;
+  cursor: pointer; touch-action: manipulation;
+  transition: border-color var(--dur-fast) var(--ease-mech), color var(--dur-fast) var(--ease-mech);
+}
+.icon-btn:hover { border-color: var(--brass); color: var(--brass); }
+.icon-btn:focus-visible { outline: 2px solid var(--brass); outline-offset: -1px; }
+.icon-btn svg { width: 16px; height: 16px; }
+.drawer-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px; }
+
+/* Store Book */
+.book-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-2); padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.book-meta b { font-family: var(--font-mono); color: var(--ink); font-weight: 500; }
+.flat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; margin: 12px 0 14px; }
+.flat-tabs button { border: 0; border-right: 1px solid var(--line); background: var(--stone-white); padding: 7px 4px; font: 500 11px/1 var(--font-sans); color: var(--ink-2); cursor: pointer; }
+.flat-tabs button:last-child { border-right: 0; }
+.flat-tabs button[aria-selected="true"] { background: var(--plaque-dark); color: var(--brass); }
+.ledger-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row span { color: var(--ink-2); }
+.ledger-row b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+.ledger-row.total b { color: var(--emerald); font-size: 14px; }
+.btn-flat {
+  height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--stone-white); color: var(--ink); font: 500 12px/1 var(--font-sans);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; touch-action: manipulation;
+  transition: border-color var(--dur-fast) var(--ease-mech), color var(--dur-fast) var(--ease-mech);
+}
+.btn-flat:hover { border-color: var(--ink); }
+.btn-flat svg { width: 15px; height: 15px; }
+.book-action { width: 100%; justify-content: center; margin-top: 12px; height: 38px; }
+
+/* 600-Point Brass Drafting Table Print Studio */
+.input-wrap { position: relative; margin-bottom: 10px; }
+.input-flat {
+  width: 100%; height: 38px; padding: 0 44px 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--stone-white); color: var(--ink); font: 400 13px/1 var(--font-sans);
+}
+.input-flat:focus { outline: none; border-color: var(--emerald); }
+.char-count { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); pointer-events: none; }
+
+.meter-line { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-bottom: 5px; }
+.meter-line b { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.meter-line b.warn { color: var(--crimson); }
+.progress-track { width: 100%; height: 2px; background: var(--line); margin-bottom: 12px; }
+.progress-fill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: var(--emerald); transition: transform var(--dur-fast) var(--ease-mech), background-color var(--dur-fast) var(--ease-mech); }
+
+.canvas-frame {
+  position: relative; width: 100%; aspect-ratio: 1; max-height: 274px; margin: 0 auto 12px;
+  border-radius: var(--r-sm); border: 1px solid var(--brass); overflow: hidden;
+  background-color: #19493F;
+  transition: border-color var(--dur-fast) var(--ease-mech);
+}
+.canvas-frame.warn { border-color: var(--crimson); }
+.canvas-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+/* Brass crosshair drafting guide (R4 waiver pending) */
+.canvas-guide { position: absolute; inset: 0; pointer-events: none; }
+.canvas-guide::before, .canvas-guide::after { content: ""; position: absolute; background: rgba(197, 164, 107, 0.28); }
+.canvas-guide::before { left: 50%; top: 0; width: 1px; height: 100%; }
+.canvas-guide::after { top: 50%; left: 0; height: 1px; width: 100%; }
+
+.tool-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.swatches { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 22px; height: 22px; border-radius: var(--r-sm); border: 1px solid var(--ink-3); cursor: pointer; padding: 0; }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--brass); outline-offset: 2px; }
+.nib-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.nib-seg button { border: 0; border-right: 1px solid var(--line); background: var(--stone-white); color: var(--ink-2); padding: 5px 8px; font: 500 11px/1 var(--font-sans); cursor: pointer; }
+.nib-seg button:last-child { border-right: 0; }
+.nib-seg button[aria-pressed="true"] { background: var(--plaque-dark); color: var(--brass); }
+
+.garment-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.cloth-chips { display: flex; gap: 5px; }
+.cloth-chip { height: 24px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--stone-white); color: var(--ink-2); font: 500 11px/1 var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.cloth-chip i { width: 9px; height: 9px; border-radius: var(--r-sm); border: 1px solid rgba(0, 0, 0, 0.18); }
+.cloth-chip[aria-pressed="true"] { border-color: var(--emerald); color: var(--emerald); }
+
+.print-actions { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.print-actions .btn-action { flex: 1; justify-content: center; height: 36px; font-size: 12px; }
+.print-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-2); }
+
+.toast {
+  position: absolute; left: 50%; top: 44px; transform: translateX(-50%);
+  padding: 6px 12px; border-radius: var(--r-sm); background: var(--plaque-dark); color: var(--stone);
+  border: 1px solid var(--brass); font-size: 12px; opacity: 0; pointer-events: none; z-index: 22;
+  transition: opacity var(--dur-fast) var(--ease-mech);
+}
+.toast.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <div class="review-title">
+    <strong>08C · 纯平铜牌仪表</strong>
+    <span>nothing-industrial · 0 shadow · 0 blur · 95% open · Phosphor regular</span>
+  </div>
+  <div class="review-groups">
+    <div class="seg" role="group" aria-label="视口">
+      <button type="button" data-set-viewport="desktop" aria-pressed="true">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z"/></svg>
+        1280×720
+      </button>
+      <button type="button" data-set-viewport="mobile" aria-pressed="false">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM72,64H184V192H72Zm8-32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>
+        390×844
+      </button>
+    </div>
+    <div class="seg" role="group" aria-label="交互态">
+      <button type="button" data-set-mode="roam" aria-pressed="true">巡店常态</button>
+      <button type="button" data-set-mode="near" aria-pressed="false">靠近工位</button>
+      <button type="button" data-set-mode="tag" aria-pressed="false">吊牌兜底</button>
+      <button type="button" data-set-mode="inspect" aria-pressed="false">净屏检视</button>
+    </div>
+    <div class="seg" role="group" aria-label="抽屉">
+      <button type="button" data-set-drawer="none" aria-pressed="true">收起</button>
+      <button type="button" data-set-drawer="book" aria-pressed="false">店务册</button>
+      <button type="button" data-set-drawer="print" aria-pressed="false">600点印花</button>
+    </div>
+    <div class="seg" role="group" aria-label="背景光影">
+      <button type="button" data-set-bg="store" aria-pressed="true">实机店景</button>
+      <button type="button" data-set-bg="drape" aria-pressed="false">量体暗景</button>
+      <button type="button" data-set-bg="sun" aria-pressed="false">5200K晨光</button>
+    </div>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <main class="stage" id="stage" data-viewport="desktop" data-mode="roam" data-drawer="none" data-bg="store">
+    <img class="scene-bg" id="sceneBg" src="../../preview.png" alt="FLEUR 1F 圣日耳曼精品门店背景">
+
+    <div class="safe-notch" aria-hidden="true"></div>
+    <div class="safe-capsule" aria-hidden="true"><i></i><i></i><i></i><b></b><i></i></div>
+    <div class="safe-home" aria-hidden="true"></div>
+    <div class="reticle" aria-hidden="true"></div>
+
+    <!-- HUD Group 1: Ultra-slim 32px flat brass top bar -->
+    <div class="hud-group hud-status">
+      <span class="brand-mark" translate="no">FLEUR</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span class="hud-floor tabular">1F</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span class="hud-cash tabular">¥1,200</span>
+    </div>
+
+    <!-- HUD Group 2: Flat Store Book plaque -->
+    <div class="hud-group hud-menu">
+      <button type="button" class="btn-plaque" id="openBook" aria-label="打开店务册">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>
+        店务
+      </button>
+    </div>
+
+    <!-- HUD Group 3: Contextual flat brass plaque (hidden when roaming) -->
+    <div class="hud-group hud-context">
+      <button type="button" class="btn-action" id="openPrint">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,32a8,8,0,0,0-8-8c-44.08,0-89.31,49.71-114.43,82.63A60,60,0,0,0,32,164c0,30.88-19.54,44.73-20.47,45.37A8,8,0,0,0,16,224H92a60,60,0,0,0,57.37-77.57C182.3,121.31,232,76.08,232,32ZM92,208H34.63C41.38,198.41,48,183.92,48,164a44,44,0,1,1,44,44Zm32.42-94.45q5.14-6.66,10.09-12.55A76.23,76.23,0,0,1,155,121.49q-5.9,4.94-12.55,10.09A60.54,60.54,0,0,0,124.42,113.55Zm42.7-2.68a92.57,92.57,0,0,0-22-22c31.78-34.53,55.75-45,69.9-47.91C212.17,55.12,201.65,79.09,167.12,110.87Z"/></svg>
+        设计台
+        <span class="kbd">E</span>
+      </button>
+    </div>
+
+    <!-- HUD Group 4: Zero-blur flat wireframe joystick (MOBILE ONLY) -->
+    <div class="hud-group hud-joystick" aria-label="移动轮盘"><i></i></div>
+
+    <!-- Clean-screen exit -->
+    <div class="hud-group hud-inspect-exit">
+      <button type="button" class="btn-plaque" id="exitInspect">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></svg>
+        退出净屏
+      </button>
+    </div>
+
+    <!-- Mobile HangTag readability fallback -->
+    <div class="hangtag-fallback" role="region" aria-label="吊牌详情">
+      <div class="tag-meta">
+        <strong>象牙真丝衬衫</strong>
+        <small class="cjk">100% 桑蚕丝 · 在架 <span class="tabular">6/8</span> · 呼吸感佳</small>
+      </div>
+      <div class="tag-price">
+        <b class="tabular">¥280</b>
+        <span>余 4 件</span>
+      </div>
+    </div>
+
+    <div class="drawer-backdrop" id="backdrop"></div>
+
+    <!-- Drawer 1: Store Book (flat brass plaque) -->
+    <aside class="drawer drawer-book" aria-label="店务册">
+      <div class="drawer-head">
+        <h2>店务台账</h2>
+        <div class="head-actions">
+          <button type="button" class="icon-btn" id="muteToggle" aria-pressed="false" aria-label="静音切换" title="静音">
+            <svg id="muteIcon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body cjk">
+        <div class="book-meta">
+          <span>左岸 1F · 腕表 <b class="tabular">09:20</b></span>
+          <span>可用 <b class="tabular">¥1,200</b></span>
+        </div>
+        <div class="flat-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true">今日账本</button>
+          <button type="button" role="tab" aria-selected="false">货品补架</button>
+          <button type="button" role="tab" aria-selected="false">店内设置</button>
+        </div>
+        <div class="ledger-row"><span>成交笔数</span><b class="tabular">3</b></div>
+        <div class="ledger-row"><span>陈列呼吸度溢价</span><b class="tabular">+¥48</b></div>
+        <div class="ledger-row"><span>售出成本</span><b class="tabular">-¥210</b></div>
+        <div class="ledger-row"><span>1F 日租</span><b class="tabular">-¥60</b></div>
+        <div class="ledger-row total"><span>当前净利</span><b class="tabular">¥258</b></div>
+        <button type="button" class="btn-action book-action" id="jumpPrint">进入黄铜印花打版桌</button>
+        <button type="button" class="btn-flat book-action" id="enterInspect">
+          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></svg>
+          切换净屏检视
+        </button>
+      </div>
+    </aside>
+
+    <!-- Drawer 2: 600-Point Flat Brass Drafting Table -->
+    <aside class="drawer drawer-print" aria-label="600 点手绘印花工坊">
+      <div class="drawer-head">
+        <h2>印花打版桌</h2>
+        <div class="head-actions">
+          <button type="button" class="icon-btn" id="btnUndo" aria-label="撤销上一笔" title="撤销">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,144a64.07,64.07,0,0,1-64,64H80a8,8,0,0,1,0-16h88a48,48,0,0,0,0-96H51.31l34.35,34.34a8,8,0,0,1-11.32,11.32l-48-48a8,8,0,0,1,0-11.32l48-48A8,8,0,0,1,85.66,45.66L51.31,80H168A64.07,64.07,0,0,1,232,144Z"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnClear" aria-label="清空画布" title="清空">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body cjk">
+        <div class="input-wrap">
+          <input class="input-flat" id="patternName" type="text" maxlength="12" value="春山" placeholder="输入原创款名" aria-label="原创款名" spellcheck="false">
+          <span class="char-count tabular" id="charCount">2/12</span>
+        </div>
+        <div class="meter-line">
+          <span>打版点数（串长 <span class="tabular" id="byteLen">0</span> / 2596）</span>
+          <b class="tabular" id="pointCount">000 / 600</b>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="pointFill"></div></div>
+
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="printCanvas" width="512" height="512"></canvas>
+          <div class="canvas-guide" aria-hidden="true"></div>
+        </div>
+
+        <div class="tool-row">
+          <div class="swatches" role="group" aria-label="纱线色盘" id="swatches"></div>
+          <div class="nib-seg" role="group" aria-label="笔尖粗细" id="nibs">
+            <button type="button" data-w="0" aria-pressed="false">细笔</button>
+            <button type="button" data-w="1" aria-pressed="true">中笔</button>
+            <button type="button" data-w="2" aria-pressed="false">粗笔</button>
+          </div>
+        </div>
+
+        <div class="garment-row">
+          <span>成衣底布</span>
+          <div class="cloth-chips" id="cloths">
+            <button type="button" class="cloth-chip" data-c="#f3ede2" aria-pressed="false"><i style="background:#f3ede2"></i>米白</button>
+            <button type="button" class="cloth-chip" data-c="#19493F" aria-pressed="true"><i style="background:#19493F"></i>墨绿</button>
+            <button type="button" class="cloth-chip" data-c="#8e3b36" aria-pressed="false"><i style="background:#8e3b36"></i>陶红</button>
+          </div>
+        </div>
+
+        <div class="print-actions">
+          <button type="button" class="btn-flat" id="btnFlower">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M210.35,129.36c-.81-.47-1.7-.92-2.62-1.36.92-.44,1.81-.89,2.62-1.36a40,40,0,1,0-40-69.28c-.81.47-1.65,1-2.48,1.59.08-1,.13-2,.13-3a40,40,0,0,0-80,0c0,.94,0,1.94.13,3-.83-.57-1.67-1.12-2.48-1.59a40,40,0,1,0-40,69.28c.81.47,1.7.92,2.62,1.36-.92.44-1.81.89-2.62,1.36a40,40,0,1,0,40,69.28c.81-.47,1.65-1,2.48-1.59-.08,1-.13,2-.13,2.95a40,40,0,0,0,80,0c0-.94-.05-1.94-.13-2.95.83.57,1.67,1.12,2.48,1.59A39.79,39.79,0,0,0,190.29,204a40.43,40.43,0,0,0,10.42-1.38,40,40,0,0,0,9.64-73.28ZM104,128a24,24,0,1,1,24,24A24,24,0,0,1,104,128Zm74.35-56.79a24,24,0,1,1,24,41.57c-6.27,3.63-18.61,6.13-35.16,7.19A40,40,0,0,0,154.53,98.1C163.73,84.28,172.08,74.84,178.35,71.21ZM128,32a24,24,0,0,1,24,24c0,7.24-4,19.19-11.36,34.06a39.81,39.81,0,0,0-25.28,0C108,75.19,104,63.24,104,56A24,24,0,0,1,128,32ZM44.86,80a24,24,0,0,1,32.79-8.79c6.27,3.63,14.62,13.07,23.82,26.89A40,40,0,0,0,88.81,120c-16.55-1.06-28.89-3.56-35.16-7.18A24,24,0,0,1,44.86,80ZM77.65,184.79a24,24,0,1,1-24-41.57c6.27-3.63,18.61-6.13,35.16-7.19a40,40,0,0,0,12.66,21.87C92.27,171.72,83.92,181.16,77.65,184.79ZM128,224a24,24,0,0,1-24-24c0-7.24,4-19.19,11.36-34.06a39.81,39.81,0,0,0,25.28,0C148,180.81,152,192.76,152,200A24,24,0,0,1,128,224Zm83.14-48a24,24,0,0,1-32.79,8.79c-6.27-3.63-14.62-13.07-23.82-26.89A40,40,0,0,0,167.19,136c16.55,1.06,28.89,3.56,35.16,7.18A24,24,0,0,1,211.14,176Z"/></svg>
+            花形印章
+          </button>
+          <button type="button" class="btn-action" id="btnSavePrint">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>
+            保存打版
+          </button>
+        </div>
+        <p class="print-hint">零阴影零模糊：低端机合成零帧耗，超 540 点铜框静默转暗红。</p>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const sceneBg = document.getElementById('sceneBg');
+  const toastEl = document.getElementById('toast');
+  const BG_MAP = {
+    store: '../../preview.png',
+    drape: '../../trailer/keyframes/S02_first.png',
+    sun: '../../trailer/keyframes/S01_first.png'
+  };
+  const SPEAKER_ON = '<path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"/>';
+  const SPEAKER_OFF = '<path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L73.55,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V175.09l42.08,46.29a8,8,0,1,0,11.84-10.76ZM32,96H72v64H32ZM144,207.64,88,164.09V95.89l56,61.6Zm42-63.77a24,24,0,0,0,0-31.72,8,8,0,1,1,12-10.57,40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.59Zm-80.16-76a8,8,0,0,1,1.4-11.23l39.85-31A8,8,0,0,1,160,32v74.83a8,8,0,0,1-16,0V48.36l-26.94,21A8,8,0,0,1,105.84,67.91ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"/>';
+
+  let toastTimer;
+  const showToast = (msg) => {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  };
+  const syncSeg = (attr, value) => {
+    document.querySelectorAll(`[data-set-${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute(`data-set-${attr}`) === value)));
+  };
+  const setState = (attr, value) => {
+    stage.dataset[attr] = value;
+    if (attr === 'bg') sceneBg.src = BG_MAP[value] || BG_MAP.store;
+    syncSeg(attr, value);
+  };
+
+  document.querySelectorAll('[data-set-viewport]').forEach(b => b.addEventListener('click', () => setState('viewport', b.dataset.setViewport)));
+  document.querySelectorAll('[data-set-mode]').forEach(b => b.addEventListener('click', () => setState('mode', b.dataset.setMode)));
+  document.querySelectorAll('[data-set-drawer]').forEach(b => b.addEventListener('click', () => setState('drawer', b.dataset.setDrawer)));
+  document.querySelectorAll('[data-set-bg]').forEach(b => b.addEventListener('click', () => setState('bg', b.dataset.setBg)));
+
+  document.getElementById('openBook').addEventListener('click', () => setState('drawer', stage.dataset.drawer === 'book' ? 'none' : 'book'));
+  document.getElementById('openPrint').addEventListener('click', () => setState('drawer', 'print'));
+  document.getElementById('jumpPrint').addEventListener('click', () => setState('drawer', 'print'));
+  document.getElementById('enterInspect').addEventListener('click', () => { setState('drawer', 'none'); setState('mode', 'inspect'); });
+  document.getElementById('exitInspect').addEventListener('click', () => setState('mode', 'roam'));
+  document.getElementById('backdrop').addEventListener('click', () => setState('drawer', 'none'));
+  document.querySelectorAll('[data-close-drawer]').forEach(b => b.addEventListener('click', () => setState('drawer', 'none')));
+
+  const muteBtn = document.getElementById('muteToggle');
+  const muteIcon = document.getElementById('muteIcon');
+  let muted = false;
+  const renderMute = () => {
+    muteBtn.setAttribute('aria-pressed', String(muted));
+    muteIcon.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;
+  };
+  muteBtn.addEventListener('click', () => { muted = !muted; renderMute(); showToast(muted ? '已静音' : '已开启实体拟音'); });
+  renderMute();
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') { setState('drawer', 'none'); if (stage.dataset.mode === 'inspect') setState('mode', 'roam'); }
+    if (e.key.toLowerCase() === 'e' && (stage.dataset.mode === 'near' || stage.dataset.mode === 'tag')) setState('drawer', 'print');
+  });
+
+  // 600-Point Print Studio
+  const INKS = ['#fff0ca', '#e1a83e', '#9c302d', '#145a4c', '#242834'];
+  const INK_NAMES = ['奶白', '金线', '绯红', '松绿', '墨黑'];
+  const WIDTHS = [0.012, 0.026, 0.05];
+  const MAX_POINTS = 600;
+  const MAX_CHARS = 2596;
+
+  const canvas = document.getElementById('printCanvas');
+  const ctx = canvas.getContext('2d');
+  const frame = document.getElementById('canvasFrame');
+  const pointEl = document.getElementById('pointCount');
+  const byteEl = document.getElementById('byteLen');
+  const fillEl = document.getElementById('pointFill');
+  const swatchesEl = document.getElementById('swatches');
+
+  let paths = [];
+  let tone = 0;
+  let weight = 1;
+  let clothColor = '#19493F';
+  let activeId = null;
+
+  const hex = n => Math.max(0, Math.min(255, Math.round(n * 255))).toString(16).padStart(2, '0');
+  const countPoints = () => paths.reduce((sum, p) => sum + Math.floor(Math.max(0, p.length - 2) / 4), 0);
+  const stampFlower = (cx, cy, radius, t, w) => {
+    let s = '' + t + w;
+    for (let i = 0; i <= 72; i++) {
+      const a = (i * 2 * Math.PI) / 72;
+      const r = radius * (0.68 + 0.34 * Math.cos(a * 5));
+      s += hex(cx + r * Math.sin(a)) + hex(cy - r * Math.cos(a));
+    }
+    return s;
+  };
+  const renderCanvas = () => {
+    const size = canvas.width;
+    frame.style.backgroundColor = clothColor;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const row of paths) {
+      if (row.length < 6) continue;
+      ctx.strokeStyle = INKS[+row[0]] || INKS[0];
+      ctx.lineWidth = (WIDTHS[+row[1]] || WIDTHS[1]) * size;
+      ctx.beginPath();
+      for (let i = 2; i < row.length; i += 4) {
+        const x = (parseInt(row.slice(i, i + 2), 16) * size) / 255;
+        const y = (parseInt(row.slice(i + 2, i + 4), 16) * size) / 255;
+        if (i === 2) { ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y); }
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    const pts = countPoints();
+    pointEl.textContent = String(pts).padStart(3, '0') + ' / ' + MAX_POINTS;
+    pointEl.classList.toggle('warn', pts >= 540);
+    frame.classList.toggle('warn', pts >= 540);
+    byteEl.textContent = String(paths.join('.').length);
+    fillEl.style.transform = `scaleX(${Math.min(1, pts / MAX_POINTS)})`;
+    fillEl.style.backgroundColor = pts >= 540 ? 'var(--crimson)' : 'var(--emerald)';
+  };
+
+  INKS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch'; b.style.background = c;
+    b.title = INK_NAMES[i]; b.setAttribute('aria-label', INK_NAMES[i]); b.setAttribute('aria-pressed', String(i === tone));
+    b.addEventListener('click', () => {
+      tone = i; swatchesEl.querySelectorAll('.swatch').forEach((s, j) => s.setAttribute('aria-pressed', String(j === i)));
+    });
+    swatchesEl.appendChild(b);
+  });
+  document.querySelectorAll('#nibs button').forEach(b => b.addEventListener('click', () => {
+    weight = +b.dataset.w; document.querySelectorAll('#nibs button').forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+  }));
+  document.querySelectorAll('#cloths .cloth-chip').forEach(b => b.addEventListener('click', () => {
+    clothColor = b.dataset.c; document.querySelectorAll('#cloths .cloth-chip').forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+    renderCanvas();
+  }));
+
+  const addPoint = e => {
+    if (countPoints() >= MAX_POINTS || paths.join('.').length >= MAX_CHARS) return;
+    const r = canvas.getBoundingClientRect();
+    const v = hex((e.clientX - r.left) / r.width) + hex((e.clientY - r.top) / r.height);
+    const j = paths.length - 1;
+    if (j < 0 || paths[j].endsWith(v)) return;
+    paths[j] += v; renderCanvas();
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (activeId !== null) return;
+    if (countPoints() >= MAX_POINTS || paths.join('.').length >= MAX_CHARS) return showToast('已达 600 点上限');
+    activeId = e.pointerId; canvas.setPointerCapture(activeId); paths.push('' + tone + weight); addPoint(e);
+  });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId === activeId) addPoint(e); });
+  const endStroke = e => { if (e.pointerId === activeId) activeId = null; };
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  canvas.addEventListener('lostpointercapture', endStroke);
+
+  document.getElementById('btnUndo').addEventListener('click', () => { paths.pop(); renderCanvas(); });
+  document.getElementById('btnClear').addEventListener('click', () => { paths = []; renderCanvas(); });
+  document.getElementById('btnFlower').addEventListener('click', () => {
+    const p = stampFlower(0.28 + Math.random() * 0.44, 0.28 + Math.random() * 0.44, 0.16, tone, 0);
+    if (countPoints() + Math.floor((p.length - 2) / 4) > MAX_POINTS || paths.join('.').length + p.length > MAX_CHARS) return showToast('点数已满，请先撤销一笔');
+    paths.push(p); renderCanvas();
+  });
+  document.getElementById('btnSavePrint').addEventListener('click', () => {
+    showToast(`已保存「${document.getElementById('patternName').value || '未命名'}」（${countPoints()} 点）`);
+    setState('drawer', 'none');
+  });
+
+  const nameInput = document.getElementById('patternName');
+  const charCount = document.getElementById('charCount');
+  let composing = false;
+  const syncCount = () => { charCount.textContent = nameInput.value.length + '/12'; };
+  nameInput.addEventListener('compositionstart', () => { composing = true; });
+  nameInput.addEventListener('compositionend', () => { composing = false; syncCount(); });
+  nameInput.addEventListener('input', () => { if (!composing) syncCount(); });
+
+  paths.push(stampFlower(0.5, 0.5, 0.24, 0, 0));
+  renderCanvas();
+
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('embed') === '1') document.body.classList.add('embedded');
+  if (['desktop', 'mobile'].includes(qs.get('viewport'))) setState('viewport', qs.get('viewport'));
+  if (['roam', 'near', 'tag', 'inspect'].includes(qs.get('mode'))) setState('mode', qs.get('mode'));
+  if (['none', 'book', 'print'].includes(qs.get('drawer'))) setState('drawer', qs.get('drawer'));
+  if (['store', 'drape', 'sun'].includes(qs.get('bg'))) setState('bg', qs.get('bg'));
+})();
+</script>
+</body>
+</html>

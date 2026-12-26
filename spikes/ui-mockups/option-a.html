@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="08a-editorial-paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLEUR · 08A 左岸暖纸签（Editorial Paper）</title>
+<!-- Icons sourced from .studio-vendor/tools/phosphor-icons/assets/light/ (MIT License) -->
+<style>
+:root {
+  color-scheme: light;
+  --bg-page: #eae7df;
+  --paper: #f7f7f4;
+  --paper-2: #f1f0eb;
+  --paper-white: #ffffff;
+  --ink: #26251e;
+  --ink-2: color-mix(in oklab, #26251e 68%, transparent);
+  --ink-3: color-mix(in oklab, #26251e 48%, transparent);
+  --line: color-mix(in oklab, #26251e 10%, transparent);
+  --line-strong: color-mix(in oklab, #26251e 18%, transparent);
+  --emerald: #19493F;
+  --emerald-hover: #133931;
+  --brass: #C5A46B;
+  --crimson: #9c302d;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  /* Strict 1 shadow set, ZERO backdrop-filter */
+  --shadow-paper: 0 0 0 1px color-mix(in oklab, #26251e 9%, transparent), 0 1px 2px color-mix(in oklab, #26251e 5%, transparent);
+  --font-serif: "New York", "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow-x: clip; background: var(--bg-page); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; align-items: center; overflow: auto; }
+.tabular { font-variant-numeric: tabular-nums; }
+.cjk { line-height: 1.6; text-autospace: ideograph-alpha ideograph-numeric; }
+
+/* External Review Toolbar (NOT counted in game HUD <= 4 groups) */
+.review-bar {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 18px; background: var(--paper); border-bottom: 1px solid var(--line);
+  font-size: 12px; flex-wrap: wrap; flex-shrink: 0;
+}
+body.embedded .review-bar { display: none; }
+body.embedded { background: #141816; justify-content: center; }
+body.embedded .stage-wrap { padding: 0; width: 100%; height: 100%; }
+body.embedded .stage { width: 100% !important; height: 100% !important; border-radius: 0 !important; box-shadow: none !important; }
+.review-title { display: flex; align-items: baseline; gap: 10px; }
+.review-title strong { font-family: var(--font-serif); font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+.review-title span { color: var(--ink-2); font-family: var(--font-mono); font-size: 11px; }
+.review-groups { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 2px; background: var(--paper-2); border-radius: var(--r-md); border: 1px solid var(--line); gap: 2px; }
+.seg button {
+  border: 0; background: transparent; color: var(--ink-2); padding: 5px 9px; border-radius: var(--r-sm);
+  font: 500 11px/1 var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  touch-action: manipulation;
+}
+.seg button svg { width: 13px; height: 13px; }
+.seg button[aria-pressed="true"] { background: var(--paper-white); color: var(--ink); box-shadow: var(--shadow-paper); }
+.seg button:focus-visible { outline: 2px solid var(--emerald); outline-offset: -1px; }
+
+/* Stage Frame */
+.stage-wrap { flex: 1; display: grid; place-items: center; padding: 18px; width: 100%; }
+.stage {
+  position: relative; width: 1280px; height: 720px; overflow: hidden;
+  border-radius: var(--r-lg); box-shadow: var(--shadow-paper); background: #1e2421;
+}
+.stage[data-viewport="mobile"] { width: 390px; height: 844px; border-radius: 12px; }
+.scene-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  /* Crop top legacy green pill & bottom sausage hands cleanly out of preview.png */
+  object-position: 50% 42%; transform: scale(1.46); transform-origin: 50% 38%;
+  filter: saturate(0.84) contrast(0.98) sepia(0.08) brightness(0.94);
+  pointer-events: none; user-select: none;
+}
+.stage[data-bg="drape"] .scene-bg { transform: scale(1.02); object-position: 50% 24%; filter: saturate(0.92) contrast(1.02) brightness(0.94); }
+.stage[data-bg="sun"] .scene-bg { transform: scale(1.02); object-position: 50% 46%; filter: brightness(1.06) saturate(0.94) contrast(0.96); }
+.scene-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, transparent 56%, rgba(28, 26, 22, 0.28) 100%);
+}
+.stage[data-bg="sun"] .scene-vignette {
+  background: radial-gradient(ellipse at 50% 45%, rgba(255, 250, 240, 0.08) 40%, rgba(30, 26, 20, 0.22) 100%);
+}
+
+/* Safe-Area Simulation (mobile notch + mini-game capsule) */
+.safe-notch, .safe-capsule { display: none; position: absolute; pointer-events: none; z-index: 2; }
+.stage[data-viewport="mobile"] .safe-notch {
+  display: block; top: 10px; left: 50%; transform: translateX(-50%); width: 112px; height: 26px;
+  border-radius: 999px; background: rgba(18, 18, 16, 0.88);
+}
+.stage[data-viewport="mobile"] .safe-capsule {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  top: 46px; right: 12px; width: 78px; height: 30px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(38, 37, 30, 0.16);
+}
+.safe-capsule i { display: block; width: 4px; height: 4px; border-radius: 999px; background: rgba(38, 37, 30, 0.55); }
+.safe-capsule b { display: block; width: 1px; height: 12px; background: rgba(38, 37, 30, 0.2); }
+.safe-home { display: none; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 126px; height: 4px; border-radius: 999px; background: rgba(247, 247, 244, 0.65); z-index: 20; pointer-events: none; }
+.stage[data-viewport="mobile"] .safe-home { display: block; }
+
+/* =========================================================================
+ * GAME HUD — STRICTLY <= 4 RESTING GROUPS (ZERO blur, 1 shadow set)
+ * ========================================================================= */
+.hud-group {
+  position: absolute; z-index: 6;
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+.stage[data-mode="inspect"] .hud-group:not(.hud-inspect-exit) { opacity: 0; pointer-events: none; }
+
+/* Group 1: Top-left editorial paper tag (FLEUR + cash) */
+.hud-status {
+  top: 20px; left: 20px;
+  display: inline-flex; align-items: center; gap: 12px;
+  height: 38px; padding: 0 14px;
+  background: var(--paper); color: var(--ink);
+  border-radius: var(--r-md); box-shadow: var(--shadow-paper);
+  border-left: 2px solid var(--brass);
+}
+.stage[data-viewport="mobile"] .hud-status { top: 46px; left: 12px; height: 34px; padding: 0 11px; gap: 8px; }
+.brand-mark { font-family: var(--font-serif); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--emerald); }
+.hud-sep { width: 1px; height: 14px; background: var(--line-strong); }
+.hud-cash { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--ink); }
+.stage[data-viewport="mobile"] .hud-cash { font-size: 12px; }
+
+/* Group 2: Top-right Store Book trigger (mute lives inside drawer header) */
+.hud-menu {
+  top: 20px; right: 20px;
+}
+.stage[data-viewport="mobile"] .hud-menu { top: 84px; right: 12px; }
+.btn-paper {
+  height: 38px; padding: 0 13px; border: 0; border-radius: var(--r-md);
+  background: var(--paper); color: var(--ink); box-shadow: var(--shadow-paper);
+  display: inline-flex; align-items: center; gap: 7px;
+  font: 500 13px/1 var(--font-sans); cursor: pointer; touch-action: manipulation;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.stage[data-viewport="mobile"] .btn-paper { height: 36px; padding: 0 11px; font-size: 12px; }
+.btn-paper:hover { background: var(--paper-white); }
+.btn-paper:active { transform: scale(0.97); }
+.btn-paper:focus-visible { outline: 2px solid var(--emerald); outline-offset: -1px; }
+.btn-paper svg { width: 16px; height: 16px; color: var(--emerald); flex-shrink: 0; }
+
+/* Group 3: Bottom-right contextual action (silent when roaming!) */
+.hud-context {
+  right: 22px; bottom: 22px;
+  opacity: 0; pointer-events: none; transform: translateY(6px);
+}
+.stage[data-mode="near"] .hud-context,
+.stage[data-mode="tag"] .hud-context {
+  opacity: 1; pointer-events: auto; transform: translateY(0);
+}
+.stage[data-viewport="mobile"] .hud-context { right: 16px; bottom: 34px; }
+.btn-emerald {
+  height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-md);
+  background: var(--emerald); color: var(--paper); box-shadow: var(--shadow-paper);
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 500 13px/1 var(--font-sans); cursor: pointer; touch-action: manipulation;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.btn-emerald:hover { background: var(--emerald-hover); }
+.btn-emerald:active { transform: scale(0.97); }
+.btn-emerald:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.btn-emerald svg { width: 16px; height: 16px; color: var(--brass); }
+.kbd {
+  font-family: var(--font-mono); font-size: 10px; padding: 2px 5px;
+  border-radius: var(--r-sm); background: rgba(247, 247, 244, 0.16); color: var(--paper);
+}
+.stage[data-viewport="mobile"] .kbd { display: none; }
+
+/* Group 4: Touch joystick (MOBILE ONLY) */
+.hud-joystick {
+  display: none; left: 20px; bottom: 30px;
+  width: 96px; height: 96px; border-radius: 999px;
+  border: 1px solid rgba(247, 247, 244, 0.52);
+  background: rgba(247, 247, 244, 0.14);
+  align-items: center; justify-content: center;
+  touch-action: none;
+}
+.stage[data-viewport="mobile"] .hud-joystick { display: flex; }
+.hud-joystick i {
+  width: 34px; height: 34px; border-radius: 999px;
+  background: rgba(247, 247, 244, 0.72); border: 1px solid rgba(38, 37, 30, 0.14);
+}
+
+/* Micro center crosshair (non-interactive) */
+.reticle {
+  position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+  transform: translate(-50%, -50%); border-radius: 999px;
+  background: rgba(247, 247, 244, 0.5); pointer-events: none; z-index: 4;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+}
+.stage[data-mode="near"] .reticle, .stage[data-mode="tag"] .reticle { background: var(--brass); transform: translate(-50%, -50%) scale(1.6); }
+.stage[data-mode="inspect"] .reticle { opacity: 0; }
+
+/* Inspect clean-screen exit chip (only visible in inspect mode) */
+.hud-inspect-exit {
+  display: none; top: 20px; right: 20px;
+}
+.stage[data-mode="inspect"] .hud-inspect-exit { display: block; opacity: 1; }
+.stage[data-viewport="mobile"][data-mode="inspect"] .hud-inspect-exit { top: 84px; right: 12px; }
+
+/* Diegetic HangTag Mobile Fallback Strip (ONLY in ?mode=tag) */
+.hangtag-fallback {
+  position: absolute; left: 50%; bottom: 26px; transform: translate(-50%, 10px);
+  width: min(358px, calc(100% - 28px)); padding: 11px 14px;
+  background: var(--paper); color: var(--ink); border-radius: var(--r-md);
+  box-shadow: var(--shadow-paper); border-top: 2px solid var(--brass);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  opacity: 0; pointer-events: none; z-index: 7;
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+.stage[data-mode="tag"] .hangtag-fallback { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.stage[data-viewport="mobile"][data-mode="tag"] .hangtag-fallback { bottom: 138px; }
+.tag-meta strong { display: block; font-family: var(--font-serif); font-size: 14px; font-weight: 600; color: var(--ink); }
+.tag-meta small { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+.tag-price { text-align: right; flex-shrink: 0; }
+.tag-price b { display: block; font-family: var(--font-mono); font-size: 16px; color: var(--emerald); }
+.tag-price span { font-size: 10px; color: var(--ink-2); }
+
+/* =========================================================================
+ * DRAWERS — Store Book & 600-Point Print Studio (Solid Warm Paper, 0 blur)
+ * ========================================================================= */
+.drawer-backdrop {
+  position: absolute; inset: 0; background: rgba(24, 22, 18, 0.22); z-index: 12;
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out);
+}
+.stage[data-drawer="book"] .drawer-backdrop,
+.stage[data-drawer="print"] .drawer-backdrop { opacity: 1; pointer-events: auto; }
+
+.drawer {
+  position: absolute; top: 12px; right: 12px; bottom: 12px; width: 348px;
+  background: var(--paper); color: var(--ink); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-paper); z-index: 14;
+  display: flex; flex-direction: column; overflow: hidden;
+  transform: translateX(calc(100% + 20px)); opacity: 0; pointer-events: none;
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+}
+.stage[data-viewport="mobile"] .drawer {
+  top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 74%;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  transform: translateY(102%);
+}
+.stage[data-drawer="book"] .drawer-book,
+.stage[data-drawer="print"] .drawer-print {
+  transform: translate(0, 0); opacity: 1; pointer-events: auto;
+}
+.drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 14px 16px 12px; border-bottom: 1px solid var(--line); flex-shrink: 0;
+}
+.drawer-head h2 { margin: 0; font-family: var(--font-serif); font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
+.head-actions { display: flex; align-items: center; gap: 6px; }
+.icon-btn {
+  width: 32px; height: 32px; border: 0; border-radius: var(--r-md);
+  background: transparent; color: var(--ink-2); display: inline-grid; place-items: center;
+  cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.icon-btn:hover { background: var(--paper-2); color: var(--ink); }
+.icon-btn:active { transform: scale(0.97); }
+.icon-btn:focus-visible { outline: 2px solid var(--emerald); outline-offset: -1px; }
+.icon-btn svg { width: 17px; height: 17px; }
+.drawer-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; }
+.stage[data-viewport="mobile"] .drawer-body { padding-bottom: 28px; }
+
+/* Store Book Contents */
+.book-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-2); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.book-meta b { font-family: var(--font-mono); color: var(--ink); font-weight: 500; }
+.book-tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); margin: 8px 0 14px; }
+.book-tabs button {
+  border: 0; background: transparent; padding: 8px 0; font: 500 12px/1 var(--font-sans);
+  color: var(--ink-2); border-bottom: 2px solid transparent; cursor: pointer;
+}
+.book-tabs button[aria-selected="true"] { color: var(--emerald); border-bottom-color: var(--brass); }
+.ledger-row { display: flex; align-items: baseline; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ledger-row:last-child { border-bottom: 0; }
+.ledger-row span { color: var(--ink-2); }
+.ledger-row b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+.ledger-row.total b { color: var(--emerald); font-size: 15px; }
+.book-action { width: 100%; justify-content: center; margin-top: 14px; }
+
+/* 600-Point Print Studio */
+.name-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.input-a1-wrap { position: relative; flex: 1; min-width: 0; }
+.input-a1 {
+  width: 100%; height: 40px; padding: 0 46px 0 12px; border: 0; border-radius: var(--r-md);
+  background: var(--paper-2); color: var(--ink); font: 400 13px/1 var(--font-sans);
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.input-a1::placeholder { color: var(--ink-3); }
+.input-a1:focus { outline: none; background: var(--paper-white); box-shadow: 0 0 0 1px var(--emerald), 0 0 0 3px color-mix(in oklab, #19493F 16%, transparent); }
+.char-count { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); pointer-events: none; }
+
+.meter-line { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
+.meter-line b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+.meter-line b.warn { color: var(--crimson); }
+.progress-track { width: 100%; height: 2px; background: var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+.progress-fill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: var(--brass); transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+
+.canvas-frame {
+  position: relative; width: 100%; aspect-ratio: 1; max-height: 280px; margin: 0 auto 12px;
+  border-radius: var(--r-md); border: 1px solid var(--line-strong); overflow: hidden;
+  background-color: #f3ede2;
+}
+.canvas-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+/* Subtle R4-waiver cloth weaving grid overlay */
+.canvas-grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(38, 37, 30, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 37, 30, 0.05) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+
+.tool-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.swatches { display: flex; align-items: center; gap: 8px; }
+.swatch {
+  width: 24px; height: 24px; border-radius: 999px; border: 1px solid color-mix(in oklab, #26251e 20%, transparent);
+  cursor: pointer; padding: 0; transition: transform var(--dur-fast) var(--ease-out);
+}
+.swatch[aria-pressed="true"] { outline: 2px solid var(--brass); outline-offset: 2px; transform: scale(1.06); }
+.nib-seg { display: inline-flex; padding: 2px; background: var(--paper-2); border-radius: var(--r-md); gap: 2px; }
+.nib-seg button { border: 0; background: transparent; color: var(--ink-2); padding: 5px 8px; font: 500 11px/1 var(--font-sans); border-radius: var(--r-sm); cursor: pointer; }
+.nib-seg button[aria-pressed="true"] { background: var(--paper-white); color: var(--ink); box-shadow: var(--shadow-paper); }
+
+.garment-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); margin-bottom: 12px; font-size: 12px; color: var(--ink-2); }
+.cloth-chips { display: flex; gap: 6px; }
+.cloth-chip { height: 24px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--paper-white); color: var(--ink-2); font: 400 11px/1 var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.cloth-chip i { width: 10px; height: 10px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, 0.14); }
+.cloth-chip[aria-pressed="true"] { border-color: var(--emerald); color: var(--emerald); }
+
+.print-actions { display: flex; align-items: center; gap: 8px; }
+.print-actions .btn-paper { height: 38px; padding: 0 10px; font-size: 12px; }
+.print-actions .btn-emerald { flex: 1; justify-content: center; height: 38px; }
+.print-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-2); }
+
+.toast {
+  position: absolute; left: 50%; top: 20px; transform: translate(-50%, -8px);
+  padding: 8px 14px; border-radius: var(--r-md); background: var(--ink); color: var(--paper);
+  font-size: 12px; opacity: 0; pointer-events: none; z-index: 22;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <div class="review-title">
+    <strong>08A · 左岸暖纸签</strong>
+    <span>cursor-paper · 0 blur · 1 shadow · Phosphor light</span>
+  </div>
+  <div class="review-groups">
+    <div class="seg" role="group" aria-label="视口">
+      <button type="button" data-set-viewport="desktop" aria-pressed="true">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,42H48A22,22,0,0,0,26,64V176a22,22,0,0,0,22,22h74v20H96a6,6,0,0,0,0,12h64a6,6,0,0,0,0-12H134V198h74a22,22,0,0,0,22-22V64A22,22,0,0,0,208,42ZM48,54H208a10,10,0,0,1,10,10v82H38V64A10,10,0,0,1,48,54ZM208,186H48a10,10,0,0,1-10-10V158H218v18A10,10,0,0,1,208,186Z"/></svg>
+        1280×720
+      </button>
+      <button type="button" data-set-viewport="mobile" aria-pressed="false">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M176,18H80A22,22,0,0,0,58,40V216a22,22,0,0,0,22,22h96a22,22,0,0,0,22-22V40A22,22,0,0,0,176,18ZM70,62H186V194H70ZM80,30h96a10,10,0,0,1,10,10V50H70V40A10,10,0,0,1,80,30Zm96,196H80a10,10,0,0,1-10-10V206H186v10A10,10,0,0,1,176,226Z"/></svg>
+        390×844
+      </button>
+    </div>
+    <div class="seg" role="group" aria-label="交互态">
+      <button type="button" data-set-mode="roam" aria-pressed="true">巡店常态</button>
+      <button type="button" data-set-mode="near" aria-pressed="false">靠近工位</button>
+      <button type="button" data-set-mode="tag" aria-pressed="false">吊牌兜底</button>
+      <button type="button" data-set-mode="inspect" aria-pressed="false">净屏检视</button>
+    </div>
+    <div class="seg" role="group" aria-label="抽屉">
+      <button type="button" data-set-drawer="none" aria-pressed="true">收起</button>
+      <button type="button" data-set-drawer="book" aria-pressed="false">店务册</button>
+      <button type="button" data-set-drawer="print" aria-pressed="false">600点印花</button>
+    </div>
+    <div class="seg" role="group" aria-label="背景光影">
+      <button type="button" data-set-bg="store" aria-pressed="true">实机店景</button>
+      <button type="button" data-set-bg="drape" aria-pressed="false">量体暗景</button>
+      <button type="button" data-set-bg="sun" aria-pressed="false">5200K晨光</button>
+    </div>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <main class="stage" id="stage" data-viewport="desktop" data-mode="roam" data-drawer="none" data-bg="store">
+    <img class="scene-bg" id="sceneBg" src="../../preview.png" alt="FLEUR 1F 圣日耳曼精品门店背景">
+    <div class="scene-vignette" aria-hidden="true"></div>
+
+    <!-- Mobile hardware chrome markers (for 390×844 safe-area inspection) -->
+    <div class="safe-notch" aria-hidden="true"></div>
+    <div class="safe-capsule" aria-hidden="true"><i></i><i></i><i></i><b></b><i></i></div>
+    <div class="safe-home" aria-hidden="true"></div>
+
+    <!-- Micro crosshair -->
+    <div class="reticle" aria-hidden="true"></div>
+
+    <!-- HUD Group 1: Top-left editorial paper tag -->
+    <div class="hud-group hud-status">
+      <span class="brand-mark" translate="no">FLEUR</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span class="hud-cash tabular" id="hudCash">¥1,200</span>
+    </div>
+
+    <!-- HUD Group 2: Top-right Store Book trigger -->
+    <div class="hud-group hud-menu">
+      <button type="button" class="btn-paper" id="openBook" aria-label="打开店务册">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M40,86H74.6a30,30,0,0,0,58.8,0H216a6,6,0,0,0,0-12H133.4a30,30,0,0,0-58.8,0H40a6,6,0,0,0,0,12Zm64-24A18,18,0,1,1,86,80,18,18,0,0,1,104,62ZM216,170H197.4a30,30,0,0,0-58.8,0H40a6,6,0,0,0,0,12h98.6a30,30,0,0,0,58.8,0H216a6,6,0,0,0,0-12Zm-48,24a18,18,0,1,1,18-18A18,18,0,0,1,168,194Z"/></svg>
+        店务册
+      </button>
+    </div>
+
+    <!-- HUD Group 3: Contextual station action (hidden when roaming) -->
+    <div class="hud-group hud-context">
+      <button type="button" class="btn-emerald" id="openPrint">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,26c-20.8,0-44.11,11.41-69.3,33.9C136.62,76.06,121,94.9,110.3,109A58,58,0,0,0,34,164c0,32.07-20.43,46.39-21.35,47A6,6,0,0,0,16,222H92a58,58,0,0,0,55-76.3c14.08-10.67,32.92-26.32,49.08-44.4C218.59,76.11,230,52.8,230,32A6,6,0,0,0,224,26ZM92,210H30.65C37.92,200.85,46,185.78,46,164a46,46,0,1,1,46,46Zm29.49-95.91c3.6-4.67,7.88-10,12.71-15.69a78.17,78.17,0,0,1,23.4,23.4c-5.67,4.83-11,9.11-15.69,12.71A58.38,58.38,0,0,0,121.49,114.09Zm45.2-.3a90.24,90.24,0,0,0-24.48-24.48C163.05,66.46,191,42,217.56,38.44,214,65,189.54,93,166.69,113.79Z"/></svg>
+        原创设计
+        <span class="kbd">E</span>
+      </button>
+    </div>
+
+    <!-- HUD Group 4: Mobile touch joystick (hidden on desktop) -->
+    <div class="hud-group hud-joystick" aria-label="移动轮盘"><i></i></div>
+
+    <!-- Clean-screen Inspect exit trigger (shown only in inspect mode) -->
+    <div class="hud-group hud-inspect-exit">
+      <button type="button" class="btn-paper" id="exitInspect">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M52.44,36A6,6,0,0,0,43.56,44L64.44,67c-37.28,21.9-53.23,57-53.92,58.57a6,6,0,0,0,0,4.88c.34.77,8.66,19.22,27.24,37.8C55,185.47,84.62,206,128,206a124.91,124.91,0,0,0,52.57-11.25l23,25.29a6,6,0,0,0,8.88-8.08Zm48.62,71.32,45,49.52a34,34,0,0,1-45-49.52ZM128,194c-31.38,0-58.78-11.42-81.45-33.93A134.57,134.57,0,0,1,22.69,128c4.29-8.2,20.1-35.18,50-51.91L92.89,98.3a46,46,0,0,0,61.35,67.48l17.81,19.6A113.47,113.47,0,0,1,128,194Zm6.4-99.4a6,6,0,0,1,2.25-11.79,46.17,46.17,0,0,1,37.15,40.87,6,6,0,0,1-5.42,6.53l-.56,0a6,6,0,0,1-6-5.45A34.1,34.1,0,0,0,134.4,94.6Zm111.08,35.85c-.41.92-10.37,23-32.86,43.12a6,6,0,1,1-8-8.94A134.07,134.07,0,0,0,233.31,128a134.67,134.67,0,0,0-23.86-32.07C186.78,73.42,159.38,62,128,62a120.19,120.19,0,0,0-19.69,1.6,6,6,0,1,1-2-11.83A131.12,131.12,0,0,1,128,50c43.38,0,73,20.54,90.24,37.76,18.58,18.58,26.9,37,27.24,37.81A6,6,0,0,1,245.48,130.45Z"/></svg>
+        退出净屏
+      </button>
+    </div>
+
+    <!-- Mobile HangTag readability fallback (shown ONLY when 3D tag < 12px / locked) -->
+    <div class="hangtag-fallback" role="region" aria-label="吊牌详情">
+      <div class="tag-meta">
+        <strong>象牙真丝衬衫</strong>
+        <small class="cjk">100% 桑蚕丝 · 在架 <span class="tabular">6/8</span> · 呼吸感佳</small>
+      </div>
+      <div class="tag-price">
+        <b class="tabular">¥280</b>
+        <span>余 4 件</span>
+      </div>
+    </div>
+
+    <div class="drawer-backdrop" id="backdrop"></div>
+
+    <!-- Drawer 1: Store Book (mute toggle lives cleanly inside header!) -->
+    <aside class="drawer drawer-book" aria-label="店务册">
+      <div class="drawer-head">
+        <h2>店务册</h2>
+        <div class="head-actions">
+          <button type="button" class="icon-btn" id="muteToggle" aria-pressed="false" aria-label="静音切换" title="静音">
+            <svg id="muteIcon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M204.24,195.76a6,6,0,1,1-8.48,8.48L128,136.49,60.24,204.24a6,6,0,0,1-8.48-8.48L119.51,128,51.76,60.24a6,6,0,0,1,8.48-8.48L128,119.51l67.76-67.75a6,6,0,0,1,8.48,8.48L136.49,128Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body cjk">
+        <div class="book-meta">
+          <span>左岸 1F · 腕表镜像 <b class="tabular">09:20</b></span>
+          <span>可用 <b class="tabular">¥1,200</b></span>
+        </div>
+        <div class="book-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true">今日账本</button>
+          <button type="button" role="tab" aria-selected="false">货品补架</button>
+          <button type="button" role="tab" aria-selected="false">店内设置</button>
+        </div>
+        <div class="ledger-row"><span>成交笔数</span><b class="tabular">3</b></div>
+        <div class="ledger-row"><span>陈列呼吸度溢价</span><b class="tabular">+¥48</b></div>
+        <div class="ledger-row"><span>售出成本</span><b class="tabular">-¥210</b></div>
+        <div class="ledger-row"><span>1F 日租</span><b class="tabular">-¥60</b></div>
+        <div class="ledger-row total"><span>当前净利</span><b class="tabular">¥258</b></div>
+        <button type="button" class="btn-emerald book-action" id="jumpPrint">
+          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,26c-20.8,0-44.11,11.41-69.3,33.9C136.62,76.06,121,94.9,110.3,109A58,58,0,0,0,34,164c0,32.07-20.43,46.39-21.35,47A6,6,0,0,0,16,222H92a58,58,0,0,0,55-76.3c14.08-10.67,32.92-26.32,49.08-44.4C218.59,76.11,230,52.8,230,32A6,6,0,0,0,224,26ZM92,210H30.65C37.92,200.85,46,185.78,46,164a46,46,0,1,1,46,46Zm29.49-95.91c3.6-4.67,7.88-10,12.71-15.69a78.17,78.17,0,0,1,23.4,23.4c-5.67,4.83-11,9.11-15.69,12.71A58.38,58.38,0,0,0,121.49,114.09Zm45.2-.3a90.24,90.24,0,0,0-24.48-24.48C163.05,66.46,191,42,217.56,38.44,214,65,189.54,93,166.69,113.79Z"/></svg>
+          前往 600 点印花工坊
+        </button>
+        <button type="button" class="btn-paper book-action" id="enterInspect">
+          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M245.48,125.57c-.34-.78-8.66-19.23-27.24-37.81C201,70.54,171.38,50,128,50S55,70.54,37.76,87.76c-18.58,18.58-26.9,37-27.24,37.81a6,6,0,0,0,0,4.88c.34.77,8.66,19.22,27.24,37.8C55,185.47,84.62,206,128,206s73-20.53,90.24-37.75c18.58-18.58,26.9-37,27.24-37.8A6,6,0,0,0,245.48,125.57ZM128,194c-31.38,0-58.78-11.42-81.45-33.93A134.77,134.77,0,0,1,22.69,128,134.56,134.56,0,0,1,46.55,95.94C69.22,73.42,96.62,62,128,62s58.78,11.42,81.45,33.94A134.56,134.56,0,0,1,233.31,128C226.94,140.21,195,194,128,194Zm0-112a46,46,0,1,0,46,46A46.06,46.06,0,0,0,128,82Zm0,80a34,34,0,1,1,34-34A34,34,0,0,1,128,162Z"/></svg>
+          切换净屏检视
+        </button>
+      </div>
+    </aside>
+
+    <!-- Drawer 2: 600-Point Vector Print Studio (Solid Opaque Canvas) -->
+    <aside class="drawer drawer-print" aria-label="600 点手绘印花工坊">
+      <div class="drawer-head">
+        <h2>手绘印花样册</h2>
+        <div class="head-actions">
+          <button type="button" class="icon-btn" id="btnUndo" aria-label="撤销上一笔" title="撤销">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230,144a62.07,62.07,0,0,1-62,62H80a6,6,0,0,1,0-12h88a50,50,0,0,0,0-100H46.49l37.75,37.76a6,6,0,1,1-8.48,8.48l-48-48a6,6,0,0,1,0-8.48l48-48a6,6,0,0,1,8.48,8.48L46.49,82H168A62.07,62.07,0,0,1,230,144Z"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnClear" aria-label="清空画布" title="清空">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,50H174V40a22,22,0,0,0-22-22H104A22,22,0,0,0,82,40V50H40a6,6,0,0,0,0,12H50V208a14,14,0,0,0,14,14H192a14,14,0,0,0,14-14V62h10a6,6,0,0,0,0-12ZM94,40a10,10,0,0,1,10-10h48a10,10,0,0,1,10,10V50H94ZM194,208a2,2,0,0,1-2,2H64a2,2,0,0,1-2-2V62H194ZM110,104v64a6,6,0,0,1-12,0V104a6,6,0,0,1,12,0Zm48,0v64a6,6,0,0,1-12,0V104a6,6,0,0,1,12,0Z"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M204.24,195.76a6,6,0,1,1-8.48,8.48L128,136.49,60.24,204.24a6,6,0,0,1-8.48-8.48L119.51,128,51.76,60.24a6,6,0,0,1,8.48-8.48L128,119.51l67.76-67.75a6,6,0,0,1,8.48,8.48L136.49,128Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body cjk">
+        <div class="name-row">
+          <div class="input-a1-wrap">
+            <input class="input-a1" id="patternName" type="text" maxlength="12" value="春山" placeholder="给原创款命名" aria-label="原创款名" spellcheck="false">
+            <span class="char-count tabular" id="charCount">2/12</span>
+          </div>
+        </div>
+        <div class="meter-line">
+          <span>矢量点数预算（编码串 <span class="tabular" id="byteLen">0</span> / 2596）</span>
+          <b class="tabular" id="pointCount">000 / 600</b>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="pointFill"></div></div>
+
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="printCanvas" width="512" height="512"></canvas>
+          <div class="canvas-grid" aria-hidden="true"></div>
+        </div>
+
+        <div class="tool-row">
+          <div class="swatches" role="group" aria-label="纱线色盘" id="swatches"></div>
+          <div class="nib-seg" role="group" aria-label="笔尖粗细" id="nibs">
+            <button type="button" data-w="0" aria-pressed="false">细笔</button>
+            <button type="button" data-w="1" aria-pressed="true">中笔</button>
+            <button type="button" data-w="2" aria-pressed="false">粗笔</button>
+          </div>
+        </div>
+
+        <div class="garment-row">
+          <span>成衣底布</span>
+          <div class="cloth-chips" id="cloths">
+            <button type="button" class="cloth-chip" data-c="#f3ede2" aria-pressed="false"><i style="background:#f3ede2"></i>米白</button>
+            <button type="button" class="cloth-chip" data-c="#19493F" aria-pressed="true"><i style="background:#19493F"></i>墨绿</button>
+            <button type="button" class="cloth-chip" data-c="#8e3b36" aria-pressed="false"><i style="background:#8e3b36"></i>陶红</button>
+          </div>
+        </div>
+
+        <div class="print-actions">
+          <button type="button" class="btn-paper" id="btnFlower">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M209.35,131.09a42.24,42.24,0,0,0-6.82-3.09,42.24,42.24,0,0,0,6.82-3.09,38,38,0,1,0-38-65.82,43.33,43.33,0,0,0-6.08,4.36A42.94,42.94,0,0,0,166,56a38,38,0,0,0-76,0,42.94,42.94,0,0,0,.73,7.45,43.33,43.33,0,0,0-6.08-4.36,38,38,0,0,0-38,65.82A42.24,42.24,0,0,0,53.47,128a42.24,42.24,0,0,0-6.82,3.09,38,38,0,0,0,9.16,69.62,38.53,38.53,0,0,0,9.9,1.31,37.82,37.82,0,0,0,18.94-5.11,43.33,43.33,0,0,0,6.08-4.36A42.94,42.94,0,0,0,90,200a38,38,0,0,0,76,0,42.94,42.94,0,0,0-.73-7.45,43.33,43.33,0,0,0,6.08,4.36A37.82,37.82,0,0,0,190.29,202a38.53,38.53,0,0,0,9.9-1.31,38,38,0,0,0,9.16-69.62Zm-32-61.61a26,26,0,1,1,26,45c-4.77,2.75-14.92,6.15-36.4,7.47l-1.44-.08A38,38,0,0,0,152,98.58l.66-1.31C164.56,79.33,172.58,72.24,177.35,69.48ZM128,154a26,26,0,1,1,26-26A26,26,0,0,1,128,154Zm0-124a26,26,0,0,1,26,26c0,5.51-2.13,16-11.73,35.27-.26.4-.53.8-.79,1.21a37.88,37.88,0,0,0-27,0l-.79-1.22C104.13,72,102,61.51,102,56A26,26,0,0,1,128,30ZM52.65,114.52a26,26,0,0,1,26-45c4.77,2.76,12.79,9.85,24.67,27.79l.66,1.31a38,38,0,0,0-13.49,23.33l-1.44.08C67.57,120.67,57.42,117.27,52.65,114.52Zm26,72a26,26,0,0,1-26-45c4.77-2.75,14.92-6.15,36.4-7.47l1.44.08A38,38,0,0,0,104,157.42l-.66,1.31C91.44,176.67,83.42,183.76,78.65,186.52ZM128,226a26,26,0,0,1-26-26c0-5.51,2.13-16,11.73-35.27.26-.4.53-.8.79-1.21a37.88,37.88,0,0,0,27,0l.79,1.22C151.87,184,154,194.49,154,200A26,26,0,0,1,128,226Zm84.87-49a26,26,0,0,1-35.52,9.52c-4.77-2.76-12.79-9.85-24.67-27.79l-.66-1.31a38,38,0,0,0,13.49-23.33L167,134c21.48,1.32,31.63,4.72,36.4,7.47A26,26,0,0,1,212.87,177Z"/></svg>
+            花形印章
+          </button>
+          <button type="button" class="btn-emerald" id="btnSavePrint">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228.24,76.24l-128,128a6,6,0,0,1-8.48,0l-56-56a6,6,0,0,1,8.48-8.48L96,191.51,219.76,67.76a6,6,0,0,1,8.48,8.48Z"/></svg>
+            保存并上身
+          </button>
+        </div>
+        <p class="print-hint">画布保持纯实色不透明，与 3D 店铺 3000K 光影一致。</p>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const sceneBg = document.getElementById('sceneBg');
+  const toastEl = document.getElementById('toast');
+  const BG_MAP = {
+    store: '../../preview.png',
+    drape: '../../trailer/keyframes/S02_first.png',
+    sun: '../../trailer/keyframes/S01_first.png'
+  };
+  const SPEAKER_ON = '<path d="M154.64,26.61a6,6,0,0,0-6.32.65L77.94,82H32A14,14,0,0,0,18,96v64a14,14,0,0,0,14,14H77.94l70.38,54.74A6,6,0,0,0,158,224V32A6,6,0,0,0,154.64,26.61ZM30,160V96a2,2,0,0,1,2-2H74v68H32A2,2,0,0,1,30,160Zm116,51.73L86,165.07V90.93l60-46.66Zm50.53-108.85a38,38,0,0,1,0,50.24,6,6,0,1,1-9-7.94,26,26,0,0,0,0-34.37,6,6,0,0,1,9-7.93ZM246,128a77.86,77.86,0,0,1-19.86,52,6,6,0,1,1-8.94-8,66,66,0,0,0,0-88,6,6,0,1,1,8.94-8A77.86,77.86,0,0,1,246,128Z"/>';
+  const SPEAKER_OFF = '<path d="M52.44,36A6,6,0,0,0,43.56,44L78,81.94l-.08.06H32A14,14,0,0,0,18,96v64a14,14,0,0,0,14,14H77.94l70.38,54.74A6,6,0,0,0,158,224V169.92L203.56,220a6,6,0,0,0,8.88-8.08ZM30,160V96a2,2,0,0,1,2-2H74v68H32A2,2,0,0,1,30,160Zm116,51.73L86,165.07V90.93l.11-.08L146,156.72Zm41.5-66.53a26,26,0,0,0,0-34.37,6,6,0,1,1,9-7.93,38,38,0,0,1,0,50.24,6,6,0,0,1-9-7.94ZM107.41,66.68a6,6,0,0,1,1.06-8.42l39.85-31A6,6,0,0,1,158,32v74.83a6,6,0,0,1-12,0V44.27L115.83,67.73A6,6,0,0,1,107.41,66.68ZM246,128a77.86,77.86,0,0,1-19.86,52,6,6,0,1,1-8.94-8,66,66,0,0,0,0-88,6,6,0,1,1,8.94-8A77.86,77.86,0,0,1,246,128Z"/>';
+
+  let toastTimer;
+  const showToast = (msg) => {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  };
+
+  const syncSeg = (attr, value) => {
+    document.querySelectorAll(`[data-set-${attr}]`).forEach(b => {
+      b.setAttribute('aria-pressed', String(b.getAttribute(`data-set-${attr}`) === value));
+    });
+  };
+  const setState = (attr, value) => {
+    stage.dataset[attr] = value;
+    if (attr === 'bg') sceneBg.src = BG_MAP[value] || BG_MAP.store;
+    syncSeg(attr, value);
+  };
+
+  document.querySelectorAll('[data-set-viewport]').forEach(b => b.addEventListener('click', () => setState('viewport', b.dataset.setViewport)));
+  document.querySelectorAll('[data-set-mode]').forEach(b => b.addEventListener('click', () => setState('mode', b.dataset.setMode)));
+  document.querySelectorAll('[data-set-drawer]').forEach(b => b.addEventListener('click', () => setState('drawer', b.dataset.setDrawer)));
+  document.querySelectorAll('[data-set-bg]').forEach(b => b.addEventListener('click', () => setState('bg', b.dataset.setBg)));
+
+  document.getElementById('openBook').addEventListener('click', () => setState('drawer', stage.dataset.drawer === 'book' ? 'none' : 'book'));
+  document.getElementById('openPrint').addEventListener('click', () => setState('drawer', 'print'));
+  document.getElementById('jumpPrint').addEventListener('click', () => setState('drawer', 'print'));
+  document.getElementById('enterInspect').addEventListener('click', () => { setState('drawer', 'none'); setState('mode', 'inspect'); });
+  document.getElementById('exitInspect').addEventListener('click', () => setState('mode', 'roam'));
+  document.getElementById('backdrop').addEventListener('click', () => setState('drawer', 'none'));
+  document.querySelectorAll('[data-close-drawer]').forEach(b => b.addEventListener('click', () => setState('drawer', 'none')));
+
+  // Mute toggle (inside Store Book header)
+  const muteBtn = document.getElementById('muteToggle');
+  const muteIcon = document.getElementById('muteIcon');
+  let muted = false;
+  const renderMute = () => {
+    muteBtn.setAttribute('aria-pressed', String(muted));
+    muteIcon.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;
+  };
+  muteBtn.addEventListener('click', () => { muted = !muted; renderMute(); showToast(muted ? '已静音' : '已开启实体拟音'); });
+  renderMute();
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') { setState('drawer', 'none'); if (stage.dataset.mode === 'inspect') setState('mode', 'roam'); }
+    if (e.key.toLowerCase() === 'e' && (stage.dataset.mode === 'near' || stage.dataset.mode === 'tag')) setState('drawer', 'print');
+  });
+
+  // 600-Point Vector Print Studio (legacy workshop.js hex-compatible!)
+  const INKS = ['#fff0ca', '#e1a83e', '#9c302d', '#145a4c', '#242834'];
+  const INK_NAMES = ['奶白', '金线', '绯红', '松绿', '墨黑'];
+  const WIDTHS = [0.012, 0.026, 0.05];
+  const MAX_POINTS = 600;
+  const MAX_CHARS = 2596;
+
+  const canvas = document.getElementById('printCanvas');
+  const ctx = canvas.getContext('2d');
+  const frame = document.getElementById('canvasFrame');
+  const pointEl = document.getElementById('pointCount');
+  const byteEl = document.getElementById('byteLen');
+  const fillEl = document.getElementById('pointFill');
+  const swatchesEl = document.getElementById('swatches');
+
+  let paths = [];
+  let tone = 0;
+  let weight = 1;
+  let clothColor = '#19493F';
+  let activeId = null;
+
+  const hex = n => Math.max(0, Math.min(255, Math.round(n * 255))).toString(16).padStart(2, '0');
+  const countPoints = () => paths.reduce((sum, p) => sum + Math.floor(Math.max(0, p.length - 2) / 4), 0);
+
+  const stampFlower = (cx, cy, radius, t, w) => {
+    let s = '' + t + w;
+    for (let i = 0; i <= 72; i++) {
+      const a = (i * 2 * Math.PI) / 72;
+      const r = radius * (0.68 + 0.34 * Math.cos(a * 5));
+      s += hex(cx + r * Math.sin(a)) + hex(cy - r * Math.cos(a));
+    }
+    return s;
+  };
+
+  const renderCanvas = () => {
+    const size = canvas.width;
+    frame.style.backgroundColor = clothColor;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const row of paths) {
+      if (row.length < 6) continue;
+      ctx.strokeStyle = INKS[+row[0]] || INKS[0];
+      ctx.lineWidth = (WIDTHS[+row[1]] || WIDTHS[1]) * size;
+      ctx.beginPath();
+      for (let i = 2; i < row.length; i += 4) {
+        const x = (parseInt(row.slice(i, i + 2), 16) * size) / 255;
+        const y = (parseInt(row.slice(i + 2, i + 4), 16) * size) / 255;
+        if (i === 2) { ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y); }
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    const pts = countPoints();
+    const len = paths.join('.').length;
+    pointEl.textContent = String(pts).padStart(3, '0') + ' / ' + MAX_POINTS;
+    pointEl.classList.toggle('warn', pts >= 540);
+    byteEl.textContent = String(len);
+    fillEl.style.transform = `scaleX(${Math.min(1, pts / MAX_POINTS)})`;
+    fillEl.style.backgroundColor = pts >= 540 ? 'var(--crimson)' : 'var(--brass)';
+  };
+
+  INKS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = c;
+    b.title = INK_NAMES[i];
+    b.setAttribute('aria-label', INK_NAMES[i]);
+    b.setAttribute('aria-pressed', String(i === tone));
+    b.addEventListener('click', () => {
+      tone = i;
+      swatchesEl.querySelectorAll('.swatch').forEach((s, j) => s.setAttribute('aria-pressed', String(j === i)));
+    });
+    swatchesEl.appendChild(b);
+  });
+
+  document.querySelectorAll('#nibs button').forEach(b => b.addEventListener('click', () => {
+    weight = +b.dataset.w;
+    document.querySelectorAll('#nibs button').forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+  }));
+
+  document.querySelectorAll('#cloths .cloth-chip').forEach(b => b.addEventListener('click', () => {
+    clothColor = b.dataset.c;
+    document.querySelectorAll('#cloths .cloth-chip').forEach(n => n.setAttribute('aria-pressed', String(n === b)));
+    renderCanvas();
+  }));
+
+  const addPoint = e => {
+    if (countPoints() >= MAX_POINTS || paths.join('.').length >= MAX_CHARS) return;
+    const r = canvas.getBoundingClientRect();
+    const v = hex((e.clientX - r.left) / r.width) + hex((e.clientY - r.top) / r.height);
+    const j = paths.length - 1;
+    if (j < 0 || paths[j].endsWith(v)) return;
+    paths[j] += v;
+    renderCanvas();
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+    if (activeId !== null) return;
+    if (countPoints() >= MAX_POINTS || paths.join('.').length >= MAX_CHARS) return showToast('已达 600 点上限');
+    activeId = e.pointerId;
+    canvas.setPointerCapture(activeId);
+    paths.push('' + tone + weight);
+    addPoint(e);
+  });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId === activeId) addPoint(e); });
+  const endStroke = e => { if (e.pointerId === activeId) activeId = null; };
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  canvas.addEventListener('lostpointercapture', endStroke);
+
+  document.getElementById('btnUndo').addEventListener('click', () => { paths.pop(); renderCanvas(); });
+  document.getElementById('btnClear').addEventListener('click', () => { paths = []; renderCanvas(); });
+  document.getElementById('btnFlower').addEventListener('click', () => {
+    const cx = 0.28 + Math.random() * 0.44;
+    const cy = 0.28 + Math.random() * 0.44;
+    const p = stampFlower(cx, cy, 0.16, tone, 0);
+    if (countPoints() + Math.floor((p.length - 2) / 4) > MAX_POINTS || paths.join('.').length + p.length > MAX_CHARS) {
+      return showToast('点数已满，请先撤销一笔');
+    }
+    paths.push(p);
+    renderCanvas();
+  });
+  document.getElementById('btnSavePrint').addEventListener('click', () => {
+    showToast(`已保存「${document.getElementById('patternName').value || '未命名'}」（${countPoints()} 点）`);
+    setState('drawer', 'none');
+  });
+
+  // A1 name input IME-safe counter
+  const nameInput = document.getElementById('patternName');
+  const charCount = document.getElementById('charCount');
+  let composing = false;
+  const syncCount = () => { charCount.textContent = nameInput.value.length + '/12'; };
+  nameInput.addEventListener('compositionstart', () => { composing = true; });
+  nameInput.addEventListener('compositionend', () => { composing = false; syncCount(); });
+  nameInput.addEventListener('input', () => { if (!composing) syncCount(); });
+
+  // Seed one refined starter blossom so opening the drawer feels alive immediately
+  paths.push(stampFlower(0.5, 0.5, 0.24, 0, 0));
+  renderCanvas();
+
+  // Apply URL query parameters for Playwright / compare harness
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('embed') === '1') document.body.classList.add('embedded');
+  if (['desktop', 'mobile'].includes(qs.get('viewport'))) setState('viewport', qs.get('viewport'));
+  if (['roam', 'near', 'tag', 'inspect'].includes(qs.get('mode'))) setState('mode', qs.get('mode'));
+  if (['none', 'book', 'print'].includes(qs.get('drawer'))) setState('drawer', qs.get('drawer'));
+  if (['store', 'drape', 'sun'].includes(qs.get('bg'))) setState('bg', qs.get('bg'));
+})();
+</script>
+</body>
+</html>

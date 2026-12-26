@@ -1,0 +1,103 @@
+﻿{
+    "generatedAt":  "2026-12-26T17:16:20.3838449Z",
+    "isolationPolicy":  "workspace-local .studio-vendor/ only (Directive #10 \u0026 #13); zero global installs",
+    "repos":  [
+                  {
+                      "path":  "assets/avatar-studio",
+                      "url":  "https://github.com/memoriesrohit/avatar-studio.git",
+                      "commit":  "2fd9ec82fbe1613d40ae38aadcca3f410725f740",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "assets/valid-avatars-glb",
+                      "url":  "https://github.com/c-frame/valid-avatars-glb.git",
+                      "commit":  "c4719df7a2b60a96cc7f56d67e247674b68c4ea7",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "assets/vrm-avatar-maker",
+                      "url":  "https://github.com/ffunch/vrm-avatar-maker.git",
+                      "commit":  "1435345c66da752e0e7a3b6cbae2c09bb1766c98",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "refs/eye-shader",
+                      "url":  "https://github.com/zulubo/EyeShader.git",
+                      "commit":  "f5e4a63ec5277b9b9728720ae0d4d91f9f76df43",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "skills/babylonjs-skill",
+                      "url":  "https://github.com/Curiosity-Ai-BV/Babylonjs-Skill.git",
+                      "commit":  "892b375a85199656f02c4aba98f9cf6c8ed3e174",
+                      "licenseFiles":  [
+
+                                       ]
+                  },
+                  {
+                      "path":  "skills/hallmark",
+                      "url":  "https://github.com/Nutlope/hallmark.git",
+                      "commit":  "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "skills/impeccable",
+                      "url":  "https://github.com/pbakaus/impeccable.git",
+                      "commit":  "a80f04681feabc9dc5da8b0658a6abe35dc14d3d",
+                      "licenseFiles":  [
+                                           "LICENSE",
+                                           "NOTICE.md"
+                                       ]
+                  },
+                  {
+                      "path":  "skills/r3f-skills",
+                      "url":  "https://github.com/EnzeD/r3f-skills.git",
+                      "commit":  "4a11805f097396fb0b893172efd1e359e8051f92",
+                      "licenseFiles":  [
+
+                                       ]
+                  },
+                  {
+                      "path":  "skills/threejs-skills",
+                      "url":  "https://github.com/CloudAI-X/threejs-skills.git",
+                      "commit":  "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "tools/phosphor-icons",
+                      "url":  "https://github.com/phosphor-icons/core.git",
+                      "commit":  "2b75f3ad12b420c9504ef05df8d2564a28f8500e",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "tools/threejs-hair-shader",
+                      "url":  "https://github.com/creategamecharacters/threejs-hair-shader.git",
+                      "commit":  "f0d6cf0d4d309c55b9c5d11370e0a04d04ad05d3",
+                      "licenseFiles":  [
+                                           "LICENSE"
+                                       ]
+                  },
+                  {
+                      "path":  "tools/webgl-memory",
+                      "url":  "https://github.com/greggman/webgl-memory.git",
+                      "commit":  "79088c36c781e159711f2c9e9cd03d6e5fdb52e1",
+                      "licenseFiles":  [
+                                           "LICENSE.md"
+                                       ]
+                  }
+              ]
+}

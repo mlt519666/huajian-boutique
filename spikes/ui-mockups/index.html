@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLEUR · Stage 3 去 AI 味极简 HUD 三强并排比稿</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f7f7f4;
+  --paper-2: #efede7;
+  --white: #ffffff;
+  --ink: #26251e;
+  --ink-2: #5b594f;
+  --line: color-mix(in oklab, #26251e 11%, transparent);
+  --emerald: #19493F;
+  --brass: #C5A46B;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --shadow: 0 0 0 1px var(--line), 0 1px 2px color-mix(in oklab, #26251e 5%, transparent);
+  --font-serif: "New York", "Songti SC", "Noto Serif SC", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--paper-2); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; overflow-x: clip; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { margin: 0; font-family: var(--font-serif); font-size: 15px; font-weight: 600; color: var(--emerald); letter-spacing: 0.03em; }
+.brand span { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); }
+.controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 2px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); gap: 1px; }
+.seg button {
+  border: 0; background: transparent; color: var(--ink-2); padding: 5px 8px; border-radius: var(--r-sm);
+  font: 500 11px/1 var(--font-sans); cursor: pointer; touch-action: manipulation;
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: var(--shadow); }
+.seg button:focus-visible { outline: 2px solid var(--emerald); outline-offset: -1px; }
+
+.main { flex: 1; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 18px; }
+
+/* Grid mode: 3 side-by-side cards */
+.compare-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start;
+}
+@media (max-width: 1120px) { .compare-grid { grid-template-columns: 1fr; } }
+.compare-grid.mobile-view { max-width: 1280px; margin: 0 auto; width: 100%; }
+
+.card {
+  background: var(--paper); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border-bottom: 1px solid var(--line);
+}
+.card-title strong { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
+.card-title small { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); margin-top: 2px; }
+.open-link {
+  font-size: 11px; color: var(--emerald); text-decoration: none; font-weight: 500;
+  padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--white);
+  white-space: nowrap;
+}
+.open-link:hover { border-color: var(--emerald); }
+
+.frame-shell {
+  width: 100%; background: #141816; display: grid; place-items: center; overflow: hidden; position: relative;
+}
+/* Proportional CSS scale so full 1280x720 or 390x844 UI stays sharp inside side-by-side cards */
+.frame-box { position: relative; overflow: hidden; }
+.frame-box iframe {
+  border: 0; display: block; transform-origin: 0 0; background: #141816;
+}
+
+.spec-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line);
+  background: var(--white);
+}
+.spec-cell { padding: 9px 10px; border-right: 1px solid var(--line); text-align: center; }
+.spec-cell:last-child { border-right: 0; }
+.spec-cell b { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
+.spec-cell span { display: block; font-size: 10px; color: var(--ink-2); margin-top: 2px; }
+
+/* Focus Single Mode */
+.focus-bar {
+  display: none; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: var(--ink-2);
+}
+body[data-layout="single"] .compare-grid { grid-template-columns: 1fr; max-width: 1320px; margin: 0 auto; width: 100%; }
+body[data-layout="single"] .card:not(.active-card) { display: none; }
+</style>
+</head>
+<body data-layout="grid">
+
+<header class="topbar">
+  <div class="brand">
+    <h1 translate="no">FLEUR · Stage 3 UI 比稿台</h1>
+    <span class="tabular">HUD &le; 4 组 · 0 Emoji · 0 CDN · 600 点矢量印花</span>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="对比布局">
+      <button type="button" data-layout="grid" aria-pressed="true">三强并排</button>
+      <button type="button" data-layout="single" aria-pressed="false">单屏放大</button>
+    </div>
+    <div class="seg" id="singlePicker" role="group" aria-label="方案切换" hidden>
+      <button type="button" data-pick="0" aria-pressed="true">08A</button>
+      <button type="button" data-pick="1" aria-pressed="false">08B</button>
+      <button type="button" data-pick="2" aria-pressed="false">08C</button>
+    </div>
+    <div class="seg" role="group" aria-label="视口">
+      <button type="button" data-viewport="desktop" aria-pressed="true">1280×720</button>
+      <button type="button" data-viewport="mobile" aria-pressed="false">390×844</button>
+    </div>
+    <div class="seg" role="group" aria-label="交互态">
+      <button type="button" data-mode="roam" aria-pressed="true">常态</button>
+      <button type="button" data-mode="near" aria-pressed="false">靠近</button>
+      <button type="button" data-mode="tag" aria-pressed="false">吊牌</button>
+      <button type="button" data-mode="inspect" aria-pressed="false">净屏</button>
+    </div>
+    <div class="seg" role="group" aria-label="抽屉">
+      <button type="button" data-drawer="none" aria-pressed="true">收起</button>
+      <button type="button" data-drawer="book" aria-pressed="false">店务册</button>
+      <button type="button" data-drawer="print" aria-pressed="false">印花画板</button>
+    </div>
+    <div class="seg" role="group" aria-label="光影">
+      <button type="button" data-bg="store" aria-pressed="true">店景</button>
+      <button type="button" data-bg="drape" aria-pressed="false">暗景</button>
+      <button type="button" data-bg="sun" aria-pressed="false">5200K</button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <section class="compare-grid" id="grid">
+    <article class="card active-card" data-idx="0">
+      <div class="card-head">
+        <div class="card-title">
+          <strong>08A · 左岸暖纸签</strong>
+          <small>cursor-paper · Phosphor light</small>
+        </div>
+        <a class="open-link" id="linkA" href="option-a.html" target="_blank" rel="noopener">独立打开</a>
+      </div>
+      <div class="frame-shell"><div class="frame-box"><iframe id="frameA" title="08A 左岸暖纸签"></iframe></div></div>
+      <div class="spec-row tabular">
+        <div class="spec-cell"><b>3 族</b><span>衬线/无衬/等宽</span></div>
+        <div class="spec-cell"><b>4/8/12</b><span>圆角阶梯</span></div>
+        <div class="spec-cell"><b>1 套</b><span>极微纸影</span></div>
+        <div class="spec-cell"><b>0</b><span>模糊开销</span></div>
+      </div>
+    </article>
+
+    <article class="card" data-idx="1">
+      <div class="card-head">
+        <div class="card-title">
+          <strong>08B · 轻玻璃器物台</strong>
+          <small>apple-craft · Phosphor duotone</small>
+        </div>
+        <a class="open-link" id="linkB" href="option-b.html" target="_blank" rel="noopener">独立打开</a>
+      </div>
+      <div class="frame-shell"><div class="frame-box"><iframe id="frameB" title="08B 轻玻璃器物台"></iframe></div></div>
+      <div class="spec-row tabular">
+        <div class="spec-cell"><b>2 族</b><span>SF Pro/等宽</span></div>
+        <div class="spec-cell"><b>同心</b><span>12-4=8px</span></div>
+        <div class="spec-cell"><b>2 套</b><span>抬升+高光</span></div>
+        <div class="spec-cell"><b>控制层</b><span>35%暗纱</span></div>
+      </div>
+    </article>
+
+    <article class="card" data-idx="2">
+      <div class="card-head">
+        <div class="card-title">
+          <strong>08C · 纯平铜牌仪表</strong>
+          <small>nothing-industrial · Phosphor regular</small>
+        </div>
+        <a class="open-link" id="linkC" href="option-c.html" target="_blank" rel="noopener">独立打开</a>
+      </div>
+      <div class="frame-shell"><div class="frame-box"><iframe id="frameC" title="08C 纯平铜牌仪表"></iframe></div></div>
+      <div class="spec-row tabular">
+        <div class="spec-cell"><b>2 族</b><span>无衬线/等宽</span></div>
+        <div class="spec-cell"><b>4/8</b><span>建筑锐角</span></div>
+        <div class="spec-cell"><b>0 套</b><span>纯平无影</span></div>
+        <div class="spec-cell"><b>0</b><span>模糊开销</span></div>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script>
+(() => {
+  const state = {
+    layout: 'grid',
+    pick: '0',
+    viewport: 'desktop',
+    mode: 'roam',
+    drawer: 'none',
+    bg: 'store'
+  };
+  const frames = [
+    { el: document.getElementById('frameA'), link: document.getElementById('linkA'), file: 'option-a.html' },
+    { el: document.getElementById('frameB'), link: document.getElementById('linkB'), file: 'option-b.html' },
+    { el: document.getElementById('frameC'), link: document.getElementById('linkC'), file: 'option-c.html' }
+  ];
+  const grid = document.getElementById('grid');
+  const singlePicker = document.getElementById('singlePicker');
+
+  const queryFor = (embed) => {
+    const p = new URLSearchParams({
+      viewport: state.viewport,
+      mode: state.mode,
+      drawer: state.drawer,
+      bg: state.bg
+    });
+    if (embed) p.set('embed', '1');
+    return '?' + p.toString();
+  };
+
+  const layoutFrames = () => {
+    const targetW = state.viewport === 'mobile' ? 390 : 1280;
+    const targetH = state.viewport === 'mobile' ? 844 : 720;
+    const maxH = state.layout === 'single' ? Math.max(460, window.innerHeight - 170) : (state.viewport === 'mobile' ? 560 : 340);
+
+    document.querySelectorAll('.card').forEach(card => {
+      const shell = card.querySelector('.frame-shell');
+      const box = card.querySelector('.frame-box');
+      const iframe = card.querySelector('iframe');
+      const availW = shell.clientWidth || 400;
+      const scale = Math.min(availW / targetW, maxH / targetH, 1);
+      const dispW = Math.round(targetW * scale);
+      const dispH = Math.round(targetH * scale);
+      shell.style.height = Math.max(dispH + (state.viewport === 'mobile' ? 20 : 0), state.layout === 'single' ? Math.min(maxH, dispH) : dispH) + 'px';
+      box.style.width = dispW + 'px';
+      box.style.height = dispH + 'px';
+      iframe.style.width = targetW + 'px';
+      iframe.style.height = targetH + 'px';
+      iframe.style.transform = `scale(${scale})`;
+    });
+  };
+
+  const applyAll = () => {
+    document.body.dataset.layout = state.layout;
+    singlePicker.hidden = state.layout !== 'single';
+    grid.classList.toggle('mobile-view', state.viewport === 'mobile');
+    document.querySelectorAll('.card').forEach(c => c.classList.toggle('active-card', c.dataset.idx === state.pick));
+
+    const embedQs = queryFor(true);
+    const fullQs = queryFor(false);
+    frames.forEach(f => {
+      f.link.href = f.file + fullQs;
+      if (f.el.getAttribute('src') !== f.file + embedQs) f.el.src = f.file + embedQs;
+    });
+
+    ['layout', 'pick', 'viewport', 'mode', 'drawer', 'bg'].forEach(k => {
+      document.querySelectorAll(`[data-${k}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[k] === state[k])));
+    });
+    requestAnimationFrame(layoutFrames);
+  };
+
+  ['layout', 'pick', 'viewport', 'mode', 'drawer', 'bg'].forEach(k => {
+    document.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => {
+      state[k] = b.dataset[k];
+      applyAll();
+    }));
+  });
+
+  window.addEventListener('resize', () => requestAnimationFrame(layoutFrames));
+
+  const qs = new URLSearchParams(location.search);
+  ['layout', 'pick', 'viewport', 'mode', 'drawer', 'bg'].forEach(k => {
+    if (qs.get(k)) state[k] = qs.get(k);
+  });
+  applyAll();
+})();
+</script>
+</body>
+</html>

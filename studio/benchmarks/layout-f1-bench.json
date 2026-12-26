@@ -1,0 +1,498 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fleur-1f-saint-germain-bench",
+  "description": "《人靠衣装 · FLEUR》1F 圣日耳曼左岸静奢精品店 — 三强引擎赛马唯一共享场景摆位 JSON（锚定 fleur_main_shell_v3.glb 实测 13.2×4.0×11.4m，Y-Up 米制右手系，方案 A：日光画室 · 逆时针黄金回环）",
+  "coordinateSystem": {
+    "up": "+Y",
+    "unit": "meter",
+    "handedness": "right-handed",
+    "entranceSide": "+Z",
+    "powerWallSide": "-Z",
+    "daylightWindowSide": "+X",
+    "cashierMirrorSide": "-X"
+  },
+  "metrics": {
+    "shellInteriorBoundsM": {
+      "min": [-6.6, -0.1, -6.05],
+      "max": [6.6, 3.9, 5.35]
+    },
+    "shellGrossAreaSqM": 150.48,
+    "usableFloorAreaSqM": 132.0,
+    "fixtureFootprintSqM": 15.31,
+    "fixtureFootprintRatio": 0.116,
+    "negativeSpaceMinRatio": 0.65,
+    "primaryAisleMinM": 1.7,
+    "secondaryAisleMinM": 1.1,
+    "maxGarmentsPerRail": 12,
+    "sightlineDepthAxisM": 8.95
+  },
+  "shell": {
+    "file": "arch/fleur_main_shell_v3.glb",
+    "position": [0.0, 0.0, 0.0],
+    "rotationYDeg": 0,
+    "scale": 1,
+    "dimensionsM": [13.2, 4.0, 11.4],
+    "bakedAnchors": {
+      "chandelier": { "center": [0.0, 3.33, -0.55], "min": [-0.66, 2.86, -1.21], "max": [0.66, 3.8, 0.11] },
+      "island": { "center": [0.03, 1.04, -0.53], "min": [-0.34, 0.86, -1.3], "max": [0.39, 1.22, 0.25] },
+      "powerWallNiche": { "center": [0.0, 2.24, -5.09], "min": [-2.44, 1.95, -5.23], "max": [2.44, 2.52, -4.95] },
+      "counter": { "center": [-3.91, 0.63, -3.42], "min": [-5.12, 0.0, -4.12], "max": [-2.69, 1.26, -2.72] },
+      "credenza": { "center": [-5.5, 0.63, -3.68], "min": [-5.72, 0.07, -4.38], "max": [-5.27, 1.19, -2.98] },
+      "hallWallMirror": { "center": [-5.67, 1.74, -1.72], "min": [-5.7, 0.91, -2.09], "max": [-5.64, 2.57, -1.35] },
+      "leftNiche": { "center": [-5.86, 2.05, 0.06], "min": [-6.04, 1.58, -0.37], "max": [-5.68, 2.52, 0.5] },
+      "rightNiche": { "center": [5.98, 2.24, 0.0], "min": [5.9, 1.97, -0.71], "max": [6.06, 2.52, 0.71] },
+      "rightWinFront": { "center": [5.99, 1.92, 2.0], "min": [5.71, 0.5, 1.08], "max": [6.28, 3.34, 2.92] },
+      "rightWinBack": { "center": [5.99, 1.92, -2.0], "min": [5.71, 0.5, -2.92], "max": [6.28, 3.34, -1.08] }
+    }
+  },
+  "fpHands": {
+    "file": "arch/fp_hands_v3.glb",
+    "diegeticAnchors": ["FP_Hand_L_WatchCase", "FP_HangTag", "FP_TagCard"]
+  },
+  "fixtures": [
+    {
+      "id": "fx_facade_exterior",
+      "zone": "0_exterior_facade",
+      "file": "fixtures/prop_facade.glb",
+      "position": [0.0, 0.0, 5.65],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [12.42, 1.28],
+      "heightM": 5.88,
+      "maxGarments": 3,
+      "aisleClearanceM": 2.9,
+      "materialSeries": "emerald_legacy",
+      "enabledInBakeoff": false,
+      "notes": "室外立面道具；室内赛马默认关闭以节省首屏加载与显存，室外镜头可按需挂载。"
+    },
+    {
+      "id": "fx_jute_rug_center",
+      "zone": "2_center_island_focal",
+      "file": "fixtures/prop_jute_rug.glb",
+      "position": [0.03, 0.0, -0.53],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [2.12, 2.12],
+      "heightM": 0.03,
+      "maxGarments": 0,
+      "aisleClearanceM": 2.3,
+      "materialSeries": "neutral_jute",
+      "enabledInBakeoff": true,
+      "notes": "圆形黄麻编织地毯，软性锚定中央展示岛与第一眼焦点。"
+    },
+    {
+      "id": "fx_arch_rack_powerwall",
+      "zone": "3_north_power_wall",
+      "file": "fixtures/prop_arch_rack.glb",
+      "position": [0.0, 0.0, -4.55],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [1.86, 0.68],
+      "heightM": 2.13,
+      "maxGarments": 8,
+      "aisleClearanceM": 1.76,
+      "colorGradient": "ivory -> oat -> camel -> charcoal",
+      "materialSeries": "v5_walnut_brass",
+      "enabledInBakeoff": true,
+      "notes": "北墙 Power Wall 主推拱架，衬于壳体 Niche 拱框前，朝向入口 +Z。"
+    },
+    {
+      "id": "fx_arch_cabinet_ne",
+      "zone": "4_north_east_cabinet",
+      "file": "fixtures/prop_arch_cabinet.glb",
+      "position": [2.5, 0.0, -4.75],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [1.96, 0.7],
+      "heightM": 2.06,
+      "maxGarments": 7,
+      "colorGradient": "linen beige -> sage -> caramel (3 knit stacks + 2 bags + 2 ceramics)",
+      "aisleClearanceM": 3.0,
+      "materialSeries": "v5_walnut_brass",
+      "enabledInBakeoff": true,
+      "notes": "北东墙叠衣/配饰拱柜，与中岛及北架保持舒适呼吸缝（左侧 seam 0.59m，前方主通道 3.0m）。"
+    },
+    {
+      "id": "fx_atelier_design_table_placeholder",
+      "zone": "5_sunlit_atelier_desk",
+      "file": "fixtures/prop_island.glb",
+      "position": [3.95, 0.0, 0.0],
+      "rotationYDeg": -90,
+      "scale": 1,
+      "footprintM": [1.91, 0.92],
+      "heightM": 1.17,
+      "maxGarments": 3,
+      "aisleClearanceM": 1.52,
+      "materialSeries": "v5_walnut_brass",
+      "enabledInBakeoff": true,
+      "notes": "临时复用 prop_island.glb 占位于双法式拱窗黄金采光区（待 05 号补齐专用 prop_design_table.glb 后零坐标替换）。旋转 -90° 使长轴沿 Z 轴、操作面朝向中岛 -X。"
+    },
+    {
+      "id": "fx_double_rack_front_right",
+      "zone": "6_front_right_rack",
+      "file": "fixtures/prop_double_rack.glb",
+      "position": [3.85, 0.0, 2.85],
+      "rotationYDeg": -18,
+      "scale": 1,
+      "footprintM": [1.9, 0.76],
+      "heightM": 1.76,
+      "maxGarments": 12,
+      "colorGradient": "soft apricot -> sage -> deep emerald",
+      "aisleClearanceM": 2.9,
+      "materialSeries": "v5_walnut_brass",
+      "enabledInBakeoff": true,
+      "notes": "右前双面成衣架，微转 -18° 朝向入口引导逆时针动线；单杆上限 ≤12 件（每面建议 ≤6–7 件）。"
+    },
+    {
+      "id": "fx_jewelry_case_front_left",
+      "zone": "7_front_left_jewelry",
+      "file": "fixtures/prop_jewelry_case.glb",
+      "position": [-4.85, 0.0, 1.9],
+      "rotationYDeg": 90,
+      "scale": 1,
+      "footprintM": [0.87, 0.75],
+      "heightM": 2.05,
+      "maxGarments": 5,
+      "aisleClearanceM": 1.4,
+      "materialSeries": "emerald_legacy",
+      "enabledInBakeoff": true,
+      "notes": "左前高定珠宝/配饰展柜（朝向 +X）；待 04/05 统一调色降饱和以贴合 v5 胡桃木语汇。"
+    },
+    {
+      "id": "fx_bench_lounge",
+      "zone": "8_lounge_bench",
+      "file": "fixtures/prop_bench.glb",
+      "position": [-2.65, 0.0, 1.5],
+      "rotationYDeg": 90,
+      "scale": 1,
+      "footprintM": [1.88, 0.7],
+      "heightM": 0.54,
+      "maxGarments": 0,
+      "aisleClearanceM": 1.47,
+      "materialSeries": "v5_walnut_sage",
+      "enabledInBakeoff": true,
+      "notes": "试衣/伴侣休息长凳，长轴沿 Z 朝向 +X 中岛与东窗；完全避开入口减压区 FB-01（Z≤2.44）并留出 4.6m 宽入口走廊。"
+    },
+    {
+      "id": "fx_fitting_room_vip",
+      "zone": "10_vip_fitting_room",
+      "file": "fixtures/prop_fitting_room.glb",
+      "position": [5.1, 0.0, -4.5],
+      "rotationYDeg": -90,
+      "scale": 1,
+      "footprintM": [1.5, 1.56],
+      "heightM": 3.71,
+      "maxGarments": 1,
+      "aisleClearanceM": 0.87,
+      "materialSeries": "emerald_legacy",
+      "enabledInBakeoff": true,
+      "notes": "北东私密角落 VIP 试衣间（门朝 -X），远离临街南窗；高 3.71m 与 3.90m 顶棚留 0.19m 缝隙，加载时需核查顶角无穿插。"
+    },
+    {
+      "id": "fx_counter_duplicate_guard",
+      "zone": "11_cashier_counter",
+      "file": "fixtures/prop_counter.glb",
+      "position": [-3.91, 0.0, -3.42],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [3.35, 1.06],
+      "heightM": 1.46,
+      "maxGarments": 0,
+      "aisleClearanceM": 1.76,
+      "materialSeries": "emerald_legacy",
+      "enabledInBakeoff": false,
+      "notes": "去重保护：fleur_main_shell_v3.glb 已内置 v5 胡桃木收银台（含 POS 与 Receipt1/2），赛马严禁同时开启以免 Z-fighting 重叠。"
+    },
+    {
+      "id": "fx_chandelier_duplicate_guard",
+      "zone": "2_center_island_focal",
+      "file": "fixtures/prop_chandelier.glb",
+      "position": [0.0, 3.9, -0.55],
+      "rotationYDeg": 0,
+      "scale": 1,
+      "footprintM": [1.0, 1.0],
+      "heightM": 0.92,
+      "maxGarments": 0,
+      "aisleClearanceM": 2.86,
+      "materialSeries": "brass_milkglass",
+      "enabledInBakeoff": false,
+      "notes": "去重保护：壳体已内置 Chandelier，赛马默认关闭。注意本资产 worldMinY=-0.915，挂点为天花板 Y=3.90。"
+    }
+  ],
+  "characters": [
+    {
+      "id": "char_hero_legacy_smoothed",
+      "slotRole": "hero_legacy_smoothed",
+      "file": "characters/customer_female_qipao.glb",
+      "position": [-0.85, 0.0, 0.95],
+      "rotationYDeg": 12,
+      "lookAtTarget": [0.0, 1.5, 4.4],
+      "notes": "旧版资产平滑去棱角主测槽位（与新模 PK 位左右对称、受光一致，距 PK 位 1.80m）。"
+    },
+    {
+      "id": "char_hero_github_pk",
+      "slotRole": "hero_github_pk",
+      "file": "characters/cust_female_lod0.glb",
+      "position": [0.95, 0.0, 0.95],
+      "rotationYDeg": -12,
+      "lookAtTarget": [0.0, 1.5, 4.4],
+      "notes": "GitHub 新模 / 对照模型 PK 槽位（若接入 CC4/MPFB/新模，仅替换 file 字段即可公平对比）。"
+    },
+    {
+      "id": "char_clerk_cashier",
+      "slotRole": "clerk",
+      "file": "characters/clerk_female_lod1.glb",
+      "position": [-3.9, 0.0, -4.65],
+      "rotationYDeg": 0,
+      "lookAtTarget": [-2.8, 1.45, -1.8],
+      "notes": "收银台后店员站位（Counter 后沿 Z=-4.12 至北墙 -6.05 净宽 1.93m）。待 05 号瘦身 10.18MB 贴图。"
+    },
+    {
+      "id": "char_crowd_1_powerwall",
+      "slotRole": "crowd_1",
+      "file": "characters/cust_female_lod1.glb",
+      "position": [0.55, 0.0, -3.25],
+      "rotationYDeg": 180,
+      "lookAtTarget": [0.0, 1.4, -4.55],
+      "notes": "北墙 Power Wall 赏衣顾客槽（不堵中岛后 2.91m 通道）。"
+    },
+    {
+      "id": "char_crowd_2_atelier",
+      "slotRole": "crowd_2",
+      "file": "characters/cust_man_base_lod1.glb",
+      "position": [2.75, 0.0, 0.35],
+      "rotationYDeg": 98,
+      "lookAtTarget": [3.95, 1.0, 0.0],
+      "notes": "阳光设计台旁顾客槽（面向台面 -X）。"
+    },
+    {
+      "id": "char_crowd_3_mirror",
+      "slotRole": "crowd_3",
+      "file": "characters/cust_woman_base.glb",
+      "position": [-4.35, 0.0, -1.72],
+      "rotationYDeg": -90,
+      "lookAtTarget": [-5.67, 1.5, -1.72],
+      "notes": "左墙全身镜前试衣/端详顾客槽（距镜 1.32m，不挡收银东侧 1.76m 主廊）。"
+    },
+    {
+      "id": "char_crowd_4_front_right",
+      "slotRole": "crowd_4",
+      "file": "characters/cust_man_base.glb",
+      "position": [2.2, 0.0, 2.25],
+      "rotationYDeg": 72,
+      "lookAtTarget": [3.85, 1.35, 2.85],
+      "notes": "右前双面成衣架浏览顾客槽。"
+    },
+    {
+      "id": "char_crowd_5_jewelry",
+      "slotRole": "crowd_5",
+      "file": "characters/cust_female_lod1.glb",
+      "position": [-3.75, 0.0, 1.75],
+      "rotationYDeg": -80,
+      "lookAtTarget": [-4.85, 1.25, 1.9],
+      "notes": "左前珠宝展柜鉴赏顾客槽（距展柜 0.72m、距休息长凳 0.75m）。"
+    }
+  ],
+  "cameras": {
+    "CAM_OVERVIEW": {
+      "position": [0.0, 3.15, 4.65],
+      "target": [0.0, 1.15, -1.8],
+      "fovDeg": 58,
+      "mobileFovDeg": 72,
+      "purpose": "进门高位全景：一镜检视 8.95m 纵深、左右动线、家具占比 ≤12% 与负空间 ≥65%（视线在 Z=-0.55 处高度约 1.54m，完全避开吊灯底沿 2.86m）。"
+    },
+    "CAM_BOUTIQUE_MERCH": {
+      "position": [-2.35, 1.58, 3.65],
+      "target": [1.4, 1.25, -2.2],
+      "fovDeg": 52,
+      "mobileFovDeg": 66,
+      "purpose": "平视陈列美学主视角：斜切黄麻地毯、中岛 Rule of Three、主角 PK 双位、双拱窗阳光设计台、北墙拱架与双面衣架，考核色系渐变与明暗层级。"
+    },
+    "CAM_SPAWN_FIRST_EYE": {
+      "position": [0.0, 1.62, 4.4],
+      "target": [0.0, 1.35, -0.55],
+      "fovDeg": 65,
+      "mobileFovDeg": 78,
+      "purpose": "方案 A 开局第一眼视角（t=0–3s）：减压留白起步，直锁中岛焦点与北墙拱框。"
+    }
+  },
+  "lightingAnchors": [
+    {
+      "id": "lt_spot_island_hero",
+      "type": "spot",
+      "position": [0.0, 3.65, 0.35],
+      "target": [0.03, 0.95, -0.53],
+      "colorTempK": 3000,
+      "criTarget": 97,
+      "beamAngleDeg": 15,
+      "tiltFromVerticalDeg": 18,
+      "relativeIntensity": 1.0,
+      "notes": "中岛 Rule of Three 焦点窄束聚光。"
+    },
+    {
+      "id": "lt_spot_pk_fill",
+      "type": "spot",
+      "position": [0.0, 3.45, 2.55],
+      "target": [0.05, 1.45, 0.95],
+      "colorTempK": 3000,
+      "criTarget": 97,
+      "beamAngleDeg": 32,
+      "tiltFromVerticalDeg": 30,
+      "relativeIntensity": 0.72,
+      "notes": "主角双位 PK 均衡面光（防左右明暗不公）。"
+    },
+    {
+      "id": "lt_wash_powerwall_rack",
+      "type": "spot",
+      "position": [0.0, 3.65, -3.25],
+      "target": [0.0, 1.35, -4.55],
+      "colorTempK": 3000,
+      "criTarget": 97,
+      "beamAngleDeg": 28,
+      "tiltFromVerticalDeg": 30,
+      "relativeIntensity": 0.9,
+      "notes": "北墙 Power Wall 挂架 1/3 层高离墙洗光，防顾客身影遮挡。"
+    },
+    {
+      "id": "lt_wash_ne_cabinet",
+      "type": "spot",
+      "position": [2.5, 3.65, -3.45],
+      "target": [2.5, 1.3, -4.75],
+      "colorTempK": 3000,
+      "criTarget": 97,
+      "beamAngleDeg": 30,
+      "tiltFromVerticalDeg": 30,
+      "relativeIntensity": 0.78,
+      "notes": "北东叠衣柜洗墙光。"
+    },
+    {
+      "id": "lt_wash_front_right_rack",
+      "type": "spot",
+      "position": [3.15, 3.65, 2.05],
+      "target": [3.85, 1.2, 2.85],
+      "colorTempK": 3000,
+      "criTarget": 97,
+      "beamAngleDeg": 28,
+      "tiltFromVerticalDeg": 28,
+      "relativeIntensity": 0.72,
+      "notes": "右前双面架补色光（与东窗自然光混合）。"
+    },
+    {
+      "id": "lt_spot_jewelry_case",
+      "type": "spot",
+      "position": [-4.85, 2.02, 1.9],
+      "target": [-4.85, 1.15, 1.9],
+      "colorTempK": 3300,
+      "criTarget": 97,
+      "beamAngleDeg": 15,
+      "tiltFromVerticalDeg": 0,
+      "relativeIntensity": 1.05,
+      "notes": "珠宝展柜微距高显色聚光（3200K–3500K 中值 3300K，提亮金属切面）。"
+    },
+    {
+      "id": "lt_spot_cashier_counter",
+      "type": "spot",
+      "position": [-3.91, 3.25, -3.15],
+      "target": [-3.91, 0.95, -3.42],
+      "colorTempK": 2900,
+      "criTarget": 97,
+      "beamAngleDeg": 26,
+      "tiltFromVerticalDeg": 12,
+      "relativeIntensity": 0.25,
+      "checkoutActiveIntensity": 0.85,
+      "notes": "收银台暖琥珀锚点：闲置 20%–25%，进入结账引导态升至 85%。"
+    },
+    {
+      "id": "lt_window_east_front",
+      "type": "area_window",
+      "position": [6.15, 2.1, 2.0],
+      "target": [2.2, 0.4, 1.1],
+      "colorTempK": 5200,
+      "criTarget": 98,
+      "beamAngleDeg": 60,
+      "relativeIntensity": 0.95,
+      "notes": "右前法式拱窗晨光斜洒（牵引玩家前往阳光设计台）。"
+    },
+    {
+      "id": "lt_window_east_back",
+      "type": "area_window",
+      "position": [6.15, 2.1, -2.0],
+      "target": [2.6, 0.4, -0.6],
+      "colorTempK": 5200,
+      "criTarget": 98,
+      "beamAngleDeg": 60,
+      "relativeIntensity": 0.85,
+      "notes": "右后法式拱窗漫射光（照亮设计台背面与中岛东侧）。"
+    }
+  ],
+  "forbiddenChecks": [
+    {
+      "code": "FB-01",
+      "name": "入口减压区留白",
+      "aabbXZ": { "minX": -2.0, "maxX": 2.0, "minZ": 2.5, "maxZ": 4.9 },
+      "rule": "forbid_fixture_or_box_overlap",
+      "threshold": 0
+    },
+    {
+      "code": "FB-02",
+      "name": "单杆挂衣密度上限",
+      "rule": "max_garments_per_rail",
+      "threshold": 12,
+      "minHangerGapCm": 5
+    },
+    {
+      "code": "FB-03",
+      "name": "色系渐变与中性缓冲",
+      "rule": "require_monotonic_value_or_neutral_break",
+      "forbidAdjacentHighSaturation": true
+    },
+    {
+      "code": "FB-04",
+      "name": "主视线禁暴露货箱",
+      "aabbXZ": { "minX": -3.0, "maxX": 3.0, "minZ": -2.0, "maxZ": 4.9 },
+      "rule": "max_exposed_cargo_boxes",
+      "threshold": 0
+    },
+    {
+      "code": "FB-05",
+      "name": "中轴纵深通透",
+      "aabbXZ": { "minX": -1.0, "maxX": 1.0, "minZ": -4.2, "maxZ": -1.35 },
+      "rule": "forbid_fixture_overlap_between_island_and_powerwall",
+      "minClearDepthM": 8.9
+    },
+    {
+      "code": "FB-06",
+      "name": "台面 Rule of Three",
+      "targets": ["shell.bakedAnchors.island", "fx_atelier_design_table_placeholder"],
+      "rule": "max_hero_prop_groups_on_tabletop",
+      "threshold": 3
+    },
+    {
+      "code": "FB-07",
+      "name": "室内明暗层级与色温上限",
+      "rule": "max_interior_artificial_cct_k",
+      "threshold": 3500,
+      "requireContrastRatioMin": 3.0
+    },
+    {
+      "code": "FB-08",
+      "name": "禁止常驻浮空 2D 价签气泡",
+      "rule": "max_persistent_floating_price_tags",
+      "threshold": 0
+    },
+    {
+      "code": "FB-09",
+      "name": "禁止壳体与独立旧件重叠及冲突材质混搭",
+      "rule": "forbid_enabled_duplicate_ids",
+      "duplicateGuardIds": ["fx_counter_duplicate_guard", "fx_chandelier_duplicate_guard"]
+    },
+    {
+      "code": "FB-10",
+      "name": "试衣间隐私与镜面/壁龛无遮挡",
+      "rule": "forbid_fitting_room_in_south_zone_and_mirror_niche_occlusion",
+      "fittingRoomMaxZ": 0.0,
+      "mirrorClearFrontM": 2.0,
+      "maxFixtureFootprintRatio": 0.12
+    }
+  ]
+}

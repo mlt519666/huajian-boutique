@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "2.1.0",
+  "pipelinePolicy": "EXTERNAL_GLB_ONLY_NO_PROCEDURAL_HUMANS",
+  "honestStatus": "当前仓库暂未放入 CC4 / Marvelous Designer 定制高精角色 GLB；本清单现阶段加载官方开源真实动捕人形占位资产（Three.js / Mixamo MIT 协议 Michelle.glb / Soldier.glb / Xbot.glb）以验证骨骼重定向、真实光学动捕播放、骨骼插槽挂件、LOD/VRAM 统计与右下角高精半身特写切换。放入同名定制 GLB 后零代码自动替换。",
+  "vramBudgetPerFloorMB": {
+    "mobile": 64,
+    "desktop": 128,
+    "maxActiveHeroes": 3,
+    "maxActiveCrowd": 14
+  },
+  "sharedMotionFallback": {
+    "locomotionSource": "/assets/characters/placeholders/Xbot.glb",
+    "gestureSource": "/assets/characters/placeholders/Xbot.glb"
+  },
+  "characters": {
+    "clerk_female": {
+      "label": "女店员 · 精品店长",
+      "outfitSpec": "低发髻盘发 + 米灰毛呢西装 + 白衬衫 + 墨绿丝巾 + 西裤 + 胸牌",
+      "tier": "hero",
+      "assetStatus": "optimized_external_glb_active",
+      "model": "/assets/characters/opt/clerk_female_lod0.glb",
+      "placeholderModel": "/assets/characters/placeholders/Michelle.glb",
+      "portrait": "/assets/portraits/clerk_female_closeup.webp",
+      "skeleton": "mixamo",
+      "heightMeters": 1.66,
+      "defaultAnimation": "idle",
+      "animations": {
+        "idle": "/assets/animations/idle.glb",
+        "walk": "/assets/animations/walk.glb",
+        "talk": "/assets/animations/talk.glb",
+        "scan_checkout": "/assets/animations/scan_checkout.glb",
+        "hand_over": "/assets/animations/hand_over.glb"
+      },
+      "sockets": {
+        "hand_r": { "prop": "/models/scanner_wireless_brass.glb", "scale": 0.55, "pos": [0.02, 0.09, 0.02], "rot": [0.4, 0, -0.3] }
+      },
+      "lods": {
+        "lod0": { "path": "/assets/characters/clerk_female.glb", "maxTris": 35000, "distanceM": 0.0 },
+        "lod1": { "path": "/assets/characters/clerk_female_lod1.glb", "maxTris": 14000, "distanceM": 4.2 },
+        "lod2": { "path": "/assets/characters/clerk_female_lod2.glb", "maxTris": 5000, "distanceM": 9.5 }
+      }
+    },
+    "clerk_male": {
+      "label": "男店员 · 陈列理货师",
+      "outfitSpec": "短发 + 白衬衫 + 焦糖棕羊毛马甲 + 深灰西裤 + 棕皮鞋 + 抱纸盒",
+      "tier": "hero",
+      "assetStatus": "optimized_external_glb_active",
+      "model": "/assets/characters/opt/clerk_male_lod0.glb",
+      "placeholderModel": "/assets/characters/placeholders/Soldier.glb",
+      "portrait": "/assets/portraits/clerk_male_closeup.webp",
+      "skeleton": "mixamo",
+      "heightMeters": 1.79,
+      "defaultAnimation": "idle",
+      "animations": {
+        "idle": "/assets/animations/idle.glb",
+        "walk": "/assets/animations/walk.glb",
+        "carry_box": "/assets/animations/carry_box.glb",
+        "talk": "/assets/animations/talk.glb",
+        "hand_over": "/assets/animations/hand_over.glb"
+      },
+      "sockets": {},
+      "lods": {
+        "lod0": { "path": "/assets/characters/clerk_male.glb", "maxTris": 35000, "distanceM": 0.0 },
+        "lod1": { "path": "/assets/characters/clerk_male_lod1.glb", "maxTris": 14000, "distanceM": 4.2 },
+        "lod2": { "path": "/assets/characters/clerk_male_lod2.glb", "maxTris": 5000, "distanceM": 9.5 }
+      }
+    },
+    "customer_female_qipao": {
+      "label": "VIP 女顾客 · 缎面旗袍",
+      "outfitSpec": "长卷发 + 桃香槟缎面旗袍 + 深蓝手提包 + 裸色高跟",
+      "tier": "hero",
+      "assetStatus": "optimized_external_glb_active",
+      "model": "/assets/characters/opt/cust_female_lod0.glb",
+      "placeholderModel": "/assets/characters/placeholders/Michelle.glb",
+      "portrait": "/assets/portraits/customer_closeup.webp",
+      "skeleton": "mixamo",
+      "heightMeters": 1.68,
+      "defaultAnimation": "idle",
+      "animations": {
+        "idle": "/assets/animations/idle.glb",
+        "walk": "/assets/animations/walk.glb",
+        "hold_bag": "/assets/animations/hold_bag.glb",
+        "browse": "/assets/animations/browse.glb",
+        "fitting": "/assets/animations/fitting.glb",
+        "talk": "/assets/animations/talk.glb"
+      },
+      "sockets": {
+        "hand_l": { "prop": "/models/cat_bag.glb", "scale": 0.45, "pos": [0.0, 0.14, 0.02], "rot": [0, 1.57, 3.14] }
+      },
+      "lods": {
+        "lod0": { "path": "/assets/characters/customer_female_qipao.glb", "maxTris": 38000, "distanceM": 0.0 },
+        "lod1": { "path": "/assets/characters/customer_female_qipao_lod1.glb", "maxTris": 15000, "distanceM": 4.2 },
+        "lod2": { "path": "/assets/characters/customer_female_qipao_lod2.glb", "maxTris": 5500, "distanceM": 9.5 }
+      }
+    },
+    "customer_variant_base": {
+      "label": "普通顾客复用骨架 · 换装/LOD 降级槽位",
+      "outfitSpec": "共享 Mixamo/CC4 骨架，支持多体型/年龄/服装变体（LOD1/LOD2）",
+      "tier": "crowd",
+      "assetStatus": "optimized_external_glb_active",
+      "model": "/assets/characters/opt/clerk_male_lod1.glb",
+      "placeholderModel": "/assets/characters/placeholders/Xbot.glb",
+      "portrait": "/assets/portraits/customer_vip_alt.webp",
+      "skeleton": "mixamo",
+      "heightMeters": 1.72,
+      "defaultAnimation": "idle",
+      "animations": {
+        "idle": "/assets/animations/idle.glb",
+        "walk": "/assets/animations/walk.glb",
+        "browse": "/assets/animations/browse.glb",
+        "talk": "/assets/animations/talk.glb"
+      },
+      "sockets": {},
+      "lods": {
+        "lod1": { "path": "/assets/characters/customer_variants/shopper_base_lod1.glb", "maxTris": 10000, "distanceM": 0.0 },
+        "lod2": { "path": "/assets/characters/customer_variants/shopper_base_lod2.glb", "maxTris": 3500, "distanceM": 7.5 }
+      }
+    }
+  }
+}

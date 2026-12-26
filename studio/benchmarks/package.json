@@ -1,0 +1,18 @@
+{
+  "name": "fleur-qa-benchmarks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated Stage 4 Playwright + Edge + WebGL/WebGPU benchmark harness for FLEUR v2 (zero global installs).",
+  "scripts": {
+    "probe": "node probe-gpu.mjs",
+    "bench": "node run-bakeoff.mjs",
+    "bench:fast": "node run-bakeoff.mjs --fast",
+    "bench:ui": "node run-bakeoff.mjs --target ui"
+  },
+  "devDependencies": {
+    "pixelmatch": "^8.0.0",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0"
+  }
+}
