@@ -15,34 +15,37 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='31'
+const GLB_VER='32'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
+// Priority-ordered & deduplicated custom GLB roster (all 11 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
+ ['cust_woman_base','user_custom_01_lod1.glb'],
+ ['hero_cust_qipao','user_custom_03_lod0.glb'],
+ ['cust_man_base','user_custom_02_lod1.glb'],
  ['hero_staff_female','user_custom_04_lod0.glb'],
  ['hero_staff_male','user_custom_05_lod0.glb'],
- ['hero_cust_qipao','user_custom_03_lod0.glb'],
- ['hero_staff_female_lod1','user_custom_04_lod1.glb'],
- ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
- ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
- ['cust_woman_base','user_custom_01_lod1.glb'],
- ['cust_woman_mature','user_custom_06_lod1.glb'],
  ['cust_woman_qipao','cust_qipao_lady_lod0.glb'],
- ['cust_man_base','user_custom_02_lod1.glb'],
- ['cust_man_mature','user_custom_07_lod1.glb'],
+ ['cust_woman_teen','cust_teen_girl_lod1.glb'],
+ ['cust_woman_mature','user_custom_06_lod1.glb'],
  ['cust_girl_base','kid_girl_lod0.glb'],
  ['cust_boy_base','kid_boy_lod0.glb'],
+ ['hero_staff_female_lod1','user_custom_04_lod0.glb'],
+ ['hero_staff_male_lod1','user_custom_05_lod0.glb'],
+ ['hero_cust_qipao_lod1','user_custom_03_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
- ['crowd_woman_vip','user_custom_03_lod1.glb'],
+ ['crowd_woman_vip','user_custom_03_lod0.glb'],
  ['crowd_woman_mature','user_custom_06_lod1.glb'],
- ['crowd_woman_qipao','cust_qipao_lady_lod1.glb'],
+ ['crowd_woman_qipao','cust_qipao_lady_lod0.glb'],
+ ['crowd_woman_teen','cust_teen_girl_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
+ ['crowd_girl','kid_girl_lod0.glb'],
+ ['crowd_boy','kid_boy_lod0.glb'],
+ ['cust_man_mature','user_custom_07_lod1.glb'],
  ['crowd_man_mature','user_custom_07_lod1.glb'],
- ['crowd_girl','kid_girl_lod1.glb'],
- ['crowd_boy','kid_boy_lod1.glb'],
 ]
-// Deduplicate GLB downloads by filename so shared LOD1 rigs only transfer once!
+// Deduplicate GLB downloads by filename so shared hero/crowd rigs only transfer once!
 const rawCharFileCache=new Map()
 const loadSharedCharGLB=fn=>{
  if(!rawCharFileCache.has(fn)){
@@ -50,6 +53,12 @@ const loadSharedCharGLB=fn=>{
  }
  return rawCharFileCache.get(fn)
 }
+// Kick off first 3 starter character GLBs immediately in parallel with tiny mocap packs so custom models appear ASAP!
+const priorityCharBoot=Promise.all([
+ loadSharedCharGLB('user_custom_01_lod1.glb').catch(()=>null),
+ loadSharedCharGLB('user_custom_03_lod0.glb').catch(()=>null),
+ loadSharedCharGLB('user_custom_02_lod1.glb').catch(()=>null),
+])
 Promise.all([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2',import.meta.url).href,{idle:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2',import.meta.url).href,{walk:'*',walk_female:'*'}),
@@ -57,9 +66,10 @@ Promise.all([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb?v=sym2',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb?v=sym2',import.meta.url).href,{browse:'*'}),
 ]).then(async ()=>{
- // Load characters in gentle batches of 2 so browser main thread & VRAM stay butter-smooth even with 10+ unique characters!
- for(let i=0;i<SKINNED_SPECS.length;i+=2){
-  const batch=SKINNED_SPECS.slice(i,i+2)
+ await priorityCharBoot
+ // Load characters in gentle batches of 3 (already-cached filenames resolve instantly)
+ for(let i=0;i<SKINNED_SPECS.length;i+=3){
+  const batch=SKINNED_SPECS.slice(i,i+3)
   await Promise.all(batch.map(([k,fn])=>
    loadSharedCharGLB(fn)
     .then(g=>{skinnedCharGLBs[k]=g})
@@ -68,11 +78,14 @@ Promise.all([
   upgradeReadyCB?.()
  }
 }).catch(e=>console.warn('Optical mocap pack load warning:',e))
-for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']){
- loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
-  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
-  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
-}
+// Load core 1F storefront props immediately; stagger secondary props slightly so starter character GLBs aren't starved on slower links
+const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin']
+const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
+const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
+ .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
+ .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
+CORE_PROPS.forEach(loadPropByKey)
+setTimeout(()=>{EXTRA_PROPS.forEach(loadPropByKey)},900)
 loadGLB(new URL('./models/scanner_wireless_brass.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs.scanner=g;upgradePropCB?.('counter')})
  .catch(e=>console.warn('GLB scanner load fallback:',e))
@@ -1663,40 +1676,44 @@ function setExpression(av,expr){
  av.faceMat.map.offset.set(ox,oy)
 }
 function pickSkinnedKey(id,staff,demoType,isCrowd=false){
+ const anyWoman=()=>skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_qipao?'cust_woman_qipao':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)))
+ const anyMan=()=>skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.cust_man_mature?'cust_man_mature':null))
  if(staff){
   if(isCrowd){
-   if(demoType==='man')return skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
-   return skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)
+   if(demoType==='man')return skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':anyMan())
+   return skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':anyWoman())
   }
-  if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':null)
-  return skinnedCharGLBs.hero_staff_female?'hero_staff_female':(skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':null)
+  if(demoType==='man')return skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':anyMan())
+  return skinnedCharGLBs.hero_staff_female?'hero_staff_female':(skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':anyWoman())
  }
  if(isCrowd){
-  if(demoType==='boy')return skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_man?'crowd_man':null))
-  if(demoType==='girl')return skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_woman?'crowd_woman':null))
+  if(demoType==='boy')return skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_boy_base?'cust_boy_base':anyMan())
+  if(demoType==='girl')return skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_girl_base?'cust_girl_base':anyWoman())
   if(demoType==='man'){
    if(Math.abs(id)%2===1&&skinnedCharGLBs.crowd_man_mature)return 'crowd_man_mature'
-   return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
+   return skinnedCharGLBs.crowd_man?'crowd_man':anyMan()
   }
-  const wMod=Math.abs(id)%4
+  const wMod=Math.abs(id)%5
   if(wMod===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
   if(wMod===2&&skinnedCharGLBs.crowd_woman_mature)return 'crowd_woman_mature'
   if(wMod===3&&skinnedCharGLBs.crowd_woman_qipao)return 'crowd_woman_qipao'
-  return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
+  if(wMod===4&&skinnedCharGLBs.crowd_woman_teen)return 'crowd_woman_teen'
+  return skinnedCharGLBs.crowd_woman?'crowd_woman':anyWoman()
  }
  if(demoType==='woman'){
-  const wMod=Math.abs(id)%4
-  if(wMod===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
-  if(wMod===2)return skinnedCharGLBs.cust_woman_mature?'cust_woman_mature':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
-  if(wMod===3)return skinnedCharGLBs.cust_woman_qipao?'cust_woman_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
-  return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
+  const wMod=Math.abs(id)%5
+  if(wMod===0&&skinnedCharGLBs.hero_cust_qipao)return 'hero_cust_qipao'
+  if(wMod===2&&skinnedCharGLBs.cust_woman_mature)return 'cust_woman_mature'
+  if(wMod===3&&skinnedCharGLBs.cust_woman_qipao)return 'cust_woman_qipao'
+  if(wMod===4&&skinnedCharGLBs.cust_woman_teen)return 'cust_woman_teen'
+  return anyWoman()
  }
  if(demoType==='man'){
   if(Math.abs(id)%2===1&&skinnedCharGLBs.cust_man_mature)return 'cust_man_mature'
-  return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+  return anyMan()
  }
- if(demoType==='girl')return skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null))
- if(demoType==='boy')return skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_man_base?'cust_man_base':null))
+ if(demoType==='girl')return skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_girl?'crowd_girl':anyWoman())
+ if(demoType==='boy')return skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_boy?'crowd_boy':anyMan())
  return null
 }
 function buildSkinnedPerson(id,staff,demoType,skinKey){
@@ -2806,22 +2823,107 @@ function free(x,z){
  return !hit.some(a=>Math.abs(x-a.x)<a.w+.29&&Math.abs(z-a.z)<a.d+.29)
 }
 const point=(x,z)=>new V(x,0,z)
+// Collect all currently visible people on the active floor as dynamic routing/steering obstacles
+function collectObstacles(excludeAv,nearPos=null,goalX=null,goalZ=null){
+ const out=[]
+ const nearSq=nearPos?5.2:Infinity
+ const add=(p,r,isPlayer=false)=>{
+  if(!p)return
+  if(nearPos){
+   const dx=p.x-nearPos.x,dz=p.z-nearPos.z
+   if(dx*dx+dz*dz>nearSq)return
+  }
+  if(goalX!==null&&Math.hypot(p.x-goalX,p.z-goalZ)<.44)return
+  out.push({x:p.x,z:p.z,radius:r,isPlayer})
+ }
+ add(player,player.z>3.5+depth?.48:.56,true)
+ const wc=work.client?.()
+ if(wc?.root?.visible&&wc!==excludeAv)add(wc.root.position,.48)
+ for(const m of walkers.values())if(m!==excludeAv&&m.root.visible&&!m.cabinZ)add(m.root.position,m.seated?.54:.48)
+ for(const m of peers.values())if(m!==excludeAv&&m.root.visible)add(m.root.position,.48)
+ for(const st of staffAvatars.values())if(st.av!==excludeAv&&st.av.root.visible)add(st.av.root.position,.48)
+ for(const ts of transitShoppers)if(ts.av!==excludeAv&&ts.av.root.visible&&ts.phase!=='ride_up'&&ts.phase!=='ride_down')add(ts.av.root.position,ts.av.seated?.54:.46)
+ for(const us of upperShoppers)if(us.av!==excludeAv&&us.av.root.visible)add(us.av.root.position,us.av.seated?.54:.46)
+ if(pitchStaff&&pitchStaff!==excludeAv&&pitchStaff.root.visible)add(pitchStaff.root.position,.46)
+ if(streetPromoter&&streetPromoter!==excludeAv&&streetPromoter.root.visible)add(streetPromoter.root.position,.46)
+ return out
+}
 function route(x,z,X,Z,avoid=[]){
- let start=[Math.round(x*4),Math.round(z*4)],nodes=[[...start,null]],seen=new Set([start.join()]),best=0,dist=Infinity
- for(let i=0;i<nodes.length;i++){
- let [a,b]=nodes[i],d=(a/4-X)**2+(b/4-Z)**2
- if(d<dist){dist=d;best=i}
- if(d<.021)break
- for(let [m,n] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
- let u=a+m,v=b+n,k=u+','+v
- if(m&&n&&(!free(u/4,b/4)||!free(a/4,v/4)))continue
- if(seen.has(k)||!free(u/4,v/4)||!free((a+m*.5)/4,(b+n*.5)/4))continue
- if(avoid.some(o=>Math.hypot(u/4-o.x,v/4-o.z)<(o.radius??.56)))continue
- seen.add(k);nodes.push([u,v,i])
+ const start=[Math.round(x*4),Math.round(z*4)]
+ // Filter dynamic obstacles right on top of start or destination so endpoints stay reachable
+ const activeAvoid=avoid.length?avoid.filter(o=>Math.hypot(x-o.x,z-o.z)>.38&&Math.hypot(X-o.x,Z-o.z)>.42):[]
+ if(!activeAvoid.length){
+  let nodes=[[...start,null]],seen=new Set([start.join()]),best=0,dist=Infinity
+  for(let i=0;i<nodes.length;i++){
+   let [a,b]=nodes[i],d=(a/4-X)**2+(b/4-Z)**2
+   if(d<dist){dist=d;best=i}
+   if(d<.021)break
+   for(let [m,n] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+    let u=a+m,v=b+n,k=u+','+v
+    if(m&&n&&(!free(u/4,b/4)||!free(a/4,v/4)))continue
+    if(seen.has(k)||!free(u/4,v/4)||!free((a+m*.5)/4,(b+n*.5)/4))continue
+    seen.add(k);nodes.push([u,v,i])
+   }
+  }
+  let out=[]
+  while(best){let [a,b,i]=nodes[best];out.push(point(a/4,b/4));best=i}
+  return out.reverse()
  }
+ // Weighted A* with soft repulsion around blocking people so NPCs reliably detour via another aisle instead of deadlocking
+ const gx=X*4,gz=Z*4
+ const nodes=[[start[0],start[1],-1,0]]
+ const bestCost=new Map([[start.join(),0]])
+ const heap=[[Math.hypot(start[0]-gx,start[1]-gz),0]]
+ const pushHeap=(f,idx)=>{
+  heap.push([f,idx])
+  let c=heap.length-1
+  while(c>0){const p=(c-1)>>1;if(heap[p][0]<=heap[c][0])break;[heap[p],heap[c]]=[heap[c],heap[p]];c=p}
  }
- let out=[]
- while(best){let [a,b,i]=nodes[best];out.push(point(a/4,b/4));best=i}
+ const popHeap=()=>{
+  const top=heap[0],last=heap.pop()
+  if(heap.length){
+   heap[0]=last;let c=0
+   for(;;){
+    let l=c*2+1,r=l+1,s=c
+    if(l<heap.length&&heap[l][0]<heap[s][0])s=l
+    if(r<heap.length&&heap[r][0]<heap[s][0])s=r
+    if(s===c)break
+    ;[heap[c],heap[s]]=[heap[s],heap[c]];c=s
+   }
+  }
+  return top
+ }
+ let best=0,dist=Infinity,expansions=0
+ while(heap.length&&expansions<2600){
+  const [,i]=popHeap()
+  const [a,b,,g]=nodes[i]
+  if(g>(bestCost.get(a+','+b)??Infinity)+1e-4)continue
+  expansions++
+  const d=(a/4-X)**2+(b/4-Z)**2
+  if(d<dist){dist=d;best=i}
+  if(d<.021)break
+  for(const [m,n] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+   const u=a+m,v=b+n
+   if(m&&n&&(!free(u/4,b/4)||!free(a/4,v/4)))continue
+   if(!free(u/4,v/4)||!free((a+m*.5)/4,(b+n*.5)/4))continue
+   let step=m&&n?1.414:1
+   const wx=u/4,wz=v/4
+   for(const o of activeAvoid){
+    const r=o.radius??.52
+    const gap=Math.hypot(wx-o.x,wz-o.z)
+    if(gap<r)step+=16
+    else if(gap<r+.28)step+=4.2
+   }
+   const ng=g+step,k=u+','+v
+   if(ng>=(bestCost.get(k)??Infinity))continue
+   bestCost.set(k,ng)
+   const ni=nodes.length
+   nodes.push([u,v,i,ng])
+   pushHeap(ng+Math.hypot(u-gx,v-gz),ni)
+  }
+ }
+ const out=[]
+ while(best>0){const [a,b,prev]=nodes[best];out.push(point(a/4,b/4));best=prev}
  return out.reverse()
 }
 function walk(pos,path,speed){
@@ -2874,67 +2976,99 @@ function avatar(w,dist,dt,angle){
 // Plan a crossing between people in line, instead of walking into the nearest stationary shopper.
 function servicePath(w,X,Z){
  const p=w.root.position
- const avoid=[]
- if(Math.hypot(player.x-X,player.z-Z)>.73&&Math.hypot(player.x-p.x,player.z-p.z)>.45)
-  avoid.push({x:player.x,z:player.z,radius:player.z>3.5+depth?.47:.68})
- for(const other of walkers.values()){
-  if(other===w||!other.root.visible||other.path?.length)continue
-  const {x,z}=other.root.position
-  if(Math.hypot(x-X,z-Z)>.52&&Math.hypot(x-p.x,z-p.z)>.48)avoid.push({x,z,radius:.39})
- }
+ const avoid=collectObstacles(w,null,X,Z)
  const detour=route(p.x,p.z,X,Z,avoid),end=detour.at(-1)||p
- return Math.hypot(end.x-X,end.z-Z)<.24?detour:route(p.x,p.z,X,Z)
+ return Math.hypot(end.x-X,end.z-Z)<.36?detour:route(p.x,p.z,X,Z)
 }
-// Local separation is cosmetic. Work order and queue ownership remain server decisions.
+// Local separation & active detouring. Work order and queue ownership remain server decisions.
 function steer(w,dt,speed){
  const p=w.root.position
  if(!free(p.x,p.z)){
- let spot=route(0,0,p.x,p.z).at(-1)||point(0,0)
- p.copy(spot);w.routeKey='';w.path=[]
+  let spot=route(0,0,p.x,p.z).at(-1)||point(0,0)
+  p.copy(spot);w.routeKey='';w.path=[]
  }
- const others=[player];if(work.client()?.root.visible)others.push(work.client().root.position)
- for(let m of [...walkers.values(),...peers.values()]){
- if(m!==w&&m.root.visible&&m.root.position.distanceToSquared(p)<1.9)others.push(m.root.position)
- }
+ const others=collectObstacles(w,p)
  let dest=w.path[0]
- while(dest&&p.distanceTo(dest)<.11){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
+ while(dest&&p.distanceTo(dest)<.13){w.path.shift();dest=w.path[0];w.stall=0;w.closest=Infinity}
  if(!dest){
-  const tooClose=others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<(o===player?.64:.54))
+  const tooClose=others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<(o.isPlayer?.62:.52))
   if(!tooClose)return 0
  }
  let dx=dest?dest.x-p.x:0,dz=dest?dest.z-p.z:0
  let l=Math.hypot(dx,dz)||1,travel=Math.min(l,dt*speed)
  let bx=p.x,bz=p.z,best=Infinity
- for(let ang of [0,.47,-.47,.97,-.97,1.57,-1.57,2.45,-2.45,pi,7]){
- let x=p.x,z=p.z
- if(ang!==7){
- let d=dest?travel:dt*.6
- x+=d*(cos(ang)*(dest?dx/l:1)-sin(ang)*dz/l);z+=d*(sin(ang)*(dest?dx/l:1)+cos(ang)*dz/l)
- }
- if(!free(x,z))continue
- let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)*.35
- for(let o of others){
- let gap=Math.hypot(o.x-x,o.z-z),radius=o===player?(w.inService&&z>3.5+depth?.52:.72):w.inService?.54:.64
- score+=Math.max(0,radius-gap)*4.8+Math.max(0,radius+.14-gap)*.42
- }
- if(score<best){best=score;bx=x;bz=z}
+ // Right-hand passing bias + standstill penalty break symmetric head-on aisle deadlocks cleanly
+ for(const ang of [0,.42,-.42,.86,-.86,1.38,-1.38,1.92,-1.92,2.48,-2.48,pi,7]){
+  let x=p.x,z=p.z
+  if(ang!==7){
+   let d=dest?travel:dt*.6
+   x+=d*(cos(ang)*(dest?dx/l:1)-sin(ang)*dz/l);z+=d*(sin(ang)*(dest?dx/l:1)+cos(ang)*dz/l)
+  }
+  if(!free(x,z))continue
+  let score=dest?Math.hypot(dest.x-x,dest.z-z):Math.hypot(x-p.x,z-p.z)*.35
+  if(dest&&ang===7)score+=.16
+  if(dest&&ang>0&&ang<pi)score-=.025
+  for(const o of others){
+   const gap=Math.hypot(o.x-x,o.z-z)
+   const radius=o.isPlayer?(w.inService&&z>3.5+depth?.52:.72):(w.inService?.54:.62)
+   score+=Math.max(0,radius-gap)*4.8+Math.max(0,radius+.15-gap)*.45
+  }
+  if(score<best){best=score;bx=x;bz=z}
  }
  let dist=Math.hypot(bx-p.x,bz-p.z)
  p.x=bx;p.z=bz
  if(dest){
- // A blocked waypoint, not elapsed walking time, triggers a new route.
- const remaining=p.distanceTo(dest)
- if(remaining+.025<(w.closest??Infinity)){w.closest=remaining;w.stall=0}
- else w.stall=(w.stall||0)+dt
- if(w.stall>(w.inService ? .47 : 1.1)){
-  const last=w.path.at(-1)
-  if(w.inService)w.path=servicePath(w,last.x,last.z)
-  else{
-   const alt=route(p.x,p.z,last.x,last.z,others)
-   w.path=alt.length&&alt.at(-1).distanceTo(last)<.42?alt:route(p.x,p.z,last.x,last.z)
+  // A blocked waypoint quickly triggers a full weighted detour via another aisle.
+  const remaining=p.distanceTo(dest)
+  if(remaining+.025<(w.closest??Infinity)){w.closest=remaining;w.stall=0}
+  else w.stall=(w.stall||0)+dt
+  if(w.stall>(w.inService ? .35 : .55)){
+   const last=w.path.at(-1)
+   const allObs=collectObstacles(w,null,last.x,last.z)
+   const alt=route(p.x,p.z,last.x,last.z,allObs)
+   if(alt.length&&alt.at(-1).distanceTo(last)<.52)w.path=alt
+   else w.path=route(p.x,p.z,last.x,last.z)
+   w.stall=0;w.closest=Infinity
   }
-  w.stall=0;w.closest=Infinity
  }
+ return dist
+}
+// Obstacle-aware steering & automatic alternate-aisle rerouting for staff, transit shoppers & upper-floor shoppers
+function steerActor(actor,dt,speed){
+ if(!actor?.path?.length)return 0
+ const av=actor.av,p=av.root.position
+ const others=collectObstacles(av,p)
+ let dest=actor.path[0]
+ while(dest&&p.distanceTo(dest)<.14){actor.path.shift();dest=actor.path[0];actor.stall=0;actor.closest=Infinity}
+ if(!dest)return 0
+ // Fast path when nobody is within 1.15m
+ if(!others.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.15)){
+  actor.stall=0;actor.closest=Infinity
+  return walk(p,actor.path,speed*dt)
+ }
+ const dx=dest.x-p.x,dz=dest.z-p.z,l=Math.hypot(dx,dz)||1,travel=Math.min(l,dt*speed)
+ let bx=p.x,bz=p.z,best=Infinity
+ for(const ang of [0,.45,-.45,.92,-.92,1.45,-1.45,2.1,-2.1,pi,7]){
+  let x=p.x,z=p.z
+  if(ang!==7){x+=travel*(cos(ang)*dx/l-sin(ang)*dz/l);z+=travel*(sin(ang)*dx/l+cos(ang)*dz/l)}
+  if(!free(x,z))continue
+  let score=Math.hypot(dest.x-x,dest.z-z)+(ang===7?.16:0)+(ang>0&&ang<pi?-.025:0)
+  for(const o of others){
+   const gap=Math.hypot(o.x-x,o.z-z),radius=o.isPlayer?.68:.58
+   score+=Math.max(0,radius-gap)*4.6+Math.max(0,radius+.14-gap)*.42
+  }
+  if(score<best){best=score;bx=x;bz=z}
+ }
+ const dist=Math.hypot(bx-p.x,bz-p.z)
+ p.x=bx;p.z=bz
+ const remaining=p.distanceTo(dest)
+ if(remaining+.025<(actor.closest??Infinity)){actor.closest=remaining;actor.stall=0}
+ else actor.stall=(actor.stall||0)+dt
+ if(actor.stall>.55){
+  const last=actor.path.at(-1)
+  const alt=route(p.x,p.z,last.x,last.z,collectObstacles(av,null,last.x,last.z))
+  if(alt.length&&alt.at(-1).distanceTo(last)<.52)actor.path=alt
+  actor.stall=0;actor.closest=Infinity
  }
  return dist
 }
@@ -3393,7 +3527,7 @@ function animatePeople(dt){
  w.inService=!!lane||!!depart
  let p=w.root.position,key=[X,Z,phase].join()
  if(w.routeKey!==key){
- w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=w.inService?servicePath(w,X,Z):route(p.x,p.z,X,Z)
+ w.stall=0;w.closest=Infinity;w.routeKey=key;w.path=w.inService?servicePath(w,X,Z):route(p.x,p.z,X,Z,collectObstacles(w,null,X,Z))
  if(age<6&&phase=='挑选'&&!w.started){w.started=true;walk(p,w.path,age*1.15)}
  if(depart&&!w.exiting){w.exiting=true;walk(p,w.path,Math.max(0,out)*1.78)}
  if(lane&&!w.kioskAction&&now>lane.started+.5)walk(p,w.path,Math.min(1.6,now-lane.started)*1.48)
@@ -5344,7 +5478,7 @@ function render(t){
    ts.av.root.visible=true;return
   }
   const ox=p.x,oz=p.z
-  const moved=walk(p,ts.path,1.38*dt)
+  const moved=steerActor(ts,dt,1.38)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):ts.aim
   avatar(ts.av,moved,dt,heading)
   setExpression(ts.av,ts.av.bag.visible?'excited':ts.phase==='pause_browse'?'curious':(idx%2?'happy':'curious'))
@@ -5387,7 +5521,7 @@ function render(t){
    return
   }
   const ox=p.x,oz=p.z
-  const moved=walk(p,us.path,1.32*dt)
+  const moved=steerActor(us,dt,1.32)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):us.aim
   avatar(us.av,moved,dt,heading)
   setExpression(us.av,us.phase==='browse'?(idx%2?'curious':'excited'):us.av.bag.visible?'excited':'happy')
@@ -5419,7 +5553,7 @@ function render(t){
   if(stObj.visit)continue
   const {av,role}=stObj,p=av.root.position
   const ox=p.x,oz=p.z
-  const moved=walk(p,stObj.path,1.22*dt)
+  const moved=steerActor(stObj,dt,1.22)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   av.carryBox=!!(stObj.crateMount&&stObj.crateMount.visible)
   av.animState=av.carryBox?'':(stObj.pitchPhase==='pitching'?'talk':stObj.restockPhase==='stock_item'?'hand_over':role==='cashier'&&!stObj.path.length?'checkout':role==='tailor'&&!stObj.path.length?'fitting':'')
@@ -6005,14 +6139,16 @@ upgradeReadyCB=()=>{
   }
  })
  for(const [wid,w] of walkers){
-  if(!w.isSkinned&&(pickSkinnedKey(wid,null,w.demoType)||(!w.isGLB&&charGLBs[w.demoType]))){
+  const want=pickSkinnedKey(wid,null,w.demoType)
+  if((!w.isSkinned&&(want||(!w.isGLB&&charGLBs[w.demoType])))||(w.isSkinned&&want&&w.skinKey!==want)){
    const next=swapAvatarGLB(w,wid,null,w.demoType)
    next.routeKey='';next.path=[];next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
    walkers.set(wid,next)
   }
  }
  for(const stObj of staffAvatars.values()){
-  if(!stObj.av.isSkinned&&(pickSkinnedKey(20+stObj.idx,true,stObj.av.demoType)||(!stObj.av.isGLB&&charGLBs[stObj.av.demoType]))){
+  const want=pickSkinnedKey(20+stObj.idx,true,stObj.av.demoType)
+  if((!stObj.av.isSkinned&&(want||(!stObj.av.isGLB&&charGLBs[stObj.av.demoType])))||(stObj.av.isSkinned&&want&&stObj.av.skinKey!==want)){
    const sku=stObj.heldSku
    const crateVis=!!stObj.crateMount?.visible
    clearStaffGarment(stObj)
