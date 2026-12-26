@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='27'
+const GLB_VER='28'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -27,12 +27,16 @@ const SKINNED_SPECS=[
  ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
  ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
+ ['cust_woman_mature','user_custom_06_lod0.glb'],
  ['cust_man_base','user_custom_02_lod0.glb'],
+ ['cust_man_mature','user_custom_07_lod0.glb'],
  ['cust_girl_base','kid_girl_lod0.glb'],
  ['cust_boy_base','kid_boy_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
  ['crowd_woman_vip','user_custom_03_lod1.glb'],
+ ['crowd_woman_mature','user_custom_06_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
+ ['crowd_man_mature','user_custom_07_lod1.glb'],
  ['crowd_girl','kid_girl_lod1.glb'],
  ['crowd_boy','kid_boy_lod1.glb'],
 ]
@@ -1639,15 +1643,25 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
  if(isCrowd){
   if(demoType==='boy')return skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_man?'crowd_man':null))
   if(demoType==='girl')return skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_woman?'crowd_woman':null))
-  if(demoType==='man')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
-  if(Math.abs(id)%2===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
+  if(demoType==='man'){
+   if(Math.abs(id)%2===1&&skinnedCharGLBs.crowd_man_mature)return 'crowd_man_mature'
+   return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
+  }
+  const wMod=Math.abs(id)%3
+  if(wMod===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
+  if(wMod===2&&skinnedCharGLBs.crowd_woman_mature)return 'crowd_woman_mature'
   return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
  }
  if(demoType==='woman'){
-  if(Math.abs(id)%2===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  const wMod=Math.abs(id)%3
+  if(wMod===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  if(wMod===2)return skinnedCharGLBs.cust_woman_mature?'cust_woman_mature':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
   return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
  }
- if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+ if(demoType==='man'){
+  if(Math.abs(id)%2===1&&skinnedCharGLBs.cust_man_mature)return 'cust_man_mature'
+  return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
+ }
  if(demoType==='girl')return skinnedCharGLBs.cust_girl_base?'cust_girl_base':(skinnedCharGLBs.crowd_girl?'crowd_girl':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null))
  if(demoType==='boy')return skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_boy?'crowd_boy':(skinnedCharGLBs.cust_man_base?'cust_man_base':null))
  return null
@@ -1660,14 +1674,15 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  const isCrowd=skinKey.startsWith('crowd_')
  const tier=isHero?'hero':isCrowd?'crowd':'shopper'
  const isVipLook=skinKey==='hero_cust_qipao'||skinKey==='hero_cust_qipao_lod1'||skinKey==='crowd_woman_vip'
- const targetHeightM=isKid?([1.18,1.24,1.29][Math.abs(id)%3]):isMan?([1.77,1.80,1.83][Math.abs(id)%3]):isVipLook?([1.69,1.71,1.73][Math.abs(id)%3]):([1.60,1.62,1.64][Math.abs(id)%3])
+ const isMatureLook=skinKey.includes('mature')
+ const targetHeightM=isKid?([1.18,1.24,1.28][Math.abs(id)%3]):isMan?(isMatureLook?([1.81,1.83,1.85][Math.abs(id)%3]):([1.77,1.80,1.82][Math.abs(id)%3])):isVipLook?([1.69,1.71,1.73][Math.abs(id)%3]):isMatureLook?([1.63,1.65,1.67][Math.abs(id)%3]):([1.60,1.62,1.64][Math.abs(id)%3])
  const root=group(scene)
  const rig=realCharPipe.buildRigInstance(tmpl,{tier,targetHeightM,materialPreset:'atelier_eb'})
  // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
  if(isMan&&rig.actions.walk_male)rig.actions.walk=rig.actions.walk_male
  root.add(rig.root)
- // Subtle Parisian quiet-luxury outfit tint variety for everyday adult shoppers (skip kids with unified skin+outfit atlas!)
- if(!isHero&&!isKid){
+ // Subtle Parisian quiet-luxury outfit tint variety for plain everyday outfits (preserve signature VIP / mature / kids palettes!)
+ if(!isHero&&!isKid&&!isVipLook&&!isMatureLook){
   const fabricTints=isMan?['#d8d2c8','#c5cfd6','#d6cfc2','#b8c2bc','#d1c6be']:isKid?['#f5dec8','#d2e4f0','#f3e5c2','#edd4dc','#d1e6d8']:['#efe3dc','#d6e0e6','#ebd6cc','#e6dccb','#d3dfd7','#dfd5e2']
   const tint=new T.Color(fabricTints[Math.abs(id)%fabricTints.length])
   rig.root.traverse(o=>{
