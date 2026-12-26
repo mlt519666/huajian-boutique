@@ -35,6 +35,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    if n in [3,4,6,7,9]:p.screenshot(path=f'.local/touch{width}-{n}.png')
    assert p.evaluate("()=>{const e=document.querySelector('#onboardPopup');return e.hidden||e.scrollHeight<=e.clientHeight+1}"),n
   wait("window.floor3d&&modal.open")
+  if width<height:
+   p.locator('#rotateSkip').tap()
+   wait("!document.querySelector('#rotateGate').open")
   p.screenshot(path=f'.local/entry-{width}.png')
   assert p.locator('[data-a=quickStart]').bounding_box()['y']<height-48
   click('quickStart')
@@ -56,9 +59,13 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   swipe(width*.81,height*.54,-74,2)
   step(2)
   click('菜单');p.screenshot(path=f'.local/map-{width}.png');p.locator('.mapPin[data-a="电脑"]').tap()
-  step(3)
-  click('practice:route');wait("nearTask('电脑')<.55")
-  click('task');step(4)
+  # The map pin now starts navigation and opens the computer on arrival.
+  wait("coach.step>=3")
+  wait("modal.open&&page==='电脑'||nearTask('电脑')<.55")
+  if not p.evaluate("modal.open"):
+   p.wait_for_timeout(900)
+   if not p.evaluate("modal.open"):click('task')
+  step(4)
   click('buy0');step(5)
   if p.evaluate('modal.open'):click('exit')
   click('practice:route')
@@ -114,6 +121,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   wait('s.scale===1')
   click('exit');click('practice:finish');wait("d.guideSeen")
   assert p.evaluate("s.day===2&&s.bill.sold>=1&&s.staff.length===1&&s.scale===1")
+  wait("storiesData[0].steps()[1].ok&&document.querySelector('#chapterTrack:not([hidden])')")
   print('Real checkout, closing, next day, hiring and expansion OK',flush=True)
   assert not errors,errors
   print('Guided first order OK',flush=True)

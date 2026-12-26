@@ -33,6 +33,18 @@ def slot_cap(k):
         return catalog.FIXTURES_60[k - 2]['cap']
     return 6
 
+def allocation(layout, stock):
+    # Keep the same round-robin order as public/display.js.
+    counts=[0]*len(layout)
+    remaining=list(stock)
+    racks=[(i,sku(a),slot_cap(a[0])) for i,a in enumerate(layout) if 0<=sku(a)<len(stock)]
+    for turn in range(max((cap for _,_,cap in racks),default=0)):
+        for i,k,cap in racks:
+            if cap>turn and remaining[k]>0:
+                counts[i]+=1
+                remaining[k]-=1
+    return counts
+
 def capacity(s,i):
     return sum(slot_cap(a[0]) for a in s['layout'] if sku(a)==i)
 

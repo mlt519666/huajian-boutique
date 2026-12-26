@@ -118,30 +118,30 @@ const rewardIcon=kind=>{
  return '<svg class="rwSvg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#d76b5a" stroke="#fff1cc" stroke-width="2"/><path d="M20 29s-9-5.6-9-11.5a5 5 0 0 1 9-3 5 5 0 0 1 9 3C29 23.4 20 29 20 29Z" fill="#fff6df"/></svg>'
 }
 const storiesData=[
- {title:'第一章 · 初绽春日街',npc:'苏掌柜',quote:'欢迎开张！先去收银台接待第一位客人，再去左后方改衣台完成一单改衣吧。',rewardCash:120,rewardSat:5,reward:'¥120 · 升至 Lv.+1 · 满意度 +5',
+ {title:'第一章 · 初绽春日街',npc:'苏掌柜',quote:'欢迎开张！先去收银台接待第一位客人，再去左后方改衣台完成一单改衣吧。',rewardCash:120,rewardSat:5,reward:'¥120 · 品牌好评 +2 · 满意度 +5',
   steps:()=>[
    {text:'完成开店布置',ok:s.setup,icon:'shop',action:'setup'},
-   {text:'收银成交 1 笔',ok:s.sold>=1,icon:'cash',action:'收银'},
-   {text:'顾客改衣 1 单',ok:s.cut>=1||s.reviews>=1,icon:'cut',action:'裁剪'}
+   {text:'收银成交 1 笔',ok:s.sold>=1||s.ledgerSold?.some(n=>n>0),icon:'cash',action:'收银'},
+   {text:'改衣 1 单或获得 1 次好评',ok:s.cut>=1||s.reviews>=1,icon:'cut',action:'裁剪'}
   ]},
- {title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 升至 Lv.+1 · 满意度 +8',
+ {title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
   steps:()=>[
    {text:'店铺达 Lv.2',ok:s.level>=2,icon:'star',action:'裁剪'},
    {text:'签约 2 家工坊',ok:s.suppliers.length>=2,icon:'bag',action:'商城'},
    {text:'挂海报或宣传',ok:!!s.poster||s.posted,icon:'sign',action:'poster'}
   ]},
- {title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 升至 Lv.+1 · 满意度 +5',
+ {title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
   steps:()=>[
    {text:'原创设计 1 款',ok:s.designs.length>BASE_COUNT,icon:'shirt',action:'设计'},
    {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'推销'}
   ]},
- {title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 升至 Lv.+1 · 满意度 +5',
+ {title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
   steps:()=>[
    {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'裁剪'},
    {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'推销'},
    {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'商城'}
   ]},
- {title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'最后一程！扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 满满意度 · 通关升级勋章',
+ {title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'最后一程！扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
   steps:()=>[
    {text:'店铺达 Lv.4',ok:s.level>=4,icon:'star',action:'裁剪'},
    {text:'扩建或开设分店',ok:s.expanded||d.count>=2,icon:'door',action:'扩建'},
@@ -1248,7 +1248,7 @@ function renderOnboardPopup(){
  if(coach.step>=9)return storeLesson(el)
  let step=coach.step
  const lines=[
- ['向前走两步','推左下轮盘，或按住 W。走动后自动进入下一步。','walk','#pad'],
+ ['向前走两步','苏掌柜：等你来开张！先按住 W 或推左下轮盘，去备首批货。','walk','#pad'],
  ['转头看柜台','在空白处左右拖动，或按方向键，找到柜台电脑。','walk','#world'],
  ['打开店铺地图','点右上角发光的地图键，再点上沿的「电脑」。','map','#head .round'],
  ['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
@@ -1263,10 +1263,10 @@ function renderOnboardPopup(){
  const touch=touchPlay()
  if(touch){
   hint=[
-   '左拇指按住发光的轮盘，向上推，走两步后松开。',
+   '苏掌柜：首单就交给你了！左手向上推轮盘，走两步。',
    '用右拇指在画面空白处左右滑动，转向收银台。',
    '点右上角发光的地图，再点地图上方的「电脑」。',
-   '点「带我过去」，到柜台后点右侧「店务电脑」。',
+   '正前往柜台。到达后若未打开订货页，点「店务电脑」。',
    '点右侧「店务电脑」，核对数量和金额后再下单。',
    '点「带我过去」到门口。货到了点右侧收货，再验收入库。',
    '点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
@@ -1341,7 +1341,7 @@ function legalDocHtml(tab=legalTab){
 
 function adPrivacyCardHtml(){
  const consented=window.taptapBridge?.isPrivacyConsented?.()||false
- const ready=!!window.rewardedConstruction?.available?.()
+ const ready=consented&&!!window.rewardedConstruction?.available?.()
  const inTap=!!window.taptapBridge?.isTapHost?.()
  const leftStr=d?('共 10 项自愿激励位 · 空运 '+(d.adAirdropLeftToday??2)+'/2 · 面料 '+(d.adFabricLeftToday??2)+'/2 · 探店 '+(d.adVipLeftToday??1)+'/1 · 特训 '+(d.adStaffLeftToday??1)+'/1 · 离线双倍 '+(d.adOfflineLeftToday??2)+'/2'):'10 项自愿激励位已预留'
  return '<div class="cleanCard"><div class="secHead"><b>隐私授权与激励广告（TapTap）</b><span class="pillTag'+(consented?' gold':'')+'">'+(consented?(ready?'已授权 · 广告就绪':'已授权 · 入口已预留'):'未开启广告')+'</span></div>'+
@@ -1613,7 +1613,7 @@ const clockText=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).
 const hoursText=()=>clockText(s.hours[0])+' – '+clockText(s.hours[1])+(s.hours[1]<s.hours[0]?' 次日':'')
 // A single non-modal line, with encounter history scoped to this shop.
 const encounters=[
- ['苏掌柜','开门啦！第一位客人正等你收银。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
+ ['苏掌柜','开张后先完成一笔收银，再帮客人改衣，赢得第一条好评。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
  ['林小姐','想让街坊认识这里？先找一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
  ['织造大师','橱窗里还缺一件你亲手设计的衣服。','设计','画好第一款，再请导购拿给客人看看。'],
  ['春日街会长','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
@@ -1634,9 +1634,25 @@ function storyFree(){
 function renderStoryHud(){
  const el=$('#storyGuide'),now=performance.now()
  if(!el||!s||!window.floor3d)return
+ const track=$('#chapterTrack')
+ const chapter=activeStoryIdx(),story=storiesData[chapter],steps=story?.steps()||[]
+ const next=steps.find(step=>!step.ok)
+ track.hidden=!storyFree()||!!(coach&&!onboardDismissed)
+ if(!track.hidden){
+  const key=[chapter,steps.map(st=>+!!st.ok),guideCollapsed].join('/')
+  if(track.dataset.key!==key){
+   track.dataset.key=key
+   track.innerHTML='<button data-a="剧情">'+(story?story.title+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'五章完结 · 剧情回顾')+'</button>'+
+    (story?'<button data-a="toggleGuide" aria-label="展开或收起任务">'+(guideCollapsed?'＋':'−')+'</button>':'')+
+    (story&&!guideCollapsed?'<button data-a="'+(next?'guideNext':'剧情')+'">'+(next?next.text+' ›':'本章目标达成 · 查看奖励')+'</button>':'')
+  }
+ }
  const shop=[invite,d.at].join('.')
  if(shop!==storyShop){storyShop=shop;storyStart=now;storyUntil=0;storyRetry=0}
- if(coach&&!onboardDismissed){el.hidden=true;return}
+ if(coach&&!onboardDismissed){
+  el.hidden=true
+  return
+ }
  const free=storyFree()
  el.hidden=!free||now>=storyUntil
  if(!free||now<storyUntil+850||now-storyStart<1800||storyClaim||busy)return
@@ -1652,7 +1668,7 @@ function renderStoryHud(){
    localStorage.setItem(id,'1')}catch{}
   storySession.add(id);storyLine(npc,text);return true
  }
- if(once('intro',ready?'这一步做得漂亮，街坊们都看见了！':intro))return
+ if(once('intro',ch===0&&!ready&&steps[1].ok?'首单完成了！来改衣台帮客人收边，赢得好评。':ready?'这一步做得漂亮，街坊们都看见了！':intro))return
  if(ready&&now>=storyRetry){
   storyClaim=true;storyRetry=now+15000
   sync({...jobContext(),action:'story',chapter:ch,automatic:true}).finally(()=>{storyClaim=false})
@@ -2073,13 +2089,13 @@ function openPage(a){
  }else if(a==='perks'){
  title='店铺福利站 · 10 项可选激励'
  const consented=window.taptapBridge?.isPrivacyConsented?.()||false
- const ready=!!window.rewardedConstruction?.available?.()
+ const ready=consented&&!!window.rewardedConstruction?.available?.()
  const buildingFl=Object.values(s.floorMeta||{}).find(m=>Math.ceil((m.readyAt||0)-d.now)>0)
  const hasTransit=(s.orders||[]).some(q=>!q.arrived)||(s.extOrders||[]).length>0
  const offPend=d.offlinePending?.amount>0?d.offlinePending:null
  const hasStaff=(s.staff||[]).length>0
  const boostLeft=Math.max(0,Math.ceil((s.staffBoostUntil||0)-d.now))
- const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领或看视频翻倍领</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+((d.adOfflineLeftToday??2)>0?adBtn('双倍领取 ¥'+fmt(Math.round(offPend.amount*20)/10),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
+ const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready?'或看视频翻倍领':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.adOfflineLeftToday??2)>0?adBtn('双倍领取 ¥'+fmt(Math.round(offPend.amount*20)/10),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
  const perks=[
   {title:'时尚博主探店大单',desc:'零成本邀约 VIP 博主探店，立得 ¥260、好评 +2、满意度 +6 与 35 秒热潮',left:(d.adVipLeftToday??1)+'/1',ok:!s.closed&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'邀约探店 +¥260'},
   {title:'免费高定面料补给',desc:'立即获得 2 卷高定面料（价值 ¥90），原创复产每卷额外增产 +4 件',left:(d.adFabricLeftToday??2)+'/2',ok:!s.closed&&(d.adFabricLeftToday??2)>0,act:'openAdFabric',btn:'领 2 卷面料'},
@@ -2093,9 +2109,9 @@ function openPage(a){
   {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 20% 补贴（上限 ¥240）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
  ]
  perks.sort((a,b)=>(b.ok?1:0)-(a.ok?1:0))
- html='<div class="perkBanner"><div><b>10 项全部自愿观看 · 绝无强弹广告</b><small>不看视频也能完整体验全部 8 层扩建、主题活动与连锁分店；激励视频仅在您主动点击后播放。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
+ html='<div class="perkBanner"><div><b>店铺福利 · 视频奖励自选</b><small>不看视频也能完整体验全部 8 层扩建、主题活动与连锁分店；激励视频仅在您主动点击后播放。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
  offBanner+
- '<div class="perkGrid">'+perks.map(p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok?adBtn(p.btn,p.act,'gold wide'):'<span class="locked">'+(s.closed?'开门后可用':'当前未触发条件或今日已领完')+'</span>')+'</div>').join('')+'</div>'+
+ '<div class="perkGrid">'+perks.map(p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok&&ready?adBtn(p.btn,p.act,'gold wide'):p.ok?'<span class="locked">'+(consented?'本端暂无视频，可继续经营':'未开启视频，可继续经营')+'</span>':'<span class="locked">'+(s.closed?'开门后可用':'当前未触发条件或今日已领完')+'</span>')+'</div>').join('')+'</div>'+
  '<div class="actRow left" style="margin-top:10px">'+btn(consented?'管理隐私与广告授权':'开启可选激励广告授权','account','btnSoft')+btn('隐私政策与用户协议','legal','btnSoft')+'</div>'
  }else if(a==='account'){
  title=authUser?'账号与云端存档':'登录 / 注册账号'

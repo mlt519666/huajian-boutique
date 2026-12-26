@@ -609,7 +609,7 @@ function maybeSpawnAfterSales(s,sku,size,price){
  s.afterSales={id:'as_'+id().replace(/-/g,'').slice(0,6),sku,size,swapTo:swap,kind,price,guest}
 }
 function storyReady(me,s,ch){
- if(ch===0)return s.setup&&s.sold>=1&&(s.cut>=1||s.reviews>=1)
+ if(ch===0)return s.setup&&(s.sold>=1||s.ledgerSold?.some(n=>n>0))&&(s.cut>=1||s.reviews>=1)
  if(ch===1)return s.level>=2&&s.suppliers.length>=2&&(!!s.poster||s.posted)
  if(ch===2)return s.designs.length>baseCount&&(s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])))
  if(ch===3)return s.level>=3&&s.satisfaction>=85&&s.layout.some(a=>[8,9,11,12].includes(a[0]))
@@ -1502,7 +1502,9 @@ function applyCommand(world,u,p,now,live,pose){
   }else if(kind==='restock'){
    check(fl===1&&!activeInvsHere.some(inv=>inv.service==='理货'),'当前由好友负责理货')
    let picked=null
+   check(!('sku' in p)||(Number.isInteger(p.sku)&&p.sku>=0&&p.sku<s.stock.length),'补货款式无效')
    for(let idxK=0;idxK<s.stock.length;idxK++){
+    if(p.sku!=null&&p.sku!==idxK)continue
     if(s.stock[idxK]>0){
      const res=c?.i===idxK?c.left:0
      const space=capacity(s,idxK)-s.shelf[idxK]-res
@@ -1510,7 +1512,16 @@ function applyCommand(world,u,p,now,live,pose){
     }
    }
    check(picked,'暂无可自动补架的仓库存货')
-   const [idxK,qtyK]=picked
+   let [idxK,qtyK]=picked
+   if('slot' in p){
+    check(Number.isInteger(p.slot)&&p.slot>=0&&p.slot<s.layout.length,'货架已移动')
+    const count=stock=>globalThis.ShopDisplay.allocation(s.layout,stock)[p.slot]
+    const before=count(s.shelf),next=s.shelf.slice()
+    next[idxK]++
+    check(count(next)>before,'货架顺序已变化')
+    next[idxK]+=qtyK-1
+    qtyK=count(next)-before
+   }
    s.stock[idxK]-=qtyK;s.shelf[idxK]+=qtyK
    st.services=(st.services||0)+1;st.restocked=(st.restocked||0)+qtyK;st.xp=(st.xp||0)+8
    while(st.xp>=100&&st.level<10){st.xp-=100;st.level++}

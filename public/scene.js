@@ -1,6 +1,6 @@
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
 import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
-import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,separatePeople} from './char-anim.js'
+import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,preloadCatalogGLBs,setCatalogPBR} from './samples.js'
 import {createWorkshop} from './workshop.js'
@@ -463,12 +463,19 @@ function drape(p,c,profile,depth,pleat=.035){
  let key=JSON.stringify([profile,depth,pleat])
  if(!drapes.has(key)){
  let pts=[],uv=[],index=[]
- const segs=72
- for(let j=0;j<profile.length;j++){
- const [a,y]=profile[j],v=j/(profile.length-1)
+ const segs=84
+ // Subdivide long panels only. Preserve cuffs, hems and the authored silhouettes.
+ const rings=[profile[0]]
+ for(let j=1;j<profile.length;j++){
+  const [r0,y0]=profile[j-1],[r1,y1]=profile[j],n=Math.ceil(Math.abs(y1-y0)/.075)||1
+  for(let h=1;h<=n;h++)rings.push([r0+(r1-r0)*h/n,y0+(y1-y0)*h/n])
+ }
+ for(let j=0;j<rings.length;j++){
+ const [a,y]=rings[j],v=j/(rings.length-1)
  for(let i=0;i<=segs;i++){
  let u=i/segs,theta=u*2*pi,fold=sin(theta*13+v*.8)+.35*sin(theta*17-v)
  let b=a*(1+pleat*(1-v*.82)*fold+.009*sin(theta*7+.6+v*12)*(1-v)+.006*cos(theta*4-7*v)*sin(3.14159*v))
+ b+=a*.022*sin(pi*v)**2*sin(theta*5+v*17+.85*sin(theta*3))*cos(theta*2-v*6)
  pts.push(b*sin(theta),y+.005*(1-v)*sin(theta*8),b*cos(theta)*depth)
  uv.push(u,(y-profile[0][1])/(profile.at(-1)[1]-profile[0][1]))
  let n=j*(segs+1)+i
@@ -3013,6 +3020,32 @@ function palmPoint(w,hand){
  }
  return w.root.worldToLocal(hand.localToWorld(grip.clone()))
 }
+function staffGrip(av,mount,crate=false){
+ if(!av.isSkinned||!av.rigBones.hand_l||!av.rigBones.hand_r)return
+ if(mount.parent!==av.root)av.root.add(mount)
+ mount.rotation.set(0,0,0)
+ const palm=(side,target,dir)=>{
+  const hand=av.rigBones['hand_'+side]
+  const wrist=target.clone()
+  for(let i=0;i<2;i++){
+   reach(av,side,wrist)
+   if(!i)grasp(av,side,dir)
+   wrist.add(target.clone().sub(palmPoint(av,hand)))
+  }
+  return palmPoint(av,hand)
+ }
+ if(crate){
+  const shoulder=av.root.worldToLocal(av.rigBones.upperarm_l.getWorldPosition(new V()))
+  mount.position.set(0,shoulder.y-.315,.35)
+  for(const sign of [-1,1]){
+   palm(sign>0?'l':'r',new V(sign*.236,mount.position.y-.04,.35),new V(-sign*.25,.12,1))
+  }
+ }else{
+  const at=palm('l',new V(.06,1.34,.41),new V(-1,.22,.24))
+  mount.position.copy(at).y-=.11
+  palm('r',mount.position.clone().add(new V(-.155,0,0)),new V(.68,.5,.5))
+ }
+}
 function carryBasket(w,cart){
  const hand=w.rigBones?.hand_l
  const scale=cart.scale
@@ -3024,6 +3057,7 @@ function carryBasket(w,cart){
   return
  }
  reach(w,'l',new V(.31,1.12,.26).multiplyScalar(scale))
+ grasp(w,'l',new V(-.15,-.82,.36))
  cart.root.position.copy(palmPoint(w,hand))
  cart.root.position.y-=.012*scale
  cart.root.rotation.y=-.12
@@ -3364,7 +3398,7 @@ function animatePeople(dt){
  if(lane&&!w.kioskAction&&now>lane.started+.5)walk(p,w.path,Math.min(1.6,now-lane.started)*1.48)
  }
  const x=p.x,z=p.z
- const elapsed=w.inService?clamp(now-(w.lastTime??now),dt,.48):dt
+ const elapsed=clamp(now-(w.lastTime??now),dt,.48)
  w.lastTime=now
  const frames=Math.max(1,Math.ceil(elapsed/.09))
  const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:1.48
@@ -3400,7 +3434,7 @@ function animatePeople(dt){
  const trying=inside&&basket.length>1&&age>12&&age<16.32
  const shown=trying?basket.at(-1):i
  dressGuest(w,shown,s,id,age,phase)
- if((s.currentFloor??1)===1)shopWithBasket(w,plan,phase,dt,s)
+ if((s.currentFloor??1)===1)shopWithBasket(w,plan,phase,elapsed,s)
  const accessory=s.offers?.[id]?.ext?s.offers[id]:null
  if(accessory&&!w.accessory){
   w.accessory=group(w.root,-.265,1.08,.26)
@@ -3510,9 +3544,9 @@ function animatePeople(dt){
  if(pitchLastSku!==ps){
  pitchLastSku=ps;clear(pitchHold)
  const sp=s.designs[ps],mg=garment(pitchHold,sp?.kind??ps,sp?.color||palettes[ps%6][0],0,sp)
- mg.scale.setScalar(.72);mg.position.y=-.08
+ mg.scale.setScalar(.72);mg.position.y=0
  }
- pitchHold.rotation.y=.25*sin(pt*2.4)
+ pitchStaff.presenting=true;staffGrip(pitchStaff,pitchHold)
  }
  curtains.forEach((halves,i)=>halves.forEach(half=>{
  half.scale.x=T.MathUtils.lerp(half.scale.x,1-openings[i]*.79,1-Math.exp(-11*dt))
@@ -4046,16 +4080,36 @@ function showStock(i,n){
  const a=displayItems.filter(a=>a.k===i&&a.node.parent.position.x===rack.x&&a.node.parent.position.z===rack.z)
  for(const m of a.slice(-n)){
  const origin=m.node.parent.worldToLocal(camera.localToWorld(new V(0,-.32,-.53)))
- rising.push({m,origin,start:performance.now()+n--*80})
+ rising.push({m,origin,scale:m.node.scale.clone(),start:performance.now()+n--*80})
  }
 }
 function animateStock(t){
  for(let i=rising.length-1;i>=0;i--){
- const {m,start,origin}=rising[i]
+  const r=rising[i],{start,st}=r
+  let m=r.m
+  if(st&&!displayItems.includes(m)){
+   const next=displayItems.find(a=>a.k===m.k&&a.slot===m.slot&&a.piece===m.piece)
+   if(next){m=r.m=next;r.scale=m.node.scale.clone()}
+  }
  if(!displayItems.includes(m)||m===grip?.a){rising.splice(i,1);continue}
- const u=clamp((t-start)/440,0,1)
+  if(st){
+   m.node.visible=t>=start
+   if(t<start-310)continue
+   if(!r.presented){
+    r.presented=true
+    mountStaffGarment(st,m.k)
+    say(st.av,'逐件上架 '+r.step+'/'+r.total)
+   }
+   if(t<start)continue
+   if(!r.origin){
+    r.origin=m.node.parent.worldToLocal(st.holdMount.getWorldPosition(new V()))
+    clearStaffGarment(st)
+   }
+  }
+  const origin=r.origin
+  const u=clamp((t-start)/440,0,1)
  m.node.position.copy(origin).lerp(m.home,u*(2-u));m.node.position.y+=.21*sin(pi*u)
- m.node.scale.setScalar(.36+.64*u)
+  m.node.scale.copy(r.scale).multiplyScalar(.36+.64*u)
  if(u===1)rising.splice(i,1)
  }
 }
@@ -4115,7 +4169,6 @@ function putDown(e){
  // Always return cleanly to shelf home when released outside its rack (never drop items onto the boutique floor!)
 }
 function updateHands(t,dt,held){
- animateStock(t)
  forearm.visible=!!grip
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
@@ -4559,24 +4612,20 @@ function pickBrowseSpot(seed){
 function pickRestockRack(seed){
  const fl=data?.shop?.currentFloor??1
  const s=data?.shop
- let racks=hit.filter(h=>displayKinds.includes(h.fixture)||h.k>=0)
- if(!racks.length)return null
- if(fl===1&&s){
-  const needy=racks.filter(h=>h.k>=0&&(s.stock?.[h.k]??0)>0&&(s.shelf?.[h.k]??0)<ShopDisplay.capacity(h.fixture))
-  if(needy.length){
-   needy.sort((a,b)=>(s.shelf?.[a.k]??0)-(s.shelf?.[b.k]??0))
-   racks=needy
-  }else{
-   racks=[...racks].sort((a,b)=>(a.displayedCount??0)-(b.displayedCount??0))
+ if(!s||fl!==1)return null
+ const before=ShopDisplay.allocation(layout,s.shelf)
+ const racks=hit.filter(h=>{
+  if(h.k<0||!s.stock[h.k]||!ShopDisplay.capacity(h.fixture))return false
+  const next=s.shelf.slice()
+  next[h.k]++
+  return ShopDisplay.allocation(layout,next)[h.i]>before[h.i]
+ }).sort((a,b)=>before[a.i]-before[b.i])
+ for(const h of racks){
+  for(const [ox,oz] of [[0,h.d+.49],[0,-h.d-.49],[h.w+.49,0],[-h.w-.49,0]]){
+   if(free(h.x+ox,h.z+oz))return {x:h.x+ox,z:h.z+oz,aim:Math.atan2(-ox,-oz),sku:h.k,rx:h.x,rz:h.z,fixture:h.fixture,slot:h.i}
   }
- }else{
-  racks=[...racks].sort((a,b)=>(a.displayedCount??0)-(b.displayedCount??0))
  }
- const chosen=racks[Math.abs(seed)%Math.min(3,racks.length)]
- for(const [ox,oz] of [[0,.86],[0,-.86],[.86,0],[-.86,0]]){
-  if(free(chosen.x+ox,chosen.z+oz))return {x:chosen.x+ox,z:chosen.z+oz,aim:Math.atan2(chosen.x-(chosen.x+ox),chosen.z-(chosen.z+oz)),sku:chosen.k>=0?chosen.k:0,rx:chosen.x,rz:chosen.z,fixture:chosen.fixture}
- }
- return {x:0,z:1.2,aim:0,sku:chosen.k>=0?chosen.k:0,rx:chosen.x,rz:chosen.z,fixture:chosen.fixture}
+ return null
 }
 let upperShopperZone=''
 function zoneDemographics(zone){
@@ -4694,7 +4743,21 @@ async function reportDuty(st,kind){
  if(!record||data.now<(record.serviceAt||0))return
  st.reporting=true
  try{
-  const ok=await window.dutyCommand({kind,employee:st.id,floor:fl,automatic:true})
+  const rack=kind==='restock'?st.restockRack:null
+   const before=rack&&ShopDisplay.allocation(layout,s.shelf)
+   const ok=await window.dutyCommand({kind,employee:st.id,floor:fl,automatic:true,...(rack?{sku:rack.sku,slot:rack.slot}:{})})
+   if(rack){
+    if(!ok||st.restockRack!==rack||data.shop.currentFloor>1)return
+    const pieces=displayItems.filter(m=>m.k===rack.sku&&m.slot===rack.slot&&m.piece>=before[m.slot])
+    const start=performance.now()
+    st.restockTimer=.85*pieces.length+.12
+    st.restockPhase='stock_item'
+    for(const [j,m] of pieces.entries()){
+     m.node.visible=false
+     rising.push({m,st,scale:m.node.scale.clone(),start:start+310+j*850,step:j+1,total:pieces.length})
+    }
+    return
+   }
   if(ok){
    const p=st.av.root.position
    burst(p.x,1.55,p.z,'#ffe28a')
@@ -5356,7 +5419,7 @@ function render(t){
   const moved=walk(p,stObj.path,1.22*dt)
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):stObj.aim
   av.carryBox=!!(stObj.crateMount&&stObj.crateMount.visible)
-  av.animState=av.carryBox?'carry_box':(stObj.pitchPhase==='pitching'?'talk':stObj.restockPhase==='stock_item'?'hand_over':role==='cashier'&&!stObj.path.length?'checkout':role==='tailor'&&!stObj.path.length?'fitting':'')
+  av.animState=av.carryBox?'':(stObj.pitchPhase==='pitching'?'talk':stObj.restockPhase==='stock_item'?'hand_over':role==='cashier'&&!stObj.path.length?'checkout':role==='tailor'&&!stObj.path.length?'fitting':'')
   avatar(av,moved,dt,heading)
   av.root.visible=!work.active()&&Math.hypot(player.x-p.x,player.z-p.z)>.48
   // Hold garment OR carry 3D cargo crate pose while restocking! (Legacy Euler arms only when not skinned)
@@ -5407,29 +5470,25 @@ function render(t){
      }
     }
    }else if(stObj.restockPhase==='carry_to_rack'){
-    // Reached target rack with crate: set box down & hang garments ONE BY ONE (1/3 -> 2/3 -> 3/3)!
-    if(stObj.crateMount)stObj.crateMount.visible=false
-    stObj.restockPhase='stock_item';stObj.restockTimer=3.9;stObj.restockStep=0
-    stObj.aim=stObj.restockRack?.aim??0
-    mountStaffGarment(stObj,stObj.restockRack?.sku??0)
-    say(av,'正在逐件上货 1/3')
+    stObj.crateMount.visible=false
+    const rk=stObj.restockRack
+    stObj.aim=rk.aim
+    stObj.restockPhase='confirming'
+    say(av,'核对货架库存')
+    const close=Math.hypot(p.x-rk.x,p.z-rk.z)<.6
+    ;(close?reportDuty(stObj,'restock'):Promise.resolve()).finally(()=>{
+     if(stObj.restockPhase==='confirming'){
+      stObj.restockPhase='idle';stObj.wait=2;stObj.restockRack=null;say(av,'')
+     }
+    })
+   }else if(stObj.restockPhase==='confirming'){
+    continue
    }else if(stObj.restockPhase==='stock_item'){
     stObj.restockTimer-=dt
-    const doneSteps=Math.min(3,Math.floor((3.9-stObj.restockTimer)/1.25)+1)
-    if(doneSteps>stObj.restockStep){
-     stObj.restockStep=doneSteps
-     const rk=stObj.restockRack
-     if(rk)burst(rk.rx,1.45,rk.rz,'#ffe28a')
-     say(av,doneSteps<3?('正在逐件上货 '+doneSteps+'/3'):'本箱补货上架完成！')
-     if(doneSteps===2&&curFl===1&&!stObj.resident){
-      const hasStock=(data.shop.stock||[]).some(v=>v>0)
-      if(hasStock)reportDuty(stObj,'restock')
-     }
-    }
     if(stObj.restockTimer<=0){
      clearStaffGarment(stObj)
      stObj.restockPhase='idle';stObj.restockRack=null;stObj.wait=2.4;stObj.stepCount++
-     setTimeout(()=>{if(stObj.restockPhase==='idle')say(av,'')},1200)
+     say(av,'')
     }
    }else if(stObj.pitchPhase==='to_rack'){
     if(Math.hypot(p.x-stObj.pitchRack.x,p.z-stObj.pitchRack.z)>.32){
@@ -5510,7 +5569,7 @@ function render(t){
       if(hasLeft&&!stObj.resident){
        reportDuty(stObj,'tidy');stObj.wait=3.0
       }else{
-       const rk=pickRestockRack(stObj.stepCount)
+       const rk=!stObj.resident&&data.now>=(data.shop.staff.find(e=>e.id===stObj.id)?.serviceAt||0)&&pickRestockRack(stObj.stepCount)
        const bayX=free(-1.05,3.85+depth)?-1.05:0,bayZ=free(-1.05,3.85+depth)?3.85+depth:3.4+depth
        if(rk){
         stObj.restockRack=rk
@@ -5651,6 +5710,14 @@ function render(t){
  if(!edit&&!ride&&data?.shop?.setup){
   const actors=[{av:pitchStaff},{av:streetPromoter},...transitShoppers,...upperShoppers,...staffAvatars.values(),
     ...[...walkers.values()].map(av=>({av})),...[...peers.values()].map(av=>({av,fixed:true}))]
+  for(const st of staffAvatars.values()){
+   const av=st.av
+   av.carryBox=!!st.crateMount?.visible
+   av.presenting=st.heldSku>=0
+   if(av.carryBox)staffGrip(av,st.crateMount,true)
+   else if(av.presenting)staffGrip(av,st.holdMount)
+  }
+  animateStock(t)
   separatePeople(actors,player,free)
  }
  for(const a of [...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]){

@@ -1394,3 +1394,9 @@ dialog .first h2, dialog #panel .first h2, dialog .boutiqueHero h2, .mapMode #pa
  #portraitCloseup .pcNameRow strong{font-size:12px}
  #portraitCloseup .pcLine{font-size:10.5px}
 }
+
+#chapterTrack:not([hidden]){display:grid;grid-template-columns:auto auto;position:fixed;left:max(12px,env(safe-area-inset-left));top:32%;z-index:6;background:#34271feb;border-left:3px solid #cda16a;border-radius:4px;overflow:hidden}
+#chapterTrack button{background:none;box-shadow:none;border:0;color:#fff3da;text-align:left;font-size:13px;line-height:1.35;padding:7px 9px;min-height:32px}
+#chapterTrack button:nth-child(3){grid-column:1/-1;background:#fff4df;color:#472f20;max-width:220px}
+#chapterTrack button:hover{color:#c38542}
+@media(max-width:700px),(max-height:500px){#chapterTrack:not([hidden]){top:23%;left:max(6px,env(safe-area-inset-left))}#chapterTrack button{font-size:11px;padding:4px 6px}}

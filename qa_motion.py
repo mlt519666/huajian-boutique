@@ -22,7 +22,10 @@ window.sim=(shop,key,kind,mode)=>{
  displayItems.length=0
  const o={av,path:[]},m={x:0,z:.88,aim:Math.PI,o,path:[]}
  const visit={shape:'bench',turn:0,x:0,z:0,age:0,party:[m]}
- if(mode==='seat'){
+ const staff=mode==='staff',mount=group(av.root)
+ if(staff){
+  garment(mount,0,'#ba7355').scale.setScalar(.74)
+ }else if(mode==='seat'){
   stage.add(clonePropGLB(propGLBs.sofa));p.set(0,0,.88)
   av.root.rotation.y=Math.PI
  }else{
@@ -34,10 +37,23 @@ window.sim=(shop,key,kind,mode)=>{
  R.setSize(460,460,false)
  const shots=[]
  for(let i=0;i<=60;i++){
-  if(mode==='seat')playVisit(visit,.05)
+  if(staff){
+   const crate=i>=30
+   if(i===30){clear(mount);parcel(mount).scale.setScalar(.66)}
+   av.carryBox=crate
+   avatar(av,crate?.04:0,.035,0)
+   staffGrip(av,mount,crate)
+   for(const side of ['l','r']){
+    const pt=palmPoint(av,av.rigBones['hand_'+side])
+    const sign=side==='l'?1:-1
+    const target=crate?new V(sign*.236,mount.position.y-.04,.35):mount.position.clone().add(side==='l'?new V(0,.11,0):new V(-.155,0,0))
+    if(!(pt.distanceTo(target)<.055))throw Error(key+' '+i+' '+side+' '+pt.distanceTo(target))
+   }
+  }else if(mode==='seat')playVisit(visit,.05)
   else{avatar(av,0,.035,0);shopWithBasket(av,[0],'挑选',.035,shop,0)}
   if(mode==='demo'&&i%2===0||mode!=='demo'&&(mode==='seat'?[22,40,60]:[9,19,29,42,58]).includes(i)){
    if(mode==='seat')cam.position.set(...(i===22?[1.7,1.05,2.8]:i===40?[2.8,.96,.6]:[0,1.05,3.25]))
+   else if(staff)cam.position.set(i===19||i===58?1.6:.2,1.45,1.65)
    else cam.position.set(2.65,1.95,1.37)
    cam.lookAt(0,mode==='seat'?.75:1,.28)
    R.render(stage,cam)
@@ -70,6 +86,38 @@ js += """window.integration=({shop,guest,shoppingPlans})=>{
  return {result,active,minGap,stocks:JSON.stringify(shop.shelf)===original,visible:displayItems.filter(o=>o.node.visible).length}
 }
 
+window.verifyRestock=async shop=>{
+ const employee=shop.staff.find(st=>st.role==='merchandiser')
+ employee.floor=1;employee.serviceAt=0
+ data={shop,now:150}
+ shop.currentFloor=1
+ shop.shelf.fill(0);shop.stock.fill(0);shop.stock[0]=4
+ rebuild(shop.layout,shop.theme)
+ const av=buildSkinnedPerson(1,null,'man','hero_staff_male')
+ const st={id:employee.id,av,holdMount:group(av.root),heldSku:-1}
+ const out=[]
+ for(let trip=0;trip<2;trip++){
+  const rack=st.restockRack=pickRestockRack(trip)
+  if(!rack||rack.sku!==0)throw Error('missing rack')
+  av.root.position.set(rack.x,0,rack.z)
+  window.dutyCommand=async p=>{
+   if(p.sku!==0||p.slot!==rack.slot)throw Error('wrong target')
+   shop.shelf[0]+=2;shop.stock[0]-=2
+   rebuild(shop.layout,shop.theme)
+   return true
+  }
+  await reportDuty(st,'restock')
+  if(rising.length!==2)throw Error('new pieces '+rising.length)
+  const t=rising[0].start
+  for(const when of [-290,200,500,1200,1500]){
+   animateStock(t+when)
+   if(st.heldSku>=0)staffGrip(av,st.holdMount)
+   out.push(displayItems.filter(m=>m.k===0&&m.node.visible).length)
+  }
+ }
+ scene.remove(av.root)
+ return out
+}
 window.verifyBodies=async ids=>{
  let count=0,penetration=[]
  for(const id of ids){
@@ -151,6 +199,11 @@ with sync_playwright() as pw:
 
     page.wait_for_function("window.readyMotion?.()", timeout=90000)
     for mode in sys.argv[1:] or ["bodies", "shop", "seat", "pickup", "demo"]:
+        if mode == "stock":
+            counts=page.evaluate("verifyRestock",server.flagship_store(100))
+            print("Restock", counts,flush=True)
+            assert counts==[0,1,1,2,2,2,3,3,4,4]
+            continue
         if mode == "bodies":
             ids = sorted(
                 p.name for p in Path("public/assets/characters/opt").glob("*lod?.glb")
@@ -174,13 +227,13 @@ with sync_playwright() as pw:
             print("Stock, gap and basket checks passed", check["minGap"], flush=True)
             continue
         out = []
-        for key, kind in [
+        for key, kind in ([("hero_staff_female","woman"),("hero_staff_male","man")] if mode=="staff" else [
             ("cust_man_base", "man"),
             ("cust_woman_qipao", "woman"),
             ("cust_girl_base", "girl"),
             ("cust_boy_base", "boy"),
             ("hero_cust_qipao", "woman"),
-        ]:
+        ]):
             frames, visible, items = page.evaluate(
                 "args=>sim(...args)", [server.flagship_store(100), key, kind, mode]
             )

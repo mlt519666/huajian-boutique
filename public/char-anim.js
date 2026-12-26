@@ -107,7 +107,7 @@ export class SkinnedAvatarController {
 
     let desired = state
     if (!desired) {
-      if (carryBox) desired = this.isWalking ? 'walk' : 'carry_box'
+      if (carryBox) desired = this.isWalking ? 'walk' : 'idle'
       else if (this.isWalking) desired = 'walk'
       else desired = 'idle'
     }
@@ -168,13 +168,6 @@ export class SkinnedAvatarController {
     const armL = this.bones.lowerarm_l
     const uArmL = this.bones.upperarm_l
     const uArmR = this.bones.upperarm_r
-    if (carryBox && uArmL && uArmR && armL && armR) {
-      // Natural two-hand crate carrying hold layered cleanly over real optical mocap Walk!
-      _euler.set(0.45, 0, -0.25, 'XYZ'); _tmpQ.setFromEuler(_euler); uArmL.quaternion.multiply(_tmpQ)
-      _euler.set(0.45, 0,  0.25, 'XYZ'); _tmpQ.setFromEuler(_euler); uArmR.quaternion.multiply(_tmpQ)
-      _euler.set(0.62, 0,  0.18, 'XYZ'); _tmpQ.setFromEuler(_euler); armL.quaternion.multiply(_tmpQ)
-      _euler.set(0.62, 0, -0.18, 'XYZ'); _tmpQ.setFromEuler(_euler); armR.quaternion.multiply(_tmpQ)
-    }
     if (chestBone && (desired === 'talk' || desired === 'checkout' || desired === 'fitting' || desired === 'hand_over')) {
       const sway = Math.sin(this.elapsed * 2.6) * 0.032
       _euler.set(0.02 + Math.abs(sway) * 0.45, sway, 0, 'YXZ')
@@ -267,6 +260,26 @@ export function reach(av,side,target,weight=1){
  aim(av,arm,elbow,bend,weight)
  aim(av,elbow,hand,target.clone().sub(local(av,elbow)),weight)
 }
+// Flex around the palm's transverse axis, derived from each rig's own knuckles.
+export function grasp(av,side,direction){
+ const hand=av.rigBones?.['hand_'+side]
+ if(!hand)return
+ const fingers=hand.children.filter(b=>/Index1|Middle1|Ring1|Pinky1/i.test(b.name))
+ if(fingers.length<3)return
+ const middle=fingers.find(b=>/middle/i.test(b.name))
+ const index=fingers.find(b=>/index/i.test(b.name))
+ const little=fingers.find(b=>/pinky/i.test(b.name))
+ if(!middle||!index||!little)return
+ aim(av,hand,middle,direction,1)
+ const axis=pos(index).sub(pos(little)).normalize().multiplyScalar(side==='l'?-1:1)
+ for(let joint of fingers){
+  for(const angle of [.72,.92,.42]){
+   if(!joint?.isBone)break
+   turn(av,joint,new Q().setFromAxisAngle(axis,angle).multiply(joint.getWorldQuaternion(new Q())),1)
+   joint=joint.children[0]
+  }
+ }
+}
 export function seatPose(av,seat,m,t){
  const b=av.rigBones,p=av.root.position,a=seat.turn
  const down=ease((Math.min(t,5.8-t)-.22)/.87)
@@ -327,7 +340,7 @@ export function separatePeople(actors,player,free){
     break
    }
   }
-  const r=av.seated ? .49 : av.cart?.root.visible ? .43 : child ? .245 : .31
+  const r=av.seated ? .49 : av.carryBox || av.presenting ? .49 : av.cart?.root.visible ? .445 : child ? .245 : .31
   list.push({av,p,r,fixed:fixed||av.seated})
   if(av.seated){
    const knee=p.clone().add(new V(0,0,child?.30:.44).applyQuaternion(av.root.quaternion))
@@ -338,11 +351,11 @@ export function separatePeople(actors,player,free){
   if(actor.fixed)return false
   const p=actor.p
   for(const [dx,dz] of [[x,z],[x,0],[0,z]]){
-   if((dx||dz)&&free(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz;return true}
+   if((dx||dz)&&free(p.x+dx,p.z+dz)&&free(p.x+dx*.5,p.z+dz*.5)){p.x+=dx;p.z+=dz;return true}
   }
   return false
  }
- for(let pass=0;pass<5;pass++){
+ for(let pass=0;pass<14;pass++){
   let moved=false
   for(let i=1;i<list.length;i++)for(let j=0;j<i;j++){
    const a=list[i],b=list[j],limit=a.r+b.r
@@ -355,6 +368,11 @@ export function separatePeople(actors,player,free){
    const step=(limit-d)/(d||1)*(a.fixed||b.fixed?1:.5)
    const first=push(a,x*step,z*step)
    const second=push(b,-x*step,-z*step)
+   // Transfer the blocked half to the other participant beside walls.
+   if(!a.fixed&&!b.fixed&&first!==second){
+    if(first)push(a,x*step,z*step)
+    else push(b,-x*step,-z*step)
+   }
    moved ||= first||second
   }
   if(!moved)break

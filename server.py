@@ -471,7 +471,7 @@ def add_staff_xp(s,amount):
             st['level']+=1
 
 def story_ready(me,s,chapter):
-    if chapter==0:return s['setup'] and s['sold']>=1 and (s['cut']>=1 or s['reviews']>=1)
+    if chapter==0:return s['setup'] and (s['sold']>=1 or any(s.get('ledgerSold',[]))) and (s['cut']>=1 or s['reviews']>=1)
     if chapter==1:return s['level']>=2 and len(s['suppliers'])>=2 and (bool(s['poster']) or s['posted'])
     if chapter==2:return len(s['designs'])>floor.BASE_COUNT and (s['pitchCount']>=1 or any(a[0] in (6,7,8,9,11,12) for a in s['layout']))
     if chapter==3:return s['level']>=3 and s['satisfaction']>=85 and any(a[0] in (8,9,11,12) for a in s['layout'])
@@ -1964,7 +1964,9 @@ def run(world,u,p,now):
             check(fl==1 and not any(inv['service']=='理货' for inv in active_invs),'当前由好友负责理货')
             c=s.get('cargo')
             picked=None
-            for idx_k in range(len(s['stock'])):
+            target=p.get('sku')
+            check('sku' not in p or (type(target) is int and 0<=target<len(s['stock'])),'补货款式无效')
+            for idx_k in ([target] if target is not None else range(len(s['stock']))):
                 if s['stock'][idx_k]>0:
                     res=c['left'] if c and c['i']==idx_k else 0
                     space=floor.capacity(s,idx_k)-s['shelf'][idx_k]-res
@@ -1973,6 +1975,17 @@ def run(world,u,p,now):
                         break
             check(picked,'暂无可自动补架的仓库存货')
             idx_k,qty_k=picked
+            if 'slot' in p:
+                slot=p['slot']
+                check(type(slot) is int and 0<=slot<len(s['layout']),'货架已移动')
+                # One trip only fills the rack the employee actually reached.
+                before=floor.allocation(s['layout'],s['shelf'])
+                after=s['shelf'][:]
+                after[idx_k]+=1
+                check(floor.allocation(s['layout'],after)[slot]>before[slot],'货架顺序已变化')
+                after[idx_k]+=qty_k-1
+                qty_k=floor.allocation(s['layout'],after)[slot]-before[slot]
+                check(qty_k>0,'这座货架已补足')
             s['stock'][idx_k]-=qty_k
             s['shelf'][idx_k]+=qty_k
             sync_sizes(s)

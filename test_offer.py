@@ -84,6 +84,23 @@ class OfferTest(unittest.TestCase):
         self.assertEqual(sale['shop']['staff'][0]['paidSales'],68)
         self.assertTrue(sale['inventoryAudit']['balanced'])
 
+    def test_rack_specific_restock(self):
+        self.cmd('showcase')
+        self.cmd('assign_staff',id='st4',floor=1)
+        s=self.world['users']['host']['shops'][0]
+        for k in [0,1]:
+            s['stock'][k]+=s['shelf'][k]
+            s['shelf'][k]=0
+        slot=next(j for j,a in enumerate(s['layout']) if server.floor.sku(a)==1)
+        duty=dict(kind='restock',employee='st4',floor=1,sku=1,slot=slot)
+        for invalid in [dict(slot=-1),dict(sku=0),dict(sku=True)]:
+            with self.assertRaises(ValueError):
+                self.cmd('staff_duty',**dict(duty,**invalid))
+        result=self.cmd('staff_duty',**duty)
+        self.assertEqual(result['shop']['shelf'][0],0)
+        self.assertGreater(result['shop']['shelf'][1],0)
+        self.assertTrue(result['inventoryAudit']['balanced'])
+
     def test_care(self):
         self.cmd('showcase')
         s=self.world['users']['host']['shops'][0]
