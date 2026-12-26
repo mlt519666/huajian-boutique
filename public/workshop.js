@@ -32,55 +32,169 @@ export function createWorkshop(lib){
  box(wheel,gold,.036,0,0,.007,.141,.013)
  for(let i=0;i<3;i++)cyl(machine,i===0?'#ad5136':ink,.69,.33-i*.052,.202,.018,.017).rotation.x=pi/2
  const counter=group(scene,0,1.08,-3.38)
- function folded(p,x,y,z,k=0,spec=null){
- let g=group(p,x,y,z),c=textile(spec?.color||shadeColors[k],spec?.pattern||0,spec?.motif)
- for(let i=0;i<3;i++)box(g,c,0,.014+i*.025,0,.389-i*.004,.026,.31)
- for(let sign of [-1,1]){
- let m=box(g,c,sign*.145,.09,-.008,.089,.032,.281);m.rotation.y=sign*.16
- let collar=box(g,cream,sign*.041,.103,-.095,.046,.017,.101);collar.rotation.y=-sign*.68
+ // Cached beveled rounded-rect geometry for soft, pillowed boutique folded garments (replaces sharp bricks)
+ const foldGeo=(()=>{
+  const s=new T.Shape(),w=.178,d=.142,r=.024
+  s.moveTo(-w+r,-d);s.lineTo(w-r,-d);s.quadraticCurveTo(w,-d,w,-d+r)
+  s.lineTo(w,d-r);s.quadraticCurveTo(w,d,w-r,d)
+  s.lineTo(-w+r,d);s.quadraticCurveTo(-w,d,-w,d-r)
+  s.lineTo(-w,-d+r);s.quadraticCurveTo(-w,-d,-w+r,-d)
+  const g=new T.ExtrudeGeometry(s,{depth:.014,bevelEnabled:true,bevelThickness:.010,bevelSize:.012,bevelSegments:4,curveSegments:8})
+  g.rotateX(-pi/2);g.center()
+  return g
+ })()
+ const sleeveFoldGeo=(()=>{
+  const s=new T.Shape(),w=.038,d=.126,r=.016
+  s.moveTo(-w+r,-d);s.lineTo(w-r,-d);s.quadraticCurveTo(w,-d,w,-d+r)
+  s.lineTo(w,d-r);s.quadraticCurveTo(w,d,w-r,d)
+  s.lineTo(-w+r,d);s.quadraticCurveTo(-w,d,-w,d-r)
+  s.lineTo(-w,-d+r);s.quadraticCurveTo(-w,-d,-w+r,-d)
+  const g=new T.ExtrudeGeometry(s,{depth:.012,bevelEnabled:true,bevelThickness:.008,bevelSize:.009,bevelSegments:3,curveSegments:6})
+  g.rotateX(-pi/2);g.center()
+  return g
+ })()
+ const bagHandleGeo=(()=>{
+  const curve=new T.QuadraticBezierCurve3(new V(-.102,.356,0),new V(0,.568,0),new V(.102,.356,0))
+  return new T.TubeGeometry(curve,22,.0075,10,false)
+ })()
+ const brassMat=new T.MeshStandardMaterial({color:'#c9a45c',metalness:.82,roughness:.26})
+ const cordMat=new T.MeshStandardMaterial({color:'#6e492e',roughness:.78,metalness:.06})
+ const kraftOuterMat=new T.MeshStandardMaterial({color:'#c79b6b',roughness:.84,metalness:.02})
+ const kraftSideMat=new T.MeshStandardMaterial({color:'#b18456',roughness:.88,metalness:.02})
+ const kraftCuffMat=new T.MeshStandardMaterial({color:'#d2aa7c',roughness:.80,metalness:.02})
+ const kraftInnerMat=new T.MeshStandardMaterial({color:'#845e3c',roughness:.92,metalness:.0})
+ const tagPaperMat=new T.MeshStandardMaterial({color:'#fbf6ea',roughness:.74,metalness:.02})
+ function meshWith(parent,geo,mat,x=0,y=0,z=0){
+  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m
  }
- for(let i=0;i<3;i++)oval(g,gold,0,.087,-.019+i*.062,.008,.007,.008)
- return g
+ function folded(p,x,y,z,k=0,spec=null){
+  const g=group(p,x,y,z),c=textile(spec?.color||shadeColors[k],spec?.pattern||0,spec?.motif)
+  const mat=c?.isMaterial?c:new T.MeshStandardMaterial({color:c,roughness:.84,metalness:.02})
+  for(let i=0;i<3;i++){
+   const layer=meshWith(g,foldGeo,mat,0,.018+i*.026,0)
+   layer.scale.set(1-i*.015,1,1-i*.012)
+  }
+  for(const sign of [-1,1]){
+   const sl=meshWith(g,sleeveFoldGeo,mat,sign*.138,.092,-.006);sl.rotation.y=sign*.14
+   const col=box(g,cream,sign*.042,.104,-.094,.048,.014,.098);col.rotation.y=-sign*.62
+  }
+  // Subtle rounded placket ridge & brushed-brass boutique buttons
+  box(g,mat,0,.095,.006,.032,.010,.17)
+  for(let i=0;i<3;i++){
+   const btnM=new T.Mesh(new T.CylinderGeometry(.0075,.0075,.005,14),brassMat)
+   btnM.position.set(0,.103,-.022+i*.058);g.add(btnM)
+  }
+  return g
  }
  function barcode(g){
- box(g,white,.087,.122,.05,.154,.008,.107)
- for(let i=0;i<22;i++)box(g,ink,.026+i*.0057,.128,.05,i%3===0?.004:.002,.005,.081)
+  // Ivory boutique hangtag with brass eyelet, fine twine & crisp printed barcode
+  const tag=meshWith(g,new T.BoxGeometry(.152,.006,.104),tagPaperMat,.087,.119,.05)
+  const rim=new T.Mesh(new T.TorusGeometry(.0075,.0022,8,16),brassMat)
+  rim.rotation.x=pi/2;rim.position.set(.024,.123,.05);g.add(rim)
+  link(g,cordMat,[.024,.123,.05],[0,.104,-.03],.0018)
+  for(let i=0;i<22;i++)box(g,ink,.034+i*.0051,.124,.05,i%3===0?.0038:.0018,.003,.076)
+  return tag
  }
  function bag(p,x,z){
- let b=group(p,x,0,z),c='#b08255'
- for(let k of [-1,1]){
- box(b,c,0,.195,k*.12,.46,.39,.014)
- box(b,'#926139',k*.224,.195,0,.014,.39,.24)
- link(b,walnut,[-.104,.365,k*.119],[0,.55,k*.119],.009)
- link(b,walnut,[0,.55,k*.119],[.104,.365,k*.119],.009)
- }
- label(b,'F L E U R',0,.21,.129,.36,.083,'','#fff4e0')
- return b
+  const b=group(p,x,0,z)
+  // Front/back kraft panels + recessed inner shadow + reinforced folded top cuff
+  for(const k of [-1,1]){
+   meshWith(b,new T.BoxGeometry(.456,.386,.012),kraftOuterMat,0,.193,k*.118)
+   meshWith(b,new T.BoxGeometry(.458,.038,.015),kraftCuffMat,0,.372,k*.118)
+   meshWith(b,new T.BoxGeometry(.012,.386,.236),kraftSideMat,k*.222,.193,0)
+   // V-pleated side gusset crease
+   const pleat=meshWith(b,new T.BoxGeometry(.006,.37,.008),kraftInnerMat,k*.227,.19,0)
+   pleat.rotation.y=pi/4
+   // Curved braided ribbon arch handle + 2 brushed-brass eyelet grommets per side
+   const hdl=meshWith(b,bagHandleGeo,cordMat,0,0,k*.121)
+   hdl.castShadow=true
+   for(const sx of [-.102,.102]){
+    const eye=new T.Mesh(new T.TorusGeometry(.011,.0032,8,18),brassMat)
+    eye.position.set(sx,.356,k*.126);b.add(eye)
+   }
+  }
+  meshWith(b,new T.BoxGeometry(.444,.012,.228),kraftInnerMat,0,.008,0)
+  // Embossed Parisian boutique crest plaque
+  meshWith(b,new T.BoxGeometry(.342,.094,.005),brassMat,0,.208,.125)
+  meshWith(b,new T.BoxGeometry(.332,.084,.006),tagPaperMat,0,.208,.126)
+  label(b,'F L E U R',0,.208,.131,.31,.068,'','#3a2a1a')
+  return b
  }
  const walnut='#8c5735'
  const hand=group(root)
  const skin='#cd9168'
- oval(hand,skin,.043,-.012,.012,.064,.048,.087)
+ const legacyHand=group(hand)
+ oval(legacyHand,skin,.043,-.012,.012,.064,.048,.087)
  for(let k=0;k<4;k++){
- let y=.023-k*.019
- link(hand,skin,[.069,y,-.032],[.005,y,-.063],.012)
- link(hand,skin,[.005,y,-.063],[-.026,y,-.041],.011)
+  let y=.023-k*.019
+  link(legacyHand,skin,[.069,y,-.032],[.005,y,-.063],.012)
+  link(legacyHand,skin,[.005,y,-.063],[-.026,y,-.041],.011)
  }
- link(hand,skin,[.067,.011,.055],[-.017,.028,.066],.018)
- link(hand,skin,[.079,-.023,.06],[.19,-.116,.175],.05)
- link(hand,sage,[.16,-.09,.141],[.58,-.46,.71],.093)
- link(hand,cream,[.146,-.079,.128],[.17,-.103,.156],.067)
+ link(legacyHand,skin,[.067,.011,.055],[-.017,.028,.066],.018)
+ link(legacyHand,skin,[.079,-.023,.06],[.19,-.116,.175],.05)
+ link(legacyHand,sage,[.16,-.09,.141],[.58,-.46,.71],.093)
+ link(legacyHand,cream,[.146,-.079,.128],[.17,-.103,.156],.067)
  hand.visible=false
- function gun(parent,x,z){
- let g=group(parent,x,.06,z)
- box(g,'#242b2e',0,.126,0,.083,.255,.105).rotation.x=-.35
- box(g,ink,0,.243,-.069,.169,.102,.221)
- box(g,'#546363',0,.247,-.156,.184,.104,.069)
- box(g,'#b72c1a',0,.247,-.195,.145,.049,.007)
- box(g,'#c48532',0,.156,-.065,.051,.054,.04)
- return g
+ // Upgrade close-up interaction hand with sculpted Blender 4.2.3 fp_hands.glb (RightHandRig + sage sleeve + brass bangle!)
+ loadGLB(new URL('./models/fp_hands.glb?v=2',import.meta.url).href).then(tpl=>{
+  const rig=clonePropGLB(tpl)
+  let sleeveMat=null
+  rig.traverse(o=>{
+   if(o.name&&o.name.startsWith('LeftHand'))o.visible=false
+   if(o.isMesh&&o.name==='RightHandRig_SageSleeve')sleeveMat=o.material
+  })
+  // Seamlessly extend the short GLB forearm cuff (exact back-ring match at z=0.304: center 0.021,-0.016, rx=0.0483, ry=0.045)
+  if(sleeveMat){
+   const extGeo=new T.CylinderGeometry(.056,.0448,.80,20,1,false)
+   extGeo.rotateX(pi/2)
+   const ext=new T.Mesh(extGeo,sleeveMat)
+   ext.scale.set(1.07,1,1)
+   ext.position.set(.021,-.016,.704)
+   ext.castShadow=true
+   rig.add(ext)
+  }
+  rig.scale.setScalar(.88)
+  rig.position.set(.058,-.090,.022)
+  // Angle palm around scanner handle from the right; sleeve slopes down (-Y) & right (+X) cleanly out of frame
+  rig.rotation.set(.50,.52,-.45)
+  legacyHand.visible=false
+  hand.add(rig)
+ }).catch(e=>console.warn('GLB fp_hands fallback:',e))
+
+ let scannerTpl=null
+ const scannerReady=loadGLB(new URL('./models/scanner_wireless_brass.glb?v=2',import.meta.url).href).then(tpl=>{
+  scannerTpl=tpl;return tpl
+ }).catch(e=>{console.warn('GLB scanner fallback:',e);return null})
+ function mountScannerGLB(g,fallbackParts,withDock=false){
+  const apply=tpl=>{
+   if(!tpl||!g.parent)return
+   const m=clonePropGLB(tpl)
+   // Hide dock & wide dock-collar ring on lifted cordless scanner; add sleek handheld brass accents directly on barrel
+   m.traverse(o=>{if(!withDock&&(o.name==='Scanner_WalnutDock'||o.name==='Scanner_BrassAccents'))o.visible=false})
+   m.scale.setScalar(1.04)
+   m.position.set(0,.01,-.045)
+   const headTrim=new T.Mesh(new T.BoxGeometry(.074,.012,.056),brassMat)
+   headTrim.position.set(0,.192,-.064);m.add(headTrim)
+   const trig=new T.Mesh(new T.BoxGeometry(.016,.024,.022),brassMat)
+   trig.position.set(0,.118,-.036);m.add(trig)
+   fallbackParts.visible=false
+   g.add(m)
+  }
+  if(scannerTpl)apply(scannerTpl)
+  else scannerReady.then(apply)
  }
- const stand=gun(counter,.166,.163)
+ function gun(parent,x,z,withGLB=true){
+  const g=group(parent,x,.06,z)
+  const fallback=group(g)
+  box(fallback,'#242b2e',0,.126,0,.083,.255,.105).rotation.x=-.35
+  box(fallback,ink,0,.243,-.069,.169,.102,.221)
+  box(fallback,'#546363',0,.247,-.156,.184,.104,.069)
+  box(fallback,'#b72c1a',0,.247,-.195,.145,.049,.007)
+  box(fallback,'#c48532',0,.156,-.065,.051,.054,.04)
+  if(withGLB)mountScannerGLB(g,fallback,false)
+  return g
+ }
+ const stand=gun(counter,.166,.163,false)
  stand.rotation.y=-.45
  // Hide legacy blocky procedural scanner gun & orphaned 1F monitor shadow (replaced by Blender brass scanner & PC-attached shadow!)
  stand.traverse(o=>{if(o.isMesh)o.visible=false})
@@ -568,6 +682,10 @@ export function createWorkshop(lib){
  })
  const scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
+ // Keep walnut & brass charging dock resting on counter while player lifts wireless scanner
+ const dockHost=group(table,.23,.06,.11);dockHost.rotation.y=-.32
+ const mountDock=tpl=>{if(!tpl||!dockHost.parent)return;const dMesh=clonePropGLB(tpl);dMesh.traverse(o=>{if(o.isMesh&&o.name!=='Scanner_WalnutDock')o.visible=false});dMesh.scale.setScalar(1.04);dMesh.position.set(0,.002,-.045);const collar=new T.Mesh(new T.TorusGeometry(.044,.005,10,26),brassMat);collar.rotation.x=pi/2;collar.position.set(0,.021,.015);dMesh.add(collar);dockHost.add(dMesh)}
+ if(scannerTpl)mountDock(scannerTpl);else scannerReady.then(mountDock)
  shade(table,-.28,.17,.76,.51,.003)
  let ticket=s.ticket?.n===g.n?s.ticket:null
  const stackX=-.245
@@ -625,7 +743,7 @@ export function createWorkshop(lib){
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
  window.sfx?.play('cash')
  if(key!==serial||action!=='收银')return
- if(typeof coach!=='undefined'&&coach?.step===10){cue('已成交！点右上角 × 离开工位，核对营业额。');return}
+ if(typeof coach!=='undefined'&&coach?.step===3){cue('首单成交！点右上角「离开工位」后打开地图去电脑补货。');return}
  notify('本单完成 · 继续接待下一位（点「离开工位」退出收银）')
  await sleep(260)
  if(key===serial&&action==='收银')checkout()
@@ -852,11 +970,11 @@ export function createWorkshop(lib){
  box(item,'#285c6e',0,.153,0,1.47,.013,.64)
  for(let i=-6;i<=6;i++)box(item,cream,i*.108,.163,0,.004,.004,.55)
  let tape=box(item,gold,-.64,.185,0,.03,.03,.07)
- cue('核对新店面尺寸 · 扩建 36 m² 将花费 360 金币')
+ cue('核对新店面尺寸 · 首次扩建 156㎡ 享开业补贴价 200 金币')
  pin(tape,'拉出卷尺',async()=>{
  await animate(800,t=>{tape.scale.x=.03+1.26*t;tape.position.x=-.64+.63*t})
  cue('确认新门线')
- pin(item,'确认扩建 −360',async()=>{if(await submit('expand',{gesture:'build'}))close()},.22)
+ pin(item,'确认扩建 −200',async()=>{if(await submit('expand',{gesture:'build'}))close()},.22)
  },.05)
  }else{
  box(item,walnut,0,.51,0,.98,1.02,.067)

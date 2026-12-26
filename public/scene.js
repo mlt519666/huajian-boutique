@@ -4174,7 +4174,7 @@ function updateHands(t,dt,held){
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
  const sx=Math.min(.244,camera.aspect*.21)
- const showHands=!!(grip||sample||work.active())
+ const showHands=!!(grip||sample||(work.active()&&work.active()!=='收银'))
  for(const [n,h] of hands.entries()){
  h.visible=showHands&&!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)
@@ -5249,6 +5249,8 @@ function render(t){
  updateFocus(t,dt)
  if(!ride)floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
  for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
+ const idleSc=archCounter.getObjectByName('idleCounterScanner')
+ if(idleSc)idleSc.visible=work.active()!=='收银'
  const inRange=!!held&&byRack(held.i)
  if(inRange!==rackNear){rackNear=inRange;taskHud();applyControls()}
  beacon.visible=!!goal.length&&!edit
@@ -6066,7 +6068,7 @@ upgradePropCB=(k)=>{
   // Hide decorative tabletop props inside counter GLB so interactive phone/book/PC/bell never clip or overlap!
   m.traverse(o=>{if(o.isMesh&&/register|cash|fold|garment|bag|kraft|key|display|screen|drawer|paper/i.test(o.name))o.visible=false})
   archCounter.add(m)
-  if(propGLBs.scanner){const sc=clonePropGLB(propGLBs.scanner);sc.position.set(0.56,1.075,-3.14);sc.rotation.y=-0.35;archCounter.add(sc)}
+  if(propGLBs.scanner){const sc=clonePropGLB(propGLBs.scanner);sc.name='idleCounterScanner';sc.position.set(0.56,1.075,-3.14);sc.rotation.y=-0.35;archCounter.add(sc)}
   shadows(archCounter)
  }else if(k==='chandelier'&&propGLBs.chandelier){
   clear(archChandelier)
