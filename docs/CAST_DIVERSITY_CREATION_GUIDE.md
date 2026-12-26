@@ -1,8 +1,9 @@
 # 花间衣舍（huajian-boutique）· 全年龄/全性别/全胖瘦/全气场角色捏人替换指南（Avaturn / CC4 专用）
 
 > **当前已替换进度**：
-> - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：已接入你导出的 `model.glb` → `public/assets/characters/user_custom_01.glb`（已自动压缩为 `opt/user_custom_01_lod0.glb` `10.3 MB VRAM` & `lod1` `3.9 MB VRAM`，并上线至主游戏 3 层门店与验证台！）
-> - ⏳ **待你后续逐个替换的 6 大差异化槽位**：下表按 **年龄、性别、身高胖瘦、五官骨相、发型剪影、服装配色、气场气质** 做了严格防撞款区隔，你每导出一个 `.glb` 发我，我 30 秒完成压图 + 套「方案 E+B 温润素瓷预设」+ 接入对应槽位！
+> - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：已接入 `model.glb` → `public/assets/characters/user_custom_01.glb`（压缩版 `opt/user_custom_01_lod0.glb` `10.3 MB VRAM` & `lod1` `3.9 MB VRAM`）
+> - ✅ **年轻亚洲男顾客（金丝眼镜卫衣夹克）**：已接入 `model (1).glb` → `public/assets/characters/user_custom_02.glb`（压缩版 `opt/user_custom_02_lod0.glb` `10.3 MB VRAM` & `lod1` `3.9 MB VRAM`，负责主店与街区男顾客，与男店员完全区分！）
+> - ⏳ **待你后续逐个替换的差异化槽位**：下表按 **年龄、性别、身高胖瘦、五官骨相、发型剪影、服装配色、气场气质** 做了严格防撞款区隔，你每导出一个 `.glb` 发我，我 30 秒完成压图 + 套「方案 E+B 温润素瓷预设」+ 接入对应槽位！
 
 ---
 

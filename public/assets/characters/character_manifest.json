@@ -94,15 +94,15 @@
       }
     },
     "customer_variant_base": {
-      "label": "普通顾客复用骨架 · 换装/LOD 降级槽位",
-      "outfitSpec": "共享 Mixamo/CC4 骨架，支持多体型/年龄/服装变体（LOD1/LOD2）",
+      "label": "亚洲年轻男顾客 · 夹克卫衣金丝眼镜（自定义 Avaturn）",
+      "outfitSpec": "偏分黑短发 + 细金丝圆眼镜 + 燕麦卫衣叠穿深咖夹克 + 修身长裤 + 休闲板鞋",
       "tier": "crowd",
-      "assetStatus": "optimized_external_glb_active",
-      "model": "/assets/characters/opt/clerk_male_lod1.glb",
+      "assetStatus": "user_custom_avaturn_glb_active",
+      "model": "/assets/characters/opt/user_custom_02_lod0.glb",
       "placeholderModel": "/assets/characters/placeholders/Xbot.glb",
       "portrait": "/assets/portraits/customer_vip_alt.webp",
       "skeleton": "mixamo",
-      "heightMeters": 1.72,
+      "heightMeters": 1.80,
       "defaultAnimation": "idle",
       "animations": {
         "idle": "/assets/animations/idle.glb",

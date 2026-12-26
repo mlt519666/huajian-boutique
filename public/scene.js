@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='22'
+const GLB_VER='23'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -27,9 +27,9 @@ const SKINNED_SPECS=[
  ['hero_staff_male_lod1','clerk_male_lod1.glb'],
  ['hero_cust_qipao_lod1','user_custom_01_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
- ['cust_man_base','clerk_male_lod1.glb'],
+ ['cust_man_base','user_custom_02_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
- ['crowd_man','clerk_male_lod1.glb'],
+ ['crowd_man','user_custom_02_lod1.glb'],
 ]
 // Deduplicate GLB downloads by filename so shared LOD1 rigs only transfer once!
 const rawCharFileCache=new Map()
