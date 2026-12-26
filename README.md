@@ -263,3 +263,15 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 原始 A 姿势完整，但腰腹被头和前臂带动。四套专用资产按腋下、脊柱和裙摆重分配权重。学生远景原始几何塌缩，另从近景重建并保留手部。站姿校正脊柱，交流减小抬臂，未播放的走路动作不再拉低骨盆。Chrome 离屏检查统一显示高度，覆盖 14 套资产两档各六帧。抽帧无法排除中间帧相交或手指细节瑕疵。
 
 在项目根目录用 Python 运行 blender_assets/character_pipeline/ 下的脚本。重新导出这四套相同姿势的资产后，先用 rebuild_teen_lod.py 重建学生远景，再用 repair_outfit_weights.py 修复两档权重，需 NumPy、SciPy、PyMeshLab 和 Pillow。不同姿势或骨架必须重新标定。检查图可用 python blender_assets/character_pipeline/check_poses.py 0 roster0 生成，远景参数为 1 roster1，需 Playwright、Chrome 和 Pillow。参见[脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/character-skinning-review.md)。
+
+## 坐姿、行走避让与购物篮
+
+以 66ffd40 为对照。[面部上旧下新](docs/pose-review/faces.jpg) · [沙发三视角](docs/pose-review/seat.jpg) · [取货动画](docs/pose-review/basket.gif) · [五种体型取货分解](docs/pose-review/pickup.jpg)。图示由 Chrome 直接渲染游戏模型，采用独立灯光和固定机位。
+
+- 恢复成人原始肤色贴图的近景与远景分辨率，儿童使用原始贴图重新采样。统一图集角色优先按整张图集着色。重新导出后可用 blender_assets/character_pipeline/restore_face_maps.py 重打包。两个可选参数依次是女孩、男孩原始 GLB，需保持原 UV。
+- 坐下时由髋、膝、踝和肩肘关节定位。对陷入坐垫的衣物按当前蒙皮变换做局部修正，起身释放实例副本。店内人物按地面圆形范围避让，检查行走线段和家具边缘。不能保证手指、衣褶、快移或挤死角时始终分离。
+- 1F 普通购买按服务器的选购清单逐件取货。接近货架后占用具体货位，衣服离架后隐藏该件，入篮保留折叠件。客户端视觉占用不扣账，服务器原成交逻辑扣库存。恢复已排队的存档会重建篮子。楼上环境顾客接受推荐后携篮，不模拟额外成交。
+- 用独立存档启动 python server.py --port 8777，然后在项目根目录运行 python qa_motion.py。需 Chrome、Playwright 和 Pillow。SHOP_PREVIEW 可指定其他本机地址。脚本只在测试页面注入固定机位和时钟，输出 seat.jpg、pickup.jpg、basket.gif 等至当前目录。
+- Windows 无头 Chrome 检查 14 套角色 × 2 档 × 4 朝向，每次坐下至起身取 59 个时间点检查骨骼。每个朝向坐稳取一帧扫描坐垫内部顶点，局部 x 绝对值小于 0.72，z 在 −0.21 到 0.335，y 在 0.27 到 0.41 米之间。112 帧均未命中。四人固定选购场景共 460 步，五件商品入篮，最小人物中心间距约 0.86 米，未提前更改库存。该样本不代表所有布局或设备。另通过 42 项 Python 回归测试。未测真机性能和多人公网并发。
+
+[脱敏复盘](https://github.com/mlt519666/engineering-playbook/blob/main/cases/character-skinning-review.md)

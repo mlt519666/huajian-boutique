@@ -226,3 +226,196 @@ export class SkinnedAvatarController {
     }
   }
 }
+
+const V=T.Vector3, Q=T.Quaternion
+const pos=o=>o.getWorldPosition(new V())
+const local=(av,o)=>av.root.worldToLocal(pos(o))
+const ease=t=>T.MathUtils.smoothstep(t,0,1)
+
+// Overrides live for a single frame. Restore even when a distant mixer skips a tick.
+export function restorePose(av){
+ if(!av.poseBackup)return
+ for(const [bone,q] of av.poseBackup)bone.quaternion.copy(q)
+ av.poseBackup.clear()
+}
+function turn(av,bone,world,weight){
+ const saved=av.poseBackup??=new Map()
+ if(!saved.has(bone))saved.set(bone,bone.quaternion.clone())
+ const parent=bone.parent.getWorldQuaternion(new Q()).invert()
+ bone.quaternion.slerp(parent.multiply(world),weight)
+}
+function aim(av,bone,end,direction,weight){
+ if(!bone||!end||!weight)return
+ const from=pos(end).sub(pos(bone)).normalize()
+ const to=direction.normalize().applyQuaternion(av.root.getWorldQuaternion(new Q()))
+ turn(av,bone,new Q().setFromUnitVectors(from,to).multiply(bone.getWorldQuaternion(new Q())),weight)
+}
+
+// Solve shoulder and elbow in character coordinates, with the elbow outside the ribs.
+export function reach(av,side,target,weight=1){
+ const b=av.rigBones,arm=b?.['upperarm_'+side],elbow=b?.['lowerarm_'+side],hand=b?.['hand_'+side]
+ if(!arm||!elbow||!hand||!weight)return
+ const a=local(av,arm),e=local(av,elbow),h=local(av,hand)
+ const u=a.distanceTo(e),v=e.distanceTo(h),dir=target.clone().sub(a)
+ if(!dir.lengthSq()||Math.min(u,v)<.01)return
+ const d=T.MathUtils.clamp(dir.length(),Math.abs(u-v)+.001,u+v-.001)
+ const along=(u*u-v*v+d*d)/(2*d)
+ dir.normalize()
+ const pole=new V(side==='l'?.65:-.65,-1,-.38)
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+ const bend=dir.multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,u*u-along*along)))
+ aim(av,arm,elbow,bend,weight)
+ aim(av,elbow,hand,target.clone().sub(local(av,elbow)),weight)
+}
+export function seatPose(av,seat,m,t){
+ const b=av.rigBones,p=av.root.position,a=seat.turn
+ const down=ease((Math.min(t,5.8-t)-.22)/.87)
+ const align=ease(t/.30)
+ av.root.rotation.y=m.aim+Math.atan2(Math.sin(a-m.aim),Math.cos(a-m.aim))*align
+ const f=new V(Math.sin(a),0,Math.cos(a))
+ const height=seat.seatHeight??.44
+ const small=av.demoType==='boy'||av.demoType==='girl'
+ const offset=small?.177:.085
+ const hip=b?.thigh_l?local(av,b.thigh_l):new V(0,.9,0)
+ const start=new V(m.x,0,m.z)
+ let lift=0
+ const end=new V(seat.x,height+(small?.082:.109)-hip.y,seat.z).addScaledVector(f,offset-hip.z)
+ p.copy(start).lerp(end,down)
+ av.seated=true
+ if(!b){
+  av.legs.forEach((leg,j)=>{leg.rotation.x=-1.45*down;av.knees[j].rotation.x=1.4*down})
+  return
+ }
+ for(const side of ['l','r']){
+  const sign=side==='l'?1:-1
+  const thigh=b['thigh_'+side],calf=b['calf_'+side],foot=b['foot_'+side]
+  if(!thigh||!calf||!foot)continue
+  const footQ=foot.getWorldQuaternion(new Q())
+  const length=pos(thigh).distanceTo(pos(calf))
+  const restAnkle=local(av,foot).y
+  const shin=pos(calf).distanceTo(pos(foot))
+  const drop=small?.015:local(av,thigh).y+end.y-shin*.986-restAnkle
+  aim(av,thigh,calf,new V(sign*.055,-T.MathUtils.clamp(drop/length,-.20,.34),1),down)
+  aim(av,calf,foot,new V(0,-1,.17),down)
+  turn(av,foot,footQ,1)
+  lift=Math.max(lift,restAnkle-pos(foot).y)
+  reach(av,side,new V(sign*(small?.12:.156),hip.y+(small?.075:.095),small?.215:.29),down)
+ }
+ // Keep soles above the floor during the bend, before the pelvis reaches the cushion.
+ p.y+=lift
+ fitSeatSurface(av,seat,t,down,height)
+}
+
+// XZ collision discs. Seated people, remote peers and the player are fixed obstacles.
+export function separatePeople(actors,player,free){
+ const list=[{p:player,r:.30,fixed:true}]
+ for(const {av,fixed} of actors){
+  if(!av?.root.visible||av.cabinZ||!av.root.parent)continue
+  const p=av.root.position
+  if(!av.seated&&Math.abs(p.y)>.18)continue
+  const child=av.demoType==='boy'||av.demoType==='girl'
+  // Sweep short walk steps, slide along a clear axis and reject a blocked corner.
+  const last=av.safePosition
+  if(!fixed&&!av.seated&&last&&last.distanceToSquared(p)<.64){
+   const steps=Math.ceil(last.distanceTo(p)/.07)
+   for(let i=1;i<=steps;i++){
+    const x=last.x+(p.x-last.x)*i/steps,z=last.z+(p.z-last.z)*i/steps
+    if(free(x,z))continue
+    if(free(last.x,p.z))p.x=last.x
+    else if(free(p.x,last.z))p.z=last.z
+    else {p.x=last.x;p.z=last.z}
+    break
+   }
+  }
+  const r=av.seated ? .49 : av.cart?.root.visible ? .43 : child ? .245 : .31
+  list.push({av,p,r,fixed:fixed||av.seated})
+  if(av.seated){
+   const knee=p.clone().add(new V(0,0,child?.30:.44).applyQuaternion(av.root.quaternion))
+   list.push({p:knee,r:.25,fixed:true})
+  }
+ }
+ function push(actor,x,z){
+  if(actor.fixed)return false
+  const p=actor.p
+  for(const [dx,dz] of [[x,z],[x,0],[0,z]]){
+   if((dx||dz)&&free(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz;return true}
+  }
+  return false
+ }
+ for(let pass=0;pass<5;pass++){
+  let moved=false
+  for(let i=1;i<list.length;i++)for(let j=0;j<i;j++){
+   const a=list[i],b=list[j],limit=a.r+b.r
+   if(a.fixed&&b.fixed)continue
+   let x=a.p.x-b.p.x,z=a.p.z-b.p.z
+   if(Math.abs(x)>=limit||Math.abs(z)>=limit)continue
+   const d=Math.hypot(x,z)
+   if(d>=limit-.0005)continue
+   if(!d){x=Math.cos(i*2.4);z=Math.sin(i*2.4)}
+   const step=(limit-d)/(d||1)*(a.fixed||b.fixed?1:.5)
+   const first=push(a,x*step,z*step)
+   const second=push(b,-x*step,-z*step)
+   moved ||= first||second
+  }
+  if(!moved)break
+ }
+ for(const {av,p,fixed} of list){
+  if(av&&!fixed&&free(p.x,p.z))(av.safePosition??=new V()).copy(p)
+ }
+}
+// Correct only the seated instance. Project garment vertices in world space,
+// invert the local skin deformation and write the correction to a private buffer.
+// This keeps shadow and color passes in agreement and leaves the shared GLB intact.
+export function releaseSeatSurface(av){
+ if(!av.seatMeshes)return
+ for(const [mesh,source] of av.seatMeshes){
+  mesh.geometry.dispose()
+  mesh.geometry=source
+ }
+ av.seatMeshes=null
+ av.seatSample=null
+}
+function fitSeatSurface(av,seat,t,weight,height){
+ if(weight<.97){
+  releaseSeatSurface(av)
+  return
+ }
+ if(av.seatSample!=null&&t>=av.seatSample&&t-av.seatSample<.45)return
+ av.seatSample=t
+ const copies=av.seatMeshes??=new Map()
+ av.root.updateMatrixWorld(true)
+ const normal=new V(Math.sin(seat.turn),0,Math.cos(seat.turn))
+ const world=new V(),v=new V(),start=new V(),basis=new T.Matrix3(),offset=new V()
+ av.glbRoot.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh||/hair|eye|teeth|head|glasses|shoe/i.test(mesh.material?.name||""))return
+  const source=copies.get(mesh)||mesh.geometry
+  const attr=source.attributes.position
+  let changed=false
+  if(copies.has(mesh))mesh.geometry.attributes.position.array.set(attr.array)
+  for(let i=0;i<attr.count;i++){
+   start.fromBufferAttribute(attr,i)
+   mesh.applyBoneTransform(i,world.copy(start)).applyMatrix4(mesh.matrixWorld)
+   if(world.y>=height+.004||world.y<height-.18)continue
+   const x=world.x-seat.x,z=world.z-seat.z
+   const forward=x*normal.x+z*normal.z
+   if(forward<-.245||forward>.379||Math.abs(x*normal.z-z*normal.x)>.74)continue
+   const dy=(height+.004-world.y)*(1-T.MathUtils.smoothstep(forward,.345,.379))
+   // The four weighted bone transforms form an affine mapping at a fixed vertex.
+   for(let axis=0;axis<3;axis++){
+    v.copy(start).setComponent(axis,start.getComponent(axis)+1)
+    mesh.applyBoneTransform(i,v).applyMatrix4(mesh.matrixWorld).sub(world)
+    v.toArray(basis.elements,axis*3)
+   }
+   offset.set(0,dy,0).applyMatrix3(basis.invert())
+   if(offset.lengthSq()>.08)continue
+   if(!copies.has(mesh)){
+    copies.set(mesh,source)
+    mesh.geometry=source.clone()
+   }
+   v.copy(start).add(offset)
+   mesh.geometry.attributes.position.setXYZ(i,v.x,v.y,v.z)
+   changed=true
+  }
+  if(changed||copies.has(mesh))mesh.geometry.attributes.position.needsUpdate=true
+ })
+}

@@ -213,6 +213,7 @@ export function classifyCharacterMaterial(matName = '', meshName = '', mat = nul
   if (/cornea|eyeball|std_eye|wolf3d_eye|\beyes?\b|eyeleft|eyeright/i.test(key)) return 'eye'
   if (/hair|scalp|brow/i.test(key)) return 'hair'
   if (/shoe|footwear|boot|heel|leather|calfskin|bag|belt/i.test(key)) return 'leather'
+  if (/_atlas\b|kid_(boy|girl)_outfit/i.test(key)) return 'atlas'
   if (/silk|satin|brocade|qipao|scarf/i.test(key)) return 'silk'
   if (/outfit|look_|cloth|fabric|wool|linen|tweed|blazer|vest|shirt|pants|trouser|skirt|dress|coat|sweater|jacket|top|bottom/i.test(key)) return 'fabric'
   if (/_atlas\b|unified|hunyuan/i.test(key)) return 'atlas'
@@ -240,9 +241,9 @@ export function attachAtelierBisquePorcelainShader(mat) {
           float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           vec3 bisqueTone = vec3(0.92, 0.825, 0.745) * mix(0.66, 0.99, smoothstep(0.10, 0.88, lum));
           float skinMask = smoothstep(0.18, 0.42, lum);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, bisqueTone, 0.36), skinMask);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, bisqueTone, 0.13), skinMask);
           // Match warm sunlit boutique exposure so skin never glows brighter than the physical room
-          diffuseColor.rgb *= vec3(0.965, 0.952, 0.935);
+          diffuseColor.rgb *= vec3(1.04, 1.025, 1.015);
         }`
       )
       .replace(
@@ -254,7 +255,7 @@ export function attachAtelierBisquePorcelainShader(mat) {
           float bpNdotV = max(dot(bpN, bpV), 0.0);
           float bpRim = pow(1.0 - bpNdotV, 2.4);
           // Subtle oak-floor warm bounce modulated gently so shadowed sides stay genuinely shaded!
-          reflectedLight.indirectDiffuse += vec3(0.92, 0.72, 0.56) * diffuseColor.rgb * (0.018 + 0.038 * bpRim);
+          reflectedLight.indirectDiffuse += vec3(0.92, 0.72, 0.56) * diffuseColor.rgb * (0.105 + 0.045 * bpRim);
         }`
       )
   }
@@ -391,7 +392,9 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
         // Unified single-atlas characters (Hunyuan3D kids & qipao lady): lock into IDENTICAL boutique exposure & matte-satin sheen!
         out = new T.MeshPhysicalMaterial({
           ...common,
-          color: common.color.clone().multiply(new T.Color('#f4ede4')),
+          color: common.color.clone(),
+          normalScale: new T.Vector2(.52, .52),
+          aoMapIntensity: .52,
           roughness: Math.max(0.72, common.roughness),
           metalness: 0.0,
           sheen: 0.36,
@@ -418,6 +421,21 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
         out = src.clone()
         out.roughness = Math.max(0.68, out.roughness ?? 0.68)
         out.envMapIntensity = tier === 'crowd' ? 0.38 : 0.44
+      }
+      if (role === 'skin' || role === 'atlas') {
+        if (out.map && out.map.anisotropy < 4) {
+          out.map.anisotropy = 4
+          out.map.needsUpdate = true
+        }
+        out.aoMapIntensity = Math.min(out.aoMapIntensity, .6)
+        if (role === 'atlas') {
+          out.onBeforeCompile = shader => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <lights_fragment_end>',
+              '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += 0.085 * diffuseColor.rgb;'
+            )
+          }
+        }
       }
       converted.set(src, out)
       return out

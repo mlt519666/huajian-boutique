@@ -1,6 +1,6 @@
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
 import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
-import {SkinnedAvatarController} from './char-anim.js'
+import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,preloadCatalogGLBs,setCatalogPBR} from './samples.js'
 import {createWorkshop} from './workshop.js'
@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='30'
+const GLB_VER='31'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -1749,7 +1749,7 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  }
  const animCtrl=new SkinnedAvatarController(rig,{tier})
  return {
-  root,glbRoot:rig.root,rigBones:rig.bones,faceMat:null,expr:'happy',lids:[],moodSprite,
+  root,shadow:cs,glbRoot:rig.root,rigBones:rig.bones,faceMat:null,expr:'happy',lids:[],moodSprite,
   legs:[],arms:[armL,armR],body:torso,bag,head,torso,knees:[],elbows:[elbowL,elbowR],sleeves:[],skirt:null,
   demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,animState:'',step:0
  }
@@ -2796,7 +2796,7 @@ function free(x,z){
  if(Math.abs(x)>5.04||z>9.22+depth||z< -4.48)return false
  if(z>4.58+depth&&z<5.32+depth&&Math.abs(x)>.74)return false
  if(z< -2.79&&(Math.abs(x)<1.88&&z> -4.21||x>1.6||x< -1.6))return false
- return !hit.some(a=>Math.abs(x-a.x)<a.w+.24&&Math.abs(z-a.z)<a.d+.24)
+ return !hit.some(a=>Math.abs(x-a.x)<a.w+.29&&Math.abs(z-a.z)<a.d+.29)
 }
 const point=(x,z)=>new V(x,0,z)
 function route(x,z,X,Z,avoid=[]){
@@ -2829,6 +2829,7 @@ function walk(pos,path,speed){
 }
 const _bonePos=new V()
 function avatar(w,dist,dt,angle){
+ restorePose(w)
  const spd=dt>.001?dist/dt:0
  const moving=spd>.14
  if(w.animCtrl){
@@ -2933,7 +2934,7 @@ function steer(w,dt,speed){
 
 
 function shoppingSpot(i,id){
- let options=hit.filter(h=>h.k==i),a=options[Math.floor(id/3)%options.length]
+ let options=hit.filter(h=>h.k==i&&h.displayedCount>0),a=options[Math.floor(id/3)%options.length]
  if(!a)return [0,1,0]
  let dx=a.w<.5?.75:0,dz=dx?0:.75
  const choices=[]
@@ -2951,48 +2952,218 @@ function shoppingSpot(i,id){
  }
  return [0,0,Math.atan2(a.x,a.z)]
 }
-function dressGuest(w,k,s,id,age,phase,dt,extras){
+function makeBasket(w){
+ const root=group(w.root)
+ const small=['boy','girl'].includes(w.demoType)
+ const scale=small?.72:1
+ root.scale.setScalar(scale)
+ // Open willow basket with leather handles, brass rivets and a dark lining.
+ const weave='#b38152',rim='#805336',leather='#563528'
+ box(root,rim,0,-.315,0,.35,.021,.238)
+ box(root,'#443029',0,-.30,0,.33,.012,.223)
+ for(const side of [-1,1]){
+  for(let j=0;j<5;j++){
+   const y=-.294+.029*j,c=j%2?'#d4ad77':weave
+   box(root,c,0,y,side*(.114+.002*j),.35+j*.006,.028,.012)
+   box(root,c,side*(.17+.003*j),y,0,.012,.028,.23+j*.004)
+  }
+  for(const x of [-.163,-.08,0,.08,.163]){
+   link(root,'#9e6b3d',[x*.94,-.307,side*.122],[x,-.155,side*.132],.009)
+  }
+  box(root,rim,0,-.155,side*.124,.38,.022,.018)
+  box(root,rim,side*.182,-.155,0,.018,.022,.24)
+  for(const x of [-.13,.13]){
+   link(root,leather,[x,-.195,side*.134],[x*.32,0,0],.017)
+   oval(root,gold,x,-.19,side*.144,.015,.015,.008)
+  }
+ }
+ link(root,leather,[-.052,0,0],[.052,0,0],.024)
+ batch(root)
+ return {root,scale,items:[],pickup:null}
+}
+function discardPickup(cart){
+ const m=cart.pickup?.model
+ if(m){clear(m);m.removeFromParent()}
+ const folded=cart.pickup?.fold
+ if(folded&&folded.parent!==cart.root){clear(folded);folded.removeFromParent()}
+ cart.pickup=null
+}
+// Estimate the palm grip once in bind space, including models with no finger bones.
+const gripOffsets=new WeakMap()
+function palmPoint(w,hand){
+ let grip=gripOffsets.get(hand)
+ if(!grip){
+  grip=new V()
+  let count=0
+  w.glbRoot.traverse(mesh=>{
+   if(!mesh.isSkinnedMesh||count)return
+   const j=mesh.skeleton.bones.indexOf(hand)
+   if(j<0)return
+   const {position,skinIndex,skinWeight}=mesh.geometry.attributes
+   const point=new V()
+   for(let i=0;i<position.count;i++){
+    if(skinIndex.getX(i)!==j||skinWeight.getX(i)<.55)continue
+    point.fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix).applyMatrix4(mesh.skeleton.boneInverses[j])
+    grip.add(point)
+    count++
+   }
+  })
+  if(count)grip.divideScalar(count)
+  gripOffsets.set(hand,grip)
+ }
+ return w.root.worldToLocal(hand.localToWorld(grip.clone()))
+}
+function carryBasket(w,cart){
+ const hand=w.rigBones?.hand_l
+ const scale=cart.scale
+ if(!hand){
+  w.arms[0].rotation.x=-.34
+  w.elbows[0].rotation.x=-.79
+  const palm=w.elbows[0].localToWorld(new V(0,-.31*scale,0))
+  cart.root.position.copy(w.root.worldToLocal(palm))
+  return
+ }
+ reach(w,'l',new V(.31,1.12,.26).multiplyScalar(scale))
+ cart.root.position.copy(palmPoint(w,hand))
+ cart.root.position.y-=.012*scale
+ cart.root.rotation.y=-.12
+}
+function foldedPiece(parent,k,variant=0){
+ const spec=data.shop.designs[k]
+ const fabric=textile(spec?.color||palettes[k%6][variant%8],spec?.pattern??0,spec?.motif)
+ const piece=group(parent)
+ box(piece,fabric,0,0,0,.288,.048,.181)
+ cyl(piece,fabric,0,0,.087,.044,.285).rotation.z=pi/2
+ box(piece,cream,.072,.026,.024,.039,.004,.055)
+ return piece
+}
+function acceptGarment(av,k){
+ const cart=av.cart??=makeBasket(av)
+ if(cart.offered)cart.offered.removeFromParent()
+ cart.offered=foldedPiece(cart.root,k)
+ cart.offered.position.y=-.178+.044*cart.items.length
+ cart.offered.visible=false
+ cart.receivedAt=performance.now()
+}
+function releaseBasket(av){
+ if(!av.cart)return
+ discardPickup(av.cart)
+ clear(av.cart.root);av.cart.root.removeFromParent();av.cart=null
+}
+function shopWithBasket(w,plan,phase,dt,s){
+ const shopping=phase==='挑选',leaving=phase==='离店',paying=phase==='自助结账'
+ if(!w.cart&&(!plan.length||leaving||paying))return
+ const cart=w.cart??=makeBasket(w)
+ if(leaving||paying||w.cabinZ||edit){
+  cart.root.visible=false
+  discardPickup(cart)
+  return
+ }
+ // A plan can change on price edits or stock updates. Release just the invalid suffix.
+ const mismatch=cart.items.findIndex((m,i)=>plan[i]!==m.k)
+ if(mismatch>=0)for(const m of cart.items.splice(mismatch)){
+  const src=displayItems.find(a=>a.slot===m.slot&&a.piece===m.piece&&a.k===m.k)
+  if(src){src.claim=false;src.node.visible=true}
+  m.fold.removeFromParent()
+ }
+ const k=plan[cart.items.length]
+ if(cart.pickup&&(!shopping||cart.pickup.k!==k))discardPickup(cart)
+ cart.root.visible=!!(plan.length||cart.items.length||cart.offered)
+ if(!cart.root.visible)return
+ const scale=cart.scale
+ carryBasket(w,cart)
+ if(cart.offered&&performance.now()-cart.receivedAt<1150)return
+ if(phase==='排队'&&k!=null){
+  // Restore completed baskets on a late join without playing a remote pickup.
+  const src=displayItems.find(a=>a.k===k&&!a.claim&&a!==grip?.a&&a.node.visible)
+  if(src){
+   const fold=foldedPiece(cart.root,k,src.piece)
+   fold.position.y=-.182+.045*cart.items.length
+   cart.items.push({slot:src.slot,piece:src.piece,k,taken:true,fold})
+   src.claim=true;src.node.visible=false
+  }
+  return
+ }
+ if(cart.release>0){
+  cart.release=Math.max(0,cart.release-dt)
+  reach(w,'r',cart.root.position.clone().add(new V(-.08,.12,0)),T.MathUtils.smoothstep(cart.release,0,.42))
+  return
+ }
+ if(!shopping||k==null)return
+ if(!cart.pickup){
+  if(w.path.length&&Math.hypot(w.root.position.x-w.spot[0],w.root.position.z-w.spot[1])>.33)return
+  const choices=[]
+  for(const a of displayItems){
+   if(a.k!==k||a.claim||sample&&sample.slot===a.slot&&sample.piece===a.piece||!a.node.visible||a===grip?.a||rising.some(r=>r.m===a))continue
+   const p=w.root.worldToLocal(a.node.getWorldPosition(new V()))
+   const dist=Math.hypot(p.x+.18,p.z)
+   if(dist<1.16&&p.z>.12)choices.push({a,dist})
+  }
+  const a=choices.sort((x,y)=>x.dist-y.dist)[0]?.a
+  if(!a)return
+  a.claim=true
+  cart.pickup={k,slot:a.slot,piece:a.piece,time:0,taken:false}
+ }
+ const action=cart.pickup
+ const src=displayItems.find(a=>a.slot===action.slot&&a.piece===action.piece&&a.k===k)
+ if(!src||src===grip?.a||(sample&&sample.slot===src.slot&&sample.piece===src.piece)){discardPickup(cart);return}
+ const anchor=w.root.worldToLocal(src.node.getWorldPosition(new V()))
+ const time=action.time+=dt
+ const smooth=(a,b)=>T.MathUtils.smoothstep(time,a,b)
+ const lift=smooth(.46,1.12),drop=smooth(1.12,1.89),fold=smooth(1.03,1.58)
+ const dest=cart.root.position.clone()
+ dest.y+=(-.182+.045*cart.items.length)*scale
+ const target=anchor.clone().lerp(new V(-.13,1.37,.50).multiplyScalar(scale),lift)
+ target.y+=.095*sin(lift*pi)
+ target.lerp(dest.clone().add(new V(-.045,.11,.015)),drop)
+ target.y+=.09*sin(drop*pi)
+ if(w.rigBones?.hand_r)reach(w,'r',target,smooth(0,.43)*(1-smooth(1.8,2.08)))
+ else {
+  w.arms[1].rotation.x=-1.42*smooth(0,.45)+drop*.88
+  w.elbows[1].rotation.x=-.22-drop*.7
+ }
+ if(time<.46)return
+ if(!action.taken){
+  action.taken=true
+  src.node.visible=false
+  const model=action.model=src.node.clone(true)
+  model.visible=true
+  w.root.add(model)
+  action.rotation=src.node.getWorldQuaternion(new T.Quaternion()).premultiply(w.root.getWorldQuaternion(new T.Quaternion()).invert())
+  action.scale=src.node.getWorldScale(new V())
+  action.fold=foldedPiece(w.root,k,src.piece)
+ }
+ const palm=w.rigBones?.hand_r?palmPoint(w,w.rigBones.hand_r):target
+ const point=anchor.lerp(palm,smooth(.46,.80))
+ action.model.position.copy(point)
+ action.model.quaternion.copy(action.rotation).slerp(new T.Quaternion(),lift)
+ action.model.scale.copy(action.scale).multiplyScalar(1-fold)
+ action.fold.position.copy(point).lerp(dest,smooth(1.38,1.88))
+ action.fold.scale.setScalar(scale*fold)
+ if(time>=1.89){
+  cart.release=.42
+  cart.root.add(action.fold)
+  action.fold.position.set(0,-.182+.045*cart.items.length,0)
+  action.fold.scale.setScalar(1)
+  cart.items.push({slot:action.slot,piece:action.piece,k,taken:true,fold:action.fold})
+  discardPickup(cart)
+ }
+}
+
+function dressGuest(w,k,s,id,age,phase){
  const design=s.designs[k],kind=design?.kind??k
- const look=JSON.stringify([k,design,extras])
+ const look=JSON.stringify([k,design])
  if(!w.outfit||w.outfit.key!==look){
- if(w.outfit){w.outfit.bundle.removeFromParent();w.outfit.held.removeFromParent();w.outfit.worn.removeFromParent()}
+ if(w.outfit)w.outfit.worn.removeFromParent()
  const color=design?.color||palettes[k][Math.floor(id/3)%3]
- const clothMat=textile(color,design?.pattern??0,design?.motif)
- const held=group(w.root,w.isSkinned?.23:.13,w.isSkinned?.92:1.00,w.isSkinned?.12:.20)
- // Neatly folded draped boutique garment held snugly in the shopper's forearm (zero floating hanger or counter clipping!)
- box(held,clothMat,0,0,0,.20,.052,.15)
- cyl(held,clothMat,0,0,.074,.026,.20).rotation.z=pi/2
- box(held,cream,0,.030,0,.044,.010,.155)
- box(held,gold,0,.033,0,.020,.009,.16)
  const wornY=w.isGLB?(w.demoType==='boy'||w.demoType==='girl'?(kind===1?.64:.92):w.demoType==='man'?(kind===1?1.02:1.45):(kind===1?.98:1.35)):(kind===1?.99:1.367)
  const worn=group(w.torso,0,wornY,0)
  if(!w.isSkinned)garment(worn,kind,color,0,design,true)
  const wornScale=w.isGLB&&(w.demoType==='boy'||w.demoType==='girl')?.68:1
  worn.scale.set((kind===1?1.04:1.00)*wornScale,(kind===2?.91:.94)*wornScale,(kind===1?1.24:1.34)*wornScale)
- const bundle=group(w.torso,-.245,1.127,.238)
- extras.forEach((j,n)=>{
- const q=s.designs[j]
- const g=group(bundle,0,.065*n,0)
- const cloth=textile(q?.color||palettes[j][0],q?.pattern,q?.motif)
- box(g,cloth,0,0,0,.35,.052,.23)
- box(g,cream,.1,.032,.047,.075,.01,.075)
- box(g,gold,-.08,.032,.09,.035,.01,.02)
- })
- w.outfit={held,worn,bundle,key:look}
+ w.outfit={worn,key:look}
  }
  const o=w.outfit
- o.bundle.visible=extras.length>0&&phase!=='离店'
- o.bundle.children.forEach((piece,n)=>{
- const t=clamp((age-(n?8.25:6.35))/.65,0,1)
- piece.visible=t>0
- piece.position.set(.065*(1-t),.065*n+.13*sin(t*pi),.25*(1-t))
- if(t>0&&t<1)w.elbows[0].rotation.x=-t
- if(t>0&&phase==='挑选'){
- const stock=displayItems.filter(a=>a.k===extras[n]&&!a.claim&&a!==grip?.a)
- if(stock.length>1){stock[0].claim=true;stock[0].node.visible=false}
- }
- })
- if(o.bundle.visible&&age>6.35){w.arms[0].rotation.x=-.74;w.elbows[0].rotation.x=-1.05}
  const atShelf=phase==='挑选'&&w.path.length===0
  if(atShelf&&!w.reached)w.reached=age
  const reached=age-(w.reached??age)
@@ -3003,29 +3174,11 @@ function dressGuest(w,k,s,id,age,phase,dt,extras){
  if((age>=17&&w.entered||w.modeling)&&w.selected)w.changed=true
  if(phase==='自助结账'||phase==='离店')w.changed=false
  if(!w.selected)w.changed=false
- o.held.visible=(w.selected||!!s.offers?.[id]&&!s.offers[id].ext)&&!w.changed&&phase!=='离店'
- if(o.held.visible){
- let blend=phase==='挑选'?clamp((reached-.44)*1.9,0,1):1
- const isKidG=w.demoType==='boy'||w.demoType==='girl'
- const armY=isKidG?.72:w.demoType==='man'?1.08:.98
- o.held.position.set(isKidG?.10:.14,armY+Math.sin(w.step)*.015,isKidG?.15:.21)
- if(blend<1&&shelf.length){
- const rackPoint=shelf[0].node.getWorldPosition(new V())
- o.held.position.lerp(w.root.worldToLocal(rackPoint),1-blend)
- }
- o.held.rotation.set(.12,-.25,sin(w.step)*.035)
- w.arms[1].rotation.x=-.62
- w.elbows[1].rotation.x=-.88
- }
  o.worn.visible=!!w.changed
  if(w.skirt)w.skirt.visible=!(w.changed&&kind!==0)
  w.body.visible=kind===1||!w.changed
  w.sleeves.forEach(m=>m.visible=kind===1||!w.changed)
- if(w.selected&&phase!=='离店'&&phase!=='排队'&&phase!=='自助结账'){
- if(shelf.length>1){
- const a=shelf[Math.floor(id/3)%shelf.length];a.claim=true;a.node.visible=false
- }
- }
+
 }
 
 
@@ -3102,7 +3255,6 @@ function operateTerminal(w,lane,stage,now,s){
   w.purchase={stack,phone,started:lane.started}
  }
  const {stack,phone}=w.purchase
- w.outfit.held.visible=w.outfit.bundle.visible=false
  const scanning=stage===2,paying=stage===3,packing=stage===4
  const reach=scanning?(.5-.5*cos((now-lane.arriveAt)*2*pi*lane.lines.length/Math.max(1,lane.payAt-.95-lane.arriveAt))):paying?1:packing?1-clamp((now-lane.payAt)/1.45,0,1):0
  stack.visible=true
@@ -3122,6 +3274,20 @@ function animatePeople(dt){
  fitting.forEach(m=>m.visible=false)
  for(const w of walkers.values())if(w.cabinZ){w.root.position.z+=w.cabinZ;w.cabinZ=0}
  for(const a of displayItems){a.node.visible=true;a.claim=false}
+ if((s.currentFloor??1)===1){
+  for(const [id,w] of walkers){
+   if(!w.cart||s.depart.some(d=>d[0]===id)||id<g.n&&!s.selfLanes?.some(l=>l.n===id))continue
+   for(const item of [...w.cart.items,w.cart.pickup]){
+    if(!item)continue
+    let a=displayItems.find(a=>a.slot===item.slot&&a.piece===item.piece&&a.k===item.k&&!a.claim)
+    if(!a&&item.fold&&item!==w.cart.pickup){
+     a=displayItems.find(a=>a.k===item.k&&!a.claim&&a!==grip?.a)
+     if(a){item.slot=a.slot;item.piece=a.piece}
+    }
+    if(a){a.claim=true;a.node.visible=!item.taken}
+   }
+  }
+ }
  const all=[...new Set(s.layout.map(product).filter(i=>i>=0))]
  const requested=id=>{const first=(id+s.day-1)%all.length;return all.slice(first).concat(all.slice(0,first)).find(j=>s.shelf[j]>0)??all[first]}
  const lanes=s.selfLanes||[],assigned=new Map(lanes.map(l=>[l.n,l]))
@@ -3147,7 +3313,8 @@ function animatePeople(dt){
  const carryingTrial=trial&&['trying','returning'].includes(trial.state)
  if(carryingTrial)basket.push(trial.i)
  if(s.offers?.[id]&&!s.offers[id].ext&&!lane&&!carryingTrial){i=s.offers[id].i;basket[0]=i}
- const pick=basket[Math.min(basket.length-1,age<4?0:age<6.8?1:2)]
+ const plan=lane?.lines?.map(row=>row[0])??data.shoppingPlans?.[id]??(id===g.n?(g.ok&&!g.reservedOnly?g.basket??basket:[]):basket)
+ const pick=plan[Math.min(plan.length-1,w?.cart?.items.length||0)]??i
  if(!s.setup||s.closed||age<0||!lane&&(depart?out>15:diverted.has(id)||id<g.n)){
  if(w){scene.remove(w.root);clear(w.root);walkers.delete(id)}
  continue
@@ -3205,7 +3372,7 @@ function animatePeople(dt){
  for(let j=0;j<frames;j++)distance+=steer(w,elapsed/frames,speed)
  if(lane&&withinReach(lane,p)&&now>=lane.arriveAt)angle=Math.atan2(lane.x-p.x,lane.z-p.z)
  else if(distance>elapsed*.22&&w.path.length)angle=Math.atan2(p.x-x,p.z-z)
- const nearCamera=!edit&&Math.hypot(player.x-p.x,player.z-p.z)<(w.inService?.36:.42)
+ const nearCamera=work.active()&&Math.hypot(player.x-p.x,player.z-p.z)<.36
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
@@ -3232,7 +3399,8 @@ function animatePeople(dt){
  }
  const trying=inside&&basket.length>1&&age>12&&age<16.32
  const shown=trying?basket.at(-1):i
- dressGuest(w,shown,s,id,age,phase,dt,lane?[]:trying?basket.slice(0,-1):basket.slice(1))
+ dressGuest(w,shown,s,id,age,phase)
+ if((s.currentFloor??1)===1)shopWithBasket(w,plan,phase,dt,s)
  const accessory=s.offers?.[id]?.ext?s.offers[id]:null
  if(accessory&&!w.accessory){
   w.accessory=group(w.root,-.265,1.08,.26)
@@ -3247,14 +3415,8 @@ function animatePeople(dt){
   w.kioskAction=''
   if(w.purchase)w.purchase.stack.visible=w.purchase.phone.visible=false
  }
- if(inside&&age>=12)w.outfit.held.visible=false
  if(phase==='放回'&&w.path.length===0){
  w.arms[0].rotation.x=-1.21+.08*sin(now*3.2);w.elbows[0].rotation.x=-.35
- const last=w.outfit.bundle.children.at(-1)
- if(last){
- const rack=hit.find(h=>h.k===trial.i)
- if(rack)last.position.lerp(w.outfit.bundle.worldToLocal(new V(rack.x,1.43,rack.z)),clamp((age-22.8)/1.2,0,1))
- }
  }
  if(phase==='展示'){w.head.rotation.x=.22+.08*sin(now*2.1);w.head.rotation.y=.22*sin(now*1.8);w.elbows[1].rotation.x=-.87;w.arms[1].rotation.z=.3}
  else w.arms[1].rotation.z=w.isGLB?0:.071
@@ -3796,7 +3958,7 @@ function offerCandidates(){
   list.push({id,av})
  }
  for(const o of (data.shop.currentFloor===1?transitShoppers:upperShoppers)){
-  if(!o.av.root.visible||o.phase.startsWith('ride')||o.phase==='leave'||o.phase==='exit'||o.bought)continue
+  if(o.av.seated||!o.av.root.visible||o.phase.startsWith('ride')||o.phase==='leave'||o.phase==='exit'||o.bought)continue
   list.push({id:-1-o.idx,av:o.av,ambient:o})
  }
  return list
@@ -3835,6 +3997,7 @@ async function sendOffer(target){
   av.offerLine=accepted?'谢谢，帮我一起结账！':'我再看看，谢谢'
   if(!accepted){window.feedback('顾客婉拒了，可以推荐给另一位');return}
   if(ambient)ambient.bought=true
+  if(!current.ext)acceptGarment(av,current.i)
   disposeSample(handoff?.model)
   scene.attach(current.model)
   handoff={av,model:current.model,start:performance.now(),origin:current.model.position.clone(),scale:current.scale}
@@ -3846,14 +4009,15 @@ async function sendOffer(target){
 function updateOffer(t){
  if(handoff){
   const {model,av,start,origin,scale}=handoff,u=clamp((t-start)/520,0,1)
-  if(!av.root.visible||!av.root.parent||t-start>4700||edit||work.active()){
+  if(!av.root.visible||!av.root.parent||t-start>(av.cart?.offered?1150:4700)||edit||work.active()){
    disposeSample(model);handoff=null
   }else{
    const end=av.root.localToWorld(new V(-.23,av.demoType==='girl'||av.demoType==='boy'?.81:1.09,.38))
-   model.position.lerpVectors(origin,end,u);model.position.y+=.15*sin(u*pi)
-   model.scale.setScalar(scale*(1+u*.8));model.rotation.y=av.root.rotation.y
+   const drop=av.cart?.offered?T.MathUtils.smoothstep(t-start,520,1130):0
+   if(drop)end.lerp(av.cart.offered.getWorldPosition(new V()),drop)
+   model.position.lerpVectors(origin,end,u);model.position.y+=.15*sin(u*pi)+.08*sin(drop*pi)
+   model.scale.setScalar(scale*(1+u*.8)*(1-drop*.85));model.rotation.y=av.root.rotation.y
    av.arms[0].rotation.x=-1.05;av.elbows[0].rotation.x=-.55
-   if(av.outfit)av.outfit.held.visible=false
   }
  }
  if(!sample)return
@@ -4520,7 +4684,7 @@ async function reportService(st,mode,tgt){
   tgt.av.declined=!r.accepted
   tgt.av.offerLine=r.accepted?(r.paired?'这件正好配成一套！':'这件也帮我结账'):'我再考虑一下'
   if(r.accepted&&tgt.kind==='upper')upperShoppers[tgt.id].bought=true
-  if(r.accepted)clearStaffGarment(st)
+  if(r.accepted){acceptGarment(tgt.av,fields.i);clearStaffGarment(st)}
  }finally{st.reporting=false}
 }
 async function reportDuty(st,kind){
@@ -4774,8 +4938,9 @@ function say(av,line){
  }
 }
 function approach(o,h,other){
+ const seat=h.shape==='bench'||h.shape==='sofa'
  const p=o.av.root.position
- for(const a of [0,pi/2,-pi/2,pi,pi/4,-pi/4]){
+ for(const a of seat?[0]:[0,pi/2,-pi/2,pi,pi/4,-pi/4]){
   const dx=sin(h.turn+a),dz=cos(h.turn+a),offset=other&&h.shape==="desk"?1:0
   const x=Math.round((h.x+offset+dx*(h.w+.48))*4)/4,z=Math.round((h.z-.45*offset+dz*(h.d+.48))*4)/4
   if(!free(x,z)||other&&Math.hypot(x-other.x,z-other.z)<.8)continue
@@ -4784,7 +4949,14 @@ function approach(o,h,other){
  }
 }
 function finishVisit(v){
- for(const {o} of v.party){
+ for(const {o,x,z} of v.party){
+  if(o.av.seated){
+   releaseSeatSurface(o.av)
+   restorePose(o.av)
+   o.av.seated=false
+   o.av.root.position.set(x,0,z)
+   if(o.av.shadow)o.av.shadow.visible=true
+  }
   say(o.av,'');o.visit=null;o.av.root.position.y=0
   if(o.av.cup)o.av.cup.visible=false
   o.path=[]
@@ -4804,10 +4976,11 @@ function startVisit(h,guests,floor){
  if(!first)return false
  const party=[first]
  const peer=['photo','rack','mirror','wrap','bag_rack','shoe_rack'].includes(h.shape)
- const partner=staffOnly?null:employee||(peer?(guests[1]||(floor===1?transitShoppers:upperShoppers).find(o=>o!==lead&&!o.visit&&o.av.root.visible&&['pause_browse','browse'].includes(o.phase))):null)
+ const partner=staffOnly||h.shape==="bench"||h.shape==="sofa"?null:employee||(peer?(guests[1]||(floor===1?transitShoppers:upperShoppers).find(o=>o!==lead&&!o.visit&&o.av.root.visible&&['pause_browse','browse'].includes(o.phase))):null)
  const second=partner&&approach(partner,h,first)
  if(second)party.push(second)
- const v={...h,party,floor,age:0,travel:0}
+ const seatHeight=h.fixture===5||h.shape==='sofa' ? (propGLBs.sofa ? .44 : .48) : .49
+ const v={...h,seatHeight,party,floor,age:0,travel:0}
  for(const m of party)m.o.visit=v
  visits.add(v)
  return true
@@ -4818,7 +4991,7 @@ function playVisit(v,dt){
   const av=m.o.av,p=av.root.position,x=p.x,z=p.z
   const moved=walk(p,m.path,dt*1.65)
   if(m.path.length)ready=false
-  av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.4
+  av.root.visible=true
   avatar(av,moved,dt,moved?Math.atan2(p.x-x,p.z-z):m.aim)
  }
  if(!ready){if((v.travel+=dt)>18)finishVisit(v);return}
@@ -4834,15 +5007,12 @@ function playVisit(v,dt){
   const av=m.o.av,p=av.root.position,other=v.party[1-i]
   if(other&&!seated)m.aim=Math.atan2(other.x-m.x,other.z-m.z)
   setExpression(av,t<2?'curious':'excited')
-  av.head.rotation.x=.12*sin(t*5+i)
+  if(!seated)av.head.rotation.x=.12*sin(t*5+i)
   av.arms[0].rotation.x=-ease*(.88+.19*sin(t*4))
   av.elbows[0].rotation.x=-.54*ease
   if(seated){
-   const a=v.turn
-   m.aim=a
-   p.set(m.x+(v.x+.15*sin(a)-m.x)*ease,-.31*ease,m.z+(v.z+.15*cos(a)-m.z)*ease)
-   av.legs.forEach((leg,j)=>{leg.rotation.x=-1.45*ease;av.knees[j].rotation.x=1.4*ease})
-   av.head.rotation.x=v.shape==='sofa'?.35:.08
+   seatPose(av,v,m,t)
+   if(av.shadow)av.shadow.visible=false
   }else if(v.shape==='tea'){
    if(!av.cup){
     av.cup=group(av.elbows[0],0,-.27,.05)
@@ -4917,6 +5087,7 @@ function render(t){
  const rawMs=t-last
  if(rawMs>0&&rawMs<250){frameTimes.push(rawMs);if(frameTimes.length>60)frameTimes.shift()}
  let dt=clamp((t-last)/1000,0,.1);last=t
+ const lastPlayer=player.clone()
  const held=heldCargo()
  load.visible=!!held&&!work.active()
  load.position.y=-.47
@@ -5001,6 +5172,16 @@ function render(t){
   }
  }
  }
+ if(!ride&&!edit&&lastPlayer.distanceToSquared(player)<.64){
+  const blocks=(p,r)=>Math.hypot(p.x-player.x,p.z-player.z)<r&&
+    Math.hypot(p.x-player.x,p.z-player.z)<Math.hypot(p.x-lastPlayer.x,p.z-lastPlayer.z)
+  for(const v of visits)for(const {o} of v.party){
+   if(!o.av.seated)continue
+   const knees=o.av.root.localToWorld(new V(0,0,.42))
+   if(blocks(knees,.55)){player.x=lastPlayer.x;player.z=lastPlayer.z;goal=[]}
+  }
+  for(const w of peers.values())if(blocks(w.root.position,.56)){player.x=lastPlayer.x;player.z=lastPlayer.z;goal=[]}
+ }
  updateFocus(t,dt)
  if(!ride)floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
  for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
@@ -5047,7 +5228,7 @@ function render(t){
   ts.mode=useEsc?'escalator':'elevator'
   const p=ts.av.root.position
   if(ts.phase==='idle'){
-   ts.bought=false
+   releaseBasket(ts.av);ts.bought=false
    ts.av.root.visible=false;ts.timer-=dt
    if(ts.timer<=0){
     if(multiFloor&&ts.dir==='down'){
@@ -5101,7 +5282,7 @@ function render(t){
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):ts.aim
   avatar(ts.av,moved,dt,heading)
   setExpression(ts.av,ts.av.bag.visible?'excited':ts.phase==='pause_browse'?'curious':(idx%2?'happy':'curious'))
-  ts.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
+  ts.av.root.visible=true
   if(!ts.path.length){
    if(ts.phase==='enter_browse'){
     ts.phase='pause_browse';ts.timer=3.0+(idx%2)*1.5
@@ -5129,7 +5310,7 @@ function render(t){
   if(!vis){us.av.root.visible=false;us.phase='wait';us.timer=idx*.9;return}
   const p=us.av.root.position
   if(us.phase==='wait'){
-   us.bought=false
+   releaseBasket(us.av);us.bought=false
    us.timer-=dt
    if(us.timer<=0){
     const sx=idx%2===0&&tr.escalator?ESC_X:ELV_X,sz=idx%2===0&&tr.escalator?escTz-1.35:elvTz-.85
@@ -5144,7 +5325,7 @@ function render(t){
   const heading=moved>dt*.18?Math.atan2(p.x-ox,p.z-oz):us.aim
   avatar(us.av,moved,dt,heading)
   setExpression(us.av,us.phase==='browse'?(idx%2?'curious':'excited'):us.av.bag.visible?'excited':'happy')
-  us.av.root.visible=Math.hypot(player.x-p.x,player.z-p.z)>.48
+  us.av.root.visible=true
   if(!us.path.length){
    if(us.phase==='walk'){us.phase='browse';us.timer=4.2+(idx%3)*1.4}
    else if(us.phase==='browse'){
@@ -5450,6 +5631,28 @@ function render(t){
  }
  showSpots();previewFrame(t)
  animatePeople(dt)
+ for(const o of [...transitShoppers,...upperShoppers]){
+  const av=o.av
+  if(!av.cart)continue
+  av.cart.root.visible=!av.seated
+  if(!av.seated){av.bag.visible=false;carryBasket(av,av.cart)}
+ }
+ for(const av of [...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]){
+  const cart=av.cart
+  if(!cart?.offered||!av.root.visible||av.seated)continue
+  const elapsed=performance.now()-cart.receivedAt
+  cart.offered.visible=elapsed>=1100
+  if(elapsed<1250){
+   const target=new V(-.18,1.18,.46).multiplyScalar(cart.scale)
+   target.lerp(cart.root.position,T.MathUtils.smoothstep(elapsed,520,1080))
+   reach(av,'r',target,T.MathUtils.smoothstep(elapsed,0,350)*(1-T.MathUtils.smoothstep(elapsed,1050,1250)))
+  }
+ }
+ if(!edit&&!ride&&data?.shop?.setup){
+  const actors=[{av:pitchStaff},{av:streetPromoter},...transitShoppers,...upperShoppers,...staffAvatars.values(),
+    ...[...walkers.values()].map(av=>({av})),...[...peers.values()].map(av=>({av,fixed:true}))]
+  separatePeople(actors,player,free)
+ }
  for(const a of [...walkers.values(),...transitShoppers.map(o=>o.av),...upperShoppers.map(o=>o.av)]){
   if(!a.greeting)continue
   if(performance.now()<a.greeting){
@@ -5675,7 +5878,7 @@ const actions={
  debug(){return {aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
- outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,held:!!w.outfit?.held.visible,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
+ outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,basket:w.cart?.items.map(m=>m.k),pickup:w.cart?.pickup?.time,held:!!w.cart?.pickup?.taken,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
  expressions:{
   street:streetWalkers.map(sw=>({type:sw.av.demoType,expr:sw.av.expr,uv:sw.av.faceMat?.map?.offset?.toArray()||null})),
   staff:[...staffAvatars.values()].map(st=>({id:st.id,phase:st.pitchPhase,expr:st.av.expr,uv:st.av.faceMat?.map?.offset?.toArray()||null})),
@@ -5697,7 +5900,15 @@ function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false){
  if(parent!==scene)parent.add(next.root)
  next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
  if(next.bag)next.bag.visible=bagVis
+ if(oldAv.cart){
+  next.cart=oldAv.cart
+  for(const node of [next.cart.root,next.cart.pickup?.model,next.cart.pickup?.fold]){
+   if(node)next.root.add(node)
+  }
+  if(handoff?.av===oldAv)handoff.av=next
+ }
  if(prevExpr)setExpression(next,prevExpr)
+ releaseSeatSurface(oldAv)
  parent.remove(oldAv.root);clear(oldAv.root)
  return next
 }

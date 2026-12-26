@@ -769,6 +769,10 @@ def run(world,u,p,now):
                     incomingInvites=incoming_invites,outgoingInvites=outgoing_invites,
                     activeInvite=vis_invite(fi) if fi else None,inviteLinks=my_links,
                     notices=me['notices'][-6:],
+                    # Presentation only. The checkout transaction owns stock and money.
+                    shoppingPlans={n:plan['basket'] if plan['ok'] and not plan['reservedOnly'] else []
+                                   for n in floor.manual_queue(s) if s['arrivals'][n]<=now
+                                   for plan in [visitor(s,now,n)]},
                     queueStatus=floor.queue_status(s,now),
                     inventoryAudit=floor.inventory_audit(s),
                     shop=s,guest=visitor(s,now),work=visible(work) if work else None,own=visible(own) if own else None,
