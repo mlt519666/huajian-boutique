@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='28'
+const GLB_VER='29'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -27,14 +27,16 @@ const SKINNED_SPECS=[
  ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
  ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
- ['cust_woman_mature','user_custom_06_lod0.glb'],
- ['cust_man_base','user_custom_02_lod0.glb'],
- ['cust_man_mature','user_custom_07_lod0.glb'],
+ ['cust_woman_mature','user_custom_06_lod1.glb'],
+ ['cust_woman_teen','cust_teen_girl_lod0.glb'],
+ ['cust_man_base','user_custom_02_lod1.glb'],
+ ['cust_man_mature','user_custom_07_lod1.glb'],
  ['cust_girl_base','kid_girl_lod0.glb'],
  ['cust_boy_base','kid_boy_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
  ['crowd_woman_vip','user_custom_03_lod1.glb'],
  ['crowd_woman_mature','user_custom_06_lod1.glb'],
+ ['crowd_woman_teen','cust_teen_girl_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
  ['crowd_man_mature','user_custom_07_lod1.glb'],
  ['crowd_girl','kid_girl_lod1.glb'],
@@ -54,11 +56,16 @@ Promise.all([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb',import.meta.url).href,{walk_male:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb',import.meta.url).href,{browse:'*'}),
-]).then(()=>{
- for(const [k,fn] of SKINNED_SPECS){
-  loadSharedCharGLB(fn)
-   .then(g=>{skinnedCharGLBs[k]=g;upgradeReadyCB?.()})
-   .catch(e=>console.warn('Real GLB character load fallback:',k,e))
+]).then(async ()=>{
+ // Load characters in gentle batches of 2 so browser main thread & VRAM stay butter-smooth even with 10+ unique characters!
+ for(let i=0;i<SKINNED_SPECS.length;i+=2){
+  const batch=SKINNED_SPECS.slice(i,i+2)
+  await Promise.all(batch.map(([k,fn])=>
+   loadSharedCharGLB(fn)
+    .then(g=>{skinnedCharGLBs[k]=g})
+    .catch(e=>console.warn('Real GLB character load fallback:',k,e))
+  ))
+  upgradeReadyCB?.()
  }
 }).catch(e=>console.warn('Optical mocap pack load warning:',e))
 for(const k of ['facade','counter','chandelier','rack','jewelry_case','fitting_room','tailor_bench','kiosk','tea_bar','mannequin','island','mirror','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']){
@@ -1647,15 +1654,17 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
    if(Math.abs(id)%2===1&&skinnedCharGLBs.crowd_man_mature)return 'crowd_man_mature'
    return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
   }
-  const wMod=Math.abs(id)%3
+  const wMod=Math.abs(id)%4
   if(wMod===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
   if(wMod===2&&skinnedCharGLBs.crowd_woman_mature)return 'crowd_woman_mature'
+  if(wMod===3&&skinnedCharGLBs.crowd_woman_teen)return 'crowd_woman_teen'
   return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
  }
  if(demoType==='woman'){
-  const wMod=Math.abs(id)%3
+  const wMod=Math.abs(id)%4
   if(wMod===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
   if(wMod===2)return skinnedCharGLBs.cust_woman_mature?'cust_woman_mature':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  if(wMod===3)return skinnedCharGLBs.cust_woman_teen?'cust_woman_teen':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
   return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
  }
  if(demoType==='man'){
@@ -1681,8 +1690,9 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
  if(isMan&&rig.actions.walk_male)rig.actions.walk=rig.actions.walk_male
  root.add(rig.root)
- // Subtle Parisian quiet-luxury outfit tint variety for plain everyday outfits (preserve signature VIP / mature / kids palettes!)
- if(!isHero&&!isKid&&!isVipLook&&!isMatureLook){
+ const isUnifiedAtlas=isKid||skinKey.includes('teen')
+ // Subtle Parisian quiet-luxury outfit tint variety for plain everyday outfits (preserve signature VIP / mature / unified-atlas palettes!)
+ if(!isHero&&!isUnifiedAtlas&&!isVipLook&&!isMatureLook){
   const fabricTints=isMan?['#d8d2c8','#c5cfd6','#d6cfc2','#b8c2bc','#d1c6be']:isKid?['#f5dec8','#d2e4f0','#f3e5c2','#edd4dc','#d1e6d8']:['#efe3dc','#d6e0e6','#ebd6cc','#e6dccb','#d3dfd7','#dfd5e2']
   const tint=new T.Color(fabricTints[Math.abs(id)%fabricTints.length])
   rig.root.traverse(o=>{

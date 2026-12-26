@@ -111,22 +111,24 @@ def extract_mesh_and_images(src_glb):
     return verts, uvs, faces, images
 
 
-def decimate_with_uv(verts, uvs, faces, target_faces):
-    """UV-preserving Quadric Edge Collapse Decimation via PyMeshLab."""
-    ms = pymeshlab.MeshSet()
-    m = pymeshlab.Mesh(
-        vertex_matrix=verts,
-        face_matrix=faces,
-        v_tex_coords_matrix=uvs,
-    )
-    ms.add_mesh(m, "raw_sculpt")
-    # Transfer vertex UVs -> wedge UVs (assigns valid texture index 0 on every face!), then weld geometric UV seams
-    ms.compute_texcoord_transfer_vertex_to_wedge()
-    ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(1e-5))
+def decimate_with_uv(verts, uvs, faces, target_faces, pre_ms=None):
+    """UV-preserving Quadric Edge Collapse Decimation via PyMeshLab (supports cascading LOD0->LOD1!)."""
+    if pre_ms is None:
+        ms = pymeshlab.MeshSet()
+        m = pymeshlab.Mesh(
+            vertex_matrix=verts,
+            face_matrix=faces,
+            v_tex_coords_matrix=uvs,
+        )
+        ms.add_mesh(m, "raw_sculpt")
+        ms.compute_texcoord_transfer_vertex_to_wedge()
+        ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(1e-5))
+    else:
+        ms = pre_ms
     ms.meshing_decimation_quadric_edge_collapse_with_texture(
         targetfacenum=int(target_faces),
-        qualitythr=0.35,
-        extratcoordw=1.5,
+        qualitythr=0.50,
+        extratcoordw=2.5,
         preserveboundary=True,
         boundaryweight=1.0,
         preservenormal=True,
@@ -168,66 +170,72 @@ def decimate_with_uv(verts, uvs, faces, target_faces):
     out_verts[:, 1] -= out_verts[:, 1].min()
     cx = 0.5 * (out_verts[:, 0].min() + out_verts[:, 0].max())
     out_verts[:, 0] -= cx
-    return out_verts, out_norms, out_uvs, out_faces, orig_vid
+    return out_verts, out_norms, out_uvs, out_faces, orig_vid, ms
 
 
-def detect_child_anatomy(verts):
-    """Measure exact anatomical joint positions & arm A-pose angle directly from child mesh."""
+def detect_character_anatomy(verts, profile="child"):
+    """
+    Measure exact anatomical joint positions & arm A-pose angle directly from any A-Pose mesh.
+    Anchors hip/knee/neck/head to measured shoulder height sh_y so hats, berets, high buns,
+    and high ponytails NEVER skew adult proportions!
+    """
     H = float(verts[:, 1].max() - verts[:, 1].min())
-    # Core vertical fractions tuned for authentic 1:5.2 7-year-old child proportions
-    # Also measure actual arm ridge to get exact shoulder/elbow/wrist & A-pose angle!
-    arm_r = verts[verts[:, 0] > 0.16 * H]  # Right in +X is character's LEFT arm (facing +Z!)
-    arm_l = verts[verts[:, 0] < -0.16 * H]
+    is_adult = (profile == "adult")
+    arm_x_thr = 0.14 * H if is_adult else 0.16 * H
+    arm_r = verts[verts[:, 0] > arm_x_thr]   # Character's LEFT arm (+X facing +Z)
+    arm_l = verts[verts[:, 0] < -arm_x_thr]
 
-    # Note: Facing +Z -> character's LEFT side is +X, character's RIGHT side is -X!
     def fit_arm_line(pts, sign_x):
-        # Measure mean Y and Z across X bins from 0.14*H to max |X|
         ax = pts[:, 0] * sign_x
         xmax = float(ax.max())
-        xs = np.linspace(0.14 * H, xmax * 0.88, 6)
+        xs = np.linspace(arm_x_thr, xmax * 0.88, 6)
         ys, zs = [], []
         for x0, x1 in zip(xs[:-1], xs[1:]):
             sel = pts[(ax >= x0) & (ax < x1)]
-            if len(sel) >= 10:
+            if len(sel) >= 3:
                 ys.append(float(np.median(sel[:, 1])))
                 zs.append(float(np.median(sel[:, 2])))
             else:
                 ys.append(np.nan); zs.append(np.nan)
         xmid = 0.5 * (xs[:-1] + xs[1:])
         ok = ~np.isnan(ys)
-        slope_y, inter_y = np.polyfit(xmid[ok], np.array(ys)[ok], 1)
+        if ok.sum() >= 2:
+            slope_y, inter_y = np.polyfit(xmid[ok], np.array(ys)[ok], 1)
+        else:
+            slope_y, inter_y = -0.95, 0.85 * H
         z_mid = 0.5 * (float(pts[:, 2].min()) + float(pts[:, 2].max()))
         return slope_y, inter_y, z_mid, xmax
 
     sy_L, iy_L, z_L, xmax_L = fit_arm_line(arm_r, +1.0)
     sy_R, iy_R, z_R, xmax_R = fit_arm_line(arm_l, -1.0)
-    slope_avg = 0.5 * (sy_L + sy_R)  # negative (arms angled downward in A-pose)
+    slope_avg = 0.5 * (sy_L + sy_R)
     inter_avg = 0.5 * (iy_L + iy_R)
     z_arm = 0.5 * (z_L + z_R)
     xmax_avg = 0.5 * (xmax_L + xmax_R)
 
-    # A-pose downward angle from horizontal (+X for Left, -X for Right)
-    arm_angle = math.atan(slope_avg)  # negative radians, e.g. -0.75 rad (-43 deg)
+    arm_angle = math.atan(slope_avg)
 
-    # Detect shoulder X (edge of torso around arm height)
-    sh_x = 0.095 * H
+    sh_x = (0.088 if is_adult else 0.095) * H
     sh_y = slope_avg * sh_x + inter_avg
-    # Clamp shoulder Y to sensible 7yo anatomy (0.64..0.70 H)
-    sh_y = max(0.62 * H, min(0.70 * H, sh_y))
-    wrist_x = xmax_avg * 0.80
+    if is_adult:
+        sh_y = max(0.71 * H, min(0.83 * H, sh_y))
+    else:
+        sh_y = max(0.62 * H, min(0.70 * H, sh_y))
+
+    wrist_x = xmax_avg * 0.82
     wrist_y = sh_y + math.tan(arm_angle) * (wrist_x - sh_x)
     elbow_x = 0.5 * (sh_x + wrist_x)
     elbow_y = 0.5 * (sh_y + wrist_y)
     hand_tip_x = xmax_avg * 0.96
     hand_tip_y = sh_y + math.tan(arm_angle) * (hand_tip_x - sh_x)
 
-    # True geometric midpoint Z of torso & legs (NEVER median, which snaps to front/back shell surface!)
-    torso_pts = verts[(np.abs(verts[:, 0]) < 0.09 * H) & (verts[:, 1] > 0.45 * H) & (verts[:, 1] < 0.68 * H)]
+    torso_y0 = 0.50 * H if is_adult else 0.45 * H
+    torso_pts = verts[(np.abs(verts[:, 0]) < 0.09 * H) & (verts[:, 1] > torso_y0) & (verts[:, 1] < sh_y - 0.02 * H)]
     z_torso = 0.5 * (float(torso_pts[:, 2].min()) + float(torso_pts[:, 2].max())) if len(torso_pts) else 0.0
 
-    # Measure leg X separation and true Z midpoint at calf height (0.14..0.28 H)
-    calf_l_pts = verts[(verts[:, 0] > 0.01 * H) & (verts[:, 1] > 0.12 * H) & (verts[:, 1] < 0.28 * H)]
-    calf_r_pts = verts[(verts[:, 0] < -0.01 * H) & (verts[:, 1] > 0.12 * H) & (verts[:, 1] < 0.28 * H)]
+    calf_y0, calf_y1 = (0.14 * H, 0.30 * H) if is_adult else (0.12 * H, 0.28 * H)
+    calf_l_pts = verts[(verts[:, 0] > 0.01 * H) & (verts[:, 1] > calf_y0) & (verts[:, 1] < calf_y1)]
+    calf_r_pts = verts[(verts[:, 0] < -0.01 * H) & (verts[:, 1] > calf_y0) & (verts[:, 1] < calf_y1)]
     leg_x = 0.5 * (
         (0.5 * (float(calf_l_pts[:, 0].min()) + float(calf_l_pts[:, 0].max())) if len(calf_l_pts) else 0.055 * H) +
         (-0.5 * (float(calf_r_pts[:, 0].min()) + float(calf_r_pts[:, 0].max())) if len(calf_r_pts) else 0.055 * H)
@@ -237,12 +245,22 @@ def detect_child_anatomy(verts):
         (0.5 * (float(calf_r_pts[:, 2].min()) + float(calf_r_pts[:, 2].max())) if len(calf_r_pts) else 0.0)
     )
 
-    hip_y = 0.442 * H
-    neck_y = max(sh_y + 0.025 * H, 0.720 * H)
-    head_y = neck_y + 0.032 * H
-    knee_y = 0.235 * H
-    ankle_y = 0.052 * H
-    toe_z = z_leg + 0.085 * H
+    if is_adult:
+        # Anchored to measured shoulder height sh_y (100% immune to berets / high buns / high ponytails!)
+        hip_y = 0.645 * sh_y
+        knee_y = 0.345 * sh_y
+        neck_y = sh_y + 0.020 * H
+        head_y = neck_y + 0.028 * H
+        head_lock_y = neck_y + 0.010 * H
+        ankle_y = 0.048 * H
+    else:
+        hip_y = 0.442 * H
+        knee_y = 0.235 * H
+        neck_y = max(sh_y + 0.025 * H, 0.720 * H)
+        head_y = neck_y + 0.032 * H
+        head_lock_y = 0.748 * H
+        ankle_y = 0.052 * H
+    toe_z = z_leg + (0.072 if is_adult else 0.085) * H
 
     joints = {
         "Hips":          np.array([0.0,     hip_y,                       z_torso]),
@@ -270,8 +288,10 @@ def detect_child_anatomy(verts):
     }
     meta = {
         "H": H,
+        "profile": profile,
         "arm_angle_rad": arm_angle,
         "sh_x": sh_x, "sh_y": sh_y, "hip_y": hip_y, "leg_x": leg_x, "neck_y": neck_y,
+        "head_lock_y": head_lock_y,
         "hand_tip_L": np.array([hand_tip_x, hand_tip_y, z_arm]),
         "hand_tip_R": np.array([-hand_tip_x, hand_tip_y, z_arm]),
     }
@@ -453,8 +473,8 @@ def compute_laplacian_skin_weights(verts, faces, orig_vid, joints, meta, bone_na
     # Identify vertices clearly belonging to arms vs torso/legs
     in_left_arm  = (x > sh_x * 1.10) & (y > arm_y_line_L - 0.10 * H) & (y < arm_y_line_L + 0.11 * H)
     in_right_arm = (x < -sh_x * 1.10) & (y > arm_y_line_R - 0.10 * H) & (y < arm_y_line_R + 0.11 * H)
-    # Entire child head (including chin & cheeks above 0.750*H!) moves 100% rigidly with Head bone!
-    in_head      = (y > 0.748 * H) & (np.abs(x) < 0.18 * H)
+    # Entire head (including chin, cheeks, bangs, bun, ponytail, or beret!) moves 100% rigidly with Head bone!
+    in_head      = (y > meta["head_lock_y"]) & (np.abs(x) < 0.22 * H)
     below_hips   = (y < hip_y + 0.02 * H) & (~in_left_arm) & (~in_right_arm)
 
     for nm, p0, p1 in segs:
@@ -632,7 +652,7 @@ def write_rigged_glb(dst_path, verts, norms, uvs, faces, joints_u8, weights_f32,
     if len(gltf_textures) >= 2:
         mat["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": 1}
     if len(gltf_textures) >= 3:
-        mat["normalTexture"] = {"index": 2, "scale": 0.85}
+        mat["normalTexture"] = {"index": 2, "scale": 0.28}
 
     gltf = {
         "asset": {"version": "2.0", "generator": "huajian-hunyuan-autorig-v1"},
@@ -684,27 +704,33 @@ def write_rigged_glb(dst_path, verts, norms, uvs, faces, joints_u8, weights_f32,
     print(f"WROTE {os.path.basename(dst_path)}: {len(faces)} tris | {len(verts)} verts | {kb:.1f} KB | VRAM ~{vram_mb:.1f} MB", flush=True)
 
 
-def process_kid(src_glb, out_prefix, is_dress=False):
-    print(f"\n=== Processing {os.path.basename(src_glb)} -> {out_prefix} ===", flush=True)
+def process_character(src_glb, out_prefix, profile="adult", is_dress=False, mat_tag="custom_char"):
+    print(f"\n=== Processing {os.path.basename(src_glb)} -> {out_prefix} (profile={profile}, dress={is_dress}) ===", flush=True)
     verts, uvs, faces, images = extract_mesh_and_images(src_glb)
     print(f"Loaded raw sculpt: {len(faces)} tris, {len(verts)} verts, {len(images)} textures", flush=True)
 
+    # Cascade decimation: adults get 34k LOD0 (matches Avaturn facial density!) & 12k LOD1
+    lod0_faces = 34000 if profile == "adult" else 24000
+    lod1_faces = 12000 if profile == "adult" else 9500
+    pre_ms = None
+    shared_joints, shared_meta = None, None
     for suffix, t_faces, b_dim, s_dim, jq in [
-        ("lod0", 22000, 1024, 512, 86),
-        ("lod1", 9500,  512,  256, 82),
+        ("lod0", lod0_faces, 1024, 512, 86),
+        ("lod1", lod1_faces, 512,  256, 82),
     ]:
-        dv, dn, duv, df, orig_vid = decimate_with_uv(verts, uvs, faces, target_faces=t_faces)
-        joints, meta = detect_child_anatomy(dv)
-        if suffix == "lod0":
-            print(f"Detected anatomy: H={meta['H']:.3f}m, arm_angle={math.degrees(meta['arm_angle_rad']):.1f} deg, sh_x={meta['sh_x']:.3f}, sh_y={meta['sh_y']:.3f}, hip_y={meta['hip_y']:.3f}", flush=True)
+        dv, dn, duv, df, orig_vid, pre_ms = decimate_with_uv(verts, uvs, faces, target_faces=t_faces, pre_ms=pre_ms)
+        if shared_joints is None:
+            shared_joints, shared_meta = detect_character_anatomy(dv, profile=profile)
+            print(f"Detected anatomy ({profile}): H={shared_meta['H']:.3f}m, arm_angle={math.degrees(shared_meta['arm_angle_rad']):.1f} deg, sh_y={shared_meta['sh_y']:.3f}, hip_y={shared_meta['hip_y']:.3f}, head_lock={shared_meta['head_lock_y']:.3f}", flush=True)
+        joints, meta = shared_joints, shared_meta
         hierarchy, bone_names, local_T, local_R, ibms = build_avaturn_compatible_rig(joints, meta)
         j_u8, w_f32 = compute_laplacian_skin_weights(dv, df, orig_vid, joints, meta, bone_names, is_dress=is_dress)
         dst = f"{out_prefix}_{suffix}.glb"
         write_rigged_glb(dst, dv, dn, duv, df, j_u8, w_f32, images, hierarchy, bone_names, local_T, local_R, ibms,
-                         base_dim=b_dim, sec_dim=s_dim, jpeg_q=jq, mat_name=f"kid_{'girl' if is_dress else 'boy'}_outfit")
+                         base_dim=b_dim, sec_dim=s_dim, jpeg_q=jq, mat_name=f"{mat_tag}_atlas")
 
 
-def rerig_existing_glb(glb_path, is_dress=False, base_dim=1024, sec_dim=512, jpeg_q=86):
+def rerig_existing_glb(glb_path, profile="child", is_dress=False, base_dim=1024, sec_dim=512, jpeg_q=86, mat_tag="custom_char"):
     """Fast 1-second re-rig directly on an already-decimated GLB without re-running 2M decimation."""
     gltf, bdata = read_glb_raw(glb_path)
     prim = gltf["meshes"][0]["primitives"][0]
@@ -725,24 +751,39 @@ def rerig_existing_glb(glb_path, is_dress=False, base_dim=1024, sec_dim=512, jpe
         bv = gltf["bufferViews"][im["bufferView"]]
         seg = bdata[bv.get("byteOffset", 0) : bv.get("byteOffset", 0) + bv["byteLength"]]
         images.append(Image.open(io.BytesIO(seg)).convert("RGB"))
-    # Weld geometric duplicates for graph Laplacian
     qpos = np.round(dv * 20000).astype(np.int64)
     keys = (qpos[:, 0] << 40) ^ ((qpos[:, 1] & 0xFFFFF) << 20) ^ (qpos[:, 2] & 0xFFFFF)
     _, orig_vid = np.unique(keys, return_inverse=True)
-    joints, meta = detect_child_anatomy(dv)
+    joints, meta = detect_character_anatomy(dv, profile=profile)
     hierarchy, bone_names, local_T, local_R, ibms = build_avaturn_compatible_rig(joints, meta)
     j_u8, w_f32 = compute_laplacian_skin_weights(dv, df, orig_vid, joints, meta, bone_names, is_dress=is_dress)
     write_rigged_glb(glb_path, dv, dn, duv, df, j_u8, w_f32, images, hierarchy, bone_names, local_T, local_R, ibms,
-                     base_dim=base_dim, sec_dim=sec_dim, jpeg_q=jpeg_q, mat_name=f"kid_{'girl' if is_dress else 'boy'}_outfit")
+                     base_dim=base_dim, sec_dim=sec_dim, jpeg_q=jpeg_q, mat_name=f"{mat_tag}_atlas")
 
 
 if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", help="Source raw Hunyuan3D .glb path")
+    ap.add_argument("--out", help="Output prefix (creates <prefix>_lod0.glb & <prefix>_lod1.glb)")
+    ap.add_argument("--profile", choices=["adult", "child"], default="adult")
+    ap.add_argument("--dress", action="store_true")
+    ap.add_argument("--rerig", action="store_true")
+    ap.add_argument("--tag", default="custom_char")
+    args = ap.parse_args()
+
     opt_dir = r"E:\design\去AI味美工设计（前端、建模等）\huajian-realistic-3d-m43\public\assets\characters\opt"
-    if "--rerig" in sys.argv:
-        rerig_existing_glb(os.path.join(opt_dir, "kid_girl_lod0.glb"), is_dress=True,  base_dim=1024, sec_dim=512, jpeg_q=86)
-        rerig_existing_glb(os.path.join(opt_dir, "kid_girl_lod1.glb"), is_dress=True,  base_dim=512,  sec_dim=256, jpeg_q=82)
-        rerig_existing_glb(os.path.join(opt_dir, "kid_boy_lod0.glb"),  is_dress=False, base_dim=1024, sec_dim=512, jpeg_q=86)
-        rerig_existing_glb(os.path.join(opt_dir, "kid_boy_lod1.glb"),  is_dress=False, base_dim=512,  sec_dim=256, jpeg_q=82)
+    if args.input and args.out:
+        if args.rerig:
+            rerig_existing_glb(f"{args.out}_lod0.glb", profile=args.profile, is_dress=args.dress, base_dim=1024, sec_dim=512, jpeg_q=86, mat_tag=args.tag)
+            rerig_existing_glb(f"{args.out}_lod1.glb", profile=args.profile, is_dress=args.dress, base_dim=512,  sec_dim=256, jpeg_q=82, mat_tag=args.tag)
+        else:
+            process_character(args.input, args.out, profile=args.profile, is_dress=args.dress, mat_tag=args.tag)
+    elif args.rerig:
+        rerig_existing_glb(os.path.join(opt_dir, "kid_girl_lod0.glb"), profile="child", is_dress=True,  base_dim=1024, sec_dim=512, jpeg_q=86, mat_tag="kid_girl")
+        rerig_existing_glb(os.path.join(opt_dir, "kid_girl_lod1.glb"), profile="child", is_dress=True,  base_dim=512,  sec_dim=256, jpeg_q=82, mat_tag="kid_girl")
+        rerig_existing_glb(os.path.join(opt_dir, "kid_boy_lod0.glb"),  profile="child", is_dress=False, base_dim=1024, sec_dim=512, jpeg_q=86, mat_tag="kid_boy")
+        rerig_existing_glb(os.path.join(opt_dir, "kid_boy_lod1.glb"),  profile="child", is_dress=False, base_dim=512,  sec_dim=256, jpeg_q=82, mat_tag="kid_boy")
     else:
-        process_kid(r"C:\Users\mm\Documents\Downloads\20261226153403_77712a3d.glb", os.path.join(opt_dir, "kid_girl"), is_dress=True)
-        process_kid(r"C:\Users\mm\Documents\Downloads\20261226160027_81c7447a.glb", os.path.join(opt_dir, "kid_boy"),  is_dress=False)
+        process_character(r"C:\Users\mm\Documents\Downloads\20261226153403_77712a3d.glb", os.path.join(opt_dir, "kid_girl"), profile="child", is_dress=True,  mat_tag="kid_girl")
+        process_character(r"C:\Users\mm\Documents\Downloads\20261226160027_81c7447a.glb", os.path.join(opt_dir, "kid_boy"),  profile="child", is_dress=False, mat_tag="kid_boy")

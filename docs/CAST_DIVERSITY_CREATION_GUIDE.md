@@ -1,6 +1,6 @@
 # 花间衣舍（huajian-boutique）· 全年龄/全性别/全胖瘦/全气场角色捏人替换指南（Avaturn / CC4 专用）
 
-> **🎉 当前已替换进度（8 / 8 大满贯完工！全店共上线 9 位独立高精自定义角色！）**：
+> **🎉 当前已上线独立高精自定义角色（10 位 · 持续扩容中！）**：
 > - ✅ **女店长 / 收银主管（利落短发暖灰西装）**：`model (3).glb` → `user_custom_04.glb`（`10.3 MB / 3.9 MB VRAM`）
 > - ✅ **男理货 / 陈列师（白衬衫暖灰马甲领带）**：`model (4).glb` → `user_custom_05.glb`（`9.6 MB / 3.6 MB VRAM`）
 > - ✅ **年轻亚洲女顾客（双麻花辫白裙）**：`model.glb` → `user_custom_01.glb`（`10.3 MB / 3.9 MB VRAM`，1.60–1.64m）
@@ -8,7 +8,8 @@
 > - ✅ **轻熟 VIP 女顾客（法式大波浪红波点裙）**：`model (2).glb` → `user_custom_03.glb`（`9.6 MB / 3.6 MB VRAM`，1.69–1.73m）
 > - ✅ **优雅银发熟龄名媛阿姨（驼色风衣雾蓝丝巾）**：`model (5).glb` → `user_custom_06.glb`（`9.6 MB / 3.6 MB VRAM`，1.63–1.67m）
 > - ✅ **宽肩胡茬熟龄绅士大叔（度假印花衬衫 · 72 通道 ARKit 实时眨眼微笑！）**：`model (6).glb` → `user_custom_07.glb`（`17.0 MB / 6.7 MB VRAM`，1.81–1.85m）
-> - ✅ **亲子萌娃双角色（7 岁女童 + 7 岁男童）**：由混元 3D 200 万面原模经自动减面 + 22 骨 Mixamo 兼容热扩散绑骨生成 `opt/kid_girl_lod0/1.glb`（`1.3 MB / 8 MB VRAM`）与 `opt/kid_boy_lod0/1.glb`（`1.5 MB / 8 MB VRAM`），真实 1:5.2 儿童头身比、1.18–1.28m 身高！
+> - ✅ **18 岁高马尾学院风少女（海军蓝背心 + 燕麦百褶裙）**：由混元 3D 197 万面原模经成人级自动减面 + 22 骨 Mixamo 自动绑骨生成 `opt/cust_teen_girl_lod0/1.glb`（`2.41 MB / 8 MB VRAM`，接入主店女客 1:1:1:1 四路轮换！）
+> - ✅ **亲子萌娃双角色（7 岁女童 + 7 岁男童）**：`opt/kid_girl_lod0/1.glb`（`1.3 MB / 8 MB VRAM`）与 `opt/kid_boy_lod0/1.glb`（`1.5 MB / 8 MB VRAM`）
 
 ---
 
