@@ -66,15 +66,15 @@
       }
     },
     "customer_female_qipao": {
-      "label": "亚洲少女顾客 · 双麻花辫白裙（自定义 Avaturn）",
-      "outfitSpec": "双麻花辫 + 空气刘海 + 细框眼镜 + 象牙白收腰连衣裙 + 实景手提包",
+      "label": "轻熟 VIP 女顾客 · 法式大波浪红波点裙（自定义 Avaturn）",
+      "outfitSpec": "法式大波浪红棕长卷发 + 高挑沙漏体态 + 复古红底白波点 V 领连衣裙 + 实景手提包",
       "tier": "hero",
       "assetStatus": "user_custom_avaturn_glb_active",
-      "model": "/assets/characters/opt/user_custom_01_lod0.glb",
+      "model": "/assets/characters/opt/user_custom_03_lod0.glb",
       "placeholderModel": "/assets/characters/placeholders/Michelle.glb",
       "portrait": "/assets/portraits/customer_closeup.webp",
       "skeleton": "mixamo",
-      "heightMeters": 1.68,
+      "heightMeters": 1.71,
       "defaultAnimation": "idle",
       "animations": {
         "idle": "/assets/animations/idle.glb",

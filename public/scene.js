@@ -15,20 +15,21 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='23'
+const GLB_VER='24'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
 const SKINNED_SPECS=[
  ['hero_staff_female','clerk_female_lod0.glb'],
  ['hero_staff_male','clerk_male_lod0.glb'],
- ['hero_cust_qipao','user_custom_01_lod0.glb'],
+ ['hero_cust_qipao','user_custom_03_lod0.glb'],
  ['hero_staff_female_lod1','clerk_female_lod1.glb'],
  ['hero_staff_male_lod1','clerk_male_lod1.glb'],
- ['hero_cust_qipao_lod1','user_custom_01_lod1.glb'],
+ ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
  ['cust_man_base','user_custom_02_lod0.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
+ ['crowd_woman_vip','user_custom_03_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
 ]
 // Deduplicate GLB downloads by filename so shared LOD1 rigs only transfer once!
@@ -1633,10 +1634,11 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
  }
  if(isCrowd){
   if(demoType==='man'||demoType==='boy')return skinnedCharGLBs.crowd_man?'crowd_man':(skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null))
+  if(Math.abs(id)%2===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
   return skinnedCharGLBs.crowd_woman?'crowd_woman':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null))
  }
  if(demoType==='woman'){
-  if(Math.abs(id)%3===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
+  if(Math.abs(id)%2===0)return skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_base?'cust_woman_base':null)
   return skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':null)
  }
  if(demoType==='man')return skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':null)
@@ -1651,7 +1653,8 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  const isHero=skinKey.startsWith('hero_')
  const isCrowd=skinKey.startsWith('crowd_')
  const tier=isHero?'hero':isCrowd?'crowd':'shopper'
- const targetHeightM=isKid?([1.18,1.24,1.29][Math.abs(id)%3]):isMan?([1.76,1.79,1.83][Math.abs(id)%3]):([1.62,1.66,1.70][Math.abs(id)%3])
+ const isVipLook=skinKey==='hero_cust_qipao'||skinKey==='hero_cust_qipao_lod1'||skinKey==='crowd_woman_vip'
+ const targetHeightM=isKid?([1.18,1.24,1.29][Math.abs(id)%3]):isMan?([1.77,1.80,1.83][Math.abs(id)%3]):isVipLook?([1.69,1.71,1.73][Math.abs(id)%3]):([1.60,1.62,1.64][Math.abs(id)%3])
  const root=group(scene)
  const rig=realCharPipe.buildRigInstance(tmpl,{tier,targetHeightM,materialPreset:'atelier_eb'})
  // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
