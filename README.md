@@ -47,7 +47,9 @@
 - **彻底废弃程序化几何假人**：新增标准外部角色资产目录 `public/assets/`（`characters/character_manifest.json`、`animations/*.glb` 6 组真实光学动捕循环、`portraits/*.webp` 4 张电影级半身特写、以及 `placeholders/` 官方 MIT 开源验证模型），彻底禁止用球体/圆柱在代码里拼装假人。
 - **跨骨架动捕重定向 + ARKit 眨眼微笑 + 骨骼插槽（`public/char-asset-pipeline.js`）**：支持 `CC4 (CC_Base_*)` / `Mixamo (mixamorig:*)` / `ReadyPlayerMe / Avaturn / AvatarSDK` 骨架自动识别、光学动捕重定向（零同手同脚）、52 通道 ARKit 自然眨眼与微笑驱动、手部实景挂件（`cat_bag.glb` / `scanner_wireless_brass.glb`）与实时 VRAM 预算统计。
 - **一键「方案 E+B 温润素瓷雕塑材质预设 (`applyCharacterMaterialPreset('atelier_eb')`)」**：任意外部 `.glb` 拖入验证台即可一键无损切换为「温润哑光素瓷雕塑肌肤 × 高微绒超写实织物与皮革」，解决多源资产风格割裂与写实恐怖谷。
-- **配套资产规范文档与在线验证台**：
+- **配套战略、工程与资产规范文档**：
+  - 整体产品定位书（战略/品类/客群/美学/商业定位，非 PRD）：[docs/PRODUCT_POSITIONING.md](docs/PRODUCT_POSITIONING.md)
+  - 核心技术难点与落地难点评估书（含破局方案与分阶段路线）：[docs/TECH_AND_DELIVERY_CHALLENGES.md](docs/TECH_AND_DELIVERY_CHALLENGES.md)
   - 方案 E+B 6 人全年龄艺术圣经与外包/自制清单：[docs/PLAN_EB_HYBRID_ASSET_BIBLE.md](docs/PLAN_EB_HYBRID_ASSET_BIBLE.md)
   - CC4 + Marvelous Designer + Mixamo 导出与压缩管线：[docs/REAL_CHARACTER_ASSET_PIPELINE.md](docs/REAL_CHARACTER_ASSET_PIPELINE.md)
   - 本地拖拽热替换验证台：`http://127.0.0.1:8776/real-character-stage.html`
