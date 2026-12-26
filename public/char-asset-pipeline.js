@@ -198,6 +198,7 @@ export function classifyCharacterMaterial(matName = '', meshName = '', mat = nul
   if (/shoe|footwear|boot|heel|leather|calfskin|bag|belt/i.test(key)) return 'leather'
   if (/silk|satin|brocade|qipao|scarf/i.test(key)) return 'silk'
   if (/outfit|look_|cloth|fabric|wool|linen|tweed|blazer|vest|shirt|pants|trouser|skirt|dress|coat|sweater|jacket|top|bottom/i.test(key)) return 'fabric'
+  if (/_atlas\b|unified|hunyuan/i.test(key)) return 'atlas'
   if (/^(std_skin|cc_base_body|skin_|wolf3d_skin|wolf3d_body|avatarbody|avatarhead|avaturn_body|body|head)\b|(_skin_|_head_|_body_|avaturn_body)/i.test(matName.toLowerCase()) ||
       /^(body_mesh|head_mesh|avatarbody|avatarhead|avaturn_body|wolf3d_head|wolf3d_body)\b/i.test(meshName.toLowerCase())) {
     return 'skin'
@@ -207,10 +208,9 @@ export function classifyCharacterMaterial(matName = '', meshName = '', mat = nul
 
 /**
  * Plan E+B Atelier Bisque-Porcelain Sculptural Shader (onBeforeCompile):
- * Transforms any external GLB's skin into warm matte Parisian bisque-porcelain sculptural craft:
- *   - Softens harsh photo-scan contrast/pores toward creamy warm bisque-ivory ceramic harmony
- *     while preserving living eyes, brows, natural blush & lip hues (ZERO chalky ghost face!)
- *   - Adds velvety museum-plaster wrap diffuse + warm peach-amber subsurface edge glow
+ * Harmonizes external GLB skin directly into the Parisian boutique's physical light & shadow layer:
+ *   - Softens harsh scan contrast while keeping natural shadow falloff (NO self-lit sticker glow!)
+ *   - Subtle warm interior bounce rim so characters sit organically inside the sunlit oak room
  */
 export function attachAtelierBisquePorcelainShader(mat) {
   mat.onBeforeCompile = (shader) => {
@@ -219,14 +219,13 @@ export function attachAtelierBisquePorcelainShader(mat) {
         '#include <map_fragment>',
         `#include <map_fragment>
         {
-          // Preserve chromatic warmth (lips/brows/blush) while smoothing harsh scan contrast into warm bisque porcelain!
+          // Preserve chromatic warmth (lips/brows/blush) while smoothing harsh scan contrast into warm bisque harmony
           float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 bisqueTone = vec3(0.955, 0.855, 0.775) * mix(0.68, 1.04, smoothstep(0.10, 0.88, lum));
-          // Keep darker features (eyebrows, lashline, nostrils) crisp; softly ceramic-smooth midtone skin!
+          vec3 bisqueTone = vec3(0.92, 0.825, 0.745) * mix(0.66, 0.99, smoothstep(0.10, 0.88, lum));
           float skinMask = smoothstep(0.18, 0.42, lum);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, bisqueTone, 0.42), skinMask);
-          // Warm Parisian afternoon clay/porcelain subtle undertone lift
-          diffuseColor.rgb *= vec3(1.02, 0.995, 0.97);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, bisqueTone, 0.36), skinMask);
+          // Match warm sunlit boutique exposure so skin never glows brighter than the physical room
+          diffuseColor.rgb *= vec3(0.965, 0.952, 0.935);
         }`
       )
       .replace(
@@ -236,13 +235,13 @@ export function attachAtelierBisquePorcelainShader(mat) {
           vec3 bpN = normalize(normal);
           vec3 bpV = normalize(vViewPosition);
           float bpNdotV = max(dot(bpN, bpV), 0.0);
-          float bpRim = pow(1.0 - bpNdotV, 2.15);
-          // Velvety matte bisque wrap-light + warm terracotta-peach subsurface rim
-          reflectedLight.indirectDiffuse += vec3(0.98, 0.74, 0.58) * diffuseColor.rgb * (0.075 + 0.115 * bpRim);
+          float bpRim = pow(1.0 - bpNdotV, 2.4);
+          // Subtle oak-floor warm bounce modulated gently so shadowed sides stay genuinely shaded!
+          reflectedLight.indirectDiffuse += vec3(0.92, 0.72, 0.56) * diffuseColor.rgb * (0.018 + 0.038 * bpRim);
         }`
       )
   }
-  mat.customProgramCacheKey = () => 'huajian_atelier_eb_bisque_v1'
+  mat.customProgramCacheKey = () => 'huajian_atelier_eb_bisque_v2'
 }
 
 /**
@@ -300,93 +299,108 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
       let out = src
       if (role === 'skin') {
         if (isAtelier) {
-          // PLAN E+B: Warm matte bisque-porcelain sculptural skin (zero oily scan glare, zero uncanny pores!)
+          // PLAN E+B: Warm matte bisque-porcelain skin unified with room lighting & shadow depth
           out = new T.MeshPhysicalMaterial({
             ...common,
-            roughness: 0.64,
+            roughness: 0.68,
             roughnessMap: null,
             metalness: 0.0,
             normalScale: new T.Vector2(0.18, 0.18),
-            sheen: 0.48,
-            sheenColor: new T.Color('#f4c8b0'),
-            sheenRoughness: 0.74,
-            clearcoat: 0.05,
-            clearcoatRoughness: 0.62,
-            envMapIntensity: 0.42,
+            sheen: 0.34,
+            sheenColor: new T.Color('#e8bfa6'),
+            sheenRoughness: 0.78,
+            clearcoat: 0.03,
+            clearcoatRoughness: 0.66,
+            envMapIntensity: 0.34,
           })
           attachAtelierBisquePorcelainShader(out)
         } else {
           out = new T.MeshPhysicalMaterial({
             ...common,
-            sheen: 0.36,
-            sheenColor: new T.Color('#f5b89e'),
-            sheenRoughness: 0.68,
-            clearcoat: 0.06,
-            clearcoatRoughness: 0.55,
-            envMapIntensity: 0.52,
+            sheen: 0.30,
+            sheenColor: new T.Color('#eab49b'),
+            sheenRoughness: 0.72,
+            clearcoat: 0.04,
+            clearcoatRoughness: 0.58,
+            envMapIntensity: 0.40,
           })
           attachPseudoSSS(out)
         }
       } else if (role === 'eye') {
         out = new T.MeshPhysicalMaterial({
           ...common,
-          roughness: isAtelier ? 0.055 : 0.03,
-          clearcoat: isAtelier ? 0.90 : 1.0,
-          clearcoatRoughness: isAtelier ? 0.05 : 0.03,
-          envMapIntensity: isAtelier ? 1.25 : 1.45,
+          roughness: isAtelier ? 0.07 : 0.04,
+          clearcoat: isAtelier ? 0.85 : 0.95,
+          clearcoatRoughness: isAtelier ? 0.06 : 0.04,
+          envMapIntensity: isAtelier ? 0.95 : 1.15,
         })
       } else if (role === 'hair') {
         out = new T.MeshPhysicalMaterial({
           ...common,
           side: T.DoubleSide,
-          roughness: isAtelier ? 0.38 : Math.min(common.roughness, 0.42),
-          sheen: isAtelier ? 0.60 : 0.50,
-          sheenColor: new T.Color('#8a664b'),
-          sheenRoughness: 0.42,
-          clearcoat: isAtelier ? 0.18 : 0.08,
-          clearcoatRoughness: 0.38,
-          envMapIntensity: 0.68,
+          roughness: isAtelier ? 0.46 : Math.min(common.roughness, 0.45),
+          sheen: isAtelier ? 0.42 : 0.38,
+          sheenColor: new T.Color('#7a5b42'),
+          sheenRoughness: 0.50,
+          clearcoat: isAtelier ? 0.12 : 0.06,
+          clearcoatRoughness: 0.44,
+          envMapIntensity: 0.46,
         })
       } else if (role === 'silk') {
         out = new T.MeshPhysicalMaterial({
           ...common,
-          sheen: 0.88,
-          sheenColor: new T.Color('#ffe5d2'),
-          sheenRoughness: 0.32,
-          iridescence: 0.15,
-          normalScale: isAtelier ? new T.Vector2(1.25, 1.25) : common.normalScale,
-          envMapIntensity: 0.85,
+          roughness: Math.max(0.42, common.roughness),
+          sheen: 0.68,
+          sheenColor: new T.Color('#f5dcc6'),
+          sheenRoughness: 0.40,
+          iridescence: 0.10,
+          normalScale: isAtelier ? new T.Vector2(1.15, 1.15) : common.normalScale,
+          envMapIntensity: 0.58,
         })
       } else if (role === 'fabric') {
-        // PLAN E+B CONTRAST: Boost hyper-real matte tactile couture linen/wool weave against smooth bisque skin!
+        // PLAN E+B CONTRAST: Tactile matte couture linen/wool weave grounded in the same room light envelope
         out = new T.MeshPhysicalMaterial({
           ...common,
-          roughness: isAtelier ? Math.max(0.74, common.roughness) : common.roughness,
-          metalness: isAtelier ? Math.min(0.05, common.metalness) : common.metalness,
-          normalScale: isAtelier ? new T.Vector2(1.38, 1.38) : common.normalScale,
-          sheen: isAtelier ? 0.72 : 0.45,
-          sheenColor: new T.Color('#efe7dc'),
-          sheenRoughness: 0.78,
-          envMapIntensity: isAtelier ? 0.46 : 0.55,
+          color: common.color.clone().multiply(new T.Color('#f5efe7')),
+          roughness: isAtelier ? Math.max(0.78, common.roughness) : Math.max(0.70, common.roughness),
+          metalness: isAtelier ? Math.min(0.03, common.metalness) : common.metalness,
+          normalScale: isAtelier ? new T.Vector2(1.25, 1.25) : common.normalScale,
+          sheen: isAtelier ? 0.52 : 0.36,
+          sheenColor: new T.Color('#e6dcd0'),
+          sheenRoughness: 0.84,
+          envMapIntensity: isAtelier ? 0.36 : 0.44,
+        })
+      } else if (role === 'atlas') {
+        // Unified single-atlas characters (Hunyuan3D kids & qipao lady): lock into IDENTICAL boutique exposure & matte-satin sheen!
+        out = new T.MeshPhysicalMaterial({
+          ...common,
+          color: common.color.clone().multiply(new T.Color('#f4ede4')),
+          roughness: Math.max(0.72, common.roughness),
+          metalness: 0.0,
+          sheen: 0.36,
+          sheenColor: new T.Color('#ebdacc'),
+          sheenRoughness: 0.80,
+          envMapIntensity: 0.38,
         })
       } else if (role === 'leather') {
         out = new T.MeshPhysicalMaterial({
           ...common,
-          roughness: isAtelier ? Math.min(0.36, common.roughness) : common.roughness,
-          clearcoat: isAtelier ? 0.36 : 0.26,
-          clearcoatRoughness: 0.30,
-          normalScale: isAtelier ? new T.Vector2(1.22, 1.22) : common.normalScale,
-          envMapIntensity: 0.80,
+          roughness: isAtelier ? Math.min(0.40, common.roughness) : common.roughness,
+          clearcoat: isAtelier ? 0.28 : 0.22,
+          clearcoatRoughness: 0.34,
+          normalScale: isAtelier ? new T.Vector2(1.15, 1.15) : common.normalScale,
+          envMapIntensity: 0.62,
         })
       } else if (role === 'teeth') {
         out = new T.MeshStandardMaterial({
           ...common,
-          roughness: 0.28,
-          envMapIntensity: 0.5,
+          roughness: 0.32,
+          envMapIntensity: 0.40,
         })
       } else {
         out = src.clone()
-        out.envMapIntensity = tier === 'crowd' ? 0.50 : 0.62
+        out.roughness = Math.max(0.68, out.roughness ?? 0.68)
+        out.envMapIntensity = tier === 'crowd' ? 0.38 : 0.44
       }
       converted.set(src, out)
       return out
@@ -615,6 +629,7 @@ export class RealCharacterController {
     this.lookYaw = 0
     this.lookPitch = 0
     this.elapsed = Math.random() * 2.5
+    this.hipRestY = rig.bones?.hips ? rig.bones.hips.position.y : null
     this._q = new T.Quaternion()
     this._e = new T.Euler()
     this.play('idle', 0)
@@ -643,6 +658,17 @@ export class RealCharacterController {
     const step = Math.min(dt, 0.05)
     this.elapsed += step
     this.rig.mixer.update(step)
+
+    // Subtle height-scaled vertical hip bob during Walk preview so stride matches real boutique locomotion!
+    const hips = this.rig.bones?.hips
+    if (hips && this.hipRestY !== null) {
+      const walkAct = this.rig.actions.walk
+      const w = walkAct ? walkAct.getEffectiveWeight() : 0
+      const dur = walkAct?.getClip?.()?.duration || 1.0
+      const phase = walkAct ? (walkAct.time / dur) * Math.PI * 4.0 : 0
+      const bobAmp = Math.max(0.006, Math.abs(this.hipRestY) * 0.015) * w
+      hips.position.y = this.hipRestY - Math.cos(phase) * bobAmp
+    }
 
     // Real ARKit facial micro-life: natural warm boutique smile + periodic eye blink + subtle speech motion!
     if ((this.rig.morphMeshes || []).length > 0) {

@@ -51,11 +51,11 @@ const loadSharedCharGLB=fn=>{
  return rawCharFileCache.get(fn)
 }
 Promise.all([
- realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb',import.meta.url).href,{idle:'*'}),
- realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb',import.meta.url).href,{walk:'*',walk_female:'*'}),
- realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb',import.meta.url).href,{walk_male:'*'}),
- realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
- realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb',import.meta.url).href,{browse:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2',import.meta.url).href,{idle:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2',import.meta.url).href,{walk:'*',walk_female:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb?v=sym2',import.meta.url).href,{walk_male:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb?v=sym2',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
+ realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb?v=sym2',import.meta.url).href,{browse:'*'}),
 ]).then(async ()=>{
  // Load characters in gentle batches of 2 so browser main thread & VRAM stay butter-smooth even with 10+ unique characters!
  for(let i=0;i<SKINNED_SPECS.length;i+=2){
@@ -84,7 +84,7 @@ const maxAniso=Math.min(16,R.capabilities.getMaxAnisotropy?.()||8)
 const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,32,24),rod=new T.CylinderGeometry(1,1,1,28)
 let studioEnv=pbrLib.envTex
 scene.environment=studioEnv
-scene.environmentIntensity=0.78
+scene.environmentIntensity=0.68
 const sceneBootAt=performance.now()
 let contextLost=false,contextRestores=0
 const frameTimes=[]
@@ -235,8 +235,24 @@ function addDecorProx(m,w=1,h=1,maxDist=2.25,d=1){
  decorProxLabels.push({mesh:m,w,h,d,maxDist,cur:0})
  return m
 }
-const blur=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(256,256,c=>{
- let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#2416097a');g.addColorStop(.45,'#2e1e1042');g.addColorStop(.78,'#3a281818');g.addColorStop(1,'#503c2800');c.fillStyle=g;c.fillRect(0,0,256,256)
+const blur=new T.MeshBasicMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,map:texture(256,256,c=>{
+ let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(24,14,6,.58)');g.addColorStop(.38,'rgba(30,18,9,.36)');g.addColorStop(.72,'rgba(42,28,16,.13)');g.addColorStop(1,'rgba(56,40,24,0)');c.fillStyle=g;c.fillRect(0,0,256,256)
+})})
+// Grounded dual-ring foot AO contact shadow specifically tuned so characters sit physically IN the oak floor layer
+const charContactShadowMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,map:texture(256,256,c=>{
+ // Outer soft body-occlusion ambient pool
+ let g1=c.createRadialGradient(128,128,12,128,128,126)
+ g1.addColorStop(0,'rgba(22,13,6,.62)')
+ g1.addColorStop(.36,'rgba(28,17,8,.38)')
+ g1.addColorStop(.70,'rgba(38,24,12,.14)')
+ g1.addColorStop(1,'rgba(48,32,18,0)')
+ c.fillStyle=g1;c.fillRect(0,0,256,256)
+ // Tight inner shoe-contact AO core for unmistakable floor grounding
+ let g2=c.createRadialGradient(128,128,0,128,128,58)
+ g2.addColorStop(0,'rgba(16,9,3,.36)')
+ g2.addColorStop(.55,'rgba(20,12,5,.14)')
+ g2.addColorStop(1,'rgba(20,12,5,0)')
+ c.fillStyle=g2;c.fillRect(0,0,256,256)
 })})
 const floorAOMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(64,256,c=>{
  const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(32,20,10,.26)');g.addColorStop(.45,'rgba(38,24,12,.09)');g.addColorStop(1,'rgba(48,32,16,0)');c.fillStyle=g;c.fillRect(0,0,64,256)
@@ -294,20 +310,20 @@ const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(5,5)
 const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.015,roughness:.48,metalness:.03,envMapIntensity:.68})
 const stone=new T.MeshStandardMaterial({map:pbrLib.MAT.calMaps.hbAlbedo,normalMap:pbrLib.MAT.calMaps.hbNorm,normalScale:new T.Vector2(0.82,0.82),roughnessMap:pbrLib.MAT.calMaps.hbRough,color:'#f4f0e8',roughness:1.0,metalness:.03,envMapIntensity:.76})
 const lamp=new T.MeshStandardMaterial({color:0xfff9ee,emissive:0xffebc2,emissiveIntensity:1.05,roughness:.24})
-const sky=new T.HemisphereLight(0xfffcf7,0xc2b8a8,.78);scene.add(sky)
-const sun=new T.DirectionalLight(0xfff8ec,1.74);sun.position.set(-3.8,7.6,8.6);scene.add(sun)
-const fillLight=new T.DirectionalLight(0xedf2f8,.38);fillLight.position.set(5.5,4.6,-6.2);scene.add(fillLight)
+const sky=new T.HemisphereLight(0xfffbf4,0xa99b88,.70);scene.add(sky)
+const sun=new T.DirectionalLight(0xfff6e8,1.82);sun.position.set(-3.8,7.8,8.4);scene.add(sun)
+const fillLight=new T.DirectionalLight(0xedf2f8,.32);fillLight.position.set(5.5,4.6,-6.2);scene.add(fillLight)
 const roomLights=[]
-for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xfff2dc,x?2.45:2.65,10.5,1.52);l.position.set(x,3.12,x?-1.8:1.4);scene.add(l);roomLights.push(l)}
+for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xfff0d6,x?2.25:2.45,10.8,1.55);l.position.set(x,3.12,x?-1.8:1.4);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
 function applyLightMode(m=0){
  if(appliedLight===m)return
  appliedLight=m
  const presets=[
-  {bg:'#ebe6de',fog:0xf0ebe3,sky:0xfffcf7,gnd:0xc2b8a8,si:.78,sun:0xfff8ec,suni:1.74,pt:0xfff2dc,pti:2.45,exp:.98},
-  {bg:'#ece6dc',fog:0xf1ebe1,sky:0xfffaf2,gnd:0xc4b8a6,si:.76,sun:0xfff3de,suni:1.78,pt:0xffeed4,pti:2.65,exp:.97},
-  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x2b3644,si:.54,sun:0x9eb8ff,suni:.88,pt:0xffc88a,pti:6.2,exp:1.02},
-  {bg:'#f1e6eb',fog:0xf4eaee,sky:0xfff6f9,gnd:0xc8b6be,si:.76,sun:0xffe8f0,suni:1.68,pt:0xffe4ee,pti:2.55,exp:.97}
+  {bg:'#ebe6de',fog:0xf0ebe3,sky:0xfffbf4,gnd:0xa99b88,si:.70,sun:0xfff6e8,suni:1.82,pt:0xfff0d6,pti:2.30,exp:.96},
+  {bg:'#ece6dc',fog:0xf1ebe1,sky:0xfff9ef,gnd:0xae9f8a,si:.68,sun:0xfff1da,suni:1.86,pt:0xffecd0,pti:2.48,exp:.95},
+  {bg:'#182234',fog:0x1b2436,sky:0x7b98c4,gnd:0x2b3644,si:.52,sun:0x9eb8ff,suni:.90,pt:0xffc88a,pti:5.8,exp:1.00},
+  {bg:'#f1e6eb',fog:0xf4eaee,sky:0xfff6f9,gnd:0xb5a2aa,si:.68,sun:0xffe8f0,suni:1.74,pt:0xffe4ee,pti:2.35,exp:.95}
  ]
  const cfg=presets[m]||presets[0]
  scene.background=new T.Color(cfg.bg)
@@ -319,8 +335,8 @@ function applyLightMode(m=0){
 }
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
-Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.5,far:28})
-sun.shadow.normalBias=.015;sun.shadow.bias=-.00022;sun.shadow.radius=3.5
+Object.assign(sun.shadow.camera,{left:-12.5,right:12.5,bottom:-12.5,top:12.5,near:.5,far:32})
+sun.shadow.normalBias=.022;sun.shadow.bias=-.00018;sun.shadow.radius=2.8
 function shadows(obj){
  obj.traverse(m=>{
  if(!m.isMesh||m.material.transparent)return
@@ -799,6 +815,7 @@ function addBay(){
    }
   }
   batch(wing,true)
+  shadows(wing)
  }
  for(let i=0;i<3;i++){
  let p=parcel(storefront);p.position.set(-1.07,.218+i*.43,3.56);p.rotation.y=.95
@@ -1707,7 +1724,10 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
    o.material=Array.isArray(o.material)?o.material.map(applyTint):applyTint(o.material)
   })
  }
- shade(root,0,0,isKid?.56:.72,isKid?.46:.56,.008)
+ // Dual-ring physical floor contact AO shadow tightly hugging y=0.004 so feet never look pasted-on!
+ const cs=mesh(root,plane,charContactShadowMat,0,.004,0,isKid?.58:.76,isKid?.50:.66)
+ cs.rotation.x=-pi/2
+ cs.renderOrder=1
  // Real bone-tracked attachment hosts (shopping bag hangs plumb-vertical directly from animated hand_r!)
  const torso=group(root)
  const head=rig.bones.head||group(torso,0,isKid?1.12:1.58,0)
@@ -5559,6 +5579,21 @@ const actions={
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
+ castStatus(){
+  const activeSkins=new Set()
+  for(const st of staffAvatars.values())if(st.av?.skinKey)activeSkins.add(st.av.skinKey)
+  for(const w of walkers.values())if(w?.skinKey)activeSkins.add(w.skinKey)
+  for(const sw of streetWalkers)if(sw?.av?.skinKey)activeSkins.add(sw.av.skinKey)
+  return {
+   day:data?.shop?.day??1,
+   floor:data?.shop?.currentFloor??1,
+   floorsUnlocked:data?.shop?.floorsUnlocked??1,
+   arrivalsCount:data?.shop?.arrivals?.length??0,
+   servedCount:data?.shop?.served??0,
+   loadedKeys:Object.keys(skinnedCharGLBs),
+   activeSkins:[...activeSkins],
+  }
+ },
  fov:()=>camera.fov,zoom:()=>camera.zoom,
  setPortraitZoom(mul=1){portraitZoomTarget=clamp(Number(mul)||1,1,1.45)},
  nearbyActor(){

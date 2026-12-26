@@ -30,6 +30,12 @@ export class SkinnedAvatarController {
     this.elapsed = this.phaseOffset
     this.lookYaw = 0
     this.lookPitch = 0
+    // Velocity smoothing & hysteresis prevent 1-frame steer() pauses from flickering walk<->idle (limping!)
+    this.smoothSpeed = 0
+    this.isWalking = false
+    this.stopHold = 0
+    this.lastWalkElapsed = -10
+    this.hipRestY = this.bones.hips ? this.bones.hips.position.y : null
     this.play('idle', 0)
     if (this.mixer && this.phaseOffset > 0) this.mixer.update(this.phaseOffset)
   }
@@ -51,12 +57,17 @@ export class SkinnedAvatarController {
     return fallbackKey ? { name: fallbackKey, action: this.actions[fallbackKey] } : null
   }
 
-  play(stateName, fade = 0.22) {
+  play(stateName, fade = 0.22, { preservePhase = false } = {}) {
     const hit = this.resolveAction(stateName)
     if (!hit) return
     if (this.current === hit.name) return
     const prev = this.actions[this.current]
-    hit.action.reset()
+    if (preservePhase && hit.action.time > 0) {
+      hit.action.enabled = true
+      hit.action.paused = false
+    } else {
+      hit.action.reset()
+    }
     hit.action.setEffectiveWeight(1)
     hit.action.play()
     if (prev && prev !== hit.action && fade > 0) {
@@ -79,26 +90,57 @@ export class SkinnedAvatarController {
     this.elapsed += stepDt
 
     const { moving = false, carryBox = false, state = '', speed = 1.0, playerPos = null, charRoot = null } = opts
+    // Smooth speed with hysteresis so single-frame steer() slowdowns never trigger walk->idle->reset-to-frame-0 limping!
+    const rawSpd = moving ? Math.max(0.25, speed) : (speed > 0.04 ? speed : 0)
+    const alpha = 1 - Math.exp(-10 * stepDt)
+    this.smoothSpeed = T.MathUtils.lerp(this.smoothSpeed, rawSpd, alpha)
+    if (this.smoothSpeed > 0.16) {
+      this.isWalking = true
+      this.stopHold = 0
+      this.lastWalkElapsed = this.elapsed
+    } else if (this.isWalking) {
+      this.stopHold += stepDt
+      if (this.stopHold > 0.20) {
+        this.isWalking = false
+      }
+    }
+
     let desired = state
     if (!desired) {
-      if (carryBox) desired = 'carry_box'
-      else if (moving) desired = 'walk'
+      if (carryBox) desired = this.isWalking ? 'walk' : 'carry_box'
+      else if (this.isWalking) desired = 'walk'
       else desired = 'idle'
     }
 
     const hit = this.resolveAction(desired)
     if (hit) {
-      this.play(desired, desired === 'walk' ? 0.18 : 0.22)
+      // Preserve stride phase when resuming walk after a short pause (<1.2s) so legs continue naturally left-right-left!
+      const isLocomotion = desired === 'walk' || (desired === 'carry_box' && this.isWalking)
+      const preservePhase = isLocomotion && (this.elapsed - this.lastWalkElapsed < 1.2)
+      this.play(desired, isLocomotion ? 0.22 : 0.28, { preservePhase })
       if (desired === 'carry_box') {
-        hit.action.timeScale = moving ? Math.max(0.65, Math.min(1.45, speed * 0.92)) : 0.12
+        hit.action.timeScale = this.isWalking ? T.MathUtils.clamp(this.smoothSpeed / 1.32, 0.62, 1.38) : 0.15
       } else if (desired === 'walk') {
-        hit.action.timeScale = Math.max(0.65, Math.min(1.55, speed * 0.95))
+        // Lock cadence cleanly to 1-stride natural speed (~1.32 m/s) so feet roll without skating or limping
+        hit.action.timeScale = T.MathUtils.clamp(this.smoothSpeed / 1.32, 0.58, 1.42)
       } else {
         hit.action.timeScale = 1.0
       }
     }
 
     this.mixer.update(stepDt)
+
+    // Subtle biomechanically matched vertical hip stride bob (scales automatically for adults & kids!)
+    if (this.bones.hips && this.hipRestY !== null) {
+      const walkAct = this.actions.walk || this.actions.Walk
+      const walkWeight = walkAct ? walkAct.getEffectiveWeight() : 0
+      const dur = walkAct?.getClip?.()?.duration || 1.0
+      const phase = walkAct ? (walkAct.time / dur) * Math.PI * 4.0 : 0
+      // Two gentle peaks per full 2-step stride (left mid-stance & right mid-stance), ~1.4% of hip height
+      const bobAmp = Math.max(0.006, Math.abs(this.hipRestY) * 0.015) * walkWeight
+      const bobY = -Math.cos(phase) * bobAmp
+      this.bones.hips.position.y = this.hipRestY + bobY
+    }
 
     // Real ARKit facial micro-life: natural periodic eye blink + warm boutique smile + gentle talking mouth
     if (this.morphMeshes.length > 0 && distSq < 48) {

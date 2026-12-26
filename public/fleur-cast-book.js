@@ -1,0 +1,989 @@
+// FLEUR · 3D Character & Customer Lookbook Inspect Station (👤 人物图鉴)
+// Interactive 360° real-GLB character showcase mirroring `fleur-inspect-overlay.js`:
+// Displays every unlocked customer & staff 3D model on an oak-brass studio turntable with
+// Idle / Walk / Talk live animation switching + complete Customer Dossier (identity, age range,
+// purchasing power, shopping preferences, style aura, unlock status, and real 3D mesh specs).
+import * as T from './three.module.min.js'
+import { initParisianPBR } from './glb.js'
+import { RealCharacterPipeline, RealCharacterController } from './char-asset-pipeline.js'
+
+const CAST_ROSTER = [
+  {
+    id: 'cust_qipao_lady',
+    group: 'woman',
+    groupLabel: '女客',
+    unlocked: true,
+    skinKeys: ['cust_woman_qipao', 'crowd_woman_qipao'],
+    model: './assets/characters/opt/cust_qipao_lady_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.69,
+    accent: '#d89b7e',
+    name: '林婉清',
+    identity: '新中式高定女贵宾 · 艺术收藏家',
+    ageRange: '28 – 36 岁',
+    powerStars: 5,
+    powerLabel: '顶级黑卡客群',
+    budgetRange: '¥1,200 – ¥3,800 / 单',
+    floors: '1F 旗舰厅 · 2F 礼服沙龙 · 3F 高定区',
+    preferences: ['真丝提花旗袍', '桑蚕丝礼服', '法式羊绒披肩', '珍珠与玉石配饰', '量体定制改衣'],
+    fabricPrefs: '真丝缎面 · 重磅香云纱 · 精细盘扣工艺',
+    bodyBuild: '169 cm · 纤细高挑修长体态，仪态从容端庄',
+    outfitDesc: '乌黑低盘发配温和沉静神态，身着桃香槟色真丝暗纹改良旗袍与优雅裸色鞋履，步态轻盈克制。',
+    quote: '“衣料在自然光里的光泽与剪裁余量最见功底，遇上合眼缘的真丝款式，我总会多留几件。”',
+    unlockNote: '已解锁 · 开业首日即可到店光临',
+  },
+  {
+    id: 'user_custom_03',
+    group: 'woman',
+    groupLabel: '女客',
+    unlocked: true,
+    skinKeys: ['hero_cust_qipao', 'crowd_woman_vip'],
+    model: './assets/characters/opt/user_custom_03_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.71,
+    accent: '#b83f44',
+    name: '沈微澜',
+    identity: '法式复古 VIP 时尚买手',
+    ageRange: '26 – 33 岁',
+    powerStars: 5,
+    powerLabel: '高净值 VIP 贵宾',
+    budgetRange: '¥980 – ¥2,900 / 单',
+    floors: '1F 旗舰厅 · 2F 轻奢箱包区',
+    preferences: ['法式波点连衣裙', '设计师手袋', '真皮细跟鞋', '丝绒晚宴装', '原创限量印花'],
+    fabricPrefs: '雪纺真丝 · 复古波点提花 · 小牛皮配饰',
+    bodyBuild: '171 cm · 高挑沙漏曲线，自信明艳气场',
+    outfitDesc: '红棕法式大波浪长卷发，身着复古红底白波点 V 领连衣裙，自带时尚沙龙名媛气场。',
+    quote: '“剪裁利落又有记忆点的单品才配得上衣橱 C 位，顺便把同色系手提包也一起包起来吧。”',
+    unlockNote: '已解锁 · 常驻高消费 VIP 客流',
+  },
+  {
+    id: 'user_custom_06',
+    group: 'woman',
+    groupLabel: '女客',
+    unlocked: true,
+    skinKeys: ['cust_woman_mature', 'crowd_woman_mature'],
+    model: './assets/characters/opt/user_custom_06_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.65,
+    accent: '#a98d70',
+    name: '顾清韵',
+    identity: '银发静奢名媛 · 建筑杂志主编',
+    ageRange: '52 – 62 岁',
+    powerStars: 5,
+    powerLabel: '静奢老钱客群',
+    budgetRange: '¥1,100 – ¥3,200 / 单',
+    floors: '1F 女装厅 · 2F 羊绒大衣与丝巾区',
+    preferences: ['驼色精纺风衣', '羊绒开衫大衣', '法式真丝方巾', '低饱和通勤套装', '质感胸针'],
+    fabricPrefs: '精纺美利奴羊毛 · 高支亚麻 · 哑光真丝',
+    bodyBuild: '165 cm · 挺拔优雅熟龄体态，温润从容',
+    outfitDesc: '利落银灰微卷齐耳短发，驼色长风衣叠搭雾霾蓝真丝围巾，尽显法式老钱松弛质感。',
+    quote: '“好面料经得起时间细看，不需要浮夸装饰，一件垂顺贴合的羊绒风衣便足够得体。”',
+    unlockNote: '已解锁 · 全天候高复购熟客',
+  },
+  {
+    id: 'user_custom_01',
+    group: 'woman',
+    groupLabel: '女客',
+    unlocked: true,
+    skinKeys: ['cust_woman_base', 'crowd_woman'],
+    model: './assets/characters/opt/user_custom_01_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.62,
+    accent: '#c8b69e',
+    name: '林知夏',
+    identity: '文艺清甜女大学生 · 插画系常客',
+    ageRange: '19 – 24 岁',
+    powerStars: 3,
+    powerLabel: '高频复购年轻客群',
+    budgetRange: '¥220 – ¥680 / 单',
+    floors: '1F 日常女装 · 创意选品与平价饰品',
+    preferences: ['棉麻连衣裙', '百褶半身裙', '针织短衫', '精致发饰与耳钉', '原创手绘印花T恤'],
+    fabricPrefs: '天然水洗亚麻 · 柔软纯棉 · 针织绞花',
+    bodyBuild: '162 cm · 娇小清瘦匀称体态，书卷清新感',
+    outfitDesc: '温婉双麻花辫与细框眼镜，搭配米白色素雅连衣裙，亲和自然、热爱细逛货架。',
+    quote: '“这家店的配色好温柔呀，连衣裙和原创小花印花都特别适合周末去美术馆穿！”',
+    unlockNote: '已解锁 · 店内核心基础客群',
+  },
+  {
+    id: 'user_custom_02',
+    group: 'man',
+    groupLabel: '男客',
+    unlocked: true,
+    skinKeys: ['cust_man_base', 'crowd_man'],
+    model: './assets/characters/opt/user_custom_02_lod0.glb',
+    walkClip: 'walk_male',
+    heightM: 1.80,
+    accent: '#596a7a',
+    name: '陈子谦',
+    identity: '都市轻潮男白领 · 产品设计师',
+    ageRange: '24 – 31 岁',
+    powerStars: 4,
+    powerLabel: '品质中产客群',
+    budgetRange: '¥450 – ¥1,380 / 单',
+    floors: '1F 轻商务区 · 2F 男装夹克与鞋履区',
+    preferences: ['工装与休闲夹克', '燕麦色重磅卫衣', '直筒修身牛仔裤', '极简德训板鞋', '金属框眼镜'],
+    fabricPrefs: '重磅精梳棉 · 磨毛斜纹布 · 复古丹宁',
+    bodyBuild: '180 cm · 修长匀称青年身形，清爽利落',
+    outfitDesc: '微偏分清爽黑短发配金丝圆框眼镜，燕麦连帽卫衣叠穿深咖短夹克与深色修身长裤。',
+    quote: '“版型干净、叠穿不臃肿就行，这件夹克的肩线和走线处理得很讲究。”',
+    unlockNote: '已解锁 · 男装与休闲鞋履主力客群',
+  },
+  {
+    id: 'user_custom_07',
+    group: 'man',
+    groupLabel: '男客',
+    unlocked: true,
+    skinKeys: ['cust_man_mature', 'crowd_man_mature'],
+    model: './assets/characters/opt/user_custom_07_lod0.glb',
+    walkClip: 'walk_male',
+    heightM: 1.83,
+    accent: '#6f7e69',
+    name: '陆远舟',
+    identity: '成熟度假绅士 · 精品酒店投资人',
+    ageRange: '38 – 48 岁',
+    powerStars: 5,
+    powerLabel: '高客单品质绅士',
+    budgetRange: '¥860 – ¥2,400 / 单',
+    floors: '1F 精选男装 · 2F 定制西装与皮具区',
+    preferences: ['亚麻度假衬衫', '手工皮带与乐福鞋', '单/双排扣精纺西装', '经典墨镜', '礼盒成套选购'],
+    fabricPrefs: '法国长绒亚麻 · 植鞣头层牛皮 · 精纺毛呢',
+    bodyBuild: '183 cm · 宽肩厚实成熟体格，沉稳松弛',
+    outfitDesc: '利落短发配自然胡茬，身着复古印花休闲度假衬衫与宽松垂感长裤（支持 72 组 ARKit 表情微动）。',
+    quote: '“周末去海边度假正缺两件透气亚麻衬衫，顺便帮太太挑一只质感好的手袋。”',
+    unlockNote: '已解锁 · 高客单成熟男性客群',
+  },
+  {
+    id: 'kid_girl',
+    group: 'kid',
+    groupLabel: '亲子萌娃',
+    unlocked: true,
+    skinKeys: ['cust_girl_base', 'crowd_girl'],
+    model: './assets/characters/opt/kid_girl_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.24,
+    accent: '#8da893',
+    name: '糖糖（小淑女）',
+    identity: '亲子家庭萌娃 · 法式学院小淑女',
+    ageRange: '6 – 8 岁',
+    powerStars: 4,
+    powerLabel: '亲子连带消费客群',
+    budgetRange: '¥320 – ¥960 / 单（常带动家长加购）',
+    floors: '1F 童装与甜美配饰角 · 亲子礼盒区',
+    preferences: ['娃娃领针织开衫裙', '法式玛丽珍小皮鞋', '蝴蝶结发卡发带', '软糯纯棉袜', '亲子同色系穿搭'],
+    fabricPrefs: 'A类有机纯棉 · 柔软精梳羊绒混纺',
+    bodyBuild: '124 cm · 6–8 岁自然童真比例，乖巧灵动',
+    outfitDesc: '俏皮双丸子头配豆绿彼得潘娃娃领针织连衣裙与焦糖小皮鞋，常与家人结伴逛店。',
+    quote: '“妈妈快看，这条裙子的领子上有小花边，和橱窗里那件好像呀！”',
+    unlockNote: '已解锁 · 亲子客流活跃角色',
+  },
+  {
+    id: 'kid_boy',
+    group: 'kid',
+    groupLabel: '亲子萌娃',
+    unlocked: true,
+    skinKeys: ['cust_boy_base', 'crowd_boy'],
+    model: './assets/characters/opt/kid_boy_lod0.glb',
+    walkClip: 'walk_male',
+    heightM: 1.26,
+    accent: '#527392',
+    name: '豆豆（小绅士）',
+    identity: '亲子家庭萌娃 · 航海条纹小绅士',
+    ageRange: '6 – 8 岁',
+    powerStars: 4,
+    powerLabel: '亲子连带消费客群',
+    budgetRange: '¥300 – ¥880 / 单（常带动家长加购）',
+    floors: '1F 休闲童装与运动鞋区',
+    preferences: ['海魂条纹针织衫', '卡其休闲短裤', '轻便小童板鞋', '学院风背带裤', '趣味小帽饰'],
+    fabricPrefs: '透气珠地棉 · 耐磨水洗斜纹卡其',
+    bodyBuild: '126 cm · 活泼健康儿童身形，步伐轻快',
+    outfitDesc: '圆润蘑菇头短发，身着法式海军蓝白条纹针织衫、卡其短裤与白色休闲童鞋。',
+    quote: '“这双白色小板鞋跑起来肯定特别轻，我还要挑一顶配条纹衫的小帽子！”',
+    unlockNote: '已解锁 · 亲子客流活跃角色',
+  },
+  {
+    id: 'user_custom_04',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_female', 'hero_staff_female_lod1'],
+    model: './assets/characters/opt/user_custom_04_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.67,
+    accent: '#7f6d5c',
+    name: '沈念安',
+    identity: '旗舰店主理人 · 收银迎宾主管',
+    ageRange: '26 – 32 岁',
+    powerStars: 5,
+    powerLabel: '核心店铺骨干（可培训升级）',
+    budgetRange: '专长：高效扫码收银 · 提升VIP成单率',
+    floors: '1F–3F 收银台与礼宾迎宾位',
+    preferences: ['极速礼宾结账', '贵宾搭配推介', '尺码核对与包装', '门店高峰分流'],
+    fabricPrefs: '工作服：暖灰米褐精纺毛呢西装套装',
+    bodyBuild: '167 cm · 干练知性体态，专业亲和',
+    outfitDesc: '齐下巴利落深棕短发配知性黑框眼镜，身着暖灰修身西装套装与白衬衫。',
+    quote: '“欢迎光临「人靠衣装」，每件成衣出柜前我都会为您仔细核对版型与吊牌。”',
+    unlockNote: '已解锁 · 门店初始核心店长',
+  },
+  {
+    id: 'user_custom_05',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_male', 'hero_staff_male_lod1'],
+    model: './assets/characters/opt/user_custom_05_lod0.glb',
+    walkClip: 'walk_male',
+    heightM: 1.80,
+    accent: '#6d5846',
+    name: '程慕远',
+    identity: '资深陈列理货师 · 仓储补货专员',
+    ageRange: '25 – 31 岁',
+    powerStars: 5,
+    powerLabel: '核心运营骨干（可培训升级）',
+    budgetRange: '专长：搬箱巡架补货 · 保持满架陈列',
+    floors: '1F–3F 收货区与全品类货架',
+    preferences: ['货箱清点搬运', '断码货架极速补齐', '按色系陈列整理', '协助试穿导购'],
+    fabricPrefs: '工作服：白衬衫 + 暖灰褐修身马甲与细领带',
+    bodyBuild: '180 cm · 挺拔利落青年体格，行动敏捷',
+    outfitDesc: '清爽碎刘海短发，白衬衫叠穿修身暖灰褐马甲与细领带，标准巴黎老牌精品店陈列师风范。',
+    quote: '“新到的货箱我都核对好楼层与款号了，绝不让任何一只货架空着等客人。”',
+    unlockNote: '已解锁 · 门店核心理货员工',
+  },
+  // Upcoming locked teaser personas (from docs/character_refs)
+  {
+    id: 'upcoming_senior_grandpa',
+    group: 'locked',
+    groupLabel: '待解锁预告',
+    unlocked: false,
+    skinKeys: [],
+    model: null,
+    heightM: 1.74,
+    accent: '#8a7a68',
+    name: '周老先生（预告）',
+    identity: '儒雅银发收藏家 · 老克勒长辈客',
+    ageRange: '65 – 75 岁',
+    powerStars: 5,
+    powerLabel: '高定礼赠贵宾',
+    budgetRange: '¥1,500 – ¥4,200 / 单',
+    floors: '2F 绅士精纺区 · 3F 定制裁缝台',
+    preferences: ['羊毛马甲', '中式盘扣茶服', '羊绒围巾', '礼盒定制'],
+    fabricPrefs: '精纺羊绒 · 重磅真丝提花',
+    bodyBuild: '174 cm · 儒雅稳重长辈身形',
+    outfitDesc: '待导入 3D 精模（设定图已就绪：docs/character_refs/cust_senior_man_apose.jpg）。',
+    quote: '“给孙辈和老伴各挑一件体面衣裳，老店手艺最让人放心。”',
+    unlockNote: '待导入高精 GLB 后自动解锁',
+  },
+  {
+    id: 'upcoming_french_artist',
+    group: 'locked',
+    groupLabel: '待解锁预告',
+    unlocked: false,
+    skinKeys: [],
+    model: null,
+    heightM: 1.68,
+    accent: '#9a5850',
+    name: '克莱尔（预告）',
+    identity: '左岸贝雷帽画师 · 旅居法式女客',
+    ageRange: '27 – 35 岁',
+    powerStars: 4,
+    powerLabel: '独立审美设计师客群',
+    budgetRange: '¥680 – ¥1,850 / 单',
+    floors: '1F 原创印花区 · 2F 艺术选品区',
+    preferences: ['原创手绘印花', '复古贝雷帽', '亚麻阔腿裤', '手工皮包'],
+    fabricPrefs: '天然亚麻 · 粗花呢 · 植鞣革',
+    bodyBuild: '168 cm · 修长文艺法式体态',
+    outfitDesc: '待导入 3D 精模（设定图已就绪：docs/character_refs/cust_french_artist_apose.jpg）。',
+    quote: '“每一笔手绘野花都像画布上的笔触，这件短衫太有灵魂了！”',
+    unlockNote: '待导入高精 GLB 后自动解锁',
+  },
+]
+
+const styleEl = document.createElement('style')
+styleEl.textContent = `
+#fleurCastBookBtn {
+  position: fixed; right: 214px; top: 18px; z-index: 25;
+  display: inline-flex; align-items: center; gap: 6px; height: 42px;
+  padding: 0 15px; border-radius: 999px; cursor: pointer;
+  background: rgba(246, 242, 234, 0.94); color: #2b241e;
+  border: 1px solid rgba(192, 160, 106, 0.75);
+  box-shadow: 0 4px 16px rgba(28, 22, 16, 0.14);
+  font: 600 13px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  backdrop-filter: blur(10px); transition: transform .14s ease, background .14s ease;
+}
+#fleurCastBookBtn:hover { transform: translateY(-1px); background: #fffdf8; }
+#fleurCastBookBtn:active { transform: scale(0.97); }
+#fleurCastBookBtn .fcb-count {
+  font-size: 11px; padding: 2px 6px; border-radius: 999px;
+  background: rgba(25, 73, 63, 0.12); color: #19493f; font-weight: 700;
+}
+body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !important; }
+@media (max-width: 720px) {
+  #fleurCastBookBtn { right: 162px; top: 10px; height: 36px; padding: 0 10px; font-size: 12px; }
+  #fleurCastBookBtn .fcb-count { display: none; }
+}
+
+#fleurCastOverlay {
+  position: fixed; inset: 0; z-index: 62; display: none;
+  background: radial-gradient(circle at 48% 48%, rgba(62, 53, 44, 0.84), rgba(24, 20, 16, 0.95));
+  backdrop-filter: blur(14px);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#fleurCastOverlay.open { display: block; }
+#fleurCastCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+#fleurCastCanvas:active { cursor: grabbing; }
+
+.fcb-topbar {
+  position: absolute; top: 16px; left: 20px; right: 20px;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  pointer-events: none; z-index: 3;
+}
+.fcb-topbar > * { pointer-events: auto; }
+.fcb-brand-pill {
+  background: rgba(246, 241, 232, 0.96); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.70); border-radius: 999px;
+  padding: 8px 18px; font: 600 12.5px/1.2 "Georgia", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.04em; box-shadow: 0 6px 20px rgba(18, 14, 10, 0.24);
+}
+.fcb-close {
+  background: #2b241e; color: #f6f0e4; border: 1px solid rgba(198, 164, 106, 0.72);
+  border-radius: 999px; padding: 9px 18px; cursor: pointer; font-weight: 600; font-size: 13px;
+}
+.fcb-close:hover { background: #3b3128; }
+
+.fcb-drawer {
+  position: absolute; left: 20px; top: 68px; bottom: 76px; width: 292px; z-index: 3;
+  display: flex; flex-direction: column; gap: 9px;
+  background: rgba(246, 241, 232, 0.96); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.65); border-radius: 16px;
+  padding: 13px; box-shadow: 0 16px 40px rgba(14, 10, 6, 0.34);
+}
+.fcb-search {
+  width: 100%; padding: 8px 11px; border-radius: 9px; font-size: 12.5px;
+  border: 1px solid rgba(164, 138, 96, 0.45); background: #fffdf8; color: #2b241e; outline: none;
+  box-sizing: border-box;
+}
+.fcb-search:focus { border-color: #b48a46; }
+.fcb-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.fcb-tabs button {
+  padding: 4px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  background: rgba(43, 36, 30, 0.06); color: #463a2e; border: 1px solid rgba(43, 36, 30, 0.10);
+}
+.fcb-tabs button.on { background: #2b241e; color: #f6f0e4; border-color: #2b241e; }
+.fcb-count-bar { font-size: 11px; color: #7e6d59; display: flex; justify-content: space-between; }
+.fcb-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 3px; }
+.fcb-row {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  background: rgba(255, 253, 248, 0.84); color: #2b241e;
+  border: 1px solid rgba(180, 152, 108, 0.28); transition: border-color .14s ease, background .14s ease;
+}
+.fcb-row:hover { background: #fffdf9; border-color: rgba(180, 152, 108, 0.72); }
+.fcb-row.on { background: #2b241e; color: #f8f2e6; border-color: #2b241e; }
+.fcb-row.locked { opacity: 0.72; }
+.fcb-row-top { display: flex; align-items: center; gap: 7px; }
+.fcb-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.20); }
+.fcb-name { font-size: 13px; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fcb-badge {
+  font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; flex-shrink: 0;
+  background: rgba(25, 73, 63, 0.14); color: #19493f;
+}
+.fcb-badge.live { background: rgba(188, 134, 46, 0.20); color: #7b5212; }
+.fcb-badge.lock { background: rgba(100, 90, 80, 0.14); color: #675a4b; }
+.fcb-row.on .fcb-badge { background: rgba(246, 224, 174, 0.22); color: #f5d68e; }
+.fcb-row-sub { display: flex; justify-content: space-between; font-size: 11px; color: #73624f; gap: 6px; }
+.fcb-row.on .fcb-row-sub { color: #d4c6b2; }
+.fcb-stars { color: #b5842a; letter-spacing: 0.02em; }
+.fcb-row.on .fcb-stars { color: #f3ce7a; }
+
+.fcb-card {
+  position: absolute; right: 20px; top: 68px; bottom: 76px; z-index: 3;
+  width: min(352px, calc(100vw - 36px)); overflow-y: auto;
+  background: rgba(246, 241, 232, 0.96); color: #2b241e;
+  border: 1px solid rgba(190, 158, 104, 0.68); border-radius: 16px;
+  padding: 18px 18px 16px; box-shadow: 0 18px 46px rgba(14, 10, 6, 0.34);
+}
+.fcb-kicker {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; letter-spacing: 0.12em; color: #8b7355; text-transform: uppercase; margin-bottom: 5px;
+}
+.fcb-title {
+  margin: 0 0 3px; font-size: 21px; font-weight: 700; color: #241e18;
+  font-family: "Georgia", "Songti SC", "PingFang SC", serif;
+}
+.fcb-identity { font-size: 13px; font-weight: 600; color: #1f4e43; margin-bottom: 12px; }
+.fcb-metrics {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+}
+.fcb-metric {
+  background: rgba(255, 252, 246, 0.88); border: 1px solid rgba(186, 158, 114, 0.40);
+  border-radius: 10px; padding: 8px 10px;
+}
+.fcb-metric-k { font-size: 10.5px; color: #826b4f; margin-bottom: 3px; font-weight: 600; }
+.fcb-metric-v { font-size: 12.5px; color: #261f18; font-weight: 700; line-height: 1.3; }
+.fcb-metric-sub { font-size: 10.5px; color: #7a5c28; margin-top: 2px; font-family: "Cascadia Mono", "Consolas", monospace; }
+.fcb-sec { border-top: 1px solid rgba(43, 36, 30, 0.10); padding-top: 10px; margin-top: 10px; }
+.fcb-sec-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #826b4f; margin-bottom: 6px; }
+.fcb-sec-body { font-size: 12.5px; line-height: 1.56; color: #362e26; margin: 0; }
+.fcb-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.fcb-tag {
+  font-size: 11.5px; font-weight: 600; color: #3d3227;
+  background: rgba(255, 252, 246, 0.90); border: 1px solid rgba(182, 154, 110, 0.45);
+  border-radius: 6px; padding: 3px 8px;
+}
+.fcb-quote {
+  margin: 0; padding: 9px 11px; border-radius: 10px; font-size: 12px; line-height: 1.55;
+  color: #4a3d2f; background: rgba(43, 36, 30, 0.05); border-left: 3px solid #c09e65;
+  font-style: italic;
+}
+.fcb-spec-line {
+  font-size: 11px; color: #766452; font-family: "Cascadia Mono", "Consolas", monospace;
+  background: rgba(43, 36, 30, 0.045); padding: 6px 9px; border-radius: 8px;
+}
+
+.fcb-dock {
+  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
+  background: rgba(246, 241, 232, 0.96); border: 1px solid rgba(190, 158, 104, 0.70);
+  border-radius: 999px; padding: 6px 10px; box-shadow: 0 10px 28px rgba(14, 10, 6, 0.28);
+  max-width: 94vw;
+}
+.fcb-dock button {
+  border: 1px solid rgba(45, 38, 30, 0.14); background: #fffdf8; color: #362e26;
+  border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.fcb-dock button.on { background: #2b241e; color: #f6f0e4; border-color: #2b241e; }
+.fcb-sep { width: 1px; height: 18px; background: rgba(45, 38, 30, 0.16); margin: 0 2px; }
+
+.fcb-stage-status {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 2; pointer-events: none; text-align: center;
+  background: rgba(34, 28, 22, 0.78); color: #f5ede0;
+  border: 1px solid rgba(198, 164, 106, 0.45); border-radius: 14px;
+  padding: 14px 22px; font-size: 13px; display: none;
+}
+.fcb-stage-status.show { display: block; }
+
+@media (max-width: 1020px) {
+  .fcb-drawer { width: 230px; }
+  .fcb-card { width: 280px; padding: 13px; }
+}
+@media (max-width: 720px) {
+  .fcb-drawer { top: 62px; bottom: auto; left: 12px; right: 12px; width: auto; height: 180px; }
+  .fcb-card { top: auto; bottom: 68px; right: 12px; left: 12px; width: auto; max-height: 30vh; padding: 12px; }
+}
+`
+document.head.appendChild(styleEl)
+
+const unlockedTotal = CAST_ROSTER.filter((c) => c.unlocked).length
+const triggerBtn = document.createElement('button')
+triggerBtn.id = 'fleurCastBookBtn'
+triggerBtn.type = 'button'
+triggerBtn.title = '查看已解锁客户与员工 3D 形象图鉴（含身份、年龄、购买力与消费偏好）'
+triggerBtn.innerHTML = `<span>👤</span><span>人物图鉴</span><span class="fcb-count">${unlockedTotal}</span>`
+document.body.appendChild(triggerBtn)
+
+const overlay = document.createElement('div')
+overlay.id = 'fleurCastOverlay'
+overlay.innerHTML = `
+  <canvas id="fleurCastCanvas"></canvas>
+  <div class="fcb-stage-status" id="fcbStageStatus">正在加载 3D 精模与真实步态…</div>
+  <div class="fcb-topbar">
+    <div class="fcb-brand-pill">FLEUR · 客户与员工 360° 3D 人物图鉴（拖动旋转 · 滚轮缩放 · 实时步态检验）</div>
+    <button class="fcb-close" id="fcbCloseBtn" type="button">返回店铺 (ESC)</button>
+  </div>
+  <aside class="fcb-drawer">
+    <input class="fcb-search" id="fcbSearch" type="search" placeholder="搜索姓名 / 身份 / 偏好品类..." />
+    <div class="fcb-tabs" id="fcbTabs"></div>
+    <div class="fcb-count-bar"><span id="fcbCountTxt">已解锁 ${unlockedTotal} 位</span><span>点击 360° 检视</span></div>
+    <div class="fcb-list" id="fcbList"></div>
+  </aside>
+  <aside class="fcb-card" id="fcbCard"></aside>
+  <div class="fcb-dock" id="fcbDock">
+    <button data-cam="full" class="on" type="button">全身立姿</button>
+    <button data-cam="face" type="button">面容特写</button>
+    <button data-cam="outfit" type="button">服装质感</button>
+    <button data-cam="back" type="button">背面轮廓</button>
+    <span class="fcb-sep"></span>
+    <button data-anim="idle" class="on" type="button">站姿</button>
+    <button data-anim="walk" type="button">自然步态</button>
+    <button data-anim="talk" type="button">交流</button>
+    <span class="fcb-sep"></span>
+    <button id="fcbSpinBtn" class="on" type="button">缓转: 开</button>
+  </div>
+`
+document.body.appendChild(overlay)
+
+let initialized = false
+let isOpen = false
+let rafId = 0
+let lastTs = 0
+let renderer, scene, camera, pbr, pivot, charHolder, pipe, pedestal
+let activeRig = null
+let activeCtrl = null
+let activeCharId = CAST_ROSTER[0].id
+let activeGroup = 'all'
+let searchQuery = ''
+let activeAnim = 'idle'
+let autoSpin = true
+let loadSeq = 0
+
+let yaw = 0.24
+let pitch = 0.06
+let dist = 2.65
+let targetY = 0.88
+let targetX = 0.0
+
+const statusEl = overlay.querySelector('#fcbStageStatus')
+const listEl = overlay.querySelector('#fcbList')
+const tabsEl = overlay.querySelector('#fcbTabs')
+const cardEl = overlay.querySelector('#fcbCard')
+const searchEl = overlay.querySelector('#fcbSearch')
+const countEl = overlay.querySelector('#fcbCountTxt')
+
+async function initStage() {
+  if (initialized) return
+  initialized = true
+  const cv = document.getElementById('fleurCastCanvas')
+  renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.85))
+  renderer.setSize(window.innerWidth, window.innerHeight, false)
+  renderer.outputColorSpace = T.SRGBColorSpace
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.96
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+
+  pbr = initParisianPBR(renderer)
+  scene = new T.Scene()
+  scene.environment = pbr.envTex
+  scene.environmentIntensity = 0.68
+  camera = new T.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 30)
+
+  // Unified Parisian Boutique 3-Point Sunlit Studio Lighting (identical warmth & contrast to 1F store!)
+  scene.add(new T.HemisphereLight(0xfffbf4, 0x9c8e7a, 0.72))
+  const key = new T.DirectionalLight(0xfff5e6, 1.95)
+  key.position.set(-2.6, 4.4, 3.6)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -1.6, near: 0.5, far: 14 })
+  key.shadow.bias = -0.00025
+  key.shadow.normalBias = 0.018
+  key.shadow.radius = 3.0
+  scene.add(key)
+
+  const rim = new T.DirectionalLight(0xffe6c2, 0.75)
+  rim.position.set(2.8, 2.8, -2.6)
+  scene.add(rim)
+  const fill = new T.DirectionalLight(0xedf2fa, 0.34)
+  fill.position.set(2.2, 2.0, 2.6)
+  scene.add(fill)
+
+  pivot = new T.Group()
+  scene.add(pivot)
+
+  // Sculpted Parisian Oak & Brushed-Brass Turntable Pedestal (receives real character shadow!)
+  pedestal = new T.Group()
+  const baseGeo = new T.CylinderGeometry(0.84, 0.88, 0.08, 64)
+  const baseMat = new T.MeshStandardMaterial({
+    map: pbr.MAT.calMaps.hbAlbedo,
+    normalMap: pbr.MAT.calMaps.hbNorm,
+    roughnessMap: pbr.MAT.calMaps.hbRough,
+    color: '#ede5d8',
+    roughness: 0.85,
+    metalness: 0.04,
+    envMapIntensity: 0.65,
+  })
+  const baseMesh = new T.Mesh(baseGeo, baseMat)
+  baseMesh.position.y = -0.04
+  baseMesh.receiveShadow = true
+  pedestal.add(baseMesh)
+
+  const brassRim = new T.Mesh(
+    new T.TorusGeometry(0.845, 0.014, 14, 72),
+    new T.MeshStandardMaterial({ color: '#c8a567', roughness: 0.28, metalness: 0.86, envMapIntensity: 1.1 })
+  )
+  brassRim.rotation.x = Math.PI / 2
+  brassRim.position.y = -0.004
+  pedestal.add(brassRim)
+
+  const shadowCatcher = new T.Mesh(
+    new T.CircleGeometry(0.83, 64),
+    new T.ShadowMaterial({ opacity: 0.30 })
+  )
+  shadowCatcher.rotation.x = -Math.PI / 2
+  shadowCatcher.position.y = 0.002
+  shadowCatcher.receiveShadow = true
+  pedestal.add(shadowCatcher)
+  pivot.add(pedestal)
+
+  charHolder = new T.Group()
+  pivot.add(charHolder)
+
+  pipe = new RealCharacterPipeline()
+  await Promise.all([
+    pipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2', import.meta.url).href, { idle: '*' }),
+    pipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2', import.meta.url).href, { walk: '*', walk_female: '*' }),
+    pipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb?v=sym2', import.meta.url).href, { walk_male: '*' }),
+    pipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb?v=sym2', import.meta.url).href, { talk: '*' }),
+    pipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb?v=sym2', import.meta.url).href, { browse: '*' }),
+  ]).catch((e) => console.warn('CastBook animation preload warning:', e))
+
+  // Pointer drag orbit + wheel zoom
+  let dragging = false, lx = 0, ly = 0
+  cv.addEventListener('pointerdown', (e) => {
+    dragging = true
+    lx = e.clientX
+    ly = e.clientY
+    cv.setPointerCapture(e.pointerId)
+  })
+  cv.addEventListener('pointermove', (e) => {
+    if (!dragging) return
+    yaw += (e.clientX - lx) * 0.011
+    pitch = T.MathUtils.clamp(pitch + (e.clientY - ly) * 0.007, -0.35, 0.58)
+    lx = e.clientX
+    ly = e.clientY
+  })
+  cv.addEventListener('pointerup', () => { dragging = false })
+  cv.addEventListener('pointercancel', () => { dragging = false })
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    dist = T.MathUtils.clamp(dist + e.deltaY * 0.0018, 0.85, 4.2)
+  }, { passive: false })
+
+  window.addEventListener('resize', () => {
+    if (!renderer || !camera) return
+    renderer.setSize(window.innerWidth, window.innerHeight, false)
+    camera.aspect = window.innerWidth / window.innerHeight
+    camera.updateProjectionMatrix()
+  })
+}
+
+function getLiveStatus() {
+  return window.floor3d?.castStatus?.() || { day: 1, floor: 1, activeSkins: [] }
+}
+
+function isInStoreNow(entry, live) {
+  if (!entry.unlocked) return false
+  const set = new Set(live.activeSkins || [])
+  return entry.skinKeys.some((k) => set.has(k))
+}
+
+function renderTabs() {
+  const counts = {
+    all: CAST_ROSTER.length,
+    woman: CAST_ROSTER.filter((c) => c.group === 'woman').length,
+    man: CAST_ROSTER.filter((c) => c.group === 'man').length,
+    kid: CAST_ROSTER.filter((c) => c.group === 'kid').length,
+    staff: CAST_ROSTER.filter((c) => c.group === 'staff').length,
+    locked: CAST_ROSTER.filter((c) => !c.unlocked).length,
+  }
+  const defs = [
+    ['all', `全部 (${counts.all})`],
+    ['woman', `女客 (${counts.woman})`],
+    ['man', `男客 (${counts.man})`],
+    ['kid', `萌娃 (${counts.kid})`],
+    ['staff', `员工 (${counts.staff})`],
+    ['locked', `预告 (${counts.locked})`],
+  ]
+  tabsEl.innerHTML = defs
+    .map(([k, label]) => `<button type="button" data-g="${k}" class="${activeGroup === k ? 'on' : ''}">${label}</button>`)
+    .join('')
+  tabsEl.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeGroup = btn.dataset.g
+      renderTabs()
+      renderList()
+    })
+  })
+}
+
+function filteredCast() {
+  const q = searchQuery.trim().toLowerCase()
+  return CAST_ROSTER.filter((c) => {
+    if (activeGroup === 'locked' && c.unlocked) return false
+    if (activeGroup !== 'all' && activeGroup !== 'locked' && c.group !== activeGroup) return false
+    if (!q) return true
+    const hay = `${c.name} ${c.identity} ${c.ageRange} ${c.powerLabel} ${c.preferences.join(' ')} ${c.outfitDesc}`.toLowerCase()
+    return hay.includes(q)
+  })
+}
+
+function renderList() {
+  const live = getLiveStatus()
+  const items = filteredCast()
+  const unlockedShown = items.filter((c) => c.unlocked).length
+  countEl.textContent = `当前筛选 ${items.length} 位 · 已解锁 ${unlockedShown} 位`
+  listEl.innerHTML = items.map((c) => {
+    const inStore = isInStoreNow(c, live)
+    const badge = !c.unlocked
+      ? '<span class="fcb-badge lock">待解锁</span>'
+      : inStore
+        ? '<span class="fcb-badge live">正在店内</span>'
+        : '<span class="fcb-badge">已解锁</span>'
+    const stars = '★'.repeat(c.powerStars) + '☆'.repeat(5 - c.powerStars)
+    return `
+      <button type="button" class="fcb-row ${c.id === activeCharId ? 'on' : ''} ${c.unlocked ? '' : 'locked'}" data-id="${c.id}">
+        <div class="fcb-row-top">
+          <span class="fcb-dot" style="background:${c.accent}"></span>
+          <span class="fcb-name">${c.name} · ${c.groupLabel}</span>
+          ${badge}
+        </div>
+        <div class="fcb-row-sub">
+          <span>${c.ageRange}</span>
+          <span class="fcb-stars">${stars}</span>
+        </div>
+      </button>
+    `
+  }).join('')
+
+  listEl.querySelectorAll('.fcb-row').forEach((btn) => {
+    btn.addEventListener('click', () => selectCharacter(btn.dataset.id))
+  })
+}
+
+function renderCard(entry, stats = null) {
+  const live = getLiveStatus()
+  const inStore = isInStoreNow(entry, live)
+  const stars = '★'.repeat(entry.powerStars) + '☆'.repeat(5 - entry.powerStars)
+  const stateLabel = !entry.unlocked
+    ? '🔒 待导入精模解锁'
+    : inStore
+      ? '🟢 已解锁 · 当前正在店内活动'
+      : '✅ 已解锁 · 随时到店光临'
+  const specTxt = stats
+    ? `实景 3D 精模 · ${stats.tris.toLocaleString()} 三角面 · ${stats.boneCount} 根骨骼 · VRAM ~${stats.vramMB} MB`
+    : entry.unlocked
+      ? '正在读取 3D 精模与骨骼数据…'
+      : '设定图已归档 · 待导入外部高精 GLB'
+
+  cardEl.innerHTML = `
+    <div class="fcb-kicker">
+      <span>${entry.groupLabel}档案 · ${entry.unlocked ? 'LIVE 3D' : 'COMING SOON'}</span>
+      <span>${entry.heightM.toFixed(2)} m</span>
+    </div>
+    <h2 class="fcb-title">${entry.name}</h2>
+    <div class="fcb-identity">${entry.identity}</div>
+
+    <div class="fcb-metrics">
+      <div class="fcb-metric">
+        <div class="fcb-metric-k">年龄区间</div>
+        <div class="fcb-metric-v">${entry.ageRange}</div>
+        <div class="fcb-metric-sub">${entry.groupLabel}客层</div>
+      </div>
+      <div class="fcb-metric">
+        <div class="fcb-metric-k">购买力评级</div>
+        <div class="fcb-metric-v" style="color:#a4721d">${stars}</div>
+        <div class="fcb-metric-sub">${entry.powerLabel}</div>
+      </div>
+      <div class="fcb-metric">
+        <div class="fcb-metric-k">客单预算 / 专长</div>
+        <div class="fcb-metric-v">${entry.budgetRange}</div>
+      </div>
+      <div class="fcb-metric">
+        <div class="fcb-metric-k">解锁与到店状态</div>
+        <div class="fcb-metric-v">${stateLabel}</div>
+      </div>
+    </div>
+
+    <div class="fcb-sec">
+      <div class="fcb-sec-title">核心购买偏好</div>
+      <div class="fcb-tags">
+        ${entry.preferences.map((p) => `<span class="fcb-tag">${p}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="fcb-sec">
+      <div class="fcb-sec-title">面料与常逛楼层</div>
+      <p class="fcb-sec-body"><strong>偏好面料：</strong>${entry.fabricPrefs}<br/><strong>活跃区域：</strong>${entry.floors}</p>
+    </div>
+
+    <div class="fcb-sec">
+      <div class="fcb-sec-title">身形体态与穿搭特征</div>
+      <p class="fcb-sec-body">${entry.bodyBuild}。${entry.outfitDesc}</p>
+    </div>
+
+    <div class="fcb-sec">
+      <div class="fcb-sec-title">人物语录</div>
+      <blockquote class="fcb-quote">${entry.quote}</blockquote>
+    </div>
+
+    <div class="fcb-sec">
+      <div class="fcb-sec-title">实时 3D 资产规格</div>
+      <div class="fcb-spec-line">${specTxt}</div>
+    </div>
+  `
+}
+
+function setCameraPreset(mode, entry) {
+  const h = entry?.heightM || 1.68
+  if (mode === 'face') {
+    dist = h < 1.4 ? 0.92 : 1.05
+    targetY = h * 0.86
+    pitch = 0.04
+    yaw = 0.08
+    autoSpin = false
+    updateSpinBtn()
+  } else if (mode === 'outfit') {
+    dist = h < 1.4 ? 1.45 : 1.72
+    targetY = h * 0.56
+    pitch = 0.08
+  } else if (mode === 'back') {
+    dist = Math.max(2.35, h * 1.92)
+    targetY = h * 0.49
+    yaw = Math.PI + 0.16
+    pitch = 0.06
+    autoSpin = false
+    updateSpinBtn()
+  } else {
+    dist = Math.max(2.35, h * 1.92)
+    targetY = h * 0.49
+    pitch = 0.05
+  }
+}
+
+function updateSpinBtn() {
+  const btn = overlay.querySelector('#fcbSpinBtn')
+  if (!btn) return
+  btn.textContent = `缓转: ${autoSpin ? '开' : '关'}`
+  btn.classList.toggle('on', autoSpin)
+}
+
+function clearCurrentModel() {
+  if (activeRig?.root) {
+    charHolder.remove(activeRig.root)
+  }
+  activeRig = null
+  activeCtrl = null
+}
+
+async function selectCharacter(id) {
+  const entry = CAST_ROSTER.find((c) => c.id === id) || CAST_ROSTER[0]
+  activeCharId = entry.id
+  renderList()
+  renderCard(entry, null)
+  setCameraPreset('full', entry)
+  overlay.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === 'full'))
+
+  const seq = ++loadSeq
+  clearCurrentModel()
+
+  if (!entry.unlocked || !entry.model) {
+    statusEl.innerHTML = `🔒 <strong>${entry.name}</strong><br/><span style="font-size:12px;opacity:.85">${entry.unlockNote}</span>`
+    statusEl.classList.add('show')
+    return
+  }
+
+  statusEl.textContent = `正在加载 ${entry.name} 3D 精模…`
+  statusEl.classList.add('show')
+
+  try {
+    const url = new URL(entry.model, import.meta.url).href
+    const gltf = await pipe.loadRawGLB(url)
+    if (seq !== loadSeq) return
+    const rig = pipe.buildRigInstance(gltf, {
+      tier: 'hero',
+      targetHeightM: entry.heightM,
+      materialPreset: 'atelier_eb',
+      role: entry.identity,
+    })
+    if (entry.walkClip === 'walk_male' && rig.actions.walk_male) {
+      rig.actions.walk = rig.actions.walk_male
+    }
+    charHolder.add(rig.root)
+    activeRig = rig
+    activeCtrl = new RealCharacterController(rig)
+    activeCtrl.play(activeAnim, 0)
+    statusEl.classList.remove('show')
+    renderCard(entry, { ...rig.stats, boneCount: rig.boneCount })
+  } catch (err) {
+    console.warn('CastBook load failed:', entry.id, err)
+    if (seq === loadSeq) {
+      statusEl.textContent = `加载失败：${entry.name}`
+    }
+  }
+}
+
+function animate(ts) {
+  if (!isOpen) return
+  rafId = requestAnimationFrame(animate)
+  const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016
+  lastTs = ts
+  if (autoSpin) yaw += dt * 0.34
+  if (activeCtrl) activeCtrl.update(dt, null)
+  if (pivot) pivot.rotation.y = yaw
+
+  const cp = Math.cos(pitch)
+  const sp = Math.sin(pitch)
+  // Slight left-bias offset when desktop side panels are wide so character sits visually centered
+  const cxOffset = window.innerWidth > 960 ? 0.06 : 0
+  camera.position.set(cxOffset, targetY + sp * dist, cp * dist)
+  camera.lookAt(targetX, targetY, 0)
+  renderer.render(scene, camera)
+}
+
+async function openCastBook(initialId = null) {
+  if (isOpen) return
+  await initStage()
+  isOpen = true
+  lastTs = 0
+  overlay.classList.add('open')
+  renderTabs()
+  renderList()
+  await selectCharacter(initialId || activeCharId)
+  rafId = requestAnimationFrame(animate)
+}
+
+function closeCastBook() {
+  if (!isOpen) return
+  isOpen = false
+  cancelAnimationFrame(rafId)
+  overlay.classList.remove('open')
+}
+
+// Wire controls
+triggerBtn.addEventListener('click', () => openCastBook())
+overlay.querySelector('#fcbCloseBtn').addEventListener('click', closeCastBook)
+searchEl.addEventListener('input', () => {
+  searchQuery = searchEl.value
+  renderList()
+})
+overlay.querySelectorAll('[data-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    overlay.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b === btn))
+    const entry = CAST_ROSTER.find((c) => c.id === activeCharId)
+    setCameraPreset(btn.dataset.cam, entry)
+  })
+})
+overlay.querySelectorAll('[data-anim]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeAnim = btn.dataset.anim
+    overlay.querySelectorAll('[data-anim]').forEach((b) => b.classList.toggle('on', b === btn))
+    if (activeCtrl) activeCtrl.play(activeAnim, 0.22)
+  })
+})
+overlay.querySelector('#fcbSpinBtn').addEventListener('click', () => {
+  autoSpin = !autoSpin
+  updateSpinBtn()
+})
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && isOpen) {
+    e.preventDefault()
+    closeCastBook()
+    return
+  }
+  const tag = (document.activeElement?.tagName || '').toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || document.querySelector('dialog[open]')) return
+  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (document.body.classList.contains('editing') || document.body.classList.contains('working')) return
+    if (document.getElementById('fleurInspectOverlay')?.classList.contains('open')) return
+    e.preventDefault()
+    isOpen ? closeCastBook() : openCastBook()
+  }
+})
+
+window.fleurCastBook = {
+  open: openCastBook,
+  close: closeCastBook,
+  select: selectCharacter,
+  getRoster: () => CAST_ROSTER,
+}
