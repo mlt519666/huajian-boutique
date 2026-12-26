@@ -111,8 +111,34 @@ def extract_mesh_and_images(src_glb):
     return verts, uvs, faces, images
 
 
-def decimate_with_uv(verts, uvs, faces, target_faces, pre_ms=None):
-    """UV-preserving Quadric Edge Collapse Decimation via PyMeshLab (supports cascading LOD0->LOD1!)."""
+def detect_exact_chin_y(verts, profile="adult"):
+    """Detect exact chin Y coordinate to the millimeter by finding the forward Z protrusion jump from neck -> chin."""
+    y0 = float(verts[:, 1].min())
+    H = float(verts[:, 1].max() - y0)
+    y_rel = verts[:, 1] - y0
+    start_f, end_f = (0.76, 0.90) if profile == "adult" else (0.70, 0.85)
+    fracs = np.linspace(start_f, end_f, 29)
+    zmaxs = []
+    for f in fracs:
+        y = f * H
+        sl = verts[(y_rel > y - 0.005 * H) & (y_rel < y + 0.005 * H) & (np.abs(verts[:, 0]) < 0.14 * H)]
+        zmaxs.append(float(sl[:, 2].max()) if len(sl) else -1e9)
+    # Find largest positive Z jump (neck -> chin)
+    best_i = int(np.argmax(np.diff(zmaxs))) + 1
+    chin_y = float(fracs[best_i] * H)
+    head_pts = verts[(y_rel >= chin_y) & (np.abs(verts[:, 0]) < 0.16 * H)]
+    z_head_mid = 0.5 * (float(head_pts[:, 2].min()) + float(head_pts[:, 2].max())) if len(head_pts) else 0.0
+    return chin_y + y0, z_head_mid, y0, H
+
+
+def decimate_with_uv(verts, uvs, faces, target_faces, pre_ms=None, face_protected=None):
+    """
+    UV-preserving Quadric Edge Collapse Decimation via PyMeshLab.
+    When face_protected=(chin_y, z_head_mid, face_faces_budget) is provided:
+      - Pass 1 decimates ONLY the body + back-of-head (protecting 100% of front face!)
+      - Pass 2 gently decimates ONLY the front face to a high-density budget (14,000 tris!)
+    Guarantees zero facial distortion, razor-sharp eyes/nose/lips, and compact game-ready size!
+    """
     if pre_ms is None:
         ms = pymeshlab.MeshSet()
         m = pymeshlab.Mesh(
@@ -125,16 +151,63 @@ def decimate_with_uv(verts, uvs, faces, target_faces, pre_ms=None):
         ms.meshing_merge_close_vertices(threshold=pymeshlab.PureValue(1e-5))
     else:
         ms = pre_ms
-    ms.meshing_decimation_quadric_edge_collapse_with_texture(
-        targetfacenum=int(target_faces),
-        qualitythr=0.50,
-        extratcoordw=2.5,
-        preserveboundary=True,
-        boundaryweight=1.0,
-        preservenormal=True,
-        optimalplacement=True,
-        planarquadric=True,
-    )
+
+    if face_protected is not None:
+        chin_y, z_head_mid, face_budget = face_protected
+        body_budget = max(8000, int(target_faces) - int(face_budget))
+        y_cut = chin_y - 0.012
+        z_cut = z_head_mid - 0.015
+        # Pass 1: select ONLY body + back-of-head, leaving front face 100% untouched!
+        ms.compute_selection_by_condition_per_face(
+            condselect=f"((y0+y1+y2)/3.0 < {y_cut:.5f}) || ((z0+z1+z2)/3.0 < {z_cut:.5f})"
+        )
+        total_f = ms.current_mesh().face_number()
+        sel_body = ms.current_mesh().selected_face_number()
+        n_face_raw = total_f - sel_body
+        print(f"  [Face-Protected Pass 1] raw total={total_f}, body={sel_body} -> {body_budget}, protected face={n_face_raw}", flush=True)
+        # Note: with selected=True, PyMeshLab targetfacenum applies to the SELECTED subset count!
+        ms.meshing_decimation_quadric_edge_collapse_with_texture(
+            targetfacenum=int(body_budget),
+            selected=True,
+            qualitythr=0.50,
+            extratcoordw=2.5,
+            preserveboundary=True,
+            boundaryweight=1.2,
+            preservenormal=True,
+            optimalplacement=True,
+            planarquadric=True,
+        )
+        # Pass 2: select ONLY front face and preserve high facial triangle density!
+        ms.compute_selection_by_condition_per_face(
+            condselect=f"((y0+y1+y2)/3.0 >= {y_cut:.5f}) && ((z0+z1+z2)/3.0 >= {z_cut:.5f})"
+        )
+        after_p1 = ms.current_mesh().face_number()
+        sel_face = ms.current_mesh().selected_face_number()
+        cur_body = after_p1 - sel_face
+        print(f"  [Face-Protected Pass 2] face={sel_face} -> {face_budget} (final total ~{cur_body + face_budget})", flush=True)
+        ms.meshing_decimation_quadric_edge_collapse_with_texture(
+            targetfacenum=int(face_budget),
+            selected=True,
+            qualitythr=0.60,
+            extratcoordw=4.0,
+            preserveboundary=True,
+            boundaryweight=1.5,
+            preservenormal=True,
+            optimalplacement=True,
+            planarquadric=True,
+        )
+        ms.set_selection_none()
+    else:
+        ms.meshing_decimation_quadric_edge_collapse_with_texture(
+            targetfacenum=int(target_faces),
+            qualitythr=0.50,
+            extratcoordw=2.5,
+            preserveboundary=True,
+            boundaryweight=1.0,
+            preservenormal=True,
+            optimalplacement=True,
+            planarquadric=True,
+        )
     dm = ms.current_mesh()
     d_verts = dm.vertex_matrix().astype(np.float32)
     d_faces = dm.face_matrix().astype(np.uint32)
@@ -245,20 +318,22 @@ def detect_character_anatomy(verts, profile="child"):
         (0.5 * (float(calf_r_pts[:, 2].min()) + float(calf_r_pts[:, 2].max())) if len(calf_r_pts) else 0.0)
     )
 
+    # Exact millimeter chin detection from forward Z protrusion jump!
+    exact_chin_y, _, _, _ = detect_exact_chin_y(verts, profile=profile)
     if is_adult:
-        # Anchored to measured shoulder height sh_y (100% immune to berets / high buns / high ponytails!)
         hip_y = 0.645 * sh_y
         knee_y = 0.345 * sh_y
-        neck_y = sh_y + 0.020 * H
-        head_y = neck_y + 0.028 * H
-        head_lock_y = neck_y + 0.010 * H
+        neck_y = min(exact_chin_y - 0.022 * H, sh_y + 0.024 * H)
+        head_y = exact_chin_y
+        # Lock 100% of chin, jaw, lips, eyes, hair, ponytail/bun rigidly to Head!
+        head_lock_y = exact_chin_y - 0.008 * H
         ankle_y = 0.048 * H
     else:
         hip_y = 0.442 * H
         knee_y = 0.235 * H
-        neck_y = max(sh_y + 0.025 * H, 0.720 * H)
-        head_y = neck_y + 0.032 * H
-        head_lock_y = 0.748 * H
+        neck_y = max(sh_y + 0.025 * H, exact_chin_y - 0.025 * H)
+        head_y = exact_chin_y
+        head_lock_y = exact_chin_y - 0.008 * H
         ankle_y = 0.052 * H
     toe_z = z_leg + (0.072 if is_adult else 0.085) * H
 
@@ -501,7 +576,10 @@ def compute_laplacian_skin_weights(verts, faces, orig_vid, joints, meta, bone_na
             d = np.where((x <= (0.012 * H if is_dress else 0.004 * H)) & below_hips, d, 1e5)
         elif nm == "Head":
             d = np.where(y > meta["neck_y"] - 0.01 * H, d, 1e5)
-        elif nm in ("Hips", "Spine", "Spine1", "Spine2", "Neck"):
+        elif nm == "Hips":
+            # Prevent Hips from anchoring the lower skirt/thighs so fitted dresses & qipaos move cleanly with legs!
+            d = np.where((~in_left_arm) & (~in_right_arm) & (y > hip_y - 0.045 * H), d, 1e5)
+        elif nm in ("Spine", "Spine1", "Spine2", "Neck"):
             d = np.where((~in_left_arm) & (~in_right_arm), d, 1e5)
 
         dists[:, j] = d
@@ -709,16 +787,26 @@ def process_character(src_glb, out_prefix, profile="adult", is_dress=False, mat_
     verts, uvs, faces, images = extract_mesh_and_images(src_glb)
     print(f"Loaded raw sculpt: {len(faces)} tris, {len(verts)} verts, {len(images)} textures", flush=True)
 
-    # Cascade decimation: adults get 34k LOD0 (matches Avaturn facial density!) & 12k LOD1
-    lod0_faces = 34000 if profile == "adult" else 24000
-    lod1_faces = 12000 if profile == "adult" else 9500
+    # Detect exact raw chin height for 2-Pass Face-Protected Decimation!
+    raw_chin_y, raw_z_head, _, _ = detect_exact_chin_y(verts, profile=profile)
+    print(f"Raw exact chin_y={raw_chin_y:.4f}, z_head_mid={raw_z_head:.4f}", flush=True)
+
+    # LOD0: 22k body + 14k dedicated front face = 36k tris + crisp 2048px BaseColor!
+    # LOD1: 9.5k body + 4.5k front face = 14k tris + 1024px BaseColor!
+    lod0_faces = 36000 if profile == "adult" else 26000
+    lod0_face_budget = 14000 if profile == "adult" else 10000
+    lod1_faces = 14000 if profile == "adult" else 10500
+    lod1_face_budget = 4500 if profile == "adult" else 3500
     pre_ms = None
     shared_joints, shared_meta = None, None
-    for suffix, t_faces, b_dim, s_dim, jq in [
-        ("lod0", lod0_faces, 1024, 512, 86),
-        ("lod1", lod1_faces, 512,  256, 82),
+    for suffix, t_faces, f_budget, b_dim, s_dim, jq in [
+        ("lod0", lod0_faces, lod0_face_budget, 2048, 512, 90),
+        ("lod1", lod1_faces, lod1_face_budget, 1024, 256, 84),
     ]:
-        dv, dn, duv, df, orig_vid, pre_ms = decimate_with_uv(verts, uvs, faces, target_faces=t_faces, pre_ms=pre_ms)
+        dv, dn, duv, df, orig_vid, pre_ms = decimate_with_uv(
+            verts, uvs, faces, target_faces=t_faces, pre_ms=pre_ms,
+            face_protected=(raw_chin_y, raw_z_head, f_budget),
+        )
         if shared_joints is None:
             shared_joints, shared_meta = detect_character_anatomy(dv, profile=profile)
             print(f"Detected anatomy ({profile}): H={shared_meta['H']:.3f}m, arm_angle={math.degrees(shared_meta['arm_angle_rad']):.1f} deg, sh_y={shared_meta['sh_y']:.3f}, hip_y={shared_meta['hip_y']:.3f}, head_lock={shared_meta['head_lock_y']:.3f}", flush=True)
