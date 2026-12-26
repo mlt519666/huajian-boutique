@@ -39,7 +39,7 @@ body.editing #fleurInspectBtn, body.working #fleurInspectBtn,
 body.editing #fleurMasterStationBtn, body.working #fleurMasterStationBtn { display: none !important; }
 @media (max-width: 720px) {
   #fleurInspectBtn { left: 14px; bottom: 112px; padding: 7px 12px; font-size: 12px; }
-  #fleurMasterStationBtn { right: 62px; top: 10px; height: 36px; padding: 0 11px; font-size: 12px; }
+  #fleurMasterStationBtn { right: 12px; top: calc(54px + env(safe-area-inset-top)); height: 32px; padding: 0 10px; font-size: 11.5px; }
 }
 
 #fleurInspectOverlay {

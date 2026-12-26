@@ -317,7 +317,7 @@ styleEl.textContent = `
 }
 body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !important; }
 @media (max-width: 720px) {
-  #fleurCastBookBtn { right: 162px; top: 10px; height: 36px; padding: 0 10px; font-size: 12px; }
+  #fleurCastBookBtn { right: 120px; top: calc(54px + env(safe-area-inset-top)); height: 32px; padding: 0 10px; font-size: 11.5px; }
   #fleurCastBookBtn .fcb-count { display: none; }
 }
 

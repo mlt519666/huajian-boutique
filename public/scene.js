@@ -3203,9 +3203,10 @@ function dressGuest(w,k,s,id,age,phase){
  const reached=age-(w.reached??age)
  const inCubicle=phase==='试穿'&&!w.path.length
  const shelf=displayItems.filter(a=>a.k===k&&!a.claim&&a!==grip?.a)
- if((atShelf&&reached>.44)||age>=9)w.selected=shelf.length>0
+ const hasTrial=!!(s.trials?.[id]&&['trying','returning'].includes(s.trials[id].state))
+ if((atShelf&&reached>.44)||age>=9||hasTrial)w.selected=shelf.length>0||hasTrial||!!w.cart?.items?.length
  if(inCubicle&&age>=12)w.entered=true
- if((age>=17&&w.entered||w.modeling)&&w.selected)w.changed=true
+ if((age>=15&&w.entered||w.modeling)&&w.selected)w.changed=true
  if(phase==='自助结账'||phase==='离店')w.changed=false
  if(!w.selected)w.changed=false
  o.worn.visible=!!w.changed
@@ -3368,7 +3369,7 @@ function animatePeople(dt){
  ;[X,Z,angle]=cells[q]||[0,3.5+depth,pi];phase='排队'
  }else if(age>=18&&carryingTrial){
  X=3.05+id%2*1.45;Z=-2.49;angle=sin(age*3)*.45;phase='展示'
- }else if(age>9&&carryingTrial){
+ }else if(age>7.5&&carryingTrial){
  X=3.05+id%2*1.45;Z=-2.59;angle=pi;phase='试穿'
  }else{
  if(!w?.spot||w.spotKey!==signature||w.pick!==pick){
@@ -3409,7 +3410,7 @@ function animatePeople(dt){
  const nearCamera=work.active()&&Math.hypot(player.x-p.x,player.z-p.z)<.36
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
- const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.42
+ const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.62
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
  if(inside){
  w.entered=true
@@ -5945,7 +5946,7 @@ const actions={
  debug(){return {aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
- outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,basket:w.cart?.items.map(m=>m.k),pickup:w.cart?.pickup?.time,held:!!w.cart?.pickup?.taken,worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
+ outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,basket:w.cart?.items.map(m=>m.k),pickup:w.cart?.pickup?.time,held:!!(w.cart?.pickup?.taken||w.cart?.items?.length||(w.selected&&!w.entered&&!w.changed)),worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
  expressions:{
   street:streetWalkers.map(sw=>({type:sw.av.demoType,expr:sw.av.expr,uv:sw.av.faceMat?.map?.offset?.toArray()||null})),
   staff:[...staffAvatars.values()].map(st=>({id:st.id,phase:st.pitchPhase,expr:st.av.expr,uv:st.av.faceMat?.map?.offset?.toArray()||null})),

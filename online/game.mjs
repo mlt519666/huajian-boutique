@@ -614,6 +614,8 @@ function storyReady(me,s,ch){
  if(ch===2)return s.designs.length>baseCount&&(s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])))
  if(ch===3)return s.level>=3&&s.satisfaction>=85&&s.layout.some(a=>[8,9,11,12].includes(a[0]))
  if(ch===4)return s.level>=4&&(s.expanded||me.shops.length>=2)&&s.totalSales>=1200
+ if(ch===5)return (s.floors||1)>=2&&(s.showCount||0)>=1&&(s.commissions||[]).length>=1
+ if(ch===6)return me.shops.length>=2&&(s.commissions||[]).length>=2&&s.totalSales>=6000
  return false
 }
 function layout(items,extra,s,requireDisplay=true){
@@ -845,9 +847,8 @@ function applyCommand(world,u,p,now,live,pose){
  if(t.cargo)t.stock[t.cargo.i]+=t.cargo.left
  const staffWage=(t.staff||[]).reduce((sum,st)=>sum+staffDailyWage(st),0)
  const totalWage=money(t.wage+staffWage)
- const rent=balanceCfg.dailyRent
- account.cash=money(account.cash-rent)
- journal(t,'rent',-rent,account.cash)
+ const rent=t.day===1?0:balanceCfg.dailyRent
+ if(rent>0){account.cash=money(account.cash-rent);journal(t,'rent',-rent,account.cash)}
  account.cash=money(account.cash-staffWage)
  journal(t,'staff_daily',-staffWage,account.cash)
  let net=money(t.profit-rent-staffWage)
@@ -857,7 +858,7 @@ function applyCommand(world,u,p,now,live,pose){
  if(reset){t.price=t.price.map((_,i)=>base[t.designs[i]?.kind??i]);t.streak=0}
  t.cargo=null
  t.bill={...dailySnapshot(account,t),day:t.day,sold:t.sold,lost:t.lost,sales:t.sales,cost:money(t.sales-t.profit-t.wage-(t.books?.fees||0)),wage:totalWage,staffWage,rent,net,reset,satisfaction:t.satisfaction}
- Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊（租金 ¥'+rent+' + 员工日薪 ¥'+staffWage+'）'})
+ Object.assign(t,{closed:true,cargo:null,repair:null,ticket:null,peak:0,last:'今日已打烊（'+(rent===0?'开业首日免租':'租金 ¥'+rent)+' + 员工日薪 ¥'+staffWage+'）'})
  }
  const activeRoom=local()
  for(const account of Object.values(users)){
@@ -944,6 +945,9 @@ function applyCommand(world,u,p,now,live,pose){
  const adVipUsed=me.adVipDay===dk?(me.adVipCountToday||0):0
  const adStaffUsed=me.adStaffDay===dk?(me.adStaffCountToday||0):0
  const adOfflineUsed=me.adOfflineDay===dk?(me.adOfflineCountToday||0):0
+ const adRestockSizeUsed=me.adRestockSizeDay===dk?(me.adRestockSizeCountToday||0):0
+ const adAutoTidyUsed=me.adAutoTidyDay===dk?(me.adAutoTidyCountToday||0):0
+ const adDesignBonusUsed=me.adDesignBonusDay===dk?(me.adDesignBonusCountToday||0):0
  if(t.setup&&!t.closed&&me.lastActiveAt&&now-me.lastActiveAt>=120&&!me.offlinePending){
   const mins=Math.min(360,Math.floor((now-me.lastActiveAt)/60))
   const amt=money(Math.min(360,Math.max(30,mins*(8+t.level*4+(t.staff?.length||0)*5))))
@@ -954,6 +958,7 @@ function applyCommand(world,u,p,now,live,pose){
   adBonusLeftToday:Math.max(0,1-adBonusUsed),adGachaLeftToday:Math.max(0,2-adGachaUsed),adRushLeftToday:Math.max(0,2-adRushUsed),
   adAirdropLeftToday:Math.max(0,2-adAirdropUsed),adFabricLeftToday:Math.max(0,2-adFabricUsed),adVipLeftToday:Math.max(0,1-adVipUsed),
   adStaffLeftToday:Math.max(0,1-adStaffUsed),adOfflineLeftToday:Math.max(0,2-adOfflineUsed),
+  adRestockSizeLeftToday:Math.max(0,3-adRestockSizeUsed),adAutoTidyLeftToday:Math.max(0,2-adAutoTidyUsed),adDesignBonusLeftToday:Math.max(0,2-adDesignBonusUsed),
   offlinePending:me.offlinePending||null,
   coopDecorAllowed:!!t.coopDecorAllowed,rateableCoops:(me.rateableCoops||[]).filter(x=>!x.rated).slice(-4),
   guideSeen:!!me.guideSeen,
@@ -1336,6 +1341,7 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='ad_gacha'){
   check(!fi&&!w,'仅店主本人可使用激励扭蛋','E_PERMISSION')
   check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check(s.level>=3||s.layout.some(x=>x[0]===9)||(s.owned?.[9]||0)>0,'需店铺达 Lv.3 或购入花间扭蛋机后解锁')
   check(s.gachaCount<8,'今日扭蛋次数已用完')
   const rid=String(p.receiptId||'').trim()
   check(rid.length>=4&&rid.length<=80,'广告凭证无效')
@@ -1391,6 +1397,7 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='ad_fabric'){
   check(!fi&&!w,'仅店主本人可领取面料补给','E_PERMISSION')
   check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check(s.level>=2||s.designs.length>baseCount||(s.wholesalers||[]).includes('W12'),'需达 Lv.2、创作原创或签约面料商后解锁')
   const rid=String(p.receiptId||'').trim()
   check(rid.length>=4&&rid.length<=80,'广告凭证无效')
   check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
@@ -1404,6 +1411,7 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='ad_vip_visit'){
   check(!fi&&!w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
   check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check(s.level>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
   const rid=String(p.receiptId||'').trim()
   check(rid.length>=4&&rid.length<=80,'广告凭证无效')
   check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
@@ -1412,12 +1420,12 @@ function applyCommand(world,u,p,now,live,pose){
   check(me.adVipCountToday<1,'今日时尚博主探店已达 1 次上限')
   me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
   me.adVipCountToday++
-  const amt=260
+  const amt=s.level>=6?360:s.level>=4?260:160
   me.cash=money(me.cash+amt);s.sales=money(s.sales+amt);s.totalSales=money(s.totalSales+amt);s.profit=money(s.profit+amt)
   s.vipCount=(s.vipCount||0)+1;addBrandReviews(me,2)
   s.satisfaction=Math.min(100,s.satisfaction+6);s.boost=Math.min(30,s.boost+12);s.promoUntil=Math.max(s.promoUntil||0,now)+35
   journal(s,'ad_vip_visit',amt,me.cash)
-  s.last='🌟 时尚博主探店大单成交 +¥260 · 全店好评 +2 · 满意度 +6！'
+  s.last='🌟 时尚博主探店大单成交 +¥'+amt+' · 全店好评 +2 · 满意度 +6！'
  }else if(a==='ad_staff_boost'){
   check(!fi&&!w,'仅店主本人可开启全员特训提速','E_PERMISSION')
   check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
@@ -1430,9 +1438,69 @@ function applyCommand(world,u,p,now,live,pose){
   check(me.adStaffCountToday<1,'今日员工免费特训提速已达 1 次上限')
   me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
   me.adStaffCountToday++
-  for(const st of s.staff){if(st.level<10)st.level++;else st.xp=100;st.serviceAt=0}
+  const trainee=[...s.staff].sort((a,b)=>(a.level-b.level)||(a.xp-b.xp))[0]
+  if(trainee.level<10)trainee.level++;else trainee.xp=100
+  for(const st of s.staff)st.serviceAt=0
   s.staffBoostUntil=Math.max(s.staffBoostUntil||0,now)+180
-  s.last='⚡ 全员 '+s.staff.length+' 名员工免费特训升级，并开启 3 分钟双倍服务提速！'
+  s.last='⚡ '+trainee.name+' 免费特训升至 Lv.'+trainee.level+'，全员开启 3 分钟双倍服务提速！'
+ }else if(a==='ad_restock_size'){
+  check(!fi&&!w,'仅店主本人可使用缺码急救调货','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const skuI=g.i,needSize=g.size||'M'
+  check(g.sizeShortage||(s.shelf[skuI]||0)<=0,'当前队首顾客尺码现货充足，无需急救调货')
+  check(capacity(s,skuI)>s.shelf[skuI]||g.sizeShortage,'对应货架已满，请先腾出货位')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adRestockSizeDay!==dk){me.adRestockSizeDay=dk;me.adRestockSizeCountToday=0}
+  check(me.adRestockSizeCountToday<3,'今日缺码急救调货已达 3 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adRestockSizeCountToday++
+  s.shelf[skuI]++;s.ledgerIn[skuI]++
+  s.sizes=s.sizes||{};s.sizes[skuI]=s.sizes[skuI]||{S:0,M:0,L:0}
+  s.sizes[skuI][needSize]=(s.sizes[skuI][needSize]||0)+1
+  syncSizes(s)
+  const itemNm=skuI<baseCount?BD.BASE_SIX[skuI].name:s.designs[skuI].name
+  s.last='🚚 缺码急救调货送达！'+itemNm+'（'+needSize+' 码）+1 件已直上货架（今日 '+me.adRestockSizeCountToday+'/3）'
+ }else if(a==='ad_auto_tidy'){
+  check(!fi&&!w,'仅店主本人可使用一键理货整理','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  const leftTrials=Object.values(s.trials||{}).filter(tr=>tr.state==='left')
+  const canMove=s.stock.some((stk,k)=>{const res=c?.i===k?c.left:0;return stk>0&&capacity(s,k)-s.shelf[k]-res>0})
+  check(leftTrials.length>0||canMove,'试衣间与货架已整齐，暂无可自动整理补货项目')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adAutoTidyDay!==dk){me.adAutoTidyDay=dk;me.adAutoTidyCountToday=0}
+  check(me.adAutoTidyCountToday<2,'今日一键理货整理已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adAutoTidyCountToday++
+  let tidied=0,moved=0
+  for(const tr of leftTrials){restore(s,tr.i);tr.state='tidied';tidied++}
+  for(let k=0;k<s.stock.length;k++){
+   const res=c?.i===k?c.left:0,space=Math.max(0,capacity(s,k)-s.shelf[k]-res),mv=Math.min(s.stock[k],space)
+   if(mv>0){s.stock[k]-=mv;s.shelf[k]+=mv;moved+=mv}
+  }
+  syncSizes(s);s.satisfaction=Math.min(100,s.satisfaction+4)
+  s.last='✨ 一键全店理货完成！整理试衣间 '+tidied+' 件、补架 '+moved+' 件（满意度 +4 · 今日 '+me.adAutoTidyCountToday+'/2）'
+ }else if(a==='ad_design_bonus'){
+  check(!fi&&!w,'仅店主本人可使用原创高定增产','E_PERMISSION')
+  check(!s.ticket,'请先完成当前收银单','E_IN_TRANSIT')
+  check(s.designs.length>baseCount,'请先在原创设计台创作至少 1 款原创服装')
+  const skuK=p.sku??(s.designs.length-1)
+  check(int(skuK,baseCount,s.designs.length-1),'无效原创款式')
+  const rid=String(p.receiptId||'').trim()
+  check(rid.length>=4&&rid.length<=80,'广告凭证无效')
+  check(!me.usedAdReceipts.includes(rid),'该激励视频凭证已领取','E_REPLAY')
+  const dk=dayKeyOf(now)
+  if(me.adDesignBonusDay!==dk){me.adDesignBonusDay=dk;me.adDesignBonusCountToday=0}
+  check(me.adDesignBonusCountToday<2,'今日原创高定增产已达 2 次上限')
+  me.usedAdReceipts.push(rid);if(me.usedAdReceipts.length>64)me.usedAdReceipts=me.usedAdReceipts.slice(-64)
+  me.adDesignBonusCountToday++
+  s.stock[skuK]+=3;s.ledgerIn[skuK]+=3
+  s.last='✂️ 原创高定增产完工！「'+s.designs[skuK].name+'」+3 件已入库（今日 '+me.adDesignBonusCountToday+'/2）'
  }else if(a==='claim_offline'||a==='ad_offline_double'){
   check(!fi&&!w,'仅店主本人可领取托管收益','E_PERMISSION')
   const pend=me.offlinePending
@@ -1569,7 +1637,7 @@ function applyCommand(world,u,p,now,live,pose){
  }else if(a==='expand_scale'){
  check(!c,'搬货中暂不能扩建')
  const sc=s.scale||(s.expanded?1:0)
- if(sc===0){debit(360);s.expanded=true;s.scale=1;s.revision++;s.last='店铺扩建至 156㎡ 华堂！'}
+ if(sc===0){debit(200);s.expanded=true;s.scale=1;s.revision++;s.last='店铺扩建至 156㎡ 华堂！（已享开业补贴价 ¥200）'}
  else if(sc===1){debit(680);s.expanded=true;s.scale=2;s.revision++;s.last='旗舰扩建完成 · 220㎡ 豪华广场落成！'}
  else throw Error('已达最大 220㎡ 旗舰规模')
  }else if(a==='preview_floor'){
@@ -1879,7 +1947,7 @@ function applyCommand(world,u,p,now,live,pose){
  for(let k=n;k<s.arrivals.length;k++)s.arrivals[k]=Math.min(s.arrivals[k],now+(k-n)*2)
  s.last='高峰开始 · 排队过久会降低满意度，顾客不会离开'
  }else if(a==='expand'){
- check(!s.expanded&&!c&&p.gesture==='build');debit(360);s.expanded=true;s.scale=Math.max(1,s.scale||0);s.revision++;s.last='新店面已开放'
+ check(!s.expanded&&!c&&p.gesture==='build');debit(200);s.expanded=true;s.scale=Math.max(1,s.scale||0);s.revision++;s.last='新店面已开放（已享开业补贴价 ¥200）'
  }else if(a==='label'){
  check(!w&&allowed(s,j)&&s.layout.some(x=>sku(x)===j&&near(x[1],x[2])),'请靠近对应价签')
  check(!cashier&&Number.isFinite(p.value)&&money(p.value)===p.value&&p.value>=1&&p.value<=999,'请检查金额或收银委托')
@@ -2070,14 +2138,14 @@ function applyCommand(world,u,p,now,live,pose){
  s.lastGacha=prize;s.last='扭蛋开出「'+prize.title+'」· '+prize.desc
  }else if(a==='story'){
  const ch=p.chapter
- check(int(ch,0,4)&&!s.stories.includes(ch),'剧情章节无效或已领取')
+ check(int(ch,0,6)&&!s.stories.includes(ch),'剧情章节无效或已领取')
  check(storyReady(me,s,ch),'尚未达成该章节目标')
  s.stories.push(ch)
- const reward=[120,200,320,480,888][ch]
+ const reward=[120,200,320,480,888,680,1288][ch]
  me.cash=money(me.cash+reward)
  addBrandReviews(me,2)
- if(ch===4)s.satisfaction=100
- else s.satisfaction=Math.min(100,s.satisfaction+[5,8,5,5,0][ch])
+ if(ch===4||ch===6)s.satisfaction=100
+ else s.satisfaction=Math.min(100,s.satisfaction+[5,8,5,5,0,6,0][ch])
  s.last='剧情第 '+(ch+1)+' 章达成 · 奖励 ¥'+reward+' · 店铺升至 Lv.'+s.level
  }else if(a==='hours'){
  check(Array.isArray(p.hours)&&p.hours.length===2&&p.hours.every(v=>int(v,0,1439))&&p.hours[0]!==p.hours[1],'开门与打烊时间不能相同')

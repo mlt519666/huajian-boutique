@@ -39,7 +39,7 @@ function atTask(a){
   return openPage('经营')
  }
  if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账')
- if(a==='扩建'&&(s.expanded||d.cash<360))return toast(s.expanded?'已完成扩建':'扩建需要 360 金币')
+ if(a==='扩建'&&(s.expanded||d.cash<200))return toast(s.expanded?'已完成扩建':'扩建需要 200 金币（开业补贴价）')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')
  if(a==='补货'){
  const arrivals=s.orders.filter(q=>q.arrived).map(q=>'<div class="dockCrateCard">'+crateSvg(3)+'<b>'+lineName(q.i)+'</b><small>到货待验 · '+q.qty+' 件'+(q.shipped<q.qty?' · 实到 '+q.shipped+' 件，退 ¥'+fmt(Math.round((q.qty-q.shipped)*q.unit*10)/10):'')+'</small>'+btn('验收并入库','accept:'+q.id,'green wide','box')+'</div>').join('')

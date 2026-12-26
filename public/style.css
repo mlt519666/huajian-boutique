@@ -1398,5 +1398,18 @@ dialog .first h2, dialog #panel .first h2, dialog .boutiqueHero h2, .mapMode #pa
 #chapterTrack:not([hidden]){display:grid;grid-template-columns:auto auto;position:fixed;left:max(12px,env(safe-area-inset-left));top:32%;z-index:6;background:#34271feb;border-left:3px solid #cda16a;border-radius:4px;overflow:hidden}
 #chapterTrack button{background:none;box-shadow:none;border:0;color:#fff3da;text-align:left;font-size:13px;line-height:1.35;padding:7px 9px;min-height:32px}
 #chapterTrack button:nth-child(3){grid-column:1/-1;background:#fff4df;color:#472f20;max-width:220px}
+#chapterTrack button.commRow{grid-column:1/-1;background:#26453bd9;color:#ffe6b0;font-size:12px;border-top:1px solid #ffffff1a;max-width:220px}
+#chapterTrack button.commRow.ready{background:#d49d46;color:#271705;font-weight:700}
 #chapterTrack button:hover{color:#c38542}
 @media(max-width:700px),(max-height:500px){#chapterTrack:not([hidden]){top:23%;left:max(6px,env(safe-area-inset-left))}#chapterTrack button{font-size:11px;padding:4px 6px}}
+#head .hudLater{display:none!important}
+dialog[data-screen="开店"] .first{padding:4px 0 2px}
+dialog[data-screen="开店"] .first h2{margin:2px 0;font-size:19px}
+dialog[data-screen="开店"] .first p{margin:2px 0 4px;font-size:12.5px}
+dialog[data-screen="开店"] .openLayout{gap:10px}
+dialog[data-screen="开店"] .openLayout .setupCards{gap:5px;margin:2px 0 6px}
+dialog[data-screen="开店"] .openLayout .setupBlock{gap:3px}
+dialog[data-screen="开店"] .openLayout .choiceRow button,dialog[data-screen="开店"] .openLayout .spotGrid button{padding:5px 8px;min-height:32px}
+dialog[data-screen="开店"] .openActions{gap:6px}
+dialog[data-screen="开店"] .openActions .vipBtn{font-size:12.5px;min-height:34px;opacity:.88}
+dialog[data-screen="开店"] .legalFootLink{margin-top:6px;padding-top:6px}

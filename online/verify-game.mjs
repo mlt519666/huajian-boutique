@@ -341,16 +341,17 @@ assert.equal(full('buy',bulk).cash,870.8)
 const partial=run('buy',{...bulk,key:'partial',qty:18}).orders[0]
 const firstDay=run('close').bill
 assert.equal(firstDay.cost,0)
-assert.equal(firstDay.net,-89.2)
-assert.equal(firstDay.cashClose,240)
-assert.equal(firstDay.entries.reduce((sum,e)=>sum+Math.round(e.delta*10),8800),2400)
+assert.equal(firstDay.rent,0)
+assert.equal(firstDay.net,-9.2)
+assert.equal(firstDay.cashClose,320)
+assert.equal(firstDay.entries.reduce((sum,e)=>sum+Math.round(e.delta*10),8800),3200)
 run('open')
 assert.throws(()=>run('cancel_order',{...cancel,day:2,key:'late',orderId:partial.id}))
 const receivePartial={day:2,orderId:partial.id,pos:[0,4.25],key:'accept-partial',shipped:0,refund:999}
 for(let i=0;i<2;i++){
  world=JSON.parse(JSON.stringify(world))
  const v=full('accept_delivery',receivePartial)
- assert.equal(v.cash,331.8)
+ assert.equal(v.cash,411.8)
  assert.equal(v.shop.stock[0],15)
  assert.equal(v.inventoryAudit.transit,0)
  assert.equal(v.inventoryAudit.balanced,true)
@@ -612,7 +613,7 @@ console.log('M3 vertical floors, branch transfer guard and rewarded ad receipt c
  assert.equal(closed.shop.bill.sold,2)
  assert.equal(closed.shop.bill.sales,204)
  assert.equal(closed.shop.bill.audit.reserved,0)
- assert.deepEqual(closed.shop.bill.entries.map(e=>[e.kind,e.delta]),[['self_checkout',136],['收银',68],['rent',-80]])
+ assert.deepEqual(closed.shop.bill.entries.map(e=>[e.kind,e.delta]),[['self_checkout',136],['收银',68]])
  assert.equal(tick(lane.finishAt+6,'open').shop.selfUsed,0)
 
  // Two distinct machines, one with a blocked front and a clear side.
