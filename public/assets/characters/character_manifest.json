@@ -41,15 +41,15 @@
       }
     },
     "clerk_male": {
-      "label": "男店员 · 陈列理货师",
-      "outfitSpec": "短发 + 白衬衫 + 焦糖棕羊毛马甲 + 深灰西裤 + 棕皮鞋 + 抱纸盒",
+      "label": "亚洲男理货 / 陈列师 · 白衬衫暖灰马甲领带（自定义 Avaturn）",
+      "outfitSpec": "清爽碎刘海短发 + 白衬衫 + 暖灰褐修身马甲 + 细领带 + 同色西裤 + 棕皮鞋",
       "tier": "hero",
-      "assetStatus": "optimized_external_glb_active",
-      "model": "/assets/characters/opt/clerk_male_lod0.glb",
+      "assetStatus": "user_custom_avaturn_glb_active",
+      "model": "/assets/characters/opt/user_custom_05_lod0.glb",
       "placeholderModel": "/assets/characters/placeholders/Soldier.glb",
       "portrait": "/assets/portraits/clerk_male_closeup.webp",
       "skeleton": "mixamo",
-      "heightMeters": 1.79,
+      "heightMeters": 1.80,
       "defaultAnimation": "idle",
       "animations": {
         "idle": "/assets/animations/idle.glb",

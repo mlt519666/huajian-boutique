@@ -15,16 +15,16 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='25'
+const GLB_VER='26'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
 const SKINNED_SPECS=[
  ['hero_staff_female','user_custom_04_lod0.glb'],
- ['hero_staff_male','clerk_male_lod0.glb'],
+ ['hero_staff_male','user_custom_05_lod0.glb'],
  ['hero_cust_qipao','user_custom_03_lod0.glb'],
  ['hero_staff_female_lod1','user_custom_04_lod1.glb'],
- ['hero_staff_male_lod1','clerk_male_lod1.glb'],
+ ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
  ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['cust_woman_base','user_custom_01_lod1.glb'],
  ['cust_man_base','user_custom_02_lod0.glb'],
