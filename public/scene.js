@@ -53,7 +53,7 @@ const loadSharedCharGLB=fn=>{
  }
  return rawCharFileCache.get(fn)
 }
-// Use three download lanes. Bind each file to all its roles as soon as its motions are ready.
+// Bind each file to all its roles as soon as its motions are ready.
 const motionReady=Promise.allSettled([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2',import.meta.url).href,{idle:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2',import.meta.url).href,{walk:'*',walk_female:'*'}),
@@ -63,18 +63,15 @@ const motionReady=Promise.allSettled([
 ])
 const files=[...new Set(SKINNED_SPECS.map(([,file])=>file))]
 let upgradeFrame=0
-async function loadCast(){
- while(files.length){
-  const file=files.shift()
+async function loadCast(file){
   try{
    const model=await loadSharedCharGLB(file)
    await motionReady
    for(const [key,fn] of SKINNED_SPECS)if(fn===file)skinnedCharGLBs[key]=model
    if(!upgradeFrame)upgradeFrame=requestAnimationFrame(()=>{upgradeFrame=0;upgradeReadyCB?.()})
   }catch(e){console.warn('Character fallback',file,e)}
- }
 }
-for(let i=0;i<3;i++)loadCast()
+const starters=files.slice(0,3).map(loadCast)
 // Load core 1F storefront props immediately; stagger secondary props slightly so starter character GLBs aren't starved on slower links
 const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin']
 const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
@@ -82,13 +79,16 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
+// Queue the rest behind core props without waiting for CPU-side skin decoding.
+const castLoaded=Promise.all([...starters,...files.slice(3).map(loadCast)])
 // Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
 async function loadSecondaryProps(){
  const queue=EXTRA_PROPS.slice()
  async function worker(){while(queue.length)await loadPropByKey(queue.shift())}
  await Promise.all([worker(),worker()])
 }
-setTimeout(loadSecondaryProps,900)
+// Let visible characters finish first, but keep furniture progressing on a stalled link.
+Promise.race([castLoaded,new Promise(resolve=>setTimeout(resolve,4500))]).then(loadSecondaryProps)
 loadGLB(new URL('./models/scanner_wireless_brass.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs.scanner=g;upgradePropCB?.('counter')})
  .catch(e=>console.warn('GLB scanner load fallback:',e))
@@ -2796,19 +2796,16 @@ function extendedRails(items,shop,floor){
  }
  // Wall bays show a selection from the remaining assortment, even on a full 1F layout.
  for(const side of [-1,1])for(const z of [0,2.89,-2.89]){
-  const goods=stock.slice(cursor,cursor+3)
-  if(!goods.length)return rails
-  cursor+=goods.length
+  const it=stock[cursor++]
+  if(!it)return rails
   const bay=group(decor,side*5.48,0,z)
   bay.rotation.y=-side*pi/2
   link(bay,gold,[-1.28,2.13,0],[1.28,2.13,0],.015)
-  goods.forEach((it,n)=>{
-   const cloth=group(bay,(n-(goods.length-1)/2)*.68,1.98,0)
-   cloth.scale.setScalar(.78)
-   garment(cloth,it.kind<6?it.kind:0,it.color||palettes[0][n])
-   batch(cloth);cloth.traverse(o=>o.userData.racked=true)
-   inspectOnlyItems.push({node:cloth,k:-1,inspectSku:it.id,label:it.name})
-  })
+  const cloth=group(bay,0,1.98,0)
+  cloth.scale.setScalar(.78)
+  garment(cloth,it.kind<6?it.kind:0,it.color||palettes[0][0])
+  batch(cloth);cloth.traverse(o=>o.userData.racked=true)
+  inspectOnlyItems.push({node:cloth,k:-1,inspectSku:it.id,label:it.name})
  }
  return rails
 }
@@ -6259,6 +6256,7 @@ upgradeReadyCB=()=>{
  work.refreshAvatars?.()
 }
 if(Object.keys(charGLBs).length>0||Object.keys(skinnedCharGLBs).length>0)upgradeReadyCB()
+let propRefresh=0
 upgradePropCB=(k)=>{
  if(k==='sg_shell'&&propGLBs.sg_shell){
   clear(archShell)
@@ -6319,7 +6317,12 @@ upgradePropCB=(k)=>{
  }else if(['escalator','elevator'].includes(k)&&data){
   backdrop(theme)
  }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack'].includes(k)&&data&&!edit&&!grip){
-  signature='';rebuild(layout,theme)
+  if(!propRefresh)propRefresh=requestAnimationFrame(()=>{
+   propRefresh=0
+   if(!data||edit||grip)return
+   signature=''
+   rebuild(data.shop.layout,data.shop.theme)
+  })
  }
 }
 for(const k of Object.keys(propGLBs))upgradePropCB(k)
