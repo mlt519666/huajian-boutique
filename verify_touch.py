@@ -19,11 +19,13 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     except OSError:time.sleep(.1)
    else:raise TimeoutError('local server not ready')
   browser=pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
-  p=browser.new_page(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
+  record='--record' in sys.argv
+  p=browser.new_page(record_video_dir='.local/movie' if record else None,record_video_size=dict(width=width,height=height) if record else None,viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
   p.set_default_timeout(48000)
   errors=[]
   p.on('pageerror',lambda e:(print(e,flush=True),errors.append(str(e))))
   p.on('response',lambda r:print(r.status,r.url.split('?')[0],flush=True) if r.status>=400 else None)
+  start=time.monotonic()
   p.goto(base+('/play' if remote else '/'),wait_until='domcontentloaded',timeout=60000)
   wait=p.wait_for_function
   def click(a):
@@ -41,6 +43,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   assert p.locator('[data-a=quickStart]').bounding_box()['y']<height-48
   click('quickStart')
   step(0)
+  print('seconds to shop',time.monotonic()-start)
   c=p.context.new_cdp_session(p)
   def swipe(x,y,dx,dy):
    for i in range(7):
@@ -58,7 +61,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   swipe(width*.81,height*.54,-74,2)
   step(2)
   # Phase 4: First barcode checkout happens right at Step 3 (within first 90s)!
-  click('practice:walk')
+  p.locator('#lessonPin:visible').wait_for()
+  p.screenshot(path=f'.local/checkout-{width}.png')
+  p.locator('#lessonPin').tap()
   wait("nearTask('收银')<.75")
   p.locator('[data-a="practice:till"]').wait_for()
   click('practice:till')
@@ -91,6 +96,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    drag();wait('s.ticket?.packed>='+str(n+1))
   drag();step(3)
   p.locator('#leaveDesk').tap()
+  p.locator('#head [data-a=菜单].practiceFocus').wait_for()
+  p.screenshot(path=f'.local/next-{width}.png')
   click('菜单');p.screenshot(path=f'.local/map-{width}.png');p.locator('.mapPin[data-a="电脑"]').tap()
   # The map pin starts navigation and opens the computer on arrival.
   wait("coach.step>=4")
@@ -110,10 +117,13 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   click('crate0');step(8)
   click('practice:route');wait("floor3d.byRack(0)")
   click('bulk');step(9)
+  wait("document.querySelector('#head .hudCash.practiceFocus') && floor3d.debug().rails.flat().filter(i=>i===0).length===s.shelf[0]")
+  print('rack vs shelf',p.evaluate("[floor3d.debug().rails,s.shelf[0]]"))
   click('经营');step(10)
   click('exit')
   click('practice:关店');click('close');step(11)
   wait("modal.open&&page==='日报'&&s.closed")
+  print('seconds to close',time.monotonic()-start)
   click('open');step(12)
   click('practice:staff');click('hireStaff:cashier');step(13)
   wait('s.staff.length===1')
@@ -129,4 +139,5 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   if 'p' in globals() and not p.is_closed():
    print(p.evaluate("()=>[typeof coach!=='undefined'&&coach?.step,window.floor3d?.pose(),document.body.innerText.slice(-300)]"))
    p.screenshot(path=f'.local/result-{width}.png')
+  if 'record' in globals() and record and 'p' in globals():p.context.close()
   if srv:srv.terminate();srv.wait()
