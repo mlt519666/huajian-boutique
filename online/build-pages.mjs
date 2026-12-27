@@ -28,7 +28,7 @@ const loader=`<script>
  }
 })()
 </script>`
-const html=readFileSync('public/index.html','utf8').replace('V2.0','M4.5').replace('<script src="catalog.js">',loader+'<script src="catalog.js">').replace('<script type="module" src="scene.js"></script>','<script type="module">startShop()</script>')
+const html=readFileSync('public/index.html','utf8').replace('V2.0','M4.5').replace(/<script src="(?:vendor\/first-floor\.js[^"]*"><\/script><script src=")?catalog\.js[^"]*">/,m=>loader+m).replace(/<script>\s*\{\s*let booted=false[\s\S]*?<\/script><\/html>/,'<script type="module">startShop()</script></html>').replace(/<script type="module" src="scene\.js[^"]*"><\/script>/,'<script type="module">startShop()</script>')
 writeFileSync(dir+'/index.html',html)
 writeFileSync(dir+'/app.js',readFileSync('public/app.js','utf8').replace(/^setTimeout\(.*未能启动 3D 场景.*$/m,''))
 writeFileSync(dir+'/_worker.js',`export default {

@@ -22,12 +22,13 @@ const realCharPipe=new RealCharacterPipeline()
 // Priority-ordered & deduplicated custom GLB roster (all 11 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
  ['cust_woman_base','user_custom_01_lod1.glb'],
+ ['hero_staff_female','user_custom_04_lod1.glb'],
+ ['cust_woman_teen','cust_teen_girl_lod1.glb'],
+ ['cust_man_mature','user_custom_07_lod1.glb'],
  ['hero_cust_qipao','user_custom_03_lod1.glb'],
  ['cust_man_base','user_custom_02_lod1.glb'],
- ['hero_staff_female','user_custom_04_lod1.glb'],
  ['hero_staff_male','user_custom_05_lod1.glb'],
  ['cust_woman_qipao','cust_qipao_lady_lod1.glb'],
- ['cust_woman_teen','cust_teen_girl_lod1.glb'],
  ['cust_woman_mature','user_custom_06_lod1.glb'],
  ['cust_girl_base','kid_girl_lod1.glb'],
  ['cust_boy_base','kid_boy_lod1.glb'],
@@ -42,7 +43,6 @@ const SKINNED_SPECS=[
  ['crowd_man','user_custom_02_lod1.glb'],
  ['crowd_girl','kid_girl_lod1.glb'],
  ['crowd_boy','kid_boy_lod1.glb'],
- ['cust_man_mature','user_custom_07_lod1.glb'],
  ['crowd_man_mature','user_custom_07_lod1.glb'],
 ]
 // Deduplicate GLB downloads by filename so shared hero/crowd rigs only transfer once!
@@ -667,6 +667,18 @@ function trousersModel(p,c,y=0,shorts=false,pattern=0){
  }
  return g
 }
+const torusCache=new Map()
+function torusGeo(r,tube,rs=6,ts=18,arc=pi*2){
+ const k=`${r.toFixed(4)}_${tube.toFixed(4)}_${rs}_${ts}_${arc.toFixed(3)}`
+ let g=torusCache.get(k)
+ if(!g){g=new T.TorusGeometry(r,tube,rs,ts,arc);torusCache.set(k,g)}
+ return g
+}
+const hangerHookGeo=(()=>{
+ const pts=[new V(0,.102,0),new V(0,.175,0)]
+ for(let a=0;a<=8;a++){const t=a*.44;pts.push(new V(.027*(1-cos(t)),.177+.034*sin(t),0))}
+ return new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,.0055,6,false)
+})()
 function garment(p,k,c,y=0,spec=null,worn=false){
  if(k>=10)return accessoryModel(p,k,c,y-.18)
  let g=group(p,0,y,0),trim=[c,cream,gold][spec?.trim??1]
@@ -674,25 +686,9 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  let len=[.8,1,1.19][spec?.length??1]*([.58,.8,1.02,1.12,1.04,1.08][k]??.95), hem=[.238,.303,.303,.348,.292,.332][k]??.29
  if(!worn){
  for(let a of [-1,1])link(g,walnut,[0,.115,0],[a*.22,0,0],.018)
- cyl(g,gold,0,.143,0,.009,.087)
- for(let a=0;a<7;a++){
- let t=a*.51
- link(g,gold,[.029*(1-cos(t)),.177+.035*sin(t),0],[.029*(1-cos(t+.51)),.177+.035*sin(t+.51),0],.005)
+ mesh(g,hangerHookGeo,gold,0,0,0)
  }
- }
- for(let n=-8;n<=8;n++){
- const a=n*.152,rad=hem*(1+.012*sin(a*13))
- const seam=oval(g,trim,rad*sin(a),-len+.026,rad*cos(a)*.46,.009,.0019,.0023)
- seam.rotation.y=a
- }
- if(k===1||k===2){
- for(let side of [-1,1])for(let j=0;j<8;j++){
- const y=-len*(.935+.018*sin(j*.8))
- const x=side*(.023+.026*j)
- oval(g,trim,x,y,.46*Math.sqrt(Math.max(.002,hem*hem-x*x)),.006,.009,.005).rotation.z=side*j*.58
- }
- }
- const edging=mesh(g,new T.TorusGeometry(hem,.0032,5,20),trim,0,-len+.018,0)
+ const edging=mesh(g,torusGeo(hem,.0042,5,20),trim,0,-len+.018,0)
  edging.rotation.x=pi/2;edging.scale.y=.45;edging.userData.hem=true
  if(k==1){
  drape(g,fabric,[[hem,-len],[.292,-len*.85],[.264,-len*.63],[.215,-len*.22],[.18,-.03],[.185,0]],.45,.089)
@@ -707,10 +703,8 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  cyl(arm,trim,0,-l,0,.068,.014,.064)
  }
  cyl(g,trim,0,.06,0,.085,.028,.049)
- for(let n=0;n<16;n++){
- const t=n*pi/8
- oval(g,gold,.084*sin(t),.067,.049*cos(t),.003,.002,.003)
- }
+ const neckRim=mesh(g,torusGeo(.084,.0032,5,16),gold,0,.067,0)
+ neckRim.rotation.x=pi/2;neckRim.scale.y=.58
  for(let a of [-1,1]){
  let lapel=box(g,trim,a*.052,.013,.069,.066,.099,.009);lapel.rotation.z=-a*.64
  }
@@ -719,7 +713,7 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  oval(g,gold,b,h,.105,.008,.009,.006)
  if(k===2){
  for(let side of [-1,1]){
- const knot=mesh(g,new T.TorusGeometry(.009,.002,5,12),trim,b+side*.013,h,.106)
+ const knot=mesh(g,torusGeo(.009,.002,5,10),trim,b+side*.013,h,.106)
  knot.scale.set(1.44,.63,1)
  }
  }
@@ -1389,8 +1383,8 @@ function room(){
   jewelry:makeFittingRugTex('#ece3d4','rgba(176,154,116,.18)','#1b3b34','#d4af68')
  }
  fittingRugMat=new T.MeshStandardMaterial({map:fittingRugMaps.women,roughness:.94,metalness:0,envMapIntensity:.3})
- fittingRugMesh=mesh(main,new T.CylinderGeometry(1.18,1.18,.012,32),fittingRugMat,3.775,.006,-2.42)
- fittingRugMesh.scale.set(1.24,1,.78);fittingRugMesh.receiveShadow=true;fittingRugMesh.castShadow=false
+ fittingRugMesh=mesh(main,new T.CylinderGeometry(1.18,1.18,.012,32),fittingRugMat,3.775,.006,-2.62)
+ fittingRugMesh.scale.set(1.12,1,.68);fittingRugMesh.receiveShadow=true;fittingRugMesh.castShadow=false
  fittingRugMesh.userData.racked=true
  main.userData.fittingRugMaps=fittingRugMaps
  // Work table & spool cabinet (Blender couture tailor bench & wall gallery swaps cleanly into archTailor)
@@ -1705,10 +1699,10 @@ function backdrop(t){
  }
  // B1 Underground Fashion Show & Design Exhibition Hall: clean architectural floor medallion & overhead rig (red carpet rolls out ONLY during live events!)
  if(fl===0){
-  cyl(structure,'#252930',0,.012,1.2,1.65,.02)
-  cyl(structure,gold,0,.016,1.2,1.72,.012)
-  cyl(structure,'#2e343d',0,.02,1.2,1.42,.014)
-  label(structure,'B1 · 时尚活动中心',0,.032,1.2,1.5,.32,'#252930','#f4da9b').rotation.x=-pi/2
+  mesh(structure,new T.CylinderGeometry(1.74,1.76,.014,40),gold,0,.007,1.2)
+  mesh(structure,new T.CylinderGeometry(1.62,1.64,.014,40),'#252930',0,.017,1.2)
+  mesh(structure,new T.CylinderGeometry(1.42,1.44,.012,40),'#2e343d',0,.028,1.2)
+  label(structure,'B1 · 时尚活动中心',0,.038,1.2,1.5,.32,'#252930','#f4da9b').rotation.x=-pi/2
   box(structure,ink,0,3.52,1.2,2.4,.08,7.8)
   for(let k=-2;k<=3;k++)for(const sx of [-.95,.95])oval(structure,lamp,sx,3.44,k*1.3,.075,.075,.075)
   for(const sx of [-3.4,3.4]){
@@ -2805,14 +2799,25 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    for(let n=0;n<3;n++){const sg=group(g,(n-1)*.52,.58+n*.18,0);accessoryModel(sg,12,(n%2?c:'#d9788e'),0);markPick(sg,'👜 阶梯展台包袋')}
   }
  }else if(sh==='tower'){
-  cyl(g,walnut,0,.1,0,.44,.2);cyl(g,gold,0,.98,0,.04,1.76)
+  // Saint-Germain quiet-luxury 3-tier travertine & brushed-brass accessory etagere (replaces bright pink discs)
+  const smoothPlinth=new T.CylinderGeometry(.40,.43,.15,28),smoothCap=new T.CylinderGeometry(.36,.40,.035,28)
+  const travertine=new T.MeshStandardMaterial({color:'#efe7d9',roughness:.56,metalness:.03,envMapIntensity:.62})
+  mesh(g,smoothPlinth,walnut,0,.075,0)
+  mesh(g,smoothCap,walnut,0,.165,0)
+  mesh(g,torusGeo(.405,.011,8,28),trimFinish,0,.152,0).rotation.x=pi/2
+  mesh(g,torusGeo(.43,.010,8,28),trimFinish,0,.014,0).rotation.x=pi/2
+  cyl(g,trimFinish,0,1.02,0,.03,1.72)
+  oval(g,gold,0,1.89,0,.044,.044,.044)
   const towerSkus=[217,215,238] // Sculpted silk scarf, Parisian wide-brim straw hat, Kelly leather handbag
   const towerLabels=['🧣 法式真丝方巾','👒 海岛编织草帽','👜 轻奢皮质手提包']
   for(let l=0;l<3;l++){
-   cyl(g,c,0,.55+l*.45,0,.38-l*.05,.04)
-   const tg=group(g,0,.57+l*.45,0)
+   const rad=.37-l*.052,ty=.56+l*.44
+   mesh(g,new T.CylinderGeometry(rad,rad-.01,.036,28),travertine,0,ty,0)
+   mesh(g,torusGeo(rad,.009,7,28),trimFinish,0,ty+.014,0).rotation.x=pi/2
+   mesh(g,torusGeo(.048,.009,6,18),gold,0,ty-.022,0).rotation.x=pi/2
+   const tg=group(g,0,ty+.022,0)
    tg.userData.racked=true
-   const skuId=towerSkus[l],catIt=BD?.CATALOG_200?.[skuId]||{id:skuId,name:towerLabels[l],color:c,dept:3}
+   const skuId=towerSkus[l],catIt=BD?.CATALOG_200?.[skuId]||{id:skuId,name:towerLabels[l],color:'#c9b296',dept:3}
    sampleModel(tg,catIt,['scarf','hat','bag'][l])
    tg.scale.setScalar(.18)
    if(live){
@@ -2931,11 +2936,7 @@ function hangingTrousers(parent,it){
 }
 function hangingHanger(parent,span=.22,woodMat=walnut){
  for(const a of [-1,1])link(parent,woodMat,[0,.115,0],[a*span,.012,0],.017)
- cyl(parent,gold,0,.143,0,.008,.082)
- for(let a=0;a<7;a++){
-  const t=a*.51
-  link(parent,gold,[.026*(1-cos(t)),.176+.032*sin(t),0],[.026*(1-cos(t+.51)),.176+.032*sin(t+.51),0],.0045)
- }
+ mesh(parent,hangerHookGeo,gold,0,0,0)
 }
 function hangingMensTop(parent,it){
  const fabric=textile(it.color||'#334556',it.pattern??0)
@@ -4018,7 +4019,7 @@ function animatePeople(dt){
  // During asset compilation a long frame can outlast the walk to a fitting booth.
  // Integrate the missing time through the same short collision-aware steps.
  const toBooth=phase==='试穿'
- const elapsed=clamp(now-(w.lastTime??now),dt,toBooth?Math.min(w.entered?6.5:2.2,age-7):.48)
+ const elapsed=clamp(now-(w.lastTime??now),dt,toBooth?Math.min(6.5,age-7):.48)
  w.lastTime=now
  const frames=Math.max(1,Math.ceil(elapsed/.09))
  const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:toBooth?1.95:1.48
@@ -4029,7 +4030,8 @@ function animatePeople(dt){
  const nearCamera=Math.hypot(player.x-p.x,player.z-p.z)<(work.active() ? .36 : camera.aspect<1 ? .83 : .62)
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
- const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.62
+ if(w.selected&&!w.selectedAt)w.selectedAt=performance.now()
+ const inside=phase==='试穿'&&w.selected&&performance.now()-w.selectedAt>=450&&Math.hypot(p.x-X,p.z-Z)<.62
  w.modeling=inside&&basket.length>1&&age>=13.45&&age<=15.65
  if(inside){
  w.entered=true
@@ -5156,35 +5158,40 @@ for(let i=0;i<6;i++){
  runwayGroup.add(fm)
  runwayFlashes.push({mesh:fm,mat:fMat,life:0})
 }
-const runwayModels=[
- person(11,'✨ 高定女模','woman'),
- person(13,'✨ 绅士男模','man'),
- person(14,'✨ 霓裳主秀','woman')
-]
-// Dress runway models in clean couture pieces (hide base uniform torso/belt/sleeves to prevent clipping!)
+const runwayModels=[]
+// Dress runway models in clean couture pieces (lazy-created on first B1 / fashion show visit to save 1F boot cost!)
 const runwayOutfits=[
  [3,'#c8526a',{sleeve:1,trim:2}],
  [4,'#2b3e52',{sleeve:2,trim:1}],
  [5,'#2a6a61',{sleeve:2,trim:2}]
 ]
-runwayModels.forEach((m,i)=>{
- if(m.isGLB){
-  const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
-  m.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
- }else{
-  const keep=new Set([m.head,...m.arms])
-  m.torso.children.forEach(ch=>{if(!keep.has(ch)&&!(ch.isMesh&&ch.position.y>1.4))ch.visible=false})
-  m.sleeves.forEach(s=>{s.visible=false})
- }
- if(m.skirt)m.skirt.visible=false
- const [kind,col,spec]=runwayOutfits[i]
- const couture=garment(m.torso,kind,col,m.demoType==='man'?1.44:1.36,spec,true)
- couture.scale.setScalar(m.demoType==='man'?1.06:1.02)
- m.root.scale.multiplyScalar(1.04)
- runwayGroup.add(m.root)
- m.root.position.set(0,0,-2.4)
- m.posedCycle=-1
-})
+function ensureRunwayModels(){
+ if(runwayModels.length)return
+ const specs=[[11,'✨ 高定女模','woman'],[13,'✨ 绅士男模','man'],[14,'✨ 霓裳主秀','woman']]
+ specs.forEach(([id,title,type],i)=>{
+  const m=person(id,title,type)
+  if(m.isGLB){
+   const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
+   m.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
+  }else if(!m.isSkinned){
+   const keep=new Set([m.head,...m.arms])
+   m.torso.children.forEach(ch=>{if(!keep.has(ch)&&!(ch.isMesh&&ch.position.y>1.4))ch.visible=false})
+   m.sleeves.forEach(s=>{s.visible=false})
+  }
+  if(m.skirt)m.skirt.visible=false
+  if(!m.isSkinned){
+   const [kind,col,spec]=runwayOutfits[i]
+   const couture=garment(m.torso,kind,col,m.demoType==='man'?1.44:1.36,spec,true)
+   couture.scale.setScalar(m.demoType==='man'?1.06:1.02)
+  }
+  m.root.scale.multiplyScalar(1.04)
+  runwayGroup.add(m.root)
+  m.root.position.set(0,0,-2.4)
+  m.posedCycle=-1
+  runwayModels.push(m)
+ })
+ upgradeReadyCB?.()
+}
 let runwayRoll=0,wasShowLive=false,lastCheerAt=0,lastFlashAt=0
 // 10 lively 3D street pedestrians strolling along Spring Street sidewalks (past 便利店, 人靠衣装, 面包房 & opposite shops)
 const streetWalkers=Array.from({length:10},(_,i)=>{
@@ -5257,12 +5264,21 @@ function zoneDemographics(zone){
  if(zone==='jewelry'||zone==='accessories')return ['woman','man','woman','man']
  return ['woman','man','boy','girl']
 }
-const upperShoppers=Array.from({length:4},(_,i)=>{
- const av=person(42+i);av.root.visible=false;av.bag.visible=i%2===0
- return {av,phase:'wait',timer:i*1.6,path:[],aim:pi,idx:i,stops:0}
-})
+const upperShoppers=[]
+function ensureUpperShoppers(zone){
+ if(upperShoppers.length)return
+ const kinds=zoneDemographics(zone)
+ for(let i=0;i<4;i++){
+  const av=person(42+i,null,kinds[i%kinds.length]);av.root.visible=false;av.bag.visible=i%2===0
+  upperShoppers.push({av,phase:'wait',timer:i*1.6,path:[],aim:pi,idx:i,stops:0})
+ }
+ upperShopperZone=zone||''
+ upgradeReadyCB?.()
+}
 function syncUpperDemographics(zone){
- if(!zone||zone===upperShopperZone)return
+ if(!zone)return
+ ensureUpperShoppers(zone)
+ if(zone===upperShopperZone)return
  upperShopperZone=zone
  const kinds=zoneDemographics(zone)
  upperShoppers.forEach((us,i)=>{
@@ -6012,7 +6028,8 @@ function render(t){
    }
   }
  })
- // Animate upper-floor shoppers on 2F~7F & B1 (walk from escalator/elevator to racks, pause & browse, never orbit circles!)
+ // Animate upper-floor shoppers on 2F~7F & B1 (lazy-created on first visit off 1F!)
+ if(curFl!==1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed)ensureUpperShoppers(data?.shop?.floorMeta?.[String(curFl)]?.zone)
  upperShoppers.forEach((us,idx)=>{
   if(us.visit)return
   const vis=curFl!==1&&!work.active()&&data?.shop?.setup&&!data?.shop?.closed
@@ -6255,6 +6272,7 @@ function render(t){
  if(runwayRoll<.015){
   runwayRoll=0;runwayGroup.visible=false
  }else{
+  ensureRunwayModels()
   runwayGroup.visible=true
   // On B1: grand full runway (z=-1.6..+4.2); on 1F pop-up: rear-center (z=+0.7..+4.1), NEVER covering the cashier counter front!
   const isB1=curFl===0

@@ -9,7 +9,7 @@ export function buildConnected(out){
  code=code.replace(/^setTimeout\(.*未能启动 3D 场景.*$/m,'')
  writeFileSync(out+'/client.js',transformSync(code,{minifyWhitespace:true,minifySyntax:true,target:'es2020',charset:'utf8'}).code)
  buildSync({entryPoints:['public/scene.js'],bundle:true,minify:true,format:'esm',outfile:out+'/shop.js',target:'es2020',charset:'utf8',legalComments:'inline'})
- const html=read('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>').replace(/<script src="catalog.js">.*<\/html>/s,`<script>
+ const html=read('index.html').replace(/<link rel="stylesheet" href="style\.css[^"]*">/,()=>'<style>'+read('style.css')+'</style>').replace(/<script src="(?:vendor\/first-floor\.js[^"]*"><\/script><script src=")?catalog\.js[^"]*">.*<\/html>/s,`<script>
  const intro=document.getElementById('load')
  function retryStore(message){
   if(intro.style.display==='none')return
