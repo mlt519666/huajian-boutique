@@ -1876,3 +1876,44 @@ html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important
   button:active:not(:disabled) { transform: none !important; }
   .btnSpin { animation: none !important; }
 }
+
+/* H1 tutorial ? warm brass locator, only the current action is accented. */
+#lessonPin {
+ position:fixed; translate:-50% -50%; z-index:26; pointer-events:auto;
+ min-height:44px; padding:0 14px; border-radius:8px; white-space:nowrap;
+ color:#faf7f1; background:#1a4b3f; border:2px solid #f3efe6;
+ font-size:14px;font-weight:650; box-shadow:0 2px 0 #a67c3b,0 4px 10px #26251e38
+}
+#lessonPin[hidden],#onboardPopup[hidden] ~ #lessonPin,.working #lessonPin,
+#onboardPopup[data-step="9"]:not([hidden]):not(.folded) ~ #service{display:none!important}
+#lessonPin[data-side=here]::after {
+ content:""; position:absolute; top:100%; left:50%; translate:-50% -4px;
+ width:13px;height:13px; background:#1a4b3f; rotate:45deg;
+ border:solid #f3efe6; border-width:0 2px 2px 0
+}
+#lessonPin:active{transform:scale(.97)}
+#head .hudSeg.practiceFocus,#head .h1Btn.practiceFocus,.practiceFocus:not(#pad):not(.mapPin) {
+ background:#1a4b3f!important;color:#faf7f1!important;outline-color:#a67c3b!important;
+ box-shadow:inset 0 0 0 2px #f3efe6!important
+}
+#head .practiceFocus :is(svg,b,span){color:#faf7f1!important}
+#head .hudSeg.practiceFocus{outline-offset:-3px!important}
+#head:has(.practiceFocus){z-index:41}
+#head .practiceFocus {position:relative;overflow:visible}
+#head .hudCluster:has(.practiceFocus){overflow:visible}
+#head .practiceFocus::after,#service .practiceFocus::before {
+ content:"";position:absolute;left:50%;top:calc(100% + 10px);translate:-50% 0;
+ border:solid #1a4b3f;border-width:0 6px 6px 0;width:12px;height:12px;
+ rotate:225deg;filter:drop-shadow(0 1px 1px #faf7f1);pointer-events:none
+}
+#service .practiceFocus{position:relative;overflow:visible}
+#service .practiceFocus::before{rotate:45deg;top:-32px}
+@media(prefers-reduced-motion:no-preference){
+ #head .practiceFocus::after,#service .practiceFocus::before{animation:lessonNod 1s ease-out infinite alternate}
+ #lessonPin,.practiceFocus{animation:lessonLight 1.25s ease-out infinite alternate!important}
+}
+@keyframes lessonNod{to{transform:translate(-5px,-5px)}}
+@keyframes lessonLight{from{box-shadow:0 0 0 2px #a67c3b}to{box-shadow:0 0 0 7px #a67c3b59}}
+#pins .pickRing{width:30px;height:30px;background:#1a4b3fa6;border:3px solid #faf7f1;outline:2px solid #1a4b3f}
+#pins .dropRing:not(.hit){border:3px dashed #faf7f1;outline:2px solid #a67c3b}
+@media(prefers-reduced-motion:reduce){#pins .pickRing,#pad.practiceFocus::after{animation:none!important}}
