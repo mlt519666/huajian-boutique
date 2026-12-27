@@ -1321,7 +1321,7 @@ function markLessonTarget(){
  const pos=floor3d.lessonPoint?.(station,carrying()?.i)
  if(!pos){act.classList.add('practiceFocus');return}
  const [x,y,side]=pos
- pin.dataset.a=act.dataset.a
+ pin.onclick=()=>{if(act.isConnected&&!el.hidden&&!modal.open)act.click()}
  const label=station==='rack'?lineName(carrying().i)+'架':captions[station]
  pin.textContent=(side||'')+(act.dataset.a==='practice:till'?'开始收银':act.dataset.a==='practice:经营'?act.textContent:'前往'+label)
  pin.dataset.side=side?'edge':'here'
