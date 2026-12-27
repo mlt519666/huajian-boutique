@@ -1917,3 +1917,8 @@ html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important
 #pins .pickRing{width:30px;height:30px;background:#1a4b3fa6;border:3px solid #faf7f1;outline:2px solid #1a4b3f}
 #pins .dropRing:not(.hit){border:3px dashed #faf7f1;outline:2px solid #a67c3b}
 @media(prefers-reduced-motion:reduce){#pins .pickRing,#pad.practiceFocus::after{animation:none!important}}
+
+.setupOptions summary{cursor:pointer;color:#1a4b3f;font-weight:650;line-height:44px}
+#setupSummary{font-size:14px;line-height:1.6;color:#26251e}
+.openCardStep2 .setupOptions .setupBlock{border-radius:8px}
+.openCardStep2 .setupOptions{min-width:0}
