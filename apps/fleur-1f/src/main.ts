@@ -32,7 +32,14 @@ import { PrintCanvasModal } from './ui/printCanvasModal.ts';
 function parseUrlConfig(): { charMode: CharRenderMode; tier: QualityTier; debugColliders: boolean } {
   const sp = new URLSearchParams(window.location.search);
   const cmRaw = (sp.get('charMode') ?? 'mesh').toLowerCase();
-  const charMode: CharRenderMode = cmRaw === '3dgs' || cmRaw === 'gs' ? '3dgs' : 'mesh';
+  const charMode: CharRenderMode =
+    cmRaw === '3dgs' || cmRaw === 'gs'
+      ? '3dgs'
+      : cmRaw === 'tracka'
+        ? 'trackA'
+        : cmRaw === 'trackb'
+          ? 'trackB'
+          : 'mesh';
   const tierRaw = (sp.get('tier') ?? '').toLowerCase();
   const tier: QualityTier =
     tierRaw === 'mobile' || tierRaw === 'mobile_64mb'

@@ -21,7 +21,7 @@ import {
   getSkinTintPreset,
 } from './skinningTints.ts';
 
-export type CharRenderMode = '3dgs' | 'mesh';
+export type CharRenderMode = '3dgs' | 'mesh' | 'trackA' | 'trackB';
 
 export interface CharacterManagerInitOpts {
   readonly scene: THREE.Scene;
@@ -62,7 +62,10 @@ export class CharacterManager {
   public static async create(opts: CharacterManagerInitOpts): Promise<CharacterManager> {
     const mgr = new CharacterManager(opts.scene);
     mgr.qualityTier = opts.qualityTier ?? 'cinema';
-    await mgr.loadPlayerMesh(mgr.qualityTier);
+    if (opts.initialMode === 'trackA' || opts.initialMode === 'trackB') {
+      mgr.activeMode = opts.initialMode;
+    }
+    await mgr.loadPlayerMesh(mgr.qualityTier, mgr.activeMode === '3dgs' ? 'mesh' : mgr.activeMode);
     if (opts.initialMode === '3dgs') {
       await mgr.setCharMode('3dgs');
     }
@@ -71,16 +74,16 @@ export class CharacterManager {
     return mgr;
   }
 
-  private async loadPlayerMesh(tier: QualityTier): Promise<void> {
+  private async loadPlayerMesh(tier: QualityTier, track: 'mesh' | 'trackA' | 'trackB' = 'mesh'): Promise<void> {
     const prevPos = this.playerMesh?.root.position.clone() ?? new THREE.Vector3(0, 0, 1.35);
     const prevYaw = this.playerMesh?.root.rotation.y ?? 0;
     const prevAnim = this.playerMesh?.getAnimState() ?? null;
 
-    const url = await resolveClerkModelUrl(tier);
-    const next = await MeshCharacterInstance.create(url, { attachCornea: true });
+    const url = await resolveClerkModelUrl(tier, track);
+    const next = await MeshCharacterInstance.create(url, { attachCornea: track === 'mesh' });
     if (!next) return;
 
-    applySkinTint(next.root, getSkinTintPreset('clerk_01_oatmeal'));
+    if (track === 'mesh') applySkinTint(next.root, getSkinTintPreset('clerk_01_oatmeal'));
     next.root.position.copy(prevPos);
     next.root.rotation.y = prevYaw;
     if (prevAnim) {
@@ -204,8 +207,9 @@ export class CharacterManager {
   }
 
   public async setCharMode(mode: CharRenderMode): Promise<boolean> {
-    if (mode === 'mesh') {
-      this.activeMode = 'mesh';
+    if (mode === 'mesh' || mode === 'trackA' || mode === 'trackB') {
+      this.activeMode = mode;
+      await this.loadPlayerMesh(this.qualityTier, mode);
       this.syncVisibility();
       return true;
     }
@@ -230,11 +234,12 @@ export class CharacterManager {
   public async setQualityTier(tier: QualityTier): Promise<void> {
     if (this.qualityTier === tier) return;
     this.qualityTier = tier;
-    await this.loadPlayerMesh(tier);
+    await this.loadPlayerMesh(tier, this.activeMode === '3dgs' ? 'mesh' : this.activeMode);
   }
 
   public getActiveMode(): CharRenderMode {
-    return this.activeMode === '3dgs' && this.gsplatReady ? '3dgs' : 'mesh';
+    if (this.activeMode === '3dgs') return this.gsplatReady ? '3dgs' : 'mesh';
+    return this.activeMode;
   }
 
   public getActiveAssetUri(): string {

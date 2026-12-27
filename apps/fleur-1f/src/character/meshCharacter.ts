@@ -10,7 +10,11 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { attachCorneaDomes, enhanceCharacterMaterials, type CorneaRigHandle } from './corneaAndShaders.ts';
+import { retargetClipToRig, stripBonePrefix } from './retargetRig.ts';
 import { attachGroundContactShadow, type ContactShadowHandle } from './skinningTints.ts';
+import { SpringBoneSolver } from './springBone.ts';
+
+export { stripBonePrefix };
 
 export type QualityTier = 'cinema' | 'mobile_64mb';
 export type AnimClipKey = 'idle' | 'walk' | 'run';
@@ -28,11 +32,11 @@ export interface CharacterBones {
 const sharedLoader = new GLTFLoader();
 sharedLoader.setMeshoptDecoder(MeshoptDecoder);
 const gltfCache = new Map<string, Promise<GLTF | null>>();
-const clipCache = new Map<string, Promise<THREE.AnimationClip | null>>();
-
-export function stripBonePrefix(raw: string): string {
-  return raw.replace(/^mixamorig:?/i, '');
+interface LoadedClipEntry {
+  clip: THREE.AnimationClip;
+  sourceScene: THREE.Object3D;
 }
+const clipCache = new Map<string, Promise<LoadedClipEntry | null>>();
 
 async function probeExists(url: string): Promise<boolean> {
   try {
@@ -58,22 +62,32 @@ export async function loadGltfCached(url: string): Promise<GLTF | null> {
   return job;
 }
 
-async function loadSharedClip(url: string): Promise<THREE.AnimationClip | null> {
+async function loadSharedClip(url: string): Promise<LoadedClipEntry | null> {
   const existing = clipCache.get(url);
   if (existing) return existing;
-  const job = (async () => {
+  const job = (async (): Promise<LoadedClipEntry | null> => {
     const gltf = await loadGltfCached(url);
-    return gltf?.animations[0] ?? null;
+    const clip = gltf?.animations[0];
+    if (!gltf || !clip) return null;
+    return { clip, sourceScene: gltf.scene };
   })();
   clipCache.set(url, job);
   return job;
 }
 
-export async function resolveClerkModelUrl(tier: QualityTier): Promise<string> {
+export async function resolveClerkModelUrl(tier: QualityTier, track: 'mesh' | 'trackA' | 'trackB' = 'mesh'): Promise<string> {
   const candidates =
-    tier === 'mobile_64mb'
-      ? ['./assets/characters/clerk_01_mobile.glb', './assets/characters/clerk_01_skin_baseline.glb', './assets/characters/sophia_formal.glb']
-      : ['./assets/characters/clerk_01_cinema.glb', './assets/characters/clerk_01_skin_baseline.glb', './assets/characters/sophia_formal.glb'];
+    track === 'trackA'
+      ? tier === 'mobile_64mb'
+        ? ['./assets/characters/clerk_01_trackA_mobile.glb', './assets/characters/clerk_01_trackA_cinema.glb', './assets/characters/clerk_01_mobile.glb']
+        : ['./assets/characters/clerk_01_trackA_cinema.glb', './assets/characters/clerk_01_cinema.glb']
+      : track === 'trackB'
+        ? tier === 'mobile_64mb'
+          ? ['./assets/characters/clerk_01_trackB_mobile.glb', './assets/characters/clerk_01_trackB_cinema.glb', './assets/characters/clerk_01_mobile.glb']
+          : ['./assets/characters/clerk_01_trackB_cinema.glb', './assets/characters/clerk_01_cinema.glb']
+        : tier === 'mobile_64mb'
+          ? ['./assets/characters/clerk_01_mobile.glb', './assets/characters/clerk_01_skin_baseline.glb', './assets/characters/sophia_formal.glb']
+          : ['./assets/characters/clerk_01_cinema.glb', './assets/characters/clerk_01_skin_baseline.glb', './assets/characters/sophia_formal.glb'];
   for (const url of candidates) {
     if (await probeExists(url)) return url;
   }
@@ -92,30 +106,6 @@ function findBone(root: THREE.Object3D, names: string[]): THREE.Object3D | null 
   return hit;
 }
 
-function retargetInPlace(clip: THREE.AnimationClip, targetRoot: THREE.Object3D): THREE.AnimationClip {
-  const map = new Map<string, string>();
-  targetRoot.traverse((o) => {
-    if (o.name) { map.set(o.name, o.name); map.set(stripBonePrefix(o.name), o.name); }
-  });
-  const tracks: THREE.KeyframeTrack[] = [];
-  for (const tr of clip.tracks) {
-    const dot = tr.name.indexOf('.');
-    if (dot <= 0) continue;
-    const bName = tr.name.slice(0, dot);
-    const prop = tr.name.slice(dot);
-    const target = map.get(bName) ?? map.get(stripBonePrefix(bName));
-    if (!target) continue;
-    const cloned = tr.clone();
-    if (stripBonePrefix(target) === 'Hips' && prop === '.position') {
-      const vals = cloned.values as Float32Array;
-      for (let i = 0; i < vals.length; i += 3) { vals[i] = 0; vals[i + 2] = 0; }
-    }
-    cloned.name = `${target}${prop}`;
-    tracks.push(cloned);
-  }
-  return new THREE.AnimationClip(`${clip.name}_rt`, clip.duration, tracks);
-}
-
 export class MeshCharacterInstance {
   public readonly root: THREE.Object3D;
   public readonly mixer: THREE.AnimationMixer;
@@ -129,6 +119,7 @@ export class MeshCharacterInstance {
 
   private readonly actions: Partial<Record<AnimClipKey, THREE.AnimationAction>> = {};
   private readonly cornea: CorneaRigHandle | null = null;
+  private readonly springBones: SpringBoneSolver;
   private readonly morphs: Array<{ mesh: THREE.Mesh; bl: number; br: number; sl: number; sr: number }> = [];
   private curW: [number, number, number] = [1, 0, 0];
   private tgtW: [number, number, number] = [1, 0, 0];
@@ -140,7 +131,12 @@ export class MeshCharacterInstance {
   private overrideBlink: number | null = null;
   private readonly tmpVec = new THREE.Vector3();
 
-  private constructor(root: THREE.Object3D, assetUri: string, clips: THREE.AnimationClip[], attachCornea: boolean) {
+  private constructor(
+    root: THREE.Object3D,
+    assetUri: string,
+    clips: Array<{ clip: THREE.AnimationClip; sourceScene?: THREE.Object3D | null }>,
+    attachCornea: boolean,
+  ) {
     this.root = root;
     this.assetUri = assetUri;
     enhanceCharacterMaterials(root);
@@ -162,9 +158,11 @@ export class MeshCharacterInstance {
     });
     for (const k of ['idle', 'walk', 'run'] as AnimClipKey[]) {
       const rx = k === 'idle' ? /idle/i : k === 'walk' ? /walk/i : /run/i;
-      const found = clips.find((c) => rx.test(c.name));
+      const found = clips.find((c) => rx.test(c.clip.name));
       if (found) {
-        const act = this.mixer.clipAction(retargetInPlace(found, root));
+        const useWorldDelta = Boolean(found.sourceScene) && /track[AB]/i.test(assetUri);
+        const rt = retargetClipToRig(found.clip, root, useWorldDelta ? found.sourceScene : null);
+        const act = this.mixer.clipAction(rt);
         act.setLoop(THREE.LoopRepeat, Infinity);
         act.play();
         act.setEffectiveWeight(k === 'idle' ? 1 : 0);
@@ -172,6 +170,7 @@ export class MeshCharacterInstance {
       }
     }
     this.mixer.update(0);
+    this.springBones = new SpringBoneSolver(root);
     if (attachCornea) {
       const le = findBone(root, ['LeftEye']), re = findBone(root, ['RightEye']);
       if (le && re) this.cornea = attachCorneaDomes(root, le, re);
@@ -182,16 +181,16 @@ export class MeshCharacterInstance {
     const gltf = opts.cloneFrom ?? (await loadGltfCached(url));
     if (!gltf) return null;
     const root = opts.cloneFrom ? cloneSkinned(gltf.scene) : gltf.scene;
-    const extraClips: THREE.AnimationClip[] = [...gltf.animations];
+    const extraClips: Array<{ clip: THREE.AnimationClip; sourceScene?: THREE.Object3D | null }> = gltf.animations.map((c) => ({ clip: c, sourceScene: null }));
     const [idle, walk, runS, runG] = await Promise.all([
       loadSharedClip('./assets/animations/idle.glb'),
       loadSharedClip(opts.isMale ? './assets/animations/walk_male.glb' : './assets/animations/walk_female.glb'),
       loadSharedClip('./assets/animations/run_sophia.glb'),
       loadSharedClip('./assets/animations/run.glb'),
     ]);
-    if (!extraClips.some((c) => /idle/i.test(c.name)) && idle) extraClips.push(idle);
-    if (!extraClips.some((c) => /walk/i.test(c.name)) && walk) extraClips.push(walk);
-    if (!extraClips.some((c) => /run/i.test(c.name)) && (runS ?? runG)) extraClips.push((runS ?? runG)!);
+    if (!extraClips.some((c) => /idle/i.test(c.clip.name)) && idle) extraClips.push(idle);
+    if (!extraClips.some((c) => /walk/i.test(c.clip.name)) && walk) extraClips.push(walk);
+    if (!extraClips.some((c) => /run/i.test(c.clip.name)) && (runS ?? runG)) extraClips.push((runS ?? runG)!);
     return new MeshCharacterInstance(root, url, extraClips, opts.attachCornea ?? true);
   }
 
@@ -241,6 +240,7 @@ export class MeshCharacterInstance {
     this.actions.walk?.setEffectiveWeight(this.curW[1]!);
     this.actions.run?.setEffectiveWeight(this.curW[2]!);
     this.mixer.update(safeDt * this.timeScale);
+    this.springBones.update(safeDt);
 
     let blink = 0;
     if (this.overrideBlink !== null) {

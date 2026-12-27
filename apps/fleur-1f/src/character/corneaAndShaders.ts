@@ -6,22 +6,7 @@
  * - Subtle 64x64 Parisian arched-window catchlight decal at 10 o'clock (renderOrder 26, hidden on blink)
  */
 import * as THREE from 'three';
-
-function injectSkinSSS(mat: THREE.MeshPhysicalMaterial): void {
-  mat.customProgramCacheKey = () => 'fleur_sss_wrap_v1';
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <lights_fragment_end>',
-      `#include <lights_fragment_end>
-{
-  float sssNdotV = clamp(dot(normalize(geometryNormal), normalize(geometryViewDir)), 0.0, 1.0);
-  float sssRim = pow(1.0 - sssNdotV, 2.4);
-  vec3 sssWarm = vec3(1.0, 0.72, 0.56);
-  reflectedLight.directDiffuse += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse * 0.6) * sssWarm * (0.14 + 0.22 * sssRim);
-}`,
-    );
-  };
-}
+import { applyAaaFabricSheen, applyAaaHairShader, applyAaaSkinShader } from './aaaShaders.ts';
 
 export function enhanceCharacterMaterials(root: THREE.Object3D): void {
   root.traverse((obj) => {
@@ -32,14 +17,15 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
     if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.frustumCulled = false;
 
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    if (mats.some((m) => /opacity/i.test(m?.name || ''))) mesh.renderOrder = 20;
+    if (mats.some((m) => /opacity|hair_?card|lash|eyelash/i.test(m?.name || ''))) mesh.renderOrder = 20;
 
     const out = mats.map((m) => {
       const std = m as THREE.MeshStandardMaterial;
       if (!std.isMeshStandardMaterial) return m;
       const nm = std.name || '';
+      const meshNm = mesh.name || '';
 
-      if (/wolf3d_eye|eye(?:ball|cornea)/i.test(nm)) {
+      if (/wolf3d_eye|eye(?:ball|cornea)|cornea|iris/i.test(nm)) {
         const eye = m instanceof THREE.MeshPhysicalMaterial
           ? m
           : new THREE.MeshPhysicalMaterial({ name: nm, color: std.color.clone(), map: std.map, normalMap: std.normalMap });
@@ -52,15 +38,16 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
         eye.envMapIntensity = 2.8;
         return eye;
       }
-      if (/opacity/i.test(nm)) {
-        std.alphaTest = 0.48;
+      if (/opacity|lash|eyelash/i.test(nm)) {
+        std.alphaTest = 0.45;
         std.transparent = false;
         std.depthWrite = true;
         std.side = THREE.DoubleSide;
-        std.roughness = Math.max(std.roughness ?? 0.62, 0.58);
+        std.roughness = Math.max(std.roughness ?? 0.62, 0.56);
         return std;
       }
-      if (/hair/i.test(nm)) {
+      if (/hair|chignon|bang/i.test(nm) || /hair|chignon/i.test(meshNm)) {
+        const isCard = /card|strand|wispy|bang/i.test(nm) || /card|strand/i.test(meshNm) || Boolean(std.alphaMap);
         const hair = m instanceof THREE.MeshPhysicalMaterial
           ? m
           : new THREE.MeshPhysicalMaterial({
@@ -71,13 +58,16 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
               alphaMap: std.alphaMap,
               roughness: std.roughness,
             });
-        hair.anisotropy = 0.65;
-        hair.sheen = 0.38;
-        hair.sheenRoughness = 0.45;
-        hair.sheenColor = new THREE.Color(0x6b5040);
+        applyAaaHairShader(hair, isCard);
         return hair;
       }
-      if (/f020_head|f003_head|wolf3d_skin|skin/i.test(nm) && !/body|outfit|suit/i.test(nm)) {
+      if (/scarf|silk|blouse/i.test(nm) || /scarf|blouse/i.test(meshNm)) {
+        return applyAaaFabricSheen(std, 'silk');
+      }
+      if (/blazer|jacket|coat|trouser|pants|wool|linen/i.test(nm) || /blazer|trouser/i.test(meshNm)) {
+        return applyAaaFabricSheen(std, 'wool');
+      }
+      if (/f020_head|f003_head|wolf3d_skin|skin|body_skin/i.test(nm) && !/body|outfit|suit/i.test(nm) || /body_skin/i.test(nm)) {
         const skin = m instanceof THREE.MeshPhysicalMaterial
           ? m
           : new THREE.MeshPhysicalMaterial({
@@ -90,13 +80,7 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
               metalnessMap: std.metalnessMap,
               side: std.side,
             });
-        skin.roughness = Math.max(std.roughness ?? 0.62, 0.56);
-        skin.metalness = 0;
-        skin.envMapIntensity = 0.55;
-        skin.sheen = 0.24;
-        skin.sheenRoughness = 0.78;
-        skin.sheenColor = new THREE.Color(0xffd7be);
-        injectSkinSSS(skin);
+        applyAaaSkinShader(skin, /head|face|skin/i.test(nm) ? 0.54 : 0.42);
         return skin;
       }
       return m;
