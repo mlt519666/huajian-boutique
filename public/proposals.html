@@ -33,6 +33,7 @@
  --font-round:"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth;background:var(--paper);color:var(--ink)}
 body{
  margin:0;font-family:var(--font-sans);font-size:15px;line-height:1.65;
@@ -150,8 +151,8 @@ section.sec{padding:44px 0 12px}
 
 /* Live Interactive Stage Inside Each Proposal */
 .stage{
- position:relative;border-radius:12px;overflow:hidden;min-height:390px;
- background:#2b231b url('proposals-assets/before-hud-desktop.jpg') center/cover no-repeat;
+ position:relative;border-radius:12px;overflow:hidden;min-height:420px;
+ background:#2b231b url('proposals-assets/bg-store-clean.jpg') center/cover no-repeat;
  box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
  display:grid;place-items:center;padding:16px;
 }
@@ -287,27 +288,27 @@ section.sec{padding:44px 0 12px}
 /* ===== HUD Interactive Stages ===== */
 .hud-stage{
  position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/10;
- background:#2b231b url('proposals-assets/before-hud-desktop.jpg') center/cover no-repeat;
+ background:#2b231b url('proposals-assets/bg-store-clean.jpg') center/cover no-repeat;
  box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
 }
-.hud-stage.alt-bg{background-image:url('proposals-assets/before-facade.jpg')}
+.hud-stage.alt-bg{background-image:url('proposals-assets/bg-facade-clean.jpg')}
 /* H1: Anno/Northgard Minimal Bar */
 .h1-bar{
- position:absolute;top:10px;left:12px;right:12px;height:36px;
- display:flex;align-items:center;justify-content:space-between;gap:8px;
+ position:absolute;top:10px;left:10px;right:10px;height:32px;
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
 }
 .h1-cluster{
- display:inline-flex;align-items:center;gap:10px;height:36px;padding:0 12px;
- border-radius:9px;background:rgba(250,246,238,.92);color:#231e18;
+ display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;
+ border-radius:8px;background:rgba(250,246,238,.94);color:#231e18;
  box-shadow:0 4px 14px rgba(18,14,10,.18),0 0 0 1px rgba(184,140,70,.35);
- font-size:12px;font-weight:600;font-family:var(--font-round);
+ font-size:11px;font-weight:600;font-family:var(--font-round);white-space:nowrap;
 }
-.h1-div{width:1px;height:14px;background:rgba(38,37,30,.15)}
+.h1-div{width:1px;height:12px;background:rgba(38,37,30,.15)}
 .h1-btn{
- height:36px;padding:0 11px;border:0;border-radius:9px;
- background:rgba(250,246,238,.92);color:#231e18;font-size:12px;font-weight:600;
+ height:32px;padding:0 9px;border:0;border-radius:8px;white-space:nowrap;
+ background:rgba(250,246,238,.94);color:#231e18;font-size:11px;font-weight:600;
  box-shadow:0 4px 14px rgba(18,14,10,.18),0 0 0 1px rgba(184,140,70,.35);
- display:inline-flex;align-items:center;gap:5px;transition:transform 120ms var(--ease);
+ display:inline-flex;align-items:center;gap:4px;transition:transform 120ms var(--ease);
 }
 .h1-btn:active{transform:scale(.97)}
 .h1-drawer{
@@ -400,7 +401,7 @@ section.sec{padding:44px 0 12px}
 /* ===== Story Proposal Stages ===== */
 .story-stage{
  border-radius:12px;overflow:hidden;min-height:286px;position:relative;
- background:#251f18 url('proposals-assets/before-facade.jpg') center/cover no-repeat;
+ background:#251f18 url('proposals-assets/bg-facade-clean.jpg') center/cover no-repeat;
  display:flex;flex-direction:column;justify-content:flex-end;padding:14px;
 }
 .story-stage::before{
@@ -416,7 +417,7 @@ section.sec{padding:44px 0 12px}
 .vn-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vn-who{display:flex;align-items:center;gap:8px}
 .vn-avatar{
- width:34px;height:34px;border-radius:8px;object-fit:cover;object-position:75% 32%;
+ width:38px;height:38px;border-radius:8px;object-fit:cover;object-position:50% 18%;
  box-shadow:0 0 0 1px rgba(38,37,30,.16);
 }
 .vn-who strong{font-size:13.5px;color:#231e18;display:block;line-height:1.2}
@@ -779,12 +780,12 @@ section.sec{padding:44px 0 12px}
        <button type="button" class="h1-btn" aria-label="店铺地图">
         <svg class="ico" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/></svg>地图
        </button>
-       <button type="button" class="h1-btn" id="h1Toggle" aria-expanded="true">
+       <button type="button" class="h1-btn" id="h1Toggle" aria-expanded="false">
         <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>店务
        </button>
       </div>
      </div>
-     <div class="h1-drawer" id="h1Drawer">
+     <div class="h1-drawer" id="h1Drawer" hidden>
       <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-8 0v2"/><circle cx="12" cy="7" r="4"/></svg>员工与排班</button>
       <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M4 19h16M6 17V9h12v8"/></svg>8 层扩建 / 分店</button>
       <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.5 5.5 21l2-7.8L2 9h7Z"/></svg>剧情与 VIP 委托</button>
@@ -907,7 +908,7 @@ section.sec{padding:44px 0 12px}
      <div class="vn-box">
       <div class="vn-top">
        <div class="vn-who">
-        <img class="vn-avatar" src="proposals-assets/before-facade.jpg" alt="林婉清头像示意">
+        <img class="vn-avatar" src="/portraits/cust_qipao_browse.webp" alt="林婉清3D立绘">
         <div>
          <strong>林婉清 · 艺术收藏家</strong>
          <span>第二章 · 晚宴急单抉择</span>
@@ -952,7 +953,7 @@ section.sec{padding:44px 0 12px}
       </div>
       <div style="display:flex;gap:8px">
        <button type="button" class="btn-primary" style="height:36px;font-size:13px">收入委托手账</button>
-       <button type="button" class="btn-ghost" style="height:36px;font-size:13px;width:auto;padding:0 14px">稍后再看</button>
+       <button type="button" class="btn-ghost" style="height:36px;font-size:13px;width:auto;padding:0 14px;white-space:nowrap">稍后再看</button>
       </div>
      </div>
     </div>
