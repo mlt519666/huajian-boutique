@@ -652,7 +652,7 @@ const touchPlay=()=>matchMedia('(pointer: coarse)').matches||navigator.maxTouchP
 const controlDefaults={pad:[.11,.80],service:[.50,.88],menu:[.95,.07],size:112}
 let controls=structuredClone(controlDefaults),editingControls=false
 try{Object.assign(controls,JSON.parse(localStorage.getItem('rkyz-controls-v2')||'{}'))}catch{}
-const controlParts=()=>[['pad',$('#pad')],['menu',$('#head .round')],['service',$('#service')]]
+const controlParts=()=>[['pad',$('#pad')],['menu',$('#head [data-a=??]')],['service',$('#service')]]
 function applyControls(){
  const size=Math.min(controls.size,Math.max(76,Math.min(innerHeight*.25,innerWidth*.26)))
  document.documentElement.style.setProperty('--wheel',size+'px')
@@ -1273,6 +1273,37 @@ setInterval(()=>{
  if(touchPlay()&&coach&&coach.step<2&&!modal.open&&!document.hidden&&!editingControls)renderOnboardPopup()
 },150)
 function renderOnboardPopup(){
+ try{return updateLesson()}finally{markLessonTarget()}
+}
+function markLessonTarget(){
+ const el=$('#onboardPopup'),pin=$('#lessonPin')
+ if(!pin)return
+ pin.hidden=true
+ if(!coach||!el||el.hidden||coach.fold||modal.open||editingControls)return
+ const n=coach.step
+ const act=el.querySelector('.coachActions button:last-child')
+ if(!act||act.dataset.a==='practice:book'||act.dataset.a==='practice:next')return
+ if(n>=10){act.classList.add('practiceFocus');return}
+ if(n!==2&&!(n>=4&&n<=8))return
+ const station=n===2?'??':n<=5?'??':n<=7?'??':'rack'
+ if(station==='rack'&&!carrying())return
+ const pos=floor3d.lessonPoint?.(station,carrying()?.i)
+ if(!pos){act.classList.add('practiceFocus');return}
+ const [x,y,side]=pos
+ pin.dataset.a=act.dataset.a
+ const label=station==='rack'?lineName(carrying().i)+'?':captions[station]
+ pin.textContent=(side||'')+(act.dataset.a==='practice:till'?'????':act.dataset.a==='practice:??'?act.textContent:'??'+label)
+ pin.dataset.side=side?'edge':'here'
+ pin.hidden=false
+ const margin=pin.offsetWidth/2+12
+ const left=Math.max(margin,Math.min(innerWidth-margin,x))
+ const top=Math.max(76,Math.min(innerHeight-105,y-44))
+ const box=el.getBoundingClientRect()
+ pin.style.left=left+'px'
+ pin.style.top=(left-margin<box.right&&top-28<box.bottom?Math.min(innerHeight-88,box.bottom+38):top)+'px'
+ act.classList.remove('practiceFocus')
+}
+function updateLesson(){
  const el=$('#onboardPopup')
  if(!el||!d||!window.floor3d)return
  const key=tourKey()
@@ -1348,7 +1379,7 @@ function renderOnboardPopup(){
  const lines={
   0:['向前走两步','苏掌柜：开张啦！第一位客人已在柜台等你，先按住 W 或推左下轮盘走两步。','walk','#pad'],
   1:['转头看柜台','在空白处左右拖动，或按方向键，看向正前方收银台。','walk','#world'],
-  3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head .round'],
+  3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head [data-a=??]'],
   4:['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
   5:['订首批补货','选已配架的首发款，核对 3 件金额后确认订货。会扣游戏金币。','pc','#service button'],
   6:['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
@@ -1393,7 +1424,7 @@ function renderOnboardPopup(){
   return
  }
  if($('#coachLine'))clearPulse()
- const node=selector==='#world'?null:$(selector)
+ const node=route&&!ready&&!coach.fold?null:selector==='#world'?null:$(selector)
  if(!node?.classList.contains('practiceFocus')){clearPulse();node?.classList.add('practiceFocus')}
  const sig=[key,step,coach.fold,ready,touch,hint].join('/')
  el.dataset.step=step

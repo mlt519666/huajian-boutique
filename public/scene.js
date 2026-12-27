@@ -6562,6 +6562,15 @@ const actions={
  stopAt={x,z};goal=route(player.x,player.z,x,z)
  },
  stop:stopMotion,
+ lessonPoint(name,sku){
+  const station=stationViews[name]
+  const rack=name==='rack'&&hit.filter(a=>a.k===sku).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
+  const q=rack?new V(rack.x,1.52,rack.z):station?new V(...station.slice(3)):new V(-1.07,1,3.56+depth)
+  const eye=camera.worldToLocal(q.clone())
+  q.project(camera)
+  const side=eye.z>=0||Math.abs(q.x)>1?(eye.x<0?'?? ? ':'?? ? '):''
+  return [side?(eye.x<0?0:innerWidth):(1+q.x)*innerWidth/2,side?innerHeight*.55:(1-q.y)*innerHeight/2,side]
+ },
  rackPlace(i){
  let best=null
  for(let a of hit.filter(a=>a.k===i))for(let side of [1,-1]){
