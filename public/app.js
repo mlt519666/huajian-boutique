@@ -745,13 +745,11 @@ function applyControls(){
  if(!node)continue
  let [x,y]=controls[key]
  const isDefault=x===controlDefaults[key][0]&&y===controlDefaults[key][1]
- if(key==='menu'&&!editingControls&&isDefault){
-  if(tapCapsule){
-   x=Math.max(.55,(innerWidth-128)/innerWidth)
-   y=Math.max(28,Math.min(34,innerHeight*.065))/innerHeight
-  }else if(touchPlay()){
-   y=30/innerHeight
-  }
+ if(key==='menu'){
+  const docked=!editingControls&&isDefault
+  node.style.position=docked?'':'fixed'
+  node.style.translate=docked?'':'-50% -50%'
+  if(docked){node.style.left=node.style.top='';continue}
  }else if(touchPlay()&&!editingControls&&isDefault){
   if(key==='service'){x=innerWidth<500?.71:.82;y=.79}
   if(key==='pad')x=Math.max(.11,(size/2+16)/innerWidth)
