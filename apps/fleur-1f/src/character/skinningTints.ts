@@ -138,8 +138,9 @@ export function applySkinTint(root: THREE.Object3D, preset: SkinTintPreset): voi
 
       if (/opacity|cornea|eye/i.test(matName)) return rawMat;
 
+      const isMeiModel = preset.baseModelKey === 'mei_casual';
       const isHeadOrSkin = /_head|skin/i.test(matName) && !/body|outfit|suit|cloth/i.test(matName);
-      if (isHeadOrSkin) {
+      if (isHeadOrSkin && !(isMeiModel && /skin_head/i.test(matName))) {
         if (!skinWarm) return rawMat;
         const cloned = std.clone();
         cloned.color.multiply(skinWarm);
@@ -147,21 +148,34 @@ export function applySkinTint(root: THREE.Object3D, preset: SkinTintPreset): voi
       }
 
       const isAccent = accentColor !== null && /scarf|tie|trim|ribbon|collar/i.test(matName);
-      const isGarment = /body|outfit|suit|cloth|dress|shirt|coat|top|bottom|f003_body|f020_body/i.test(matName) || isAccent;
+      const isMeiDressOrSkin = isMeiModel && /dress_linen|skin_head|body|outfit|dress|top/i.test(matName);
+      const isGarment = isMeiDressOrSkin || /body|outfit|suit|cloth|dress|shirt|coat|top|bottom|f003_body|f020_body/i.test(matName) || isAccent;
       if (!isGarment) return rawMat;
 
       const cloned = std.clone();
       if (isAccent && accentColor) {
         cloned.color.copy(accentColor);
-      } else if (preset.baseModelKey === 'mei_casual') {
-        // Keep bare arms/neck/chest skin 100% natural: tint ONLY luminous low-chroma ivory dress pixels.
+      } else if (isMeiDressOrSkin) {
+        // Height-bounded + color-selective tint across dress_linen & ivory sleeves on skin_head
+        // while keeping hair_braid, socks_linen, shoes_leather, and bare skin 100% natural.
         cloned.color.setHex(0xffffff);
         const tintVec = garmentColor.clone();
-        cloned.customProgramCacheKey = () => 'fleur-mei-garment-tint-v1';
-        cloned.onBeforeCompile = (shader) => {
+        const prevCompile = std.onBeforeCompile;
+        const prevKey = std.customProgramCacheKey ? std.customProgramCacheKey() : 'std';
+        cloned.customProgramCacheKey = () => `${prevKey}|fleur-mei-garment-tint-v2`;
+        cloned.onBeforeCompile = (shader, renderer) => {
+          if (typeof prevCompile === 'function') {
+            prevCompile.call(cloned, shader, renderer);
+          }
           shader.uniforms.uGarmentTint = { value: tintVec };
+          shader.vertexShader =
+            `varying float vFleurRelY;\n` +
+            shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>\n  vFleurRelY = position.y * 0.5 + 0.5;`,
+            );
           shader.fragmentShader =
-            `uniform vec3 uGarmentTint;\n` +
+            `uniform vec3 uGarmentTint;\nvarying float vFleurRelY;\n` +
             shader.fragmentShader.replace(
               '#include <map_fragment>',
               `#ifdef USE_MAP
@@ -172,7 +186,8 @@ export function applySkinTint(root: THREE.Object3D, preset: SkinTintPreset): voi
                 vec3 fSrgb = pow( max( sampledDiffuseColor.rgb, vec3( 0.0 ) ), vec3( 1.0 / 2.2 ) );
                 float fLum = dot( fSrgb, vec3( 0.299, 0.587, 0.114 ) );
                 float fChroma = max( fSrgb.r, max( fSrgb.g, fSrgb.b ) ) - min( fSrgb.r, min( fSrgb.g, fSrgb.b ) );
-                float fGarment = smoothstep( 0.56, 0.68, fLum ) * smoothstep( 0.13, 0.07, fChroma );
+                float fBand = smoothstep( 0.325, 0.360, vFleurRelY ) * ( 1.0 - smoothstep( 0.765, 0.810, vFleurRelY ) );
+                float fGarment = fBand * smoothstep( 0.64, 0.75, fLum ) * smoothstep( 0.18, 0.09, fChroma );
                 sampledDiffuseColor.rgb *= mix( vec3( 1.0 ), uGarmentTint, fGarment );
                 diffuseColor *= sampledDiffuseColor;
               #endif`,

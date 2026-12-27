@@ -61,13 +61,21 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
         applyAaaHairShader(hair, isCard);
         return hair;
       }
-      if (/scarf|silk|blouse/i.test(nm) || /scarf|blouse/i.test(meshNm)) {
+      if (/dress_silk/i.test(nm)) {
+        return applyAaaFabricSheen(std, 'dress_silk');
+      }
+      if (/scarf|silk|blouse|tie/i.test(nm) || /scarf|blouse/i.test(meshNm)) {
         return applyAaaFabricSheen(std, 'silk');
       }
-      if (/blazer|jacket|coat|trouser|pants|wool|linen/i.test(nm) || /blazer|trouser/i.test(meshNm)) {
+      if (/blazer|jacket|coat|trouser|pants|wool|linen|dress|vest|shirt/i.test(nm) || /blazer|trouser/i.test(meshNm)) {
         return applyAaaFabricSheen(std, 'wool');
       }
-      if (/f020_head|f003_head|wolf3d_skin|skin|body_skin/i.test(nm) && !/body|outfit|suit/i.test(nm) || /body_skin/i.test(nm)) {
+      if (/shoes|leather|loafer|flat|heel|derby/i.test(nm)) {
+        std.roughness = Math.max(std.roughness ?? 0.34, 0.30);
+        std.metalness = 0.04;
+        return std;
+      }
+      if (/f020_head|f003_head|wolf3d_skin|skin_head|body_skin|\bskin\b/i.test(nm) && !/body_outfit|outfit|suit/i.test(nm)) {
         const skin = m instanceof THREE.MeshPhysicalMaterial
           ? m
           : new THREE.MeshPhysicalMaterial({
@@ -80,7 +88,7 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
               metalnessMap: std.metalnessMap,
               side: std.side,
             });
-        applyAaaSkinShader(skin, /head|face|skin/i.test(nm) ? 0.54 : 0.42);
+        applyAaaSkinShader(skin, /head|face|skin_head/i.test(nm) ? 0.54 : 0.42);
         return skin;
       }
       return m;

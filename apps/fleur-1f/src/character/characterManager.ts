@@ -30,6 +30,23 @@ export interface CharacterManagerInitOpts {
   readonly guestCount?: number;
 }
 
+function hasSemanticMaterial(root: THREE.Object3D, pattern: RegExp): boolean {
+  let found = false;
+  root.traverse((obj) => {
+    if (found) return;
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (pattern.test(m?.name ?? '')) {
+        found = true;
+        return;
+      }
+    }
+  });
+  return found;
+}
+
 export class CharacterManager {
   private readonly scene: THREE.Scene;
   private readonly playerGroup = new THREE.Group();
@@ -80,10 +97,13 @@ export class CharacterManager {
     const prevAnim = this.playerMesh?.getAnimState() ?? null;
 
     const url = await resolveClerkModelUrl(tier, track);
-    const next = await MeshCharacterInstance.create(url, { attachCornea: track === 'mesh' });
+    const next = await MeshCharacterInstance.create(url, { attachCornea: false });
     if (!next) return;
 
-    if (track === 'mesh') applySkinTint(next.root, getSkinTintPreset('clerk_01_oatmeal'));
+    const isGen3dClerk = hasSemanticMaterial(next.root, /skin_head|blazer_wool/i);
+    if (track === 'mesh' && !isGen3dClerk) {
+      applySkinTint(next.root, getSkinTintPreset('clerk_01_oatmeal'));
+    }
     next.root.position.copy(prevPos);
     next.root.rotation.y = prevYaw;
     if (prevAnim) {
@@ -121,10 +141,12 @@ export class CharacterManager {
       const kenji = await MeshCharacterInstance.create(kenjiRes.url, {
         cloneFrom: kenjiRes.gltf,
         isMale: true,
-        attachCornea: true,
+        attachCornea: false,
       });
       if (kenji) {
-        applySkinTint(kenji.root, getSkinTintPreset('staff_02_kenji'));
+        if (!hasSemanticMaterial(kenji.root, /vest_wool|skin_head/i)) {
+          applySkinTint(kenji.root, getSkinTintPreset('staff_02_kenji'));
+        }
         kenji.root.position.set(-3.9, 0, -4.65);
         kenji.root.rotation.y = 0;
         this.npcGroup.add(kenji.root, kenji.shadow.mesh);
@@ -143,12 +165,14 @@ export class CharacterManager {
       for (let i = 0; i < clampedGuests; i++) {
         const guest = await MeshCharacterInstance.create(meiRes.url, {
           cloneFrom: meiRes.gltf,
-          attachCornea: true,
+          attachCornea: false,
         });
         if (!guest) continue;
         const variant = GUEST_MEI_TINT_VARIANTS[i % GUEST_MEI_TINT_VARIANTS.length]!;
         applySkinTint(guest.root, variant);
-        if (i === 0) attachLiteraryGlasses(guest.root);
+        if (i === 0 && !hasSemanticMaterial(guest.root, /dress_linen/i)) {
+          attachLiteraryGlasses(guest.root);
+        }
         const [x, z, yaw] = spots[i]!;
         guest.root.position.set(x, 0, z);
         guest.root.rotation.y = yaw;
@@ -163,11 +187,13 @@ export class CharacterManager {
     if (sophiaRes) {
       const vip = await MeshCharacterInstance.create(sophiaRes.url, {
         cloneFrom: sophiaRes.gltf,
-        attachCornea: true,
+        attachCornea: false,
       });
       if (vip) {
-        applySkinTint(vip.root, getSkinTintPreset('vip_04_sophia'));
-        attachVipKellyBag(vip.root);
+        if (!hasSemanticMaterial(vip.root, /dress_silk|bag_leather/i)) {
+          applySkinTint(vip.root, getSkinTintPreset('vip_04_sophia'));
+          attachVipKellyBag(vip.root);
+        }
         vip.root.position.set(-1.75, 0, 2.25);
         vip.root.rotation.y = 0.35;
         vip.setAnimPhase(0.42);

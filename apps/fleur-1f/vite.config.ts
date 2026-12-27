@@ -34,8 +34,7 @@ function createStaticHandler(prefix: string, rootDir: string) {
     const relPath = decodeURIComponent(rawUrl.slice(prefix.length)).replace(/^[/\\]+/, '');
     const target = path.resolve(resolvedRoot, relPath);
     if (!target.startsWith(resolvedRoot) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
-      res.statusCode = 404;
-      res.end('Not found');
+      next();
       return;
     }
     const ext = path.extname(target).toLowerCase();

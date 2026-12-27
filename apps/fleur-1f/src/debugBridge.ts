@@ -178,10 +178,10 @@ export function installDebugBridge(deps: DebugBridgeDeps): FleurDebugHandle {
         if (a) {
           const fx = Math.sin(a.yaw);
           const fz = Math.cos(a.yaw);
-          const dist = key === 'sophia' ? 2.25 : 0.92;
-          const eyeY = key === 'kenji' ? 1.56 : key === 'sophia' ? 1.05 : 1.46;
-          lights.setPreset('portrait_studio', new THREE.Vector3(a.x, eyeY + 0.15, a.z));
-          setCustomShot([a.x + fx * dist, eyeY + 0.12, a.z + fz * dist], [a.x, eyeY - 0.05, a.z], key === 'sophia' ? 42 : 34);
+          const dist = key === 'sophia' ? 2.25 : key === 'mei' ? 0.78 : 0.92;
+          const eyeY = key === 'kenji' ? 1.56 : key === 'sophia' ? 1.05 : 1.34;
+          lights.setPreset('portrait_studio', new THREE.Vector3(a.x, eyeY + 0.08, a.z));
+          setCustomShot([a.x + fx * dist, eyeY + 0.05, a.z + fz * dist], [a.x, eyeY - 0.04, a.z], key === 'sophia' ? 42 : key === 'mei' ? 36 : 34);
         }
         return;
       }

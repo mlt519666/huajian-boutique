@@ -160,8 +160,7 @@ export class MeshCharacterInstance {
       const rx = k === 'idle' ? /idle/i : k === 'walk' ? /walk/i : /run/i;
       const found = clips.find((c) => rx.test(c.clip.name));
       if (found) {
-        const useWorldDelta = Boolean(found.sourceScene) && /track[AB]/i.test(assetUri);
-        const rt = retargetClipToRig(found.clip, root, useWorldDelta ? found.sourceScene : null);
+        const rt = retargetClipToRig(found.clip, root, found.sourceScene);
         const act = this.mixer.clipAction(rt);
         act.setLoop(THREE.LoopRepeat, Infinity);
         act.play();
@@ -190,7 +189,7 @@ export class MeshCharacterInstance {
     ]);
     if (!extraClips.some((c) => /idle/i.test(c.clip.name)) && idle) extraClips.push(idle);
     if (!extraClips.some((c) => /walk/i.test(c.clip.name)) && walk) extraClips.push(walk);
-    if (!extraClips.some((c) => /run/i.test(c.clip.name)) && (runS ?? runG)) extraClips.push((runS ?? runG)!);
+    if (!extraClips.some((c) => /run/i.test(c.clip.name)) && (runG ?? runS)) extraClips.push((runG ?? runS)!);
     return new MeshCharacterInstance(root, url, extraClips, opts.attachCornea ?? true);
   }
 

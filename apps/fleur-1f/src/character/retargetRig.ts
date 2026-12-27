@@ -122,13 +122,37 @@ export function retargetClipToRig(
       qSrcInv.copy(qSrcW).invert();
       qTgtParentInv.copy(qTgtParentW).invert();
 
-      // Convert every keyframe quaternion cleanly via world-space delta
+      // Optional automatic A-pose arm relaxation so arms hang naturally beside hips at idle/walk/run
+      const qRelax = new THREE.Quaternion();
+      if ((clean === 'LeftArm' || clean === 'RightArm') && target.children.length > 0) {
+        const forearm = target.children.find((c) => /forearm/i.test(c.name)) ?? target.children[0]!;
+        const pArm = new THREE.Vector3();
+        const pChild = new THREE.Vector3();
+        target.getWorldPosition(pArm);
+        forearm.getWorldPosition(pChild);
+        const armDir = pChild.sub(pArm);
+        if (armDir.lengthSq() > 1e-5) {
+          armDir.normalize();
+          const down = new THREE.Vector3(0, -1, 0);
+          const outwardAngle = Math.acos(THREE.MathUtils.clamp(armDir.dot(down), -1, 1));
+          if (outwardAngle > THREE.MathUtils.degToRad(14)) {
+            const relaxAxis = new THREE.Vector3().crossVectors(armDir, down);
+            if (relaxAxis.lengthSq() > 1e-5) {
+              relaxAxis.normalize();
+              const targetPull = Math.min(outwardAngle - THREE.MathUtils.degToRad(8), THREE.MathUtils.degToRad(26));
+              qRelax.setFromAxisAngle(relaxAxis, targetPull);
+            }
+          }
+        }
+      }
+
+      // Convert every keyframe quaternion cleanly via world-space delta (+ optional downward arm relax)
       const vals = new Float32Array(tr.values.length);
       for (let i = 0; i < tr.values.length; i += 4) {
         qLocal.set(tr.values[i]!, tr.values[i + 1]!, tr.values[i + 2]!, tr.values[i + 3]!);
         qSrcAnimW.copy(qSrcParentW).multiply(qLocal);
         qDeltaW.copy(qSrcAnimW).multiply(qSrcInv);
-        qTgtAnimW.copy(qDeltaW).multiply(qTgtW);
+        qTgtAnimW.copy(qDeltaW).multiply(qRelax).multiply(qTgtW);
         qOutLocal.copy(qTgtParentInv).multiply(qTgtAnimW).normalize();
         vals[i] = qOutLocal.x;
         vals[i + 1] = qOutLocal.y;

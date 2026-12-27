@@ -179,7 +179,7 @@ export function applyAaaSkinShader(mat: THREE.MeshPhysicalMaterial, curvature = 
   // Dual-lobe specular: crisp narrow sebum sheen (approx GGX lobe) over broad dermal roughness
   vec3 sssH = normalize(sssL + sssV);
   float ndoth = max(dot(sssN, sssH), 0.0);
-  float sebum = pow(ndoth, 46.0) * 0.065 * (0.35 + 0.65 * sssNdotV);
+  float sebum = pow(ndoth, 48.0) * 0.042 * (0.35 + 0.65 * sssNdotV);
   reflectedLight.directSpecular += vec3(1.0, 0.94, 0.89) * sebum;
 }`,
       );
@@ -191,12 +191,13 @@ export function applyAaaSkinShader(mat: THREE.MeshPhysicalMaterial, curvature = 
  * Injects dual-lobe Kajiya-Kay anisotropic hair highlights ("angel ring") onto hair & hair-card materials.
  */
 export function applyAaaHairShader(mat: THREE.MeshPhysicalMaterial, isAlphaCard = false): void {
-  mat.roughness = isAlphaCard ? 0.52 : 0.46;
-  mat.metalness = 0.04;
-  mat.anisotropy = 0.72;
-  mat.sheen = 0.45;
-  mat.sheenRoughness = 0.38;
-  mat.sheenColor = new THREE.Color(0x8e6b54);
+  mat.roughness = isAlphaCard ? 0.62 : 0.60;
+  mat.metalness = 0.0;
+  mat.anisotropy = 0.24;
+  mat.sheen = 0.16;
+  mat.sheenRoughness = 0.64;
+  mat.sheenColor = new THREE.Color(0x4a3328);
+  mat.envMapIntensity = 0.45;
   if (isAlphaCard) {
     mat.alphaTest = 0.42;
     mat.transparent = false;
@@ -204,7 +205,7 @@ export function applyAaaHairShader(mat: THREE.MeshPhysicalMaterial, isAlphaCard 
     mat.side = THREE.DoubleSide;
   }
   const shiftMap = getHairShiftMap();
-  mat.customProgramCacheKey = () => (isAlphaCard ? 'fleur_aaa_hair_kk_card_v1' : 'fleur_aaa_hair_kk_solid_v1');
+  mat.customProgramCacheKey = () => (isAlphaCard ? 'fleur_aaa_hair_kk_card_v2' : 'fleur_aaa_hair_kk_solid_v2');
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uHairShiftMap = { value: shiftMap };
     shader.fragmentShader =
@@ -224,21 +225,21 @@ export function applyAaaHairShader(mat: THREE.MeshPhysicalMaterial, isAlphaCard 
   #ifdef USE_MAP
     kkUv = vMapUv * 2.5;
   #endif
-  float kkShift = (texture2D(uHairShiftMap, kkUv).r - 0.5) * 0.24;
+  float kkShift = (texture2D(uHairShiftMap, kkUv).r - 0.5) * 0.18;
   vec3 kkL = normalize(vec3(0.45, 0.72, 0.52));
   vec3 kkH = normalize(kkL + kkV);
-  // Primary narrow cool-silk angel ring
+  // Primary restrained silk angel-ring highlight (zero metallic silver foil!)
   vec3 t1 = normalize(kkT + kkN * (kkShift - 0.08));
   float tdoth1 = dot(t1, kkH);
   float sinTH1 = sqrt(max(0.0, 1.0 - tdoth1 * tdoth1));
-  float spec1 = pow(sinTH1, 78.0) * 0.28;
-  // Secondary shifted warm-chestnut satin highlight
+  float spec1 = pow(sinTH1, 96.0) * 0.048;
+  // Secondary soft warm-chestnut satin highlight
   vec3 t2 = normalize(kkT + kkN * (kkShift + 0.14));
   float tdoth2 = dot(t2, kkH);
   float sinTH2 = sqrt(max(0.0, 1.0 - tdoth2 * tdoth2));
-  float spec2 = pow(sinTH2, 26.0) * 0.16;
-  float kkVis = smoothstep(-0.15, 0.35, dot(kkN, kkL));
-  reflectedLight.directSpecular += (vec3(1.0, 0.96, 0.91) * spec1 + vec3(0.68, 0.44, 0.30) * spec2) * kkVis;
+  float spec2 = pow(sinTH2, 34.0) * 0.036;
+  float kkVis = smoothstep(0.05, 0.45, dot(kkN, kkL)) * (0.45 + 0.55 * (1.0 - abs(dot(kkN, kkV))));
+  reflectedLight.directSpecular += (vec3(1.0, 0.94, 0.88) * spec1 + vec3(0.56, 0.36, 0.24) * spec2) * kkVis;
 }`,
       );
   };
@@ -246,7 +247,7 @@ export function applyAaaHairShader(mat: THREE.MeshPhysicalMaterial, isAlphaCard 
 }
 
 /** Enhances silk scarves & tailored wool-linen blazers with physical cloth sheen. */
-export function applyAaaFabricSheen(mat: THREE.MeshStandardMaterial, kind: 'silk' | 'wool'): THREE.MeshPhysicalMaterial {
+export function applyAaaFabricSheen(mat: THREE.MeshStandardMaterial, kind: 'silk' | 'wool' | 'dress_silk'): THREE.MeshPhysicalMaterial {
   const phys = mat instanceof THREE.MeshPhysicalMaterial
     ? mat
     : new THREE.MeshPhysicalMaterial({
@@ -260,12 +261,20 @@ export function applyAaaFabricSheen(mat: THREE.MeshStandardMaterial, kind: 'silk
         side: mat.side,
       });
   if (kind === 'silk') {
-    phys.roughness = Math.min(phys.roughness ?? 0.38, 0.36);
-    phys.metalness = 0.05;
-    phys.sheen = 0.68;
-    phys.sheenRoughness = 0.34;
+    phys.roughness = Math.max(phys.roughness ?? 0.44, 0.44);
+    phys.metalness = 0.0;
+    phys.sheen = 0.46;
+    phys.sheenRoughness = 0.42;
     phys.sheenColor = new THREE.Color(0x4b806d);
-    phys.anisotropy = 0.35;
+    phys.anisotropy = 0.2;
+  } else if (kind === 'dress_silk') {
+    phys.roughness = Math.max(phys.roughness ?? 0.56, 0.56);
+    phys.metalness = 0.0;
+    phys.envMapIntensity = 0.52;
+    phys.sheen = 0.34;
+    phys.sheenRoughness = 0.58;
+    phys.sheenColor = new THREE.Color(0xf4d4be);
+    phys.anisotropy = 0.12;
   } else {
     phys.roughness = Math.max(phys.roughness ?? 0.72, 0.68);
     phys.metalness = 0.0;

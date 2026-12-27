@@ -117,8 +117,9 @@ export function attachVipKellyBag(root: THREE.Object3D): THREE.Group | null {
   root.getWorldQuaternion(rq);
   const bq = new THREE.Quaternion();
   hand.getWorldQuaternion(bq);
+  const yawDisplay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4);
   bag.position.copy(handWorld.add(hangOffsetW).applyMatrix4(invBoneMat));
-  bag.quaternion.copy(bq.invert().multiply(rq));
+  bag.quaternion.copy(bq.invert().multiply(rq).multiply(yawDisplay));
 
   hand.add(bag);
   return bag;
