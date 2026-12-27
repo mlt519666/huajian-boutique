@@ -1950,3 +1950,12 @@ html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important
 }
 
 img.staffPortrait,img.staffPortrait.sm{object-fit:cover;object-position:center top;border-radius:8px;background:#f3efe6;box-shadow:none}
+
+@media(max-height:540px) and (pointer:coarse){
+ #onboardPopup{top:calc(62px + env(safe-area-inset-top))}
+ #onboardPopup[data-step="9"]{top:calc(88px + env(safe-area-inset-top))}
+}
+#head .h1Btn.practiceFocus{background:#1a4b3f!important;opacity:1}
+#head .hudCash.practiceFocus::after{z-index:1}
+#onboardPopup .coachActions button[data-a="practice:book"]:last-child{background:#f3efe6;color:#1a4b3f}
+#onboardPopup .coachActions button[data-a="practice:book"]:last-child:active{transform:scale(.97)}
