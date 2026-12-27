@@ -53,7 +53,7 @@ export function enhanceCharacterMaterials(root: THREE.Object3D): void {
         return eye;
       }
       if (/opacity/i.test(nm)) {
-        std.alphaTest = 0.45;
+        std.alphaTest = 0.48;
         std.transparent = false;
         std.depthWrite = true;
         std.side = THREE.DoubleSide;
@@ -127,20 +127,23 @@ function acquireCatchlightTexture(): THREE.CanvasTexture {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, size, size);
 
-    // Delicate rounded arched-window glint at 10 o'clock (photographic scale, never boxy)
+    // Crisp luminous Parisian arched-window catchlight at 10 o'clock (matches Stage 4.5 R3 bright wet eyes)
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 252, 244, 0.90)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 1.0)';
     ctx.beginPath();
-    ctx.ellipse(22, 20, 6.2, 7.6, -0.18, 0, Math.PI * 2);
+    ctx.arc(24, 21, 10.5, Math.PI, 0, false);
+    ctx.lineTo(34.5, 31.5);
+    ctx.lineTo(13.5, 31.5);
+    ctx.closePath();
     ctx.fill();
 
     // Secondary micro bounce glint at 4 o'clock for moist eye depth
-    const sub = ctx.createRadialGradient(41, 41, 0.5, 41, 41, 4.2);
-    sub.addColorStop(0.0, 'rgba(255, 244, 224, 0.45)');
-    sub.addColorStop(1.0, 'rgba(255, 244, 224, 0.0)');
+    const sub = ctx.createRadialGradient(42, 42, 0.8, 42, 42, 6.0);
+    sub.addColorStop(0.0, 'rgba(255, 248, 232, 0.92)');
+    sub.addColorStop(1.0, 'rgba(255, 248, 232, 0.0)');
     ctx.fillStyle = sub;
     ctx.beginPath();
-    ctx.arc(41, 41, 4.2, 0, Math.PI * 2);
+    ctx.arc(42, 42, 6.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -202,12 +205,15 @@ export function attachCorneaDomes(
   const matR = matL.clone();
 
   const catchTex = acquireCatchlightTexture();
-  const catchGeo = new THREE.PlaneGeometry(0.0084, 0.0084);
+  const catchGeo = new THREE.PlaneGeometry(0.0076, 0.0076);
   const catchMatL = new THREE.MeshBasicMaterial({
     map: catchTex,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.82,
     depthWrite: false,
+    depthTest: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
@@ -243,10 +249,16 @@ export function attachCorneaDomes(
     dome.scale.set(0.96, 0.96, 0.62);
     bone.add(dome);
 
-    const glintW = surf.clone().addScaledVector(fwd, 0.0014);
+    const rightVec = new THREE.Vector3(1, 0, 0).applyQuaternion(rq).normalize();
+    const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(rq).normalize();
+    const glintW = surf
+      .clone()
+      .addScaledVector(fwd, 0.0024)
+      .addScaledVector(rightVec, -0.0014)
+      .addScaledVector(upVec, 0.0016);
     const glint = new THREE.Mesh(catchGeo, catchMat);
     glint.name = `${name}_catchlight`;
-    glint.renderOrder = 26;
+    glint.renderOrder = 27;
     glint.frustumCulled = false;
     glint.position.copy(glintW.applyMatrix4(invBone));
     glint.quaternion.copy(localQ);
@@ -263,10 +275,10 @@ export function attachCorneaDomes(
       const c = THREE.MathUtils.clamp(f, 0, 1);
       const open = c < 0.72;
       left.dome.visible = right.dome.visible = open;
-      left.glint.visible = right.glint.visible = c < 0.48;
+      left.glint.visible = right.glint.visible = c < 0.45;
       const fade = Math.max(0, 1 - c * 1.25);
       matL.opacity = matR.opacity = 0.22 * fade;
-      catchMatL.opacity = catchMatR.opacity = 0.48 * Math.max(0, 1 - c * 2.1);
+      catchMatL.opacity = catchMatR.opacity = 0.82 * Math.max(0, 1 - c * 2.2);
     },
     dispose(): void {
       left.dome.parent?.remove(left.dome);

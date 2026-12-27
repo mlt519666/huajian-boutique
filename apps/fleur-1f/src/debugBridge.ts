@@ -56,7 +56,7 @@ export interface DebugBridgeDeps {
 export interface FleurDebugHandle {
   ready: boolean;
   getTelemetry: () => Record<string, unknown>;
-  setCameraPreset: (preset: CameraPreset | 'walk_side' | 'run_side' | 'overview') => void;
+  setCameraPreset: (preset: CameraPreset | 'walk_side' | 'run_side' | 'overview' | 'cast_02' | 'cast_03' | 'cast_04' | 'room_hero' | 'room_atelier' | 'room_cashier') => void;
   setLightingPreset: (preset: 'boutique' | 'portrait_studio') => void;
   setCharMode: (mode: CharRenderMode) => Promise<boolean>;
   setQualityTier: (tier: QualityTier) => Promise<void>;
@@ -154,6 +154,35 @@ export function installDebugBridge(deps: DebugBridgeDeps): FleurDebugHandle {
       if (preset === 'overview') {
         setCustomShot([3.95, 3.15, 4.15], [-0.25, 0.35, -1.15], 58);
         lights.setPreset('boutique');
+        return;
+      }
+      if (preset === 'room_hero') {
+        setCustomShot([-2.2, 1.55, 3.85], [1.1, 1.15, -2.0], 54);
+        lights.setPreset('boutique');
+        return;
+      }
+      if (preset === 'room_atelier') {
+        setCustomShot([-0.6, 1.58, 2.55], [4.1, 1.15, -0.35], 50);
+        lights.setPreset('boutique');
+        return;
+      }
+      if (preset === 'room_cashier') {
+        setCustomShot([-1.85, 1.48, -0.95], [-3.9, 1.25, -4.15], 44);
+        lights.setPreset('boutique');
+        return;
+      }
+      if (preset === 'cast_02' || preset === 'cast_03' || preset === 'cast_04') {
+        const anchors = characters.getCastAnchors();
+        const key = preset === 'cast_02' ? 'kenji' : preset === 'cast_03' ? 'mei' : 'sophia';
+        const a = anchors[key];
+        if (a) {
+          const fx = Math.sin(a.yaw);
+          const fz = Math.cos(a.yaw);
+          const dist = key === 'sophia' ? 2.25 : 0.92;
+          const eyeY = key === 'kenji' ? 1.56 : key === 'sophia' ? 1.05 : 1.46;
+          lights.setPreset('portrait_studio', new THREE.Vector3(a.x, eyeY + 0.15, a.z));
+          setCustomShot([a.x + fx * dist, eyeY + 0.12, a.z + fz * dist], [a.x, eyeY - 0.05, a.z], key === 'sophia' ? 42 : 34);
+        }
         return;
       }
       if (preset === 'walk_side' || preset === 'run_side') {

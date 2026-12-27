@@ -41,9 +41,9 @@ export const SKIN_TINT_PRESETS: readonly SkinTintPreset[] = [
     role: 'staff_02',
     label: '理货员·Kenji',
     baseModelKey: 'kenji_formal',
-    garmentTintHex: 0xe6e1d8,
-    sheenColorHex: 0xd9d2c5,
-    roughnessMin: 0.68,
+    garmentTintHex: 0xffffff,
+    sheenColorHex: 0xead8c3,
+    roughnessMin: 0.70,
   },
   {
     id: 'guest_03_ivory',
@@ -101,10 +101,9 @@ export const SKIN_TINT_PRESETS: readonly SkinTintPreset[] = [
     role: 'vip_04',
     label: '轻熟VIP·Sophia',
     baseModelKey: 'sophia_formal',
-    garmentTintHex: 0xd8cec2,
-    accentTintHex: 0x5c3c36,
-    sheenColorHex: 0xeadfd2,
-    roughnessMin: 0.58,
+    garmentTintHex: 0xffffff,
+    sheenColorHex: 0xf4dfd2,
+    roughnessMin: 0.42,
   },
 ] as const;
 

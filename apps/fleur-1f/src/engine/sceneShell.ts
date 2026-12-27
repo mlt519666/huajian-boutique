@@ -10,38 +10,21 @@ import {
   buildVipFittingRoomCurtain,
   configureMeshLayer,
   createHerringboneParquetTextures,
+  hangGarmentOnRail,
   isGlassMaterial,
+  type FleurLayoutData,
+  type LayoutFixtureEntry,
   type ParquetTextureSet,
 } from './boutiqueCraft';
+export type { FleurLayoutData, LayoutFixtureEntry };
+import {
+  applyBoutiquePbr,
+  buildEastWindowSunbeams,
+  createBoutiquePbrSet,
+  type BoutiquePbrSet,
+} from './boutiquePbr';
 
 const DEG2RAD = Math.PI / 180;
-
-export interface LayoutFixtureEntry {
-  id: string;
-  zone: string;
-  file: string;
-  position: [number, number, number];
-  rotationYDeg: number;
-  scale: number;
-  footprintM?: [number, number];
-  heightM?: number;
-  enabledInBakeoff: boolean;
-}
-
-export interface FleurLayoutData {
-  schemaVersion: string;
-  id: string;
-  metrics: {
-    shellInteriorBoundsM: { min: [number, number, number]; max: [number, number, number] };
-  };
-  shell: {
-    file: string;
-    position: [number, number, number];
-    rotationYDeg: number;
-    scale: number;
-  };
-  fixtures: LayoutFixtureEntry[];
-}
 
 export interface PrintApplyOptions {
   /** Subtle tint multiplier to keep printed ink from blowing out highlights. */
@@ -81,16 +64,6 @@ async function loadGltf(loader: GLTFLoader, url: string): Promise<GLTF> {
   });
 }
 
-function hangGarmentOnRail(obj: THREE.Object3D, x: number, railY: number, z: number, rotYDeg: number, scale: number): void {
-  obj.scale.setScalar(scale);
-  obj.rotation.set(0, rotYDeg * DEG2RAD, 0);
-  obj.position.set(x, 0, z);
-  obj.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(obj);
-  obj.position.y += Number.isFinite(box.max.y) ? railY - box.max.y : railY - 0.6;
-  obj.updateMatrixWorld(true);
-}
-
 export interface CreateSceneShellOptions {
   scene: THREE.Scene;
   budget?: AssetBudgetManager;
@@ -124,6 +97,9 @@ export async function createFleurSceneShell(
   const registeredBudgetKeys: string[] = [];
   let parquetTex: ParquetTextureSet | null = null;
   let parquetFloorMesh: THREE.Mesh | null = null;
+  let pbrSet: BoutiquePbrSet | null = null;
+  let lightMapTex: THREE.Texture | null = null;
+  let sunbeamsGroup: THREE.Group | null = null;
   let curtainGroup: THREE.Group | null = null;
 
   const trackAsset = (key: string, obj: THREE.Object3D): void => {
@@ -141,6 +117,21 @@ export async function createFleurSceneShell(
     root.scale.setScalar(layout.shell.scale);
 
     const isMobile = options.quality === 'mobile_64mb';
+    if (!pbrSet) pbrSet = createBoutiquePbrSet(isMobile);
+    if (!lightMapTex) {
+      const lmUrl = `${assetsBase}/arch/fleur_shell_lightmap_${isMobile ? '512' : '1024'}.webp`;
+      const probe = await fetch(lmUrl, { method: 'HEAD', cache: 'no-cache' }).catch(() => null);
+      if (probe?.ok) {
+        const tex = await new THREE.TextureLoader().loadAsync(lmUrl).catch(() => null);
+        if (tex) {
+          tex.flipY = false;
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.channel = 1;
+          tex.needsUpdate = true;
+          lightMapTex = tex;
+        }
+      }
+    }
     if (!parquetTex) parquetTex = createHerringboneParquetTextures(isMobile ? 256 : 512, 6, !isMobile);
     if (!parquetFloorMesh) {
       const fGeo = new THREE.PlaneGeometry(13.1, 11.3);
@@ -172,6 +163,11 @@ export async function createFleurSceneShell(
       mesh.updateMatrix();
       configureMeshLayer(mesh, true);
     });
+    applyBoutiquePbr(root, pbrSet, lightMapTex, isMobile);
+    if (!isMobile && !sunbeamsGroup) {
+      sunbeamsGroup = buildEastWindowSunbeams();
+      shellGroup.add(sunbeamsGroup);
+    }
 
     shellGroup.add(root);
     root.updateMatrixWorld(true);
@@ -207,6 +203,7 @@ export async function createFleurSceneShell(
       });
 
       fixturesGroup.add(obj);
+      if (pbrSet) applyBoutiquePbr(obj, pbrSet, null, options.quality === 'mobile_64mb');
       obj.updateMatrixWorld(true);
       fixturesById.set(fx.id, obj);
       trackAsset(`fixture:${fx.id}`, obj);
@@ -360,6 +357,9 @@ export async function createFleurSceneShell(
     }
     if (parquetFloorMesh) { parquetFloorMesh.geometry.dispose(); (parquetFloorMesh.material as THREE.Material).dispose(); parquetFloorMesh = null; }
     if (parquetTex) { parquetTex.dispose(); parquetTex = null; }
+    if (sunbeamsGroup) { disposeObjectSubtree(sunbeamsGroup); sunbeamsGroup = null; }
+    if (lightMapTex) { lightMapTex.dispose(); lightMapTex = null; }
+    if (pbrSet) { pbrSet.dispose(); pbrSet = null; }
     if (curtainGroup) { disposeObjectSubtree(curtainGroup); curtainGroup = null; }
     shellGroup.removeFromParent();
     fixturesGroup.removeFromParent();

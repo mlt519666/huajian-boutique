@@ -235,3 +235,47 @@ export function configureMeshLayer(mesh: THREE.Mesh, isShell: boolean): void {
   }
   mesh.renderOrder = hasGlass ? 30 : isShell ? 0 : 10;
 }
+
+export function hangGarmentOnRail(
+  obj: THREE.Object3D,
+  x: number,
+  railY: number,
+  z: number,
+  rotYDeg: number,
+  scale: number,
+): void {
+  obj.scale.setScalar(scale);
+  obj.rotation.set(0, rotYDeg * (Math.PI / 180), 0);
+  obj.position.set(x, 0, z);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  obj.position.y += Number.isFinite(box.max.y) ? railY - box.max.y : railY - 0.6;
+  obj.updateMatrixWorld(true);
+}
+
+export interface LayoutFixtureEntry {
+  id: string;
+  zone: string;
+  file: string;
+  position: [number, number, number];
+  rotationYDeg: number;
+  scale: number;
+  footprintM?: [number, number];
+  heightM?: number;
+  enabledInBakeoff: boolean;
+}
+
+export interface FleurLayoutData {
+  schemaVersion: string;
+  id: string;
+  metrics: {
+    shellInteriorBoundsM: { min: [number, number, number]; max: [number, number, number] };
+  };
+  shell: {
+    file: string;
+    position: [number, number, number];
+    rotationYDeg: number;
+    scale: number;
+  };
+  fixtures: LayoutFixtureEntry[];
+}

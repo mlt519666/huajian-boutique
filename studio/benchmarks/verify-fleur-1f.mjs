@@ -162,6 +162,25 @@ async function run() {
     await page.evaluate(() => window.__fleurDebug.setCameraPreset('full_body'));
     await capture(page, 'mesh_full_body.png');
 
+    // A2) Stage 9 Full-Cast Portraits (02 Male Stylist, 03 Sweet Guest, 04 VIP Sophia) + Room ArchViz
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('cast_02'));
+    const cast02Path = await capture(page, 'cast_02_male_clerk.png');
+
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('cast_03'));
+    const cast03Path = await capture(page, 'cast_03_sweet_guest.png');
+
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('cast_04'));
+    const cast04Path = await capture(page, 'cast_04_vip_sophia.png');
+
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('room_hero'));
+    await capture(page, 'room_hero_archviz.png');
+
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('room_atelier'));
+    await capture(page, 'room_atelier_window.png');
+
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('room_cashier'));
+    await capture(page, 'room_cashier_counter.png');
+
     // B) Locomotion & Collision Verification
     await page.evaluate(() => {
       window.__fleurDebug.setCameraPreset('follow');
@@ -298,6 +317,17 @@ async function run() {
       path.join(OUT_DIR, 'mother_vs_game_mesh.png'),
       'FLEUR · 01 女店长母图 vs 实机渲染 (AMD Radeon 780M · Cinema)',
     );
+    await stitchMotherVsGame(
+      browser,
+      [
+        { label: '01 · DIRECTOR (CHIGNON)', path: faceFrontPath },
+        { label: '02 · MALE STYLIST', path: cast02Path },
+        { label: '03 · SWEET GUEST', path: cast03Path },
+        { label: '04 · VIP SOPHIA + KELLY', path: cast04Path },
+      ],
+      path.join(OUT_DIR, 'cast_lineup_all4.png'),
+      'FLEUR · 全员 4 角母图级实机同框 (AMD Radeon 780M · Cinema)',
+    );
     if (gsFacePath && gsBackPath) {
       await stitchMotherVsGame(
         browser,
@@ -321,6 +351,9 @@ async function run() {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await mPage.goto(`${baseUrl}/?tier=mobile`, { waitUntil: 'domcontentloaded' });
     await waitForReady(mPage);
+    // Warm up 1s after shader compile so FPS reflects steady-state mobile gameplay rather than first-frame compile spike
+    await mPage.waitForTimeout(1000);
+    await mPage.evaluate(() => window.__fleurDebug.stepFrames(16, 1 / 60));
     const mobileMetrics = await mPage.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,

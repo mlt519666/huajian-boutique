@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { CustomerAgent } from '../gameplay/customerAI.ts';
 import type { FriendShadowPose } from '../gameplay/multiplayerBridge.ts';
 import { GsplatCharacter } from './gsplatCharacter.ts';
+import { attachLiteraryGlasses, attachVipKellyBag } from './castAccessories.ts';
 import {
   MeshCharacterInstance,
   loadGltfCached,
@@ -98,15 +99,24 @@ export class CharacterManager {
 
   private async loadNpcRoster(guestCount: number): Promise<void> {
     const clampedGuests = Math.max(3, Math.min(4, guestCount));
-    const [kenjiGltf, meiGltf, sophiaGltf] = await Promise.all([
-      loadGltfCached('./assets/characters/kenji_formal.glb'),
-      loadGltfCached('./assets/characters/mei_casual.glb'),
-      loadGltfCached('./assets/characters/sophia_formal.glb'),
+    const isMobile = this.qualityTier === 'mobile_64mb';
+    const loadNpc = async (mobUrl: string, cinUrl: string) => {
+      if (isMobile) {
+        const m = await loadGltfCached(mobUrl);
+        if (m) return { url: mobUrl, gltf: m };
+      }
+      const c = await loadGltfCached(cinUrl);
+      return c ? { url: cinUrl, gltf: c } : null;
+    };
+    const [kenjiRes, meiRes, sophiaRes] = await Promise.all([
+      loadNpc('./assets/characters/kenji_formal_mobile.glb', './assets/characters/kenji_formal.glb'),
+      loadNpc('./assets/characters/mei_casual_mobile.glb', './assets/characters/mei_casual.glb'),
+      loadNpc('./assets/characters/sophia_formal_mobile.glb', './assets/characters/sophia_formal.glb'),
     ]);
 
-    if (kenjiGltf) {
-      const kenji = await MeshCharacterInstance.create('./assets/characters/kenji_formal.glb', {
-        cloneFrom: kenjiGltf,
+    if (kenjiRes) {
+      const kenji = await MeshCharacterInstance.create(kenjiRes.url, {
+        cloneFrom: kenjiRes.gltf,
         isMale: true,
         attachCornea: true,
       });
@@ -119,22 +129,23 @@ export class CharacterManager {
       }
     }
 
-    // 1 shared Mei GLTF geometry -> 5 auto-derived tint variants (zero duplicate VRAM!)
-    if (meiGltf) {
+    // 1 shared Mei GLTF geometry -> 4 quiet-lux tint variants (zero duplicate VRAM!)
+    if (meiRes) {
       const spots: Array<[number, number, number]> = [
         [0.55, -3.25, Math.PI],
-        [2.75, 0.35, 1.7],
+        [2.55, 2.05, 1.7],
         [-4.35, -1.72, -Math.PI / 2],
-        [2.2, 2.25, 1.25],
+        [2.2, 0.25, 1.25],
       ];
       for (let i = 0; i < clampedGuests; i++) {
-        const guest = await MeshCharacterInstance.create('./assets/characters/mei_casual.glb', {
-          cloneFrom: meiGltf,
+        const guest = await MeshCharacterInstance.create(meiRes.url, {
+          cloneFrom: meiRes.gltf,
           attachCornea: true,
         });
         if (!guest) continue;
         const variant = GUEST_MEI_TINT_VARIANTS[i % GUEST_MEI_TINT_VARIANTS.length]!;
         applySkinTint(guest.root, variant);
+        if (i === 0) attachLiteraryGlasses(guest.root);
         const [x, z, yaw] = spots[i]!;
         guest.root.position.set(x, 0, z);
         guest.root.rotation.y = yaw;
@@ -146,15 +157,16 @@ export class CharacterManager {
       }
     }
 
-    if (sophiaGltf) {
-      const vip = await MeshCharacterInstance.create('./assets/characters/sophia_formal.glb', {
-        cloneFrom: sophiaGltf,
+    if (sophiaRes) {
+      const vip = await MeshCharacterInstance.create(sophiaRes.url, {
+        cloneFrom: sophiaRes.gltf,
         attachCornea: true,
       });
       if (vip) {
         applySkinTint(vip.root, getSkinTintPreset('vip_04_sophia'));
-        vip.root.position.set(-3.75, 0, 1.75);
-        vip.root.rotation.y = -1.4;
+        attachVipKellyBag(vip.root);
+        vip.root.position.set(-1.75, 0, 2.25);
+        vip.root.rotation.y = 0.35;
         vip.setAnimPhase(0.42);
         this.npcGroup.add(vip.root, vip.shadow.mesh);
         this.vipSophia = vip;
@@ -239,6 +251,16 @@ export class CharacterManager {
 
   public getPlayerRoot(): THREE.Object3D | null {
     return this.playerMesh?.root ?? null;
+  }
+
+  public getCastAnchors(): Record<'kenji' | 'mei' | 'sophia', { x: number; z: number; yaw: number } | null> {
+    const pick = (inst: MeshCharacterInstance | null) =>
+      inst ? { x: inst.root.position.x, z: inst.root.position.z, yaw: inst.root.rotation.y } : null;
+    return {
+      kenji: pick(this.staffKenji),
+      mei: pick(this.guestNpcs[0] ?? null),
+      sophia: pick(this.vipSophia),
+    };
   }
 
   public setPlayerTransform(x: number, y: number, z: number, yawRad: number): void {

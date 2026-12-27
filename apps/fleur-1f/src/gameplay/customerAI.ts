@@ -50,7 +50,7 @@ export const FLEUR_1F_ANCHORS = {
 
 const BROWSE_SPOTS: readonly Vec2XZ[] = [
   { x: 0.85, z: -3.15 },   // northRack staggered
-  { x: 2.85, z: 2.25 },    // rightRack staggered
+  { x: 2.55, z: 2.05 },    // rightRack staggered (>= 0.35m clear of double_rack collider)
   { x: 2.35, z: -0.25 },   // atelierDesk staggered
   { x: -2.85, z: 2.35 },   // jewelryCase staggered (>= 1.05m clear of static vipSophia)
 ];
