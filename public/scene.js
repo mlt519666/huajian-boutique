@@ -3776,7 +3776,7 @@ function shopWithBasket(w,plan,phase,dt,s){
    const fold=foldedPiece(cart.root,k,src.piece)
    fold.position.y=-.182+.045*cart.items.length
    cart.items.push({slot:src.slot,piece:src.piece,k,taken:true,fold})
-   src.claim=true;src.node.visible=false
+   src.claim=true
   }
   return
  }
@@ -3982,7 +3982,9 @@ function animatePeople(dt){
      a=displayItems.find(a=>a.k===item.k&&!a.claim&&a!==grip?.a)
      if(a){item.slot=a.slot;item.piece=a.piece}
     }
-    if(a){a.claim=true;a.node.visible=!item.taken}
+    // Basket reservations block picking. Only hide during the actual lift.
+    // Completed baskets do not reduce server shelf counts until checkout.
+    if(a){a.claim=true;a.node.visible=item!==w.cart.pickup||!item.taken}
    }
   }
  }
@@ -6510,11 +6512,6 @@ function render(t){
   }
  }
  camera.visible=!watching
- // The last reserved piece remains a non-pickable display sample until checkout.
- for(const a of displayItems){
-  if(a.k>=0&&a.claim&&!a.node.visible&&a.piece===0&&data?.shop.shelf[a.k]>0&&
-     !displayItems.some(b=>b.slot===a.slot&&!b.claim&&b.node.visible))a.node.visible=true
- }
  if(!_cachedInspect)_cachedInspect=document.querySelector('#fleurInspectOverlay')
  if(!_cachedCast)_cachedCast=document.querySelector('#fleurCastOverlay')
  if(!(_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open'))){
@@ -6671,7 +6668,7 @@ const actions={
    glbsLoaded:Object.keys(charGLBs).length+Object.keys(propGLBs).length
   }
  },
- debug(){return {rails:hit.map(h=>displayItems.filter(a=>a.slot===h.i&&a.node.visible).map(a=>a.k<0?a.inspectSku:a.k)),aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ debug(){return {reserved:displayItems.filter(a=>a.claim).length,rails:hit.map(h=>displayItems.filter(a=>a.slot===h.i&&a.node.visible).map(a=>a.k<0?a.inspectSku:a.k)),aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,basket:w.cart?.items.map(m=>m.k),pickup:w.cart?.pickup?.time,held:!!(w.cart?.pickup?.taken||w.cart?.items?.length||(w.selected&&!w.entered&&!w.changed)),worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
