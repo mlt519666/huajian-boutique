@@ -1,0 +1,28 @@
+# 在架陈列、实操引导和上线核验
+
+项目基线为 1ad1b29，分支 feat/realistic-3d-m43。以下均为 Windows 本机 Edge 与临时 SQLite，截图及录屏在本机 .local 下。未发布业务项目。见[设计约定](../.interface-design/system.md)。
+
+## 现象与变更
+
+- [x] 旧 public/scene.js:3779,3985,6514 的购物篮复原会隐藏已拿取的服装，渲染末尾只补回一件。e9ffd68 调整 shopWithBasket 与 animatePeople，动作结束显示陈列，claim 仍限制重复拿取，结账后 rebuild 继续按 ShopDisplay.allocation 分配。玩家手持、拿取瞬间与员工补货动画允许短时差异。没有修改货品数量或原模型。
+- [x] 旧 public/app.js:1350 的地图焦点依赖 .round，H1 已改为 .h1Btn。旧第十步提示顶部经营，实际入口是余额。615d1de、3335311、6281821、05547eb、fb2a662 更新 markLessonTarget、updateLesson、scene.lessonPoint、index.html 和 style.css。点击收银台、电脑、收货点及指定货架上的引导标记会触发原有导航或操作。屏外给方向，到达后突出操作键。补货后突出余额并暂时收起其他工位提示。中途修正了编码损坏、重复动作选择器和横屏箭头压标题。
+- [x] T3 原 public/app.js:1488 opening 已有两步和输入法保护，96ad695、4b937f0 增加桌面游客直玩和开业推荐摘要，可展开选择四组初始参数。desktop-entry.jpg、desktop-options.jpg、entry-390.png。对照旧 new_login_1280.jpg 与 new_login_step2_fixed.jpg。未接 TapTap 一键授权，未测真人登录用时。
+- [x] T4 原 style.css:1796 触屏按钮高 34px。6b3a081、bb296d2、31199a8 调整 HUD 触控区至至少 44px，修复 applyControls 把默认地图推离视口，窄屏说明移入店务。保留选定的 H1，没有换为五个常驻底部标签。未逐项验证两次点击覆盖率。
+- [x] T7 原 app.js:183 staffPortrait 的 SVG 改用现有两张员工立绘，按场景所用岗位及姓名规则匹配。c445bcf、692ad41。没有为每个员工单独制作肖像。
+- [ ] T7 后场收货、家具倒角和 T8 天气、回头客、分支数值未实施。当前纸箱与实际收货命中、寻路和碰撞联动。保留 S1，按优先级暂缓新增活动。T9 仅做敏感性分析，没有更改品牌等级和添加付费功能。
+
+## 复验与证据
+
+| 命令 | 结果 |
+| --- | --- |
+| python verify_stock_scene.py --baseline 与 python verify_stock_scene.py | 固定镜头、六位模拟排队顾客和半裙，在架 6、5、0 件。基线分别可见 1、1、0 件，修复后可见 6、5、0 件且被占用 6、5、0 件。skirt-before-6.png、skirt-after-6.png、skirt-after-5.png、skirt-after-0.png。仅替换基线场景模块。 |
+| python verify_touch.py 844x390 --record 与 python verify_touch.py 390x844 | 两次均 Guided first order OK，点击场景标记走到柜台，完成扫码、装袋、补架、日结、招聘、扩建。补货后均在架 4、可见 4。导航开始至游客开店首步检查分别 19.50 秒和 19.28 秒，脚本等待高清和主动截屏，非加载指标。checkout-390.png、next-390.png、touch844-9.png。first-day.mp4 为横屏 Playwright 输出转码，52.48 秒，无声音。 |
+| python qa_first_play.py | 本机单次首帧约 0.88 秒，移动和库存约 1.20 秒，高清接续保留位姿。着色器输出浮点精度警告。 |
+| python verify_auth_guide.py 与 python verify_panels.py | SQLite AUTH & GUIDE SUITE PASSED OK，360、844、1280 三种宽度溢出清单为空。 |
+| python -m unittest -q test_game test_offer 与 python verify_ad_forgery.py | 44 tests OK，13 个位置测试签发、验签、重放、限次与现金上限通过。 |
+
+T0/T6/T10 见[部署和诊断](TAPTAP-ops.md)，T1/T2/T9 见[验票和模拟](ad-validation.md)，T5 见[分卷、渲染及未达项目](t5-package.md)。各自文档列出验收范围、命令及待实机项。真实广告、外部盲测、低端机、跨站登录、应用后台校验、线上监控均无上线结论。
+
+## 差异与回滚
+
+逐项用 git show 加上文短提交号查看源码差异。测试提交 e59f9ec。按依赖逆序在独立分支 git revert 对应提交，先回退最晚的样式和行为修正，再回退主改动。仅回退货架可单独 revert e9ffd68 后复测。需要对照整个旧版本可在独立工作树检出 1ad1b29，使用全新临时数据库。不得将旧的未验签接口直接恢复上线。

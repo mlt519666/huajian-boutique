@@ -24,3 +24,10 @@ Allowed patterns:
   - warm-serif-display-headings: "品牌标题与章节名采用 Songti SC / Noto Serif SC / Georgia 衬线建立法式时装杂志感 [Approved-By: @mlt519666, Date: 2026-12-27]"
   - floating-hud-translucent-backdrop: "仅主屏悬浮极薄顶栏与抽屉允许高不透明度暖纸微透（>=92%），正文卡片严格纯实底 [Approved-By: @mlt519666, Date: 2026-12-27]"
 ```
+
+## 2026-12-28 实操引导复核
+
+- 参考图为玩家提供的半裙 ¥88 货架问题截图。核对来源为 [remove-ai-design v0.3.8](https://github.com/Mriya0306/remove-ai-design/tree/80e4e73)，查阅 SKILL、L3、L4 及通用原语更新。
+- 沿用暖纸、翡翠与黄铜、真实卖场、A 的账号流程、H1 边缘操作和 S1 立绘。教程仅突出当前可操作对象，标记可直接触发原操作。
+- 排除截图中空挂、旧选择器、无关工作台提示。不新增图标体系、主题、全屏遮罩或常驻底栏。新矩形标记按 R5 取 8px。保留原有已选布局，未做全站圆角迁移。
+- 内容来自在架量、顾客占用、真实工位、当前货箱与动作状态。操作距离和交易校验保持原逻辑。

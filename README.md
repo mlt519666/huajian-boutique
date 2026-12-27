@@ -363,3 +363,7 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 - **`4F / 5F` 配饰/珠宝壁龛悬浮展架（`public/scene.js`）**：在 `extendedRails()` 为 `accessories / jewelry` 分区的 6 处墙龛补齐胡桃木黄铜悬浮展板与真实解锁配饰/珠宝 3D 模型（支持点击 360° 工艺检视），彻底填补 `4F` 两侧空白墙板。
 - **Nginx 静态缓存对齐（`deploy/boutique.conf`）**：将 `/vendor/` 纳入 7 天静态缓存规则并补充 `image/svg+xml` gzip 类型，便于公网服务器拉取后直接生效。
 - **全量回归通过**：`qa_lookdev4.py`（9 机位）、`qa_cold_start.py`（`1.28–1.51 s`）、`qa_first_play.py`、`qa_detour.py`、`qa_storefront.py`、`verify_fitting.py` 与 `44/44` 单元测试全部零报错通过。
+
+### 2026-12-28 货架、实操引导与上线检查
+
+[本轮验收与回滚](docs/stock-tutorial-review.md) · [陈列与预占案例](https://github.com/mlt519666/engineering-playbook/blob/86dde09/cases/stock-and-basket.md)。运行 Python 服务须同时保留 config/balance.json。独立 H5 静态包不提供结算服务。
