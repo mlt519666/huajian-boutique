@@ -1,7 +1,7 @@
 // Interactive meshes share the store camera and lighting. Only the hint and object captions are HTML.
 import {loadGLB,clonePropGLB} from './glb.js'
 export function createWorkshop(lib){
- const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
+ const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
  const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
  let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
  const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices')
@@ -526,33 +526,38 @@ export function createWorkshop(lib){
  const returnsPile=group(returnCart)
  const rail=group(returnCart)
  // Parisian boutique valet trolley: brushed brass legs, rubber swivel casters with brass forks, beveled walnut top & brass gallery rim
+ const legGeo=new T.CylinderGeometry(.014,.014,.68,12),forkGeo=new T.CylinderGeometry(.021,.018,.024,10)
+ const wheelGeo=new T.CylinderGeometry(.040,.040,.028,14),hubGeo=new T.CylinderGeometry(.016,.016,.032,10)
  for(let x of [-.39,.39])for(let z of [-.21,.21]){
-  meshWith(returnCart,new T.CylinderGeometry(.014,.014,.68,14),brassMat,x,.40,z)
-  meshWith(returnCart,new T.CylinderGeometry(.021,.018,.024,12),brassMat,x,.085,z)
-  const wheelM=meshWith(returnCart,new T.CylinderGeometry(.040,.040,.028,16),rubberMat,x,.042,z)
+  meshWith(returnCart,legGeo,brassMat,x,.40,z)
+  meshWith(returnCart,forkGeo,brassMat,x,.085,z)
+  const wheelM=meshWith(returnCart,wheelGeo,rubberMat,x,.042,z)
   wheelM.rotation.z=pi/2
-  const hub=meshWith(returnCart,new T.CylinderGeometry(.016,.016,.032,12),brassMat,x,.042,z)
+  const hub=meshWith(returnCart,hubGeo,brassMat,x,.042,z)
   hub.rotation.z=pi/2
  }
  meshWith(returnCart,beveledBoxGeo(.90,.52,.056,.024,.008),walnutMat,0,.718,0).rotation.x=pi/2
  // Raised brushed-brass gallery rails around the valet tray
- for(const sz of [-.246,.246])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.86,10),brassMat,0,.774,sz).rotation.z=pi/2
- for(const sx of [-.43,.43])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.49,10),brassMat,sx,.774,0).rotation.x=pi/2
- for(const sx of [-.43,.43])for(const sz of [-.246,.246])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.036,10),brassMat,sx,.758,sz)
+ const railLongGeo=new T.CylinderGeometry(.0075,.0075,.86,10),railShortGeo=new T.CylinderGeometry(.0075,.0075,.49,10),railPostGeo=new T.CylinderGeometry(.0075,.0075,.036,10)
+ for(const sz of [-.246,.246])meshWith(returnCart,railLongGeo,brassMat,0,.774,sz).rotation.z=pi/2
+ for(const sx of [-.43,.43])meshWith(returnCart,railShortGeo,brassMat,sx,.774,0).rotation.x=pi/2
+ for(const sx of [-.43,.43])for(const sz of [-.246,.246])meshWith(returnCart,railPostGeo,brassMat,sx,.758,sz)
  // Front sage-green linen modesty panel with brass frame & boutique plaque
  box(returnCart,sage,0,.46,.218,.82,.38,.044)
  meshWith(returnCart,new T.BoxGeometry(.63,.154,.008),brassMat,0,.47,.244)
  meshWith(returnCart,beveledBoxGeo(.80,.42,.026,.016,.005),walnutMat,0,.26,0).rotation.x=pi/2
  label(returnCart,'试 衣 回 收',0,.47,.252,.60,.13,'#1a473e','#ffebb5')
  // Brushed brass garment return rail with finial balls & 2 sculpted walnut-brass hangers ready on the bar
+ const railPoleGeo=new T.CylinderGeometry(.013,.014,.66,12),finialGeo=new T.SphereGeometry(.021,10,8)
  for(let a of [.06,.40]){
-  meshWith(rail,new T.CylinderGeometry(.013,.014,.66,14),brassMat,a,1.08,-.09)
-  meshWith(rail,new T.SphereGeometry(.021,12,10),brassMat,a,1.41,-.09)
+  meshWith(rail,railPoleGeo,brassMat,a,1.08,-.09)
+  meshWith(rail,finialGeo,brassMat,a,1.41,-.09)
  }
- const railBar=meshWith(rail,new T.CylinderGeometry(.013,.013,.38,14),brassMat,.23,1.405,-.09)
+ const railBar=meshWith(rail,new T.CylinderGeometry(.013,.013,.38,12),brassMat,.23,1.405,-.09)
  railBar.rotation.z=pi/2
  mountHanger(rail,.13,1.35,-.09,pi/2,.74)
  mountHanger(rail,.33,1.35,-.09,pi/2,.74)
+ batch?.(returnCart,true)
  let hanging=garment(rail,0,'#d08c69',1.27)
  hanging.position.x=.23;hanging.position.z=-.09;hanging.scale.setScalar(.52);hanging.visible=false
  let pileKey='',hangerUntil=0

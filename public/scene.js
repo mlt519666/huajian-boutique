@@ -679,12 +679,12 @@ const hangerHookGeo=(()=>{
  for(let a=0;a<=8;a++){const t=a*.44;pts.push(new V(.027*(1-cos(t)),.177+.034*sin(t),0))}
  return new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,.0055,6,false)
 })()
-function garment(p,k,c,y=0,spec=null,worn=false){
+function garment(p,k,c,y=0,spec=null,worn=false,skipHanger=false){
  if(k>=10)return accessoryModel(p,k,c,y-.18)
  let g=group(p,0,y,0),trim=[c,cream,gold][spec?.trim??1]
  let fabric=textile(c,spec?.pattern??0,spec?.motif)
  let len=[.8,1,1.19][spec?.length??1]*([.58,.8,1.02,1.12,1.04,1.08][k]??.95), hem=[.238,.303,.303,.348,.292,.332][k]??.29
- if(!worn){
+ if(!worn&&!skipHanger){
  for(let a of [-1,1])link(g,walnut,[0,.115,0],[a*.22,0,0],.018)
  mesh(g,hangerHookGeo,gold,0,0,0)
  }
@@ -886,10 +886,16 @@ function rack(p,k,count,price,live=true){
   link(p,gold,[-.92,1.64,0],[.92,1.64,0],.024)
  }
  for(let i=0;i<count;i++){
- let g=group(p,count===1?0:-.66+1.32*i/(count-1),1.442,0);g.rotation.y=-.58
+ const gx=count===1?0:-.66+1.32*i/(count-1)
  const ext=p.userData.goods?.[i]
- if(ext)displayApparel(g,ext)
- else {let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)}
+ const useSharedHanger=!(ext&&ext.kind===1&&/裤/.test(ext.name))
+ if(useSharedHanger){
+  const hh=group(p,gx,1.442,0);hh.rotation.y=-.58
+  hangingHanger(hh,ext?.dept===1?.235:ext?.dept===2?.19:.22,ext?.dept===2?'#d4a678':walnut)
+ }
+ let g=group(p,gx,1.442,0);g.rotation.y=-.58
+ if(ext)displayApparel(g,ext,useSharedHanger)
+ else {let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec,false,useSharedHanger)}
  batch(g,true);g.traverse(m=>m.userData.racked=true)
  if(live)displayItems.push({node:g,k,inspectSku:ext?.id,home:g.position.clone()})
  else inspectOnlyItems.push({node:g,k,label:shortNames[k%6]||'精选成衣'})
@@ -1450,7 +1456,7 @@ function room(){
  }
  }
  }
- batch(main,true);batch(legacyRoom,true);batch(ceiling,true);shadows(main);shadows(legacyRoom)
+ batch(main,true);batch(legacyRoom,true);batch(ceiling,true);batch(archCounter,true);batch(archChandelier,true);batch(archFitting,true);batch(archTailor,true);shadows(main);shadows(legacyRoom)
  ceiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
  extraCeiling.traverse(m=>{if(m.isMesh)m.castShadow=false})
  extraCeiling2.traverse(m=>{if(m.isMesh)m.castShadow=false})
@@ -1469,14 +1475,14 @@ room()
  const col=i!==undefined?(s.designs[i]?.color||palettes[i%6][0]):'#d79e65'
  const title=i!==undefined?window.itemName(i):'点击悬挂店外海报'
  const sub=i!==undefined?'特惠热卖 · ¥'+s.price[i]:'悬挂海报 · 吸引街客'
- box(posterSheet,cream,0,-.52,0,.92,1.04,.025)
- box(posterSheet,col,0,-.34,.016,.84,.54,.012)
- label(posterSheet,'人 靠 衣 装  ·  春 日 推 荐',0,-.13,.026,.82,.12,sage,'#ffe6a6')
- label(posterSheet,title,0,-.42,.028,.82,.19,'',white)
- label(posterSheet,sub,0,-.72,.028,.82,.14,'#fff4db','#4e3622')
+ box(posterSheet,cream,0,-.52,0,.92,1.06,.025)
+ box(posterSheet,col,0,-.30,.016,.84,.44,.012)
+ label(posterSheet,'人 靠 衣 装  ·  春 日 推 荐',0,-.11,.026,.82,.11,sage,'#ffe6a6')
+ label(posterSheet,title,0,-.62,.028,.82,.15,'#233b34','#fff6e2')
+ label(posterSheet,sub,0,-.82,.028,.82,.13,'#fff4db','#4e3622')
  if(i!==undefined){
- const mini=garment(posterSheet,s.designs[i]?.kind??i,col,-.28,s.designs[i])
- mini.position.set(0,-.24,.09);mini.scale.setScalar(.28)
+ const mini=garment(posterSheet,s.designs[i]?.kind??i,col,-.25,s.designs[i])
+ mini.position.set(0,-.23,.085);mini.scale.setScalar(.24)
  }
  }
 function street(){
@@ -1706,9 +1712,10 @@ function backdrop(t){
   box(structure,ink,0,3.52,1.2,2.4,.08,7.8)
   for(let k=-2;k<=3;k++)for(const sx of [-.95,.95])oval(structure,lamp,sx,3.44,k*1.3,.075,.075,.075)
   for(const sx of [-3.4,3.4]){
-   cyl(structure,walnut,sx,.26,-3.1,.52,.52);cyl(structure,gold,sx,.53,-3.1,.54,.04)
+   mesh(structure,new T.CylinderGeometry(.52,.55,.50,28),walnut,sx,.25,-3.1)
+   mesh(structure,new T.CylinderGeometry(.54,.55,.04,28),trimFinish,sx,.52,-3.1)
    const exG=group(structure,sx,1.65,-3.1);garment(exG,sx<0?5:3,sx<0?'#2e6a5c':'#c8526a',0,null,true);exG.scale.setScalar(1.05)
-   label(structure,sx<0?'✦ 原创高定展':'✦ 霓裳秀款展',sx,.28,-2.56,.82,.2,'#3a1926','#ffe6a8')
+   label(structure,sx<0?'✦ 原创高定展':'✦ 霓裳秀款展',sx,.27,-2.52,.78,.18,'#263430','#f4da9b')
   }
  }
  const tr=data?.shop?.transit||{}
@@ -2938,14 +2945,14 @@ function hangingHanger(parent,span=.22,woodMat=walnut){
  for(const a of [-1,1])link(parent,woodMat,[0,.115,0],[a*span,.012,0],.017)
  mesh(parent,hangerHookGeo,gold,0,0,0)
 }
-function hangingMensTop(parent,it){
+function hangingMensTop(parent,it,skipHanger=false){
  const fabric=textile(it.color||'#334556',it.pattern??0)
  const labelText=(it.sub||'')+(it.name||'')
  const isCoat=/大衣|风衣/.test(labelText)
  const isTailored=/西装|夹克|马甲|燕尾|礼服/.test(labelText)||isCoat
  const isShort=/短袖|T恤|POLO|背心/.test(labelText)
  const len=isCoat?.96:isTailored?.74:.68
- hangingHanger(parent,.235,walnut)
+ if(!skipHanger)hangingHanger(parent,.235,walnut)
  // Structured broad-shouldered straight menswear block (zero skirt flare, zero lace scallops)
  drape(parent,fabric,[[.216,-len],[.214,-len+.05],[.208,-len*.5],[.224,-.12],[.232,-.02],[.202,.034],[.088,.072]],.42,.007)
  // Crisp hem fold
@@ -2992,13 +2999,13 @@ function hangingMensTop(parent,it){
   box(parent,fabric,.102,-.17,.09,.076,.082,.009)
  }
 }
-function hangingKidsTop(parent,it){
+function hangingKidsTop(parent,it,skipHanger=false){
  const fabric=textile(it.color||'#f0b599',it.pattern??0)
  const labelText=(it.sub||'')+(it.name||'')
  const isDress=/裙/.test(labelText)
  const isShort=/短袖|T恤|背心|夏/.test(labelText)
  const len=isDress?.84:.56,hem=isDress?.285:.208
- hangingHanger(parent,.19,'#d4a678')
+ if(!skipHanger)hangingHanger(parent,.19,'#d4a678')
  drape(parent,fabric,[[hem,-len],[hem-.006,-len+.03],[.195,-len*.55],[.186,-.15],[.194,-.02],[.17,.026],[.076,.062]],.48,.014)
  // Contrast soft ribbed hem trim
  const hemRing=mesh(parent,new T.TorusGeometry(hem-.002,.007,6,32),cream,0,-len+.012,0)
@@ -3026,20 +3033,25 @@ function hangingKidsTop(parent,it){
   oval(parent,cream,.082,-.18,.09,.038,.038,.008)
  }
 }
-function displayApparel(parent,it){
+function displayApparel(parent,it,skipHanger=false){
  if(it.kind===1&&/裤/.test(it.name))return hangingTrousers(parent,it)
- if(it.dept===1)return hangingMensTop(parent,it)
- if(it.dept===2)return hangingKidsTop(parent,it)
+ if(it.dept===1)return hangingMensTop(parent,it,skipHanger)
+ if(it.dept===2)return hangingKidsTop(parent,it,skipHanger)
  const suit=it.sub==='西装'||it.sub==='夹克'
- garment(parent,it.kind<6?it.kind:0,it.color||palettes[0][0],0,suit?{sleeve:2,length:0,trim:0}:null)
+ garment(parent,it.kind<6?it.kind:0,it.color||palettes[0][0],0,suit?{sleeve:2,length:0,trim:0}:null,false,skipHanger)
 }
 function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
  const spec=data?.shop?.designs?.[id]
- const m=group(g,x,y,z);m.rotation.y=rotY
  const ext=g.userData.goods?.[idx]
- if(ext&&!worn)displayApparel(m,ext)
- else if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn)
- else garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
+ const useSharedHanger=!worn&&!(ext&&ext.kind===1&&/裤/.test(ext.name))
+ if(useSharedHanger){
+  const hh=group(g,x,y,z);hh.rotation.y=rotY;if(scale!==1)hh.scale.setScalar(scale)
+  hangingHanger(hh,ext?.dept===1?.235:ext?.dept===2?.19:.22,ext?.dept===2?'#d4a678':walnut)
+ }
+ const m=group(g,x,y,z);m.rotation.y=rotY
+ if(ext&&!worn)displayApparel(m,ext,useSharedHanger)
+ else if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn,useSharedHanger)
+ else garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn,useSharedHanger)
  if(scale!==1)m.scale.setScalar(scale)
  batch(m,true);m.traverse(n=>n.userData.racked=true)
  displayItems.push({node:m,k:id,inspectSku:ext?.id,home:m.position.clone()})
@@ -3834,16 +3846,17 @@ function dressGuest(w,k,s,id,age,phase){
 }
 
 
-let streetPromoter=person(7,'宣传员')
+let streetPromoter=person(7,true)
 streetPromoter.root.visible=false
 const mega=group(streetPromoter.elbows[1],0,-.24,.08)
 cyl(mega,gold,0,0,0,.032,.11);cyl(mega,'#c4623e',0,.03,.1,.095,.19,.035).rotation.x=pi/2
 const soundRings=[0,1,2].map(n=>{
- const ring=mesh(mega,new T.TorusGeometry(.09+n*.06,.01,6,20),gold,0,.03,.24+n*.08)
+ const ring=mesh(mega,torusGeo(.09+n*.06,.01,6,18),gold,0,.03,.24+n*.08)
  ring.material=new T.MeshBasicMaterial({color:'#ffe08c',transparent:true,opacity:.8})
  return ring
 })
-const promoterSign=label(streetPromoter.root,'新品特惠 · 欢迎进店！',0,2.24,0,1.5,.28,'#18443a','#ffe7a8')
+mega.visible=!streetPromoter.isSkinned
+const promoterSign=label(streetPromoter.root,'新品特惠 · 欢迎进店',0,2.08,0,.96,.19,'#18443a','#ffe7a8')
 
 let pitchStaff=person(5,'推销顾问')
 pitchStaff.root.visible=false
@@ -5563,7 +5576,7 @@ function burst(x,y,z,color='#ffd972'){
  particles.push({m,vx:cos(a)*.9,vy:1.4+Math.random()*.9,vz:sin(a)*.9,life:1})
  }
 }
-const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
+const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
 // Visits use the existing ambient shoppers. Never divert a paid order or a fitting.
 const visits=new Set()
 let requestExpiry=0,retryVisitAt=0,visitKey='',rotationIndex=0,requestedStop=null,lastService='',serviceUntil=0
@@ -6697,10 +6710,11 @@ function upgradeOneAvatar(){
    return true
   }
  }
- if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,'宣传员',streetPromoter.demoType,true)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
+ if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,true,streetPromoter.demoType,true)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
   mega.removeFromParent();promoterSign.removeFromParent()
-  streetPromoter=swapAvatarGLB(streetPromoter,7,'宣传员',streetPromoter.demoType,true)
-  ;(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
+  streetPromoter=swapAvatarGLB(streetPromoter,7,true,streetPromoter.demoType,true)
+  mega.visible=!streetPromoter.isSkinned
+  if(!streetPromoter.isSkinned)(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
   streetPromoter.root.add(promoterSign)
   return true
  }

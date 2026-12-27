@@ -344,3 +344,11 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
   - 修复 `B1 · 时尚活动中心` 中央圆台黑底与金边共面 Z-fighting 闪烁，升级为 40 边平滑阶梯圆台。
 - **公网构建脚本适配（`online/build-pages.mjs` / `build-connected.mjs` / `build-resume.mjs`）**：兼容 `public/index.html` 的 `?v=` 版本参数与 `vendor/first-floor.js` 入口脚本。
 - **全量回归（Windows 无头 Edge / SwiftShader）**：`qa_lookdev4.py`（9 机位含 `B1` 舞台、`1F` 门头与 `4F` 配饰厅）、`qa_cold_start.py`（`1.25–1.66 s`）、`qa_first_play.py`、`qa_detour.py`、`qa_storefront.py`、`verify_fitting.py` 与 `44/44` 单元测试全部通过，零报错。
+
+### m43r13–m43r14 共享衣架/工位全合批与门头/B1 细节收口
+
+基线为 `76b402a`。完成全系列最后两项架构合批与实拍走查收口：
+
+- **跨挂架共享衣架与架构/工位合批（`public/scene.js` / `public/workshop.js`）**：将挂架中静止的胡桃木衣架与单一曲线黄铜钩抽离出可拾取成衣动态节点，由 `batch(decor, true)` 跨全楼层实例化为 2 组共享调用；补齐 `archCounter / archChandelier / archFitting / archTailor` 合计 `335` 次未合批建筑调用，并复用 `workshop.js` 试衣回收推车几何与静态合批。实测 `1280×720` 中位帧时压至 **`p50 = 25.0 ms`**，总调用降至 **`1064–1069`**，`decor` 调用降至 **`486`**。
+- **门头海报、宣传员与 `B1` 侧展台精修（`public/scene.js`）**：重排室外海报 `updatePoster()` 图文分层消除样衣遮挡店名；宣传员切换真实蒙皮 GLB 后隐藏漂浮程序化橙色扩音器，将双层大牌收紧为单行法式墨绿金字迎宾牌；`B1` 左右展示台升级为 28 边平滑胡桃木黄铜圆台。
+- **最终全量 7 项回归通过**：`qa_cold_start.py` **`1.08–1.31 s`**、`qa_first_play.py` 首绘 `879 ms` / 位姿接续 `0.000m`、`qa_lookdev4.py`（9 机位全清）、`qa_detour.py`、`qa_storefront.py`（5 视口）、`verify_fitting.py`（`held/entered/worn` 完整链路）与 `44/44` 单元测试全部通过，零报错。
