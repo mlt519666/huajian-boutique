@@ -22,26 +22,26 @@ const realCharPipe=new RealCharacterPipeline()
 // Priority-ordered & deduplicated custom GLB roster (all 11 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
  ['cust_woman_base','user_custom_01_lod1.glb'],
- ['hero_cust_qipao','user_custom_03_lod0.glb'],
+ ['hero_cust_qipao','user_custom_03_lod1.glb'],
  ['cust_man_base','user_custom_02_lod1.glb'],
- ['hero_staff_female','user_custom_04_lod0.glb'],
- ['hero_staff_male','user_custom_05_lod0.glb'],
- ['cust_woman_qipao','cust_qipao_lady_lod0.glb'],
+ ['hero_staff_female','user_custom_04_lod1.glb'],
+ ['hero_staff_male','user_custom_05_lod1.glb'],
+ ['cust_woman_qipao','cust_qipao_lady_lod1.glb'],
  ['cust_woman_teen','cust_teen_girl_lod1.glb'],
  ['cust_woman_mature','user_custom_06_lod1.glb'],
- ['cust_girl_base','kid_girl_lod0.glb'],
- ['cust_boy_base','kid_boy_lod0.glb'],
- ['hero_staff_female_lod1','user_custom_04_lod0.glb'],
- ['hero_staff_male_lod1','user_custom_05_lod0.glb'],
- ['hero_cust_qipao_lod1','user_custom_03_lod0.glb'],
+ ['cust_girl_base','kid_girl_lod1.glb'],
+ ['cust_boy_base','kid_boy_lod1.glb'],
+ ['hero_staff_female_lod1','user_custom_04_lod1.glb'],
+ ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
+ ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
  ['crowd_woman','user_custom_01_lod1.glb'],
- ['crowd_woman_vip','user_custom_03_lod0.glb'],
+ ['crowd_woman_vip','user_custom_03_lod1.glb'],
  ['crowd_woman_mature','user_custom_06_lod1.glb'],
- ['crowd_woman_qipao','cust_qipao_lady_lod0.glb'],
+ ['crowd_woman_qipao','cust_qipao_lady_lod1.glb'],
  ['crowd_woman_teen','cust_teen_girl_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
- ['crowd_girl','kid_girl_lod0.glb'],
- ['crowd_boy','kid_boy_lod0.glb'],
+ ['crowd_girl','kid_girl_lod1.glb'],
+ ['crowd_boy','kid_boy_lod1.glb'],
  ['cust_man_mature','user_custom_07_lod1.glb'],
  ['crowd_man_mature','user_custom_07_lod1.glb'],
 ]
@@ -79,17 +79,17 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
-// Queue remaining cast with controlled concurrency + main-thread yields so GLB decoding never causes multi-second freezes.
-const shopReady=new Promise(resolve=>addEventListener('shopready',resolve,{once:true}))
+// Queue remaining cast with 3 workers + short main-thread yields; avatar swaps remain time-sliced per frame.
+const shopReady=new Promise(resolve=>window.fullShopReady?resolve():addEventListener('shopready',resolve,{once:true}))
 const castLoaded=shopReady.then(async()=>{
  const q=files.slice(1)
  async function castWorker(){
   while(q.length){
    await loadCast(q.shift())
-   await new Promise(r=>setTimeout(r,60))
+   await new Promise(r=>setTimeout(r,20))
   }
  }
- await Promise.all([castWorker(),castWorker()])
+ await Promise.all([castWorker(),castWorker(),castWorker()])
 })
 // Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
 async function loadSecondaryProps(){
@@ -376,32 +376,43 @@ function shadows(obj){
 // Batch repeated geometry. Material and primitive buffers stay shared across edits.
 // Only static décor can share a white material with per-instance tints.
 // Moving parts, themes and textured surfaces keep their own materials.
-const decorPaint=new T.MeshStandardMaterial({roughness:.76,envMapIntensity:.50})
+const tintBatchMats=new Map()
+function getTintBatchMat(material){
+ const key=`${material.roughness.toFixed(2)}_${material.metalness.toFixed(2)}_${(material.envMapIntensity??1).toFixed(2)}`
+ let shared=tintBatchMats.get(key)
+ if(!shared){
+  shared=new T.MeshStandardMaterial({roughness:material.roughness,metalness:material.metalness,envMapIntensity:material.envMapIntensity??1})
+  tintBatchMats.set(key,shared)
+ }
+ return shared
+}
 function batch(root,staticDecor=false){
  root.updateWorldMatrix(true,true)
- const inv=root.matrixWorld.clone().invert(),sets=new Map(),painted=new Set()
+ const inv=root.matrixWorld.clone().invert(),sets=new Map(),painted=new Map()
  root.traverse(m=>{
  if(!m.isMesh||m.isInstancedMesh||m.material.transparent||m.userData.racked)return
  let vis=true,cur=m
  while(cur&&cur!==root.parent){if(!cur.visible){vis=false;break}cur=cur.parent}
  if(!vis)return
  const material=m.material
- const byTint=staticDecor&&material.isMeshStandardMaterial&&material.roughness===.76&&!material.metalness&&!material.map&&!material.emissive.getHex()&&material.envMapIntensity===.50
- if(byTint)painted.add(m)
- let k=m.geometry.uuid+(byTint?decorPaint:material).uuid
+ const canTint=staticDecor&&material.isMeshStandardMaterial&&!material.map&&!material.normalMap&&!material.bumpMap&&!material.roughnessMap&&!material.metalnessMap&&!material.emissive.getHex()
+ const batchMat=canTint?getTintBatchMat(material):material
+ if(canTint)painted.set(m,batchMat)
+ let k=m.geometry.uuid+batchMat.uuid
  if(!sets.has(k))sets.set(k,[])
  sets.get(k).push(m)
  })
  for(let ms of sets.values()){
- if(ms.length<(staticDecor?2:3))continue
+ if(ms.length<2)continue
+ const batchMat=painted.get(ms[0])||ms[0].material
  const byTint=painted.has(ms[0])
- let batch=new T.InstancedMesh(ms[0].geometry,byTint?decorPaint:ms[0].material,ms.length)
+ let inst=new T.InstancedMesh(ms[0].geometry,batchMat,ms.length)
  ms.forEach((m,i)=>{
-  batch.setMatrixAt(i,inv.clone().multiply(m.matrixWorld))
-  if(byTint)batch.setColorAt(i,m.material.color)
+  inst.setMatrixAt(i,inv.clone().multiply(m.matrixWorld))
+  if(byTint)inst.setColorAt(i,m.material.color)
   m.removeFromParent()
  })
- root.add(batch)
+ root.add(inst)
  }
 }
 function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.material?.name==='Mat_Face'){o.material.map?.dispose?.();o.material.dispose?.()}});p.clear()}
@@ -967,6 +978,10 @@ function stockAlcove(p,index){
    for(const s of [-1,1])link(p,trimFinish,[x+s*.087,2.919,.422],[x,3.03,.422],.009)
   }
  }
+ // Curated travertine ceramic amphora + dried stems on alternate shelf ledges
+ const vx=(index%2?1:-1)*1.02
+ form(p,index%2?'#dfd3c1':'#c6a791',[[.055,0],[.095,.055],[.105,.135],[.064,.225],[.045,.275],[.062,.315]],vx,2.596,.36,.95)
+ for(let st=0;st<3;st++)link(p,'#9d8364',[vx,2.88,.36],[vx+(st-1)*.075,3.08+st*.022,.36+(st%2?.04:-.03)],.0055)
  for(let j=-1;j<=1;j++){
   box(p,walnut,j*.89,.212,.597,.878,.327,.022)
   box(p,wood,j*.89,.212,.614,.848,.3,.019)
@@ -1356,6 +1371,18 @@ function room(){
  }
  curtains.push(halves)
  }
+ // Woven oatmeal-linen oval rug grounding the 1F fitting-room lounge area
+ const fittingRugTex=texture(256,256,(c,w,h)=>{
+  c.fillStyle='#ebe0cd';c.fillRect(0,0,w,h)
+  c.strokeStyle='rgba(168,148,118,.18)';c.lineWidth=2
+  for(let y=0;y<h;y+=6){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+  for(let x=0;x<w;x+=8){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
+  c.strokeStyle='#6d7f74';c.lineWidth=10;c.beginPath();c.arc(w/2,h/2,w*.43,0,pi*2);c.stroke()
+  c.strokeStyle='#c7a66d';c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,w*.39,0,pi*2);c.stroke()
+ })
+ const fittingRugMat=new T.MeshStandardMaterial({map:fittingRugTex,roughness:.94,metalness:0,envMapIntensity:.3})
+ const fittingRug=mesh(main,new T.CylinderGeometry(1.18,1.18,.012,32),fittingRugMat,3.775,.006,-2.42)
+ fittingRug.scale.set(1.24,1,.78);fittingRug.receiveShadow=true;fittingRug.castShadow=false
  // Work table & spool cabinet (Blender couture tailor bench & wall gallery swaps cleanly into archTailor)
  box(archTailor,wood,-3.76,.91,-3.89,2.43,.11,1)
  for(let x of [-4.8,-2.72])box(archTailor,walnut,x,.46,-3.88,.09,.92,.87)
@@ -1425,7 +1452,7 @@ function room(){
  extraCeiling2.traverse(m=>{if(m.isMesh)m.castShadow=false})
 }
 room()
- const outer=group(storefront),noticeBoard=group(storefront,1.56,.03,5.64),posterStand=prop('poster',-2.05,.03,5.58)
+ const outer=group(storefront),farStreet=group(outer),noticeBoard=group(storefront,1.56,.03,5.64),posterStand=prop('poster',-2.05,.03,5.58)
  storefront.add(posterStand)
  let posterSheet=group(posterStand,0,1.76,0),posterSig=''
  function updatePoster(s){
@@ -1451,13 +1478,13 @@ room()
 function street(){
  scene.background=new T.Color('#d1e7ec')
  // Extended sidewalk + asphalt road + opposite sidewalk
- mesh(outer,plane,stone,0,-.014,6.4,34,3.4).rotation.x=-pi/2
- box(outer,'#4d5259',0,-.028,8.7,38,.04,2.8)
- mesh(outer,plane,stone,0,-.014,10.6,34,1.6).rotation.x=-pi/2
+ mesh(farStreet,plane,stone,0,-.014,6.4,34,3.4).rotation.x=-pi/2
+ box(farStreet,'#4d5259',0,-.028,8.7,38,.04,2.8)
+ mesh(farStreet,plane,stone,0,-.014,10.6,34,1.6).rotation.x=-pi/2
  // Road curbs, dashed center lane & zebra crosswalk in front of our entrance
- for(const cz of [7.35,10.05])box(outer,'#cfc5b2',0,.03,cz,34,.09,.16)
- for(let lx=-14;lx<=14;lx+=2.4)box(outer,'#f4eedc',lx,-.002,8.7,1.2,.01,.12)
- for(let cz=7.65;cz<=9.75;cz+=.35)box(outer,'#fff9eb',0,-.001,cz,1.8,.01,.18)
+ for(const cz of [7.35,10.05])box(farStreet,'#cfc5b2',0,.03,cz,34,.09,.16)
+ for(let lx=-14;lx<=14;lx+=2.4)box(farStreet,'#f4eedc',lx,-.002,8.7,1.2,.01,.12)
+ for(let cz=7.65;cz<=9.75;cz+=.35)box(farStreet,'#fff9eb',0,-.001,cz,1.8,.01,.18)
  // Our store facade (sculpted Parisian Blender facade GLB swaps cleanly into archFacade)
  for(let x of [-5.65,-3.1,-1.07,1.07,3.1,5.65]){
  box(archFacade,sage,x,1.55,5,.119,3.1,.16)
@@ -1485,7 +1512,7 @@ function street(){
  box(archFacade,lamp,x,2.21,5.36,.162,.318,.078)
  }
  // LEFT NEIGHBOR: 24H 晴空便利店 (Convenience Store)
- const conv=group(outer,-9.4,0,4.95)
+ const conv=group(farStreet,-9.4,0,4.95)
  box(conv,'#f2f6f8',0,1.95,-1.5,6.6,3.9,3.1)
  box(conv,'#23789c',0,3.52,.12,6.6,.88,.24)
  box(conv,'#5ec492',0,3.12,.14,6.6,.14,.25)
@@ -1506,7 +1533,7 @@ function street(){
  box(conv,ink,-2.7,.34,.84,.58,.24,.04)
 
  // RIGHT NEIGHBOR: 麦香法式面包房 (Artisan Bakery & Café)
- const bak=group(outer,9.4,0,4.95)
+ const bak=group(farStreet,9.4,0,4.95)
  box(bak,'#f6ead8',0,1.95,-1.5,6.6,3.9,3.1)
  box(bak,'#8c4a32',0,3.52,.12,6.6,.88,.24)
  label(bak,'🥐  麦 香 面 包 房  ·  BAKERY',0,3.54,.26,5.8,.54,'#6e3522','#ffe8b0')
@@ -1576,20 +1603,21 @@ function street(){
  for(let i=-2;i<=2;i++){
  let x=i*5.6
  const [sname,sbg,sfg]=oppShops[i+2]
- box(outer,i%2?'#efe5d4':'#f7f0e2',x,2.6,11.6,5.5,5.4,.35)
- box(outer,'#d6eef2',x,1.5,11.38,3.6,2.1,.08)
- label(outer,sname,x,3.52,11.35,4.2,.62,sbg,sfg).rotation.y=pi
+ box(farStreet,i%2?'#efe5d4':'#f7f0e2',x,2.6,11.6,5.5,5.4,.35)
+ box(farStreet,'#d6eef2',x,1.5,11.38,3.6,2.1,.08)
+ label(farStreet,sname,x,3.52,11.35,4.2,.62,sbg,sfg).rotation.y=pi
  for(let j=-3;j<=3;j++){
- box(outer,j%2?'#f8e1bc':sbg,x+j*.74,2.96,10.82,.74,.16,1.32).rotation.x=-.22
+ box(farStreet,j%2?'#f8e1bc':sbg,x+j*.74,2.96,10.82,.74,.16,1.32).rotation.x=-.22
  }
  if(i!==0){
-  cyl(outer,walnut,x+2.4,1.4,10.2,.12,2.8)
+  cyl(farStreet,walnut,x+2.4,1.4,10.2,.12,2.8)
   for(let k=0;k<9;k++){
   let a=k*2.399
-  oval(outer,['#51754b','#74924c','#859e58'][k%3],x+2.4+sin(a)*.95,3.05+.48*cos(k),10.2+cos(a)*.85,.62,.66,.58)
+  oval(farStreet,['#51754b','#74924c','#859e58'][k%3],x+2.4+sin(a)*.95,3.05+.48*cos(k),10.2+cos(a)*.85,.62,.66,.58)
   }
  }
  }
+ batch(farStreet,true)
  batch(outer,true)
 }
 let boardKey='',signTime,signStatus
@@ -3962,7 +3990,7 @@ function animatePeople(dt){
  // During asset compilation a long frame can outlast the walk to a fitting booth.
  // Integrate the missing time through the same short collision-aware steps.
  const toBooth=phase==='试穿'
- const elapsed=clamp(now-(w.lastTime??now),dt,toBooth?Math.min(6.5,age-7):.48)
+ const elapsed=clamp(now-(w.lastTime??now),dt,toBooth?Math.min(w.entered?6.5:2.2,age-7):.48)
  w.lastTime=now
  const frames=Math.max(1,Math.ceil(elapsed/.09))
  const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:toBooth?1.95:1.48
@@ -5138,12 +5166,12 @@ const streetWalkers=Array.from({length:10},(_,i)=>{
  av.bag.visible=i%3===0
  av.root.position.set(x,0,lane)
  av.root.rotation.y=dir>0?pi/2:-pi/2
- outer.add(av.root)
+ farStreet.add(av.root)
  return {av,lane,dir,spd,x}
 })
 // 2 vintage pastel street cars cruising gently along Spring Street boulevard
 function makeCar(color){
- const c=group(outer)
+ const c=group(farStreet)
  box(c,color,0,.44,0,2.35,.52,1.12)
  box(c,cream,-.12,.86,0,1.35,.42,1.02)
  box(c,'#bde3ec',-.12,.86,0,1.25,.34,1.05)
@@ -5849,19 +5877,24 @@ function render(t){
   if(o.userData.elvDoorL){o.position.x=T.MathUtils.lerp(o.position.x,-.30-doorOpen*.36,1-Math.exp(-9*dt))}
   if(o.userData.elvDoorR){o.position.x=T.MathUtils.lerp(o.position.x,.30+doorOpen*.36,1-Math.exp(-9*dt))}
  })
- // Animate lively Spring Street pedestrians & pastel cars!
- for(const sw of streetWalkers){
-  sw.x+=sw.dir*sw.spd*dt
-  if(sw.x>15.5){sw.x=15.5;sw.dir=-1}
-  if(sw.x<-15.5){sw.x=-15.5;sw.dir=1}
-  sw.av.root.position.set(sw.x,0,sw.lane)
-  avatar(sw.av,sw.spd*dt,dt,sw.dir>0?pi/2:-pi/2)
- }
- for(const sc of streetCars){
-  sc.x+=sc.dir*sc.spd*dt
-  if(sc.x>17)sc.x=-17
-  if(sc.x<-17)sc.x=17
-  sc.mesh.position.x=sc.x
+ // Cull exterior street buildings, cars, street promoter & 10 pedestrians when on upper floors or facing deep inside the shop!
+ const showStreet=curFl===1&&(cos(yaw)<.35||player.z>4.85+depth||work.active()==='宣传'||edit)
+ farStreet.visible=archStreetLamps.visible=archBenches.visible=showStreet
+ if(streetPromoter?.root)streetPromoter.root.visible=showStreet&&!!data?.shop?.setup&&!data?.shop?.closed
+ if(showStreet){
+  for(const sw of streetWalkers){
+   sw.x+=sw.dir*sw.spd*dt
+   if(sw.x>15.5){sw.x=15.5;sw.dir=-1}
+   if(sw.x<-15.5){sw.x=-15.5;sw.dir=1}
+   sw.av.root.position.set(sw.x,0,sw.lane)
+   avatar(sw.av,sw.spd*dt,dt,sw.dir>0?pi/2:-pi/2)
+  }
+  for(const sc of streetCars){
+   sc.x+=sc.dir*sc.spd*dt
+   if(sc.x>17)sc.x=-17
+   if(sc.x<-17)sc.x=17
+   sc.mesh.position.x=sc.x
+  }
  }
  // Animate real 1F entry/exit + Escalator & Elevator riding shoppers (zero circling, zero moonwalk)
  const multiFloor=Object.keys(data?.shop?.floorMeta||{'1':1}).length>1&&(tr.escalator||tr.elevator)
