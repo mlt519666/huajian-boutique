@@ -896,7 +896,7 @@ function rack(p,k,count,price,live=true){
  const ext=p.userData.goods?.[i]
  if(ext)displayApparel(g,ext)
  else {let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)}
- batch(g);g.traverse(m=>m.userData.racked=true)
+ batch(g,true);g.traverse(m=>m.userData.racked=true)
  if(live)displayItems.push({node:g,k,inspectSku:ext?.id,home:g.position.clone()})
  else inspectOnlyItems.push({node:g,k,label:shortNames[k%6]||'精选成衣'})
  }
@@ -913,6 +913,7 @@ function rack(p,k,count,price,live=true){
  addDecorProx(tagGroup,1,1,2.25,1)
 }
 const fitting=[],curtains=[],furnishings=[],storyStars=[]
+let fittingRugMat=null,fittingRugMesh=null
 function prop(place,x,y,z,turn=0){
  const p=group(scene,x,y,z);p.rotation.y=turn;p.userData.place=place
  furnishings.push(p);return p
@@ -1371,18 +1372,27 @@ function room(){
  }
  curtains.push(halves)
  }
- // Woven oatmeal-linen oval rug grounding the 1F fitting-room lounge area
- const fittingRugTex=texture(256,256,(c,w,h)=>{
-  c.fillStyle='#ebe0cd';c.fillRect(0,0,w,h)
-  c.strokeStyle='rgba(168,148,118,.18)';c.lineWidth=2
+ // Zone-coordinated woven oval rug grounding the fitting-room lounge area across 1F~7F
+ const makeFittingRugTex=(base,weave,outerRing,innerRing)=>texture(256,256,(c,w,h)=>{
+  c.fillStyle=base;c.fillRect(0,0,w,h)
+  c.strokeStyle=weave;c.lineWidth=2
   for(let y=0;y<h;y+=6){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
   for(let x=0;x<w;x+=8){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
-  c.strokeStyle='#6d7f74';c.lineWidth=10;c.beginPath();c.arc(w/2,h/2,w*.43,0,pi*2);c.stroke()
-  c.strokeStyle='#c7a66d';c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,w*.39,0,pi*2);c.stroke()
+  c.strokeStyle=outerRing;c.lineWidth=10;c.beginPath();c.arc(w/2,h/2,w*.43,0,pi*2);c.stroke()
+  c.strokeStyle=innerRing;c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,w*.39,0,pi*2);c.stroke()
  })
- const fittingRugMat=new T.MeshStandardMaterial({map:fittingRugTex,roughness:.94,metalness:0,envMapIntensity:.3})
- const fittingRug=mesh(main,new T.CylinderGeometry(1.18,1.18,.012,32),fittingRugMat,3.775,.006,-2.42)
- fittingRug.scale.set(1.24,1,.78);fittingRug.receiveShadow=true;fittingRug.castShadow=false
+ const fittingRugMaps={
+  women:makeFittingRugTex('#ebe0cd','rgba(168,148,118,.18)','#6d7f74','#c7a66d'),
+  men:makeFittingRugTex('#dbd5ca','rgba(64,76,90,.18)','#2c3e4f','#b69159'),
+  kids:makeFittingRugTex('#f4ebdb','rgba(180,158,128,.16)','#70988a','#d88a70'),
+  accessories:makeFittingRugTex('#efe6d8','rgba(176,154,116,.18)','#1f4a40','#cfa866'),
+  jewelry:makeFittingRugTex('#ece3d4','rgba(176,154,116,.18)','#1b3b34','#d4af68')
+ }
+ fittingRugMat=new T.MeshStandardMaterial({map:fittingRugMaps.women,roughness:.94,metalness:0,envMapIntensity:.3})
+ fittingRugMesh=mesh(main,new T.CylinderGeometry(1.18,1.18,.012,32),fittingRugMat,3.775,.006,-2.42)
+ fittingRugMesh.scale.set(1.24,1,.78);fittingRugMesh.receiveShadow=true;fittingRugMesh.castShadow=false
+ fittingRugMesh.userData.racked=true
+ main.userData.fittingRugMaps=fittingRugMaps
  // Work table & spool cabinet (Blender couture tailor bench & wall gallery swaps cleanly into archTailor)
  box(archTailor,wood,-3.76,.91,-3.89,2.43,.11,1)
  for(let x of [-4.8,-2.72])box(archTailor,walnut,x,.46,-3.88,.09,.92,.87)
@@ -1660,6 +1670,14 @@ function backdrop(t){
   bayStone.color.copy(stone.color);bayStone.roughness=stone.roughness;bayStone.metalness=stone.metalness
  }
  stone.needsUpdate=true;bayStone.needsUpdate=true
+ if(fittingRugMesh&&fittingRugMat){
+  fittingRugMesh.visible=fl!==0
+  const maps=main.userData.fittingRugMaps
+  if(maps){
+   const nextMap=maps[fm?.zone]||maps.women
+   if(fittingRugMat.map!==nextMap){fittingRugMat.map=nextMap;fittingRugMat.needsUpdate=true}
+  }
+ }
  const useShell=false
  const zSpec=BD?.FLOOR_ZONES?.find(z=>z.key===fm?.zone)
  const flLabel=fm?.label||(fl===0?'B1':fl+'F')
@@ -2258,7 +2276,17 @@ function person(id,staff,forcedType,isCrowd=false){
  const bag=makeBoutiqueBag(elbows[1],.095,-.399,.045,1.06)
  if(typeof staff=='string')label(root,staff,0,1.99,0,.85,.26,'#19493f')
  root.scale.set(width,height,width)
- batch(head)
+ // Collapse procedural placeholder sub-meshes into instanced draw calls while preserving limb animation hierarchy!
+ batch(head,true)
+ const skipTemp=[]
+ for(const g of [head,...arms,skirt,body].filter(Boolean))g.traverse(o=>{if(o.isMesh&&!o.userData.racked){o.userData.racked=true;skipTemp.push(o)}})
+ batch(torso,true)
+ for(const o of skipTemp)o.userData.racked=false
+ for(const k of knees)batch(k,true)
+ const bagTemp=[]
+ bag.traverse(o=>{if(o.isMesh&&!o.userData.racked){o.userData.racked=true;bagTemp.push(o)}})
+ for(const e of elbows)batch(e,true)
+ for(const o of bagTemp)o.userData.racked=false
  const lids=[-1,1].map(sign=>oval(head,skin,sign*.043,.001,.126,.024,.009,.004))
  root.userData.blink=id*.623
  let moodSprite=null
@@ -3012,7 +3040,7 @@ function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
  else if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn)
  else garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
  if(scale!==1)m.scale.setScalar(scale)
- batch(m);m.traverse(n=>n.userData.racked=true)
+ batch(m,true);m.traverse(n=>n.userData.racked=true)
  displayItems.push({node:m,k:id,inspectSku:ext?.id,home:m.position.clone()})
 }
 function storeDisplay(g,k,id,count,price){
@@ -3114,7 +3142,7 @@ function extendedRails(items,shop,floor){
   const cloth=group(bay,0,1.98,0)
   cloth.scale.setScalar(.78)
   displayApparel(cloth,it)
-  batch(cloth);cloth.traverse(o=>o.userData.racked=true)
+  batch(cloth,true);cloth.traverse(o=>o.userData.racked=true)
   inspectOnlyItems.push({node:cloth,k:-1,inspectSku:it.id,label:it.name})
  }
  return rails
@@ -6383,7 +6411,16 @@ function render(t){
  for(const st of staffAvatars.values()){
   st.av.pitchLine=st.pitchBubble
   visibleLine(st.av)
-  if(st.badge)st.badge.visible=!st.av.speech&&!st.pitchBubble&&player.distanceTo(st.av.root.position)<2.7
+  if(st.badge){
+   const bd=view.position.distanceTo(st.av.root.position)
+   const showBadge=!work.active()&&!edit&&!st.av.speech&&!st.pitchBubble&&bd>1.45&&bd<3.1
+   st.badge.visible=showBadge
+   if(showBadge){
+    const bh=Math.min(.14,20*bd/(innerHeight*camera.projectionMatrix.elements[5]))
+    st.badge.scale.set(bh*5.2,bh,1)
+    st.badge.quaternion.copy(st.badge.parent.quaternion).invert().multiply(view.quaternion)
+   }
+  }
  }
  for(const av of walkers.values())visibleLine(av)
  for(const o of transitShoppers)visibleLine(o.av)

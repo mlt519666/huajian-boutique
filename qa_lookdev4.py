@@ -26,7 +26,7 @@ window.frameDisplay=(fl,x,z,turn)=>{
   p.wait_for_function("window.frameDisplay && s.setup && !modal.open && floor3d.debug().propsLoaded.includes('mirror') && floor3d.debug().propsLoaded.includes('kiosk')",timeout=90000)
   p.add_style_tag(content='body > :not(#world){visibility:hidden!important}')
   p.evaluate("window.sync=async()=>{}")
-  for name,fl,x,z,turn in [('kiosk',1,2.0,.05,0),('drape',1,2.2,-.17,.51),('glass',1,3.2,8.35,.49),('tailored',2,-3.4,.83,0),('petit',3,-3.98,.33,.27),('folds',3,-2.35,3.25,0)]:
+  for name,fl,x,z,turn in [('kiosk',1,2.0,.05,0),('drape',1,2.2,-.17,.51),('glass',1,3.2,8.35,.49),('tailored',2,-3.4,.83,0),('petit',3,-3.98,.33,.27),('folds',3,-2.35,3.25,0),('salon4',4,0.0,3.2,0)]:
    p.evaluate('args=>window.frameDisplay(...args)',[fl,x,z,turn])
    p.wait_for_function('fl=>floor3d.castStatus().floor===fl',arg=fl)
    p.wait_for_timeout(950)
