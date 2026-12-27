@@ -1922,3 +1922,29 @@ html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important
 #setupSummary{font-size:14px;line-height:1.6;color:#26251e}
 .openCardStep2 .setupOptions .setupBlock{border-radius:8px}
 .openCardStep2 .setupOptions{min-width:0}
+
+/* T4 • preserve H1 and keep the thumb areas clear of movement controls. */
+#head .narrowHelp{display:none}
+@media(pointer:coarse),(max-width:680px){
+ #head .hudSeg,#head .hudCluster,#head .h1Btn,#head .opsDrawer button{min-height:44px!important}
+ #head .hudSeg,#head .h1Btn{min-width:44px!important}
+ #head .hudSeg{padding-inline:4px!important}
+ #head .hudCluster{max-width:none;flex:0 1 auto}
+ #head .hudCash{flex:0 1 auto;min-width:44px}
+ #head #satTxt,#head #authTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #head #authTxt{max-width:4em}
+ #head .hudRight{gap:2px}
+ #head .hudRight #authBtn{padding-inline:4px!important}
+ #head .opsDrawer{top:50px}
+}
+@media(max-width:460px){
+ #head #guideBtn{display:none}
+ #head .opsDrawer .narrowHelp{display:flex}
+ #head .dayLabel,#head #clkLed{display:none}
+ #head #authTxt{max-width:3em}
+ #head .hudSeg{font-variant-numeric:tabular-nums;gap:0}
+ #head .hudCash{min-width:52px!important}
+ #head #clkTxt{font-size:0}
+ #head #clkTxt b{font-size:12px}
+ #head #flTxt{max-width:3em;overflow:hidden;text-overflow:ellipsis}
+}
