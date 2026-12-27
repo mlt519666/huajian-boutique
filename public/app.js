@@ -652,7 +652,7 @@ const touchPlay=()=>matchMedia('(pointer: coarse)').matches||navigator.maxTouchP
 const controlDefaults={pad:[.11,.80],service:[.50,.88],menu:[.95,.07],size:112}
 let controls=structuredClone(controlDefaults),editingControls=false
 try{Object.assign(controls,JSON.parse(localStorage.getItem('rkyz-controls-v2')||'{}'))}catch{}
-const controlParts=()=>[['pad',$('#pad')],['menu',$('#head [data-a=??]')],['service',$('#service')]]
+const controlParts=()=>[['pad',$('#pad')],['menu',$('#head [data-a="菜单"]')],['service',$('#service')]]
 function applyControls(){
  const size=Math.min(controls.size,Math.max(76,Math.min(innerHeight*.25,innerWidth*.26)))
  document.documentElement.style.setProperty('--wheel',size+'px')
@@ -1285,14 +1285,14 @@ function markLessonTarget(){
  if(!act||act.dataset.a==='practice:book'||act.dataset.a==='practice:next')return
  if(n>=10){act.classList.add('practiceFocus');return}
  if(n!==2&&!(n>=4&&n<=8))return
- const station=n===2?'??':n<=5?'??':n<=7?'??':'rack'
+ const station=n===2?'收银':n<=5?'电脑':n<=7?'补货':'rack'
  if(station==='rack'&&!carrying())return
  const pos=floor3d.lessonPoint?.(station,carrying()?.i)
  if(!pos){act.classList.add('practiceFocus');return}
  const [x,y,side]=pos
  pin.dataset.a=act.dataset.a
- const label=station==='rack'?lineName(carrying().i)+'?':captions[station]
- pin.textContent=(side||'')+(act.dataset.a==='practice:till'?'????':act.dataset.a==='practice:??'?act.textContent:'??'+label)
+ const label=station==='rack'?lineName(carrying().i)+'架':captions[station]
+ pin.textContent=(side||'')+(act.dataset.a==='practice:till'?'开始收银':act.dataset.a==='practice:经营'?act.textContent:'前往'+label)
  pin.dataset.side=side?'edge':'here'
  pin.hidden=false
  const margin=pin.offsetWidth/2+12
@@ -1372,20 +1372,20 @@ function updateLesson(){
   el.dataset.rendered=sig;el.classList.toggle('folded',!!coach.fold)
   const action=(name,txt)=>'<button data-a="practice:'+name+'">'+txt+'</button>'
   el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+'3 / 15　完成第一笔收银</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
-   (coach.fold?'':'<div class="coachTrack"><i style="width:'+(3/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src('checkout')+'" alt="完成第一笔收银"><i class="coachHand h2">☝</i></button><span>'+hint+'</span></div>'+
+   (coach.fold?'':'<div class="coachTrack"><i style="width:'+(3/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src('checkout')+'" alt="完成第一笔收银"></button><span>'+hint+'</span></div>'+
    '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+action(op,label)+'</div>')
   return
  }
  const lines={
   0:['向前走两步','苏掌柜：开张啦！第一位客人已在柜台等你，先按住 W 或推左下轮盘走两步。','walk','#pad'],
   1:['转头看柜台','在空白处左右拖动，或按方向键，看向正前方收银台。','walk','#world'],
-  3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head [data-a=??]'],
+  3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head [data-a="菜单"]'],
   4:['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
   5:['订首批补货','选已配架的首发款，核对 3 件金额后确认订货。会扣游戏金币。','pc','#service button'],
   6:['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
   7:['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
   8:['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
-  9:['看看补货结果','点顶部「经营」，核对在架数量、缺码和当前余额。','finance','#head [data-a="经营"]'],
+  9:['看看补货结果','点左上角余额，核对在架数量和尺码。','finance','#head [data-a="经营"]'],
  }
  let [title,hint,pic,selector]=lines[step]
  const route=[4,5,6,7,8].includes(step)
@@ -1434,7 +1434,7 @@ function updateLesson(){
  el.dataset.rendered=sig
  const action=(name,label)=>'<button data-a="practice:'+name+'">'+label+'</button>'
  el.innerHTML='<div class="coachTop"><b>'+(touch?'':'开店实操　')+(step+1)+' / 15　'+title+'</b>'+action('fold',coach.fold?'展开':'收起')+'</div>'+
- (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"><i class="coachHand h'+step+'">☝</i></button><span>'+hint+'</span></div>'+
+ (coach.fold?'':'<div class="coachTrack"><i style="width:'+((step+1)/15*100)+'%"></i></div><div class="coachBody"><button data-a="practice:book" aria-label="打开本步图解"><img src="'+fieldBook.src(pic)+'" alt="'+title+'"></button><span>'+hint+'</span></div>'+
  '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+(route&&!ready?action('route','带我过去'):step<2?action('next','已会，下一步'):'')+'</div>')
 }
 
