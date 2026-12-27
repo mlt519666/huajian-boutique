@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>人靠衣装 · 去 AI 味多方案选品与实景图例对照台</title>
+<style>
+:root{
+ --paper:#f7f7f4;
+ --paper-2:#f0efe9;
+ --surface:#ffffff;
+ --ink:#26251e;
+ --ink-2:color-mix(in oklab,#26251e 68%,transparent);
+ --ink-3:color-mix(in oklab,#26251e 50%,transparent);
+ --line:color-mix(in oklab,#26251e 10%,transparent);
+ --line-strong:color-mix(in oklab,#26251e 18%,transparent);
+ --emerald:#1a4b3f;
+ --emerald-hover:#143b32;
+ --brass:#a67c3b;
+ --brass-soft:#f5ecd8;
+ --danger:#b8382a;
+ --danger-soft:#fbece9;
+ --apple-bg:#f2f2f7;
+ --apple-fill:rgba(120,120,128,.12);
+ --apple-blue:#0071ec;
+ --r-outer:20px;
+ --r-card:14px;
+ --r-ctrl:10px;
+ --r-sm:6px;
+ --ease:cubic-bezier(.23,1,.32,1);
+ --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+ --font-serif:"Songti SC","Noto Serif SC","Georgia",serif;
+ --font-round:"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--paper);color:var(--ink)}
+body{
+ margin:0;font-family:var(--font-sans);font-size:15px;line-height:1.65;
+ text-autospace:ideograph-alpha ideograph-numeric;
+ -webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:96px;
+}
+button,input,select{font:inherit;touch-action:manipulation}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--emerald);outline-offset:2px}
+img{display:block;max-width:100%}
+.num{font-variant-numeric:tabular-nums}
+.ico{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.88}
+
+/* Top Navigation Bar */
+.topbar{
+ position:sticky;top:0;z-index:40;
+ background:color-mix(in oklab,var(--paper) 92%,transparent);
+ backdrop-filter:blur(10px);
+ border-bottom:1px solid var(--line);
+}
+.topbar-in{
+ max-width:1360px;margin:0 auto;padding:12px 24px;
+ display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand strong{font-family:var(--font-serif);font-size:18px;font-weight:700;letter-spacing:-.01em}
+.brand span{font-size:13px;color:var(--ink-2)}
+.navlinks{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.navlinks a{
+ text-decoration:none;color:var(--ink-2);font-size:13.5px;font-weight:500;
+ padding:6px 11px;border-radius:8px;transition:background-color 140ms var(--ease),color 140ms var(--ease);
+}
+.navlinks a:hover{background:var(--paper-2);color:var(--ink)}
+.navlinks a.live{background:var(--emerald);color:#fff;font-weight:600}
+.navlinks a.live:hover{background:var(--emerald-hover)}
+
+/* Main Container */
+.wrap{max-width:1360px;margin:0 auto;padding:32px 24px 0}
+.hero{padding:12px 0 28px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:28px;align-items:end}
+.hero h1{
+ margin:0 0 12px;font-family:var(--font-serif);font-size:clamp(26px,3.2vw,38px);
+ line-height:1.22;letter-spacing:-.025em;font-weight:700;
+}
+.hero p{margin:0;color:var(--ink-2);max-width:46ch;font-size:15px}
+.rule-box{
+ background:var(--surface);border-radius:var(--r-card);padding:16px 18px;
+ box-shadow:0 0 0 1px var(--line),0 1px 2px color-mix(in oklab,var(--ink) 4%,transparent);
+ display:grid;gap:8px;font-size:13px;color:var(--ink-2);
+}
+.rule-box strong{color:var(--ink);font-size:13.5px}
+.rule-list{margin:0;padding-left:18px;display:grid;gap:4px}
+
+/* Section Heading */
+section.sec{padding:44px 0 12px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.sec-head h2{
+ margin:0;font-family:var(--font-serif);font-size:clamp(21px,2.2vw,28px);
+ letter-spacing:-.02em;line-height:1.25;
+}
+.sec-head p{margin:4px 0 0;color:var(--ink-2);font-size:14px;max-width:58ch}
+.sec-tag{
+ font-size:12px;font-weight:600;color:var(--emerald);
+ background:color-mix(in oklab,var(--emerald) 10%,transparent);
+ padding:4px 10px;border-radius:6px;white-space:nowrap;
+}
+
+/* Before Evidence Strip */
+.before-strip{
+ background:var(--paper-2);border-radius:var(--r-outer);padding:18px;
+ box-shadow:inset 0 0 0 1px var(--line);margin-bottom:24px;
+}
+.before-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.before-top strong{font-size:14px;color:var(--ink)}
+.before-top span{font-size:12.5px;color:var(--danger);font-weight:600}
+.before-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.55fr) minmax(0,1fr);gap:14px;align-items:start}
+.before-grid.two{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+.plate{
+ background:var(--surface);border-radius:12px;overflow:hidden;
+ box-shadow:0 0 0 1px var(--line);
+}
+.plate img{width:100%;height:auto;object-fit:cover}
+.plate figcaption{padding:9px 12px;font-size:12.5px;color:var(--ink-2);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.plate figcaption b{color:var(--ink);font-weight:600}
+.issue-card{
+ background:var(--surface);border-radius:12px;padding:14px 16px;
+ box-shadow:0 0 0 1px var(--line);display:grid;gap:9px;
+}
+.issue-card h3{margin:0;font-size:14px;color:var(--ink)}
+.issue-item{font-size:13px;color:var(--ink-2);padding-left:10px;border-left:2px solid var(--danger);line-height:1.5}
+.issue-item b{color:var(--ink)}
+
+/* Proposal Cards Grid */
+.proposals-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.proposals-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.p-card{
+ background:var(--surface);border-radius:var(--r-outer);padding:16px;
+ box-shadow:0 0 0 1px var(--line),0 2px 8px color-mix(in oklab,var(--ink) 4%,transparent);
+ display:flex;flex-direction:column;gap:14px;min-width:0;
+ transition:box-shadow 160ms var(--ease);
+}
+.p-card.picked{box-shadow:0 0 0 2px var(--emerald),0 8px 24px color-mix(in oklab,var(--emerald) 12%,transparent)}
+.p-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.p-head h3{margin:0;font-size:16px;font-weight:700;line-height:1.3}
+.p-head small{display:block;color:var(--ink-2);font-size:12.5px;margin-top:2px}
+.pick-btn{
+ flex:none;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);
+ background:var(--paper);color:var(--ink);font-size:12.5px;font-weight:600;
+ transition:background-color 140ms var(--ease),color 140ms var(--ease),transform 120ms var(--ease),border-color 140ms var(--ease);
+}
+.pick-btn:active{transform:scale(.97)}
+.p-card.picked .pick-btn{background:var(--emerald);color:#fff;border-color:var(--emerald)}
+.p-meta{font-size:12.5px;color:var(--ink-2);display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.p-meta div{display:flex;gap:6px;align-items:baseline}
+.p-meta b{color:var(--ink);flex:none}
+
+/* Live Interactive Stage Inside Each Proposal */
+.stage{
+ position:relative;border-radius:12px;overflow:hidden;min-height:390px;
+ background:#2b231b url('proposals-assets/before-hud-desktop.jpg') center/cover no-repeat;
+ box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
+ display:grid;place-items:center;padding:16px;
+}
+.stage.scrim::before{
+ content:'';position:absolute;inset:0;
+ background:linear-gradient(180deg,rgba(24,20,16,.24),rgba(24,20,16,.44));
+ pointer-events:none;
+}
+.stage>*{position:relative;z-index:1}
+
+/* ===== Login Proposal A: T6 Cursor Warm Paper Two-Step ===== */
+.login-a{
+ width:min(100%,340px);background:#faf8f3;color:#26251e;
+ border-radius:18px;padding:18px;
+ box-shadow:0 18px 40px rgba(20,16,12,.30),0 0 0 1px rgba(255,253,248,.65);
+ display:grid;gap:12px;
+}
+.la-brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.la-brand strong{font-family:var(--font-serif);font-size:19px;letter-spacing:-.01em}
+.la-step{font-size:11.5px;color:var(--ink-2);background:#efece4;padding:3px 8px;border-radius:6px}
+.la-sub{margin:-6px 0 0;font-size:12.5px;color:var(--ink-2)}
+.seg{
+ display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;
+ background:rgba(38,37,30,.07);border-radius:10px;
+}
+.seg button{
+ height:34px;border:0;border-radius:7px;background:transparent;
+ color:var(--ink-2);font-size:13px;font-weight:600;
+ transition:background-color 140ms var(--ease),color 140ms var(--ease);
+}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field-a1{display:grid;gap:5px}
+.field-a1 label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#4a463c}
+.field-a1 label em{font-style:normal;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.in-wrap{position:relative;display:flex;align-items:center}
+.in-a1{
+ width:100%;height:40px;padding:0 36px 0 12px;border:1px solid transparent;border-radius:10px;
+ background:rgba(120,120,128,.12);color:#1f1e19;font-size:13.5px;
+ transition:background-color 140ms var(--ease),box-shadow 140ms var(--ease);
+}
+.in-a1::placeholder{color:rgba(60,60,67,.70)}
+.in-a1:focus{outline:none;background:#fff;box-shadow:0 0 0 1px rgba(26,75,63,.45),0 0 0 3.5px rgba(26,75,63,.16)}
+.in-act{
+ position:absolute;right:6px;width:28px;height:28px;border:0;border-radius:7px;
+ background:transparent;color:var(--ink-2);display:grid;place-items:center;
+}
+.in-act:hover{background:rgba(38,37,30,.07);color:var(--ink)}
+.btn-primary{
+ height:42px;width:100%;border:0;border-radius:10px;background:var(--emerald);color:#fff;
+ font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ transition:background-color 140ms var(--ease),transform 120ms var(--ease);
+}
+.btn-primary:hover{background:var(--emerald-hover)}
+.btn-primary:active{transform:scale(.97)}
+.btn-ghost{
+ height:36px;width:100%;border:1px solid var(--line-strong);border-radius:10px;
+ background:transparent;color:var(--ink);font-size:13px;font-weight:600;
+ transition:background-color 140ms var(--ease),transform 120ms var(--ease);
+}
+.btn-ghost:hover{background:rgba(38,37,30,.05)}
+.btn-ghost:active{transform:scale(.97)}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.foot-links{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-2);padding-top:4px;border-top:1px solid var(--line)}
+.foot-links button{border:0;background:none;padding:2px 0;color:var(--emerald);font-size:12px;font-weight:600}
+.swatch-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sw-btn{
+ border:1px solid var(--line-strong);background:#fff;border-radius:9px;padding:8px 6px;
+ font-size:12px;font-weight:600;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:5px;
+ transition:border-color 140ms var(--ease),transform 120ms var(--ease);
+}
+.sw-btn i{width:18px;height:18px;border-radius:50%;display:block}
+.sw-btn.on{border-color:var(--emerald);background:color-mix(in oklab,var(--emerald) 8%,#fff)}
+.sw-btn:active{transform:scale(.97)}
+
+/* ===== Login Proposal B: Apple Craft Translucent Frame + Solid Sheet ===== */
+.login-b-frame{
+ width:min(100%,344px);padding:8px;border-radius:22px;
+ background:rgba(255,255,255,.46);
+ backdrop-filter:blur(16px);
+ box-shadow:0 20px 44px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.68);
+}
+.login-b-sheet{
+ background:#ffffff;border-radius:14px;padding:18px;display:grid;gap:12px;color:#111;
+}
+.lb-head{text-align:left}
+.lb-head strong{font-size:18px;font-weight:700;letter-spacing:-.02em;display:block}
+.lb-head span{font-size:12.5px;color:rgba(60,60,67,.73)}
+.in-apple{
+ width:100%;height:40px;padding:0 12px;border:1px solid transparent;border-radius:10px;
+ background:var(--apple-fill);color:#000;font-size:13.5px;
+ transition:background-color 140ms var(--ease),box-shadow 140ms var(--ease);
+}
+.in-apple::placeholder{color:rgba(60,60,67,.74)}
+.in-apple:focus{outline:none;background:#fff;box-shadow:0 0 0 1px rgba(0,113,236,.45),0 0 0 4px rgba(0,113,236,.18)}
+.btn-apple{
+ height:42px;width:100%;border:0;border-radius:10px;background:var(--apple-blue);color:#fff;
+ font-size:14px;font-weight:600;transition:opacity 140ms var(--ease),transform 120ms var(--ease);
+}
+.btn-apple:active{transform:scale(.97)}
+.btn-apple-soft{
+ height:38px;width:100%;border:0;border-radius:10px;background:var(--apple-bg);color:#111;
+ font-size:13px;font-weight:600;transition:background-color 140ms var(--ease),transform 120ms var(--ease);
+}
+.btn-apple-soft:active{transform:scale(.97)}
+
+/* ===== Login Proposal C: L10 Split Editorial Window + A3 Radix Inset ===== */
+.stage.split-c{padding:0;display:grid;grid-template-columns:.92fr 1.08fr;align-items:stretch}
+.sc-left{
+ padding:18px;display:flex;flex-direction:column;justify-content:space-between;
+ background:linear-gradient(180deg,rgba(20,17,13,.12) 0%,rgba(20,17,13,.62) 100%);
+ color:#faf6ee;
+}
+.sc-left strong{font-family:var(--font-serif);font-size:21px;line-height:1.25;display:block}
+.sc-left span{font-size:12px;color:rgba(250,246,238,.82);display:block;margin-top:4px}
+.sc-right{
+ background:#faf7f1;padding:18px;display:flex;flex-direction:column;justify-content:center;gap:10px;
+ color:#231e18;border-left:1px solid rgba(38,37,30,.10);
+}
+.in-a3{
+ width:100%;height:38px;padding:0 11px;border:0;border-radius:8px;
+ background:#fff;color:#1f1e19;font-size:13px;
+ box-shadow:inset 0 0 0 1px rgba(0,0,0,.16),inset 0 1.5px 2px rgba(0,0,0,.05);
+}
+.in-a3:focus{outline:2px solid var(--emerald);outline-offset:-1px}
+.adv-details{
+ border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--ink-2);
+}
+.adv-details summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.adv-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.adv-pills span{padding:3px 8px;border-radius:6px;background:#efeadf;color:var(--ink);font-size:11.5px}
+
+/* ===== HUD Interactive Stages ===== */
+.hud-stage{
+ position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/10;
+ background:#2b231b url('proposals-assets/before-hud-desktop.jpg') center/cover no-repeat;
+ box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
+}
+.hud-stage.alt-bg{background-image:url('proposals-assets/before-facade.jpg')}
+/* H1: Anno/Northgard Minimal Bar */
+.h1-bar{
+ position:absolute;top:10px;left:12px;right:12px;height:36px;
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.h1-cluster{
+ display:inline-flex;align-items:center;gap:10px;height:36px;padding:0 12px;
+ border-radius:9px;background:rgba(250,246,238,.92);color:#231e18;
+ box-shadow:0 4px 14px rgba(18,14,10,.18),0 0 0 1px rgba(184,140,70,.35);
+ font-size:12px;font-weight:600;font-family:var(--font-round);
+}
+.h1-div{width:1px;height:14px;background:rgba(38,37,30,.15)}
+.h1-btn{
+ height:36px;padding:0 11px;border:0;border-radius:9px;
+ background:rgba(250,246,238,.92);color:#231e18;font-size:12px;font-weight:600;
+ box-shadow:0 4px 14px rgba(18,14,10,.18),0 0 0 1px rgba(184,140,70,.35);
+ display:inline-flex;align-items:center;gap:5px;transition:transform 120ms var(--ease);
+}
+.h1-btn:active{transform:scale(.97)}
+.h1-drawer{
+ position:absolute;top:52px;right:12px;width:168px;background:rgba(250,246,238,.96);
+ border-radius:12px;padding:8px;display:grid;gap:4px;
+ box-shadow:0 12px 28px rgba(18,14,10,.26),0 0 0 1px rgba(184,140,70,.42);
+}
+.h1-drawer[hidden]{display:none}
+.h1-drawer button{
+ border:0;background:transparent;text-align:left;padding:7px 9px;border-radius:7px;
+ font-size:12px;font-weight:600;color:#231e18;display:flex;align-items:center;gap:7px;
+}
+.h1-drawer button:hover{background:rgba(26,75,63,.09)}
+.h1-joy{
+ position:absolute;left:16px;bottom:16px;width:54px;height:54px;border-radius:50%;
+ background:rgba(250,246,238,.36);border:1.5px solid rgba(250,246,238,.78);
+ display:grid;place-items:center;
+}
+.h1-joy i{width:20px;height:20px;border-radius:50%;background:rgba(250,246,238,.88)}
+.h1-act{
+ position:absolute;right:16px;bottom:16px;height:38px;padding:0 14px;border:0;border-radius:10px;
+ background:var(--emerald);color:#fff;font-size:12.5px;font-weight:600;
+ box-shadow:0 6px 18px rgba(16,45,38,.32);display:inline-flex;align-items:center;gap:6px;
+}
+
+/* H2: Hay Day GM02 Tactile Corner Widgets */
+.h2-tl{position:absolute;top:12px;left:14px;display:flex;gap:14px;align-items:center}
+.h2-stat{
+ display:flex;align-items:center;gap:6px;font-family:var(--font-round);
+ font-size:16px;font-weight:800;color:#fffdf6;
+ text-shadow:0 1px 0 #3d2616,0 -1px 0 #3d2616,1px 0 0 #3d2616,-1px 0 0 #3d2616,0 2px 6px rgba(0,0,0,.45);
+}
+.h2-medal{
+ width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+ background:linear-gradient(180deg,#f7cf6c,#d89426);border:2px solid #fff8df;
+ box-shadow:0 3px 0 #8a5710,0 5px 12px rgba(0,0,0,.28);color:#4d2d06;font-size:12px;font-weight:800;
+ text-shadow:none;
+}
+.h2-tr{position:absolute;top:12px;right:14px;display:flex;gap:8px}
+.h2-orb{
+ width:40px;height:40px;border-radius:50%;border:2.5px solid #d99728;background:#fffff0;
+ box-shadow:0 3px 0 #8c5a12,0 6px 14px rgba(0,0,0,.25);color:#3a2714;
+ display:grid;place-items:center;transition:transform 120ms var(--ease);
+}
+.h2-orb:active{transform:scale(.94)}
+.h2-br{position:absolute;right:14px;bottom:14px;display:flex;gap:8px;align-items:center}
+.h2-cta{
+ height:42px;padding:0 16px;border-radius:12px;border:2px solid #80c79c;border-bottom:4px solid #13392e;
+ background:linear-gradient(180deg,#246453,#1a4b3f);color:#fff;font-family:var(--font-round);
+ font-size:13px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.28);
+}
+
+/* H3: Dave the Diver Dual-Phase Adaptive */
+.h3-mode{
+ position:absolute;top:10px;left:50%;transform:translateX(-50%);
+ display:inline-flex;padding:3px;border-radius:9px;background:rgba(24,20,16,.66);
+ backdrop-filter:blur(8px);
+}
+.h3-mode button{
+ border:0;background:transparent;color:rgba(255,250,240,.76);font-size:11.5px;font-weight:600;
+ padding:4px 10px;border-radius:6px;
+}
+.h3-mode button.on{background:#faf6ee;color:#231e18}
+.h3-roam-pill{
+ position:absolute;left:12px;top:10px;height:30px;padding:0 10px;border-radius:8px;
+ background:rgba(24,20,16,.58);color:#faf6ee;font-size:11.5px;font-weight:600;
+ display:inline-flex;align-items:center;gap:8px;
+}
+.h3-rail{
+ position:absolute;right:10px;top:48px;bottom:12px;width:118px;border-radius:10px;
+ background:rgba(250,246,238,.94);padding:8px;display:grid;gap:6px;align-content:start;
+ box-shadow:0 8px 22px rgba(0,0,0,.25),0 0 0 1px rgba(184,140,70,.35);
+}
+.h3-rail[hidden]{display:none}
+.h3-rail button{
+ border:1px solid var(--line-strong);background:#fff;border-radius:7px;padding:6px 8px;
+ font-size:11.5px;font-weight:600;color:#231e18;text-align:left;
+}
+.h3-prompt{
+ position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+ background:rgba(250,246,238,.94);color:#231e18;padding:7px 13px;border-radius:999px;
+ font-size:12px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.24);
+ display:inline-flex;align-items:center;gap:7px;
+}
+.kbd{
+ font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;
+ background:#231e18;color:#faf6ee;
+}
+
+/* ===== Story Proposal Stages ===== */
+.story-stage{
+ border-radius:12px;overflow:hidden;min-height:286px;position:relative;
+ background:#251f18 url('proposals-assets/before-facade.jpg') center/cover no-repeat;
+ display:flex;flex-direction:column;justify-content:flex-end;padding:14px;
+}
+.story-stage::before{
+ content:'';position:absolute;inset:0;
+ background:linear-gradient(180deg,rgba(20,16,12,.06) 20%,rgba(20,16,12,.74) 100%);
+}
+.story-stage>*{position:relative;z-index:1}
+.vn-box{
+ background:rgba(250,246,238,.96);border-radius:12px;padding:13px 14px;
+ box-shadow:0 10px 28px rgba(0,0,0,.30),0 0 0 1px rgba(184,140,70,.42);
+ display:grid;gap:9px;
+}
+.vn-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vn-who{display:flex;align-items:center;gap:8px}
+.vn-avatar{
+ width:34px;height:34px;border-radius:8px;object-fit:cover;object-position:75% 32%;
+ box-shadow:0 0 0 1px rgba(38,37,30,.16);
+}
+.vn-who strong{font-size:13.5px;color:#231e18;display:block;line-height:1.2}
+.vn-who span{font-size:11px;color:var(--ink-2)}
+.vn-line{margin:0;font-size:13px;color:#2b2620;line-height:1.55}
+.vn-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vn-choices button{
+ border:1px solid var(--line-strong);background:#fff;border-radius:8px;padding:7px 9px;
+ text-align:left;font-size:12px;color:#231e18;transition:border-color 140ms var(--ease),background-color 140ms var(--ease);
+}
+.vn-choices button:hover{border-color:var(--emerald);background:color-mix(in oklab,var(--emerald) 6%,#fff)}
+.vn-choices button small{display:block;color:var(--ink-2);font-size:11px;margin-top:2px}
+.vn-reply{font-size:12px;color:var(--emerald);font-weight:600;background:color-mix(in oklab,var(--emerald) 8%,#fff);padding:6px 9px;border-radius:7px}
+
+.letter-stage{
+ border-radius:12px;min-height:286px;padding:16px;background:var(--paper-2);
+ box-shadow:inset 0 0 0 1px var(--line);display:grid;align-content:center;
+}
+.letter-card{
+ background:#fffdf9;border-radius:12px;padding:16px 18px;
+ box-shadow:0 8px 24px rgba(28,22,16,.09),0 0 0 1px rgba(184,140,70,.32);
+ display:grid;gap:10px;
+}
+.letter-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px}
+.letter-head strong{font-family:var(--font-serif);font-size:16px}
+.letter-head span{font-size:11.5px;color:var(--brass);font-weight:600}
+.letter-specs{display:flex;flex-wrap:wrap;gap:6px}
+.letter-specs span{font-size:11.5px;background:var(--paper-2);padding:3px 8px;border-radius:6px;color:var(--ink-2)}
+
+/* Roadmap Table */
+.plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plan-card{
+ background:var(--surface);border-radius:var(--r-card);padding:18px;
+ box-shadow:0 0 0 1px var(--line);display:grid;gap:10px;align-content:start;
+}
+.plan-card h3{margin:0;font-size:15.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.plan-badge{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--paper-2);color:var(--ink-2)}
+.plan-card ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13.5px;color:var(--ink-2)}
+.plan-card li b{color:var(--ink)}
+
+/* Sticky Bottom Ask-Gate Ballot Bar */
+.ballot{
+ position:fixed;left:0;right:0;bottom:0;z-index:50;
+ background:color-mix(in oklab,var(--surface) 95%,transparent);
+ backdrop-filter:blur(12px);
+ border-top:1px solid var(--line-strong);
+ box-shadow:0 -8px 28px rgba(24,20,16,.08);
+}
+.ballot-in{
+ max-width:1360px;margin:0 auto;padding:10px 24px;
+ display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.ballot-summary{font-size:13px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.ballot-summary strong{color:var(--ink)}
+.ballot-chip{background:var(--paper-2);padding:3px 9px;border-radius:6px;font-size:12.5px;color:var(--ink);font-weight:600}
+.ballot-act{display:flex;gap:8px;align-items:center}
+.copy-btn{
+ height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--emerald);color:#fff;
+ font-size:13px;font-weight:600;transition:background-color 140ms var(--ease),transform 120ms var(--ease);
+}
+.copy-btn:hover{background:var(--emerald-hover)}
+.copy-btn:active{transform:scale(.97)}
+
+@media(max-width:1080px){
+ .hero,.proposals-3,.before-grid{grid-template-columns:minmax(0,1fr)}
+ .before-grid.two,.proposals-2,.plan-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+ .topbar-in,.wrap,.ballot-in{padding-left:14px;padding-right:14px}
+ .stage.split-c{grid-template-columns:minmax(0,1fr)}
+ .vn-choices{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="topbar-in">
+  <div class="brand">
+   <strong>人靠衣装 · 设计方案选品台</strong>
+   <span>依据 remove-ai-design v0.3.7 协议</span>
+  </div>
+  <nav class="navlinks" aria-label="方案导航">
+   <a href="#sec-auth">1. 注册与登录</a>
+   <a href="#sec-hud">2. 主屏 HUD</a>
+   <a href="#sec-story">3. 剧情与角色</a>
+   <a href="#sec-space">4. 店铺与面板</a>
+   <a href="#sec-plan">5. 改造路线</a>
+   <a class="live" href="/?fresh=1" target="_blank" rel="noopener">打开现网登录页</a>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+ <section class="hero">
+  <div>
+   <h1>先看实景证据，再挑心仪方案</h1>
+   <p>本页严格遵循 <b>Mriya0306/remove-ai-design</b> 的「有据才写」与「强制 Ask Gate」铁律：每个模块先放现网真实截图暴露问题，再给出 2–3 套可直接点按体验的改造原型。你可以在底部汇总选择，拍板后再按单组件节奏逐一精修落地。</p>
+  </div>
+  <div class="rule-box">
+   <strong>已对齐的仓库硬准则（v0.3.7）</strong>
+   <ul class="rule-list">
+    <li>登录页守 <b>T6 单列专注流</b>，主屏守 <b>T3 85–95% 活世界视野</b></li>
+    <li>同心圆角 <span class="num">R_inner = max(0, R_outer - inset)</span>，拒绝框中套框</li>
+    <li>输入锁定 <b>A1 无框柔填充</b> 或 <b>A3 内微影零位移焦点</b></li>
+    <li>补齐中文 IME 防误触、保宽加载态、<code>overscroll-behavior</code></li>
+   </ul>
+  </div>
+ </section>
+
+ <!-- ==================== MODULE 1: AUTH / WELCOME ==================== -->
+ <section class="sec" id="sec-auth">
+  <div class="sec-head">
+   <div>
+    <h2>模块一 · 用户注册 / 登录与开店首屏</h2>
+    <p>先让新老玩家清晰完成「云端账号登录 / 注册 / 游客进入」，再自然进入开业首件布置，同时把背后精修好的 3D 店铺实景露出来。</p>
+   </div>
+   <span class="sec-tag">T6 专注流 · 3 套活体原型可交互</span>
+  </div>
+
+  <div class="before-strip">
+   <div class="before-top">
+    <strong>现网实拍图例（改造前 · 2026-12-27 实采）</strong>
+    <span>暴露 5 项硬伤：左标题贴边裁切 / 双主按钮抢焦点 / 遮挡 75% 3D 实景 / 框套框 / 手机重复按钮</span>
+   </div>
+   <div class="before-grid">
+    <figure class="plate">
+     <img src="proposals-assets/before-login-desktop.jpg" alt="现网桌面端注册登录弹窗实拍">
+     <figcaption><b>桌面端 1280×720</b><span>绿底左内边距为 0、左右两颗深绿主钮互抢焦点</span></figcaption>
+    </figure>
+    <figure class="plate">
+     <img src="proposals-assets/before-login-mobile.jpg" alt="现网手机端注册登录弹窗实拍">
+     <figcaption><b>手机端 390×844</b><span>顶部硬塞金色按钮 + 透出后台载入条</span></figcaption>
+    </figure>
+    <div class="issue-card">
+     <h3>对照 L1 / L4 查出的核心问题</h3>
+     <div class="issue-item"><b>硬布局缺陷</b>：<code>.first{padding:4px 0 2px}</code> 令标题贴死左边框。</div>
+     <div class="issue-item"><b>双页面分裂</b>：首屏弹窗与顶栏「账号」弹窗（见模块四）竟然是两套完全不同的表单排布。</div>
+     <div class="issue-item"><b>模板铬件（L4-A5）</b>：星号眉标 <code>✧ 人 靠 衣 装 ✧</code>、按钮硬拼 <code>→</code>。</div>
+     <div class="issue-item"><b>工程漏项（L4）</b>：缺 <code>spellcheck="false"</code>、中文输入法 <code>isComposing</code> 防误触、密码显隐与 <code>C1</code> 保宽加载态。</div>
+    </div>
+   </div>
+  </div>
+
+  <div class="proposals-3">
+   <!-- Proposal A -->
+   <article class="p-card picked" data-group="auth" data-choice="方案 A · 暖纸墨两步专注流（推荐）">
+    <div class="p-head">
+     <div>
+      <h3>方案 A · 暖纸墨两步专注流</h3>
+      <small>Cursor 暖纸底 + 圣日耳曼翡翠绿 + A1 无框输入</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>已选中</button>
+    </div>
+    <div class="stage scrim">
+     <div class="login-a" id="mockA">
+      <div class="la-brand">
+       <strong>人靠衣装</strong>
+       <span class="la-step" id="laStepLabel">1 / 2 · 账号入口</span>
+      </div>
+      <p class="la-sub" id="laSub">登录云端存档，或先以游客身份走进春日街</p>
+
+      <div id="laStep1" style="display:grid;gap:11px">
+       <div class="seg" role="tablist">
+        <button type="button" class="on" data-la-tab="login">账号登录</button>
+        <button type="button" data-la-tab="reg">新用户注册</button>
+       </div>
+       <div class="field-a1">
+        <label for="laUser"><span>账号</span><em id="laUserCnt">0 / 20</em></label>
+        <div class="in-wrap">
+         <input id="laUser" class="in-a1" type="text" maxlength="20" spellcheck="false" autocapitalize="off" placeholder="3–20 位字母、数字或下划线">
+         <button type="button" class="in-act" id="laClear" aria-label="清空账号" hidden>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+         </button>
+        </div>
+       </div>
+       <div class="field-a1">
+        <label for="laPass"><span>密码</span><em>至少 6 位</em></label>
+        <div class="in-wrap">
+         <input id="laPass" class="in-a1" type="password" maxlength="64" spellcheck="false" placeholder="请输入密码">
+         <button type="button" class="in-act" id="laEye" aria-label="显示或隐藏密码">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+         </button>
+        </div>
+       </div>
+       <div class="field-a1" id="laNickRow" hidden>
+        <label for="laNick"><span>店长昵称（可选）</span><em>1–12 字</em></label>
+        <input id="laNick" class="in-a1" type="text" maxlength="12" placeholder="例如 苏掌柜">
+       </div>
+       <button type="button" class="btn-primary" id="laSubmit">登录并读取云端存档</button>
+       <button type="button" class="btn-ghost" id="laGuest">游客先逛逛 · 布置新店</button>
+       <div class="foot-links">
+        <span>无内购 · 适龄 8+</span>
+        <button type="button" id="laShowcase">试玩满配旗舰店</button>
+       </div>
+      </div>
+
+      <div id="laStep2" hidden style="display:grid;gap:11px">
+       <div class="field-a1">
+        <label><span>1F 首日主色调</span><em>可随时重装</em></label>
+        <div class="swatch-row">
+         <button type="button" class="sw-btn on" data-sw><i style="background:#1a4b3f"></i>翡翠绿</button>
+         <button type="button" class="sw-btn" data-sw><i style="background:#a6634b"></i>暖陶色</button>
+         <button type="button" class="sw-btn" data-sw><i style="background:#2b445e"></i>黛蓝色</button>
+        </div>
+       </div>
+       <div class="field-a1">
+        <label><span>首批主打货源</span><em>¥880 起步 · 首日免租</em></label>
+        <div class="seg">
+         <button type="button" class="on" data-sku>桃花短衫 ¥34</button>
+         <button type="button" data-sku>青黛半裙 ¥46</button>
+        </div>
+       </div>
+       <button type="button" class="btn-primary" id="laOpenShop">开门迎客</button>
+       <div class="foot-links">
+        <button type="button" id="laBack">返回账号入口</button>
+        <span>衣架默认落位进门左侧</span>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>卡片缩窄至 380–420px，3D 实景露出翻倍；单一主按钮，手机桌面一套布局通吃。</span></div>
+     <div><b>规范落位</b><span>T6 居中单列、A1 无框柔填充、同心圆角 18→10px、保宽加载态、IME 回车防误触。</span></div>
+    </div>
+   </article>
+
+   <!-- Proposal B -->
+   <article class="p-card" data-group="auth" data-choice="方案 B · Apple Craft 清透玻璃外框">
+    <div class="p-head">
+     <div>
+      <h3>方案 B · Apple Craft 清透玻璃外框</h3>
+      <small>外框控制层轻玻璃 + 内部纯白实底 + 零边框输入</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>选择此方案</button>
+    </div>
+    <div class="stage">
+     <div class="login-b-frame">
+      <div class="login-b-sheet">
+       <div class="lb-head">
+        <strong>登录人靠衣装</strong>
+        <span>云端自动实时存档，换设备也能续玩</span>
+       </div>
+       <div class="seg" role="tablist">
+        <button type="button" class="on" data-lb-tab="login">登录</button>
+        <button type="button" data-lb-tab="reg">注册</button>
+       </div>
+       <input class="in-apple" type="text" spellcheck="false" autocapitalize="off" placeholder="账号（3–20 位字母/数字）">
+       <input class="in-apple" type="password" spellcheck="false" placeholder="密码（至少 6 位）">
+       <input class="in-apple" id="lbNick" type="text" placeholder="店长昵称（可选）" hidden>
+       <button type="button" class="btn-apple" id="lbSubmit">继续</button>
+       <button type="button" class="btn-apple-soft">游客试玩 · ¥880 起步</button>
+       <div class="foot-links">
+        <span>隐私与协议</span>
+        <button type="button" style="color:var(--apple-blue)">体验满配旗舰店</button>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>最贴合你们双人全票锁定的 ① Apple Craft 默认底盘，外圈轻透、表单正文纯实底不浑浊。</span></div>
+     <div><b>权衡注意</b><span>苹果蓝 #0071ec 偏通用科技消费感，精品女装店的「法式暖纸 + 翡翠绿」品牌味较弱（可换主色为翡翠绿）。</span></div>
+    </div>
+   </article>
+
+   <!-- Proposal C -->
+   <article class="p-card" data-group="auth" data-choice="方案 C · 橱窗画报对开单屏（L10 + A3）">
+    <div class="p-head">
+     <div>
+      <h3>方案 C · 橱窗画报对开单屏</h3>
+      <small>左半透窗赏 3D 店堂 · 右半 A3 精修表单 + 折叠选店</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>选择此方案</button>
+    </div>
+    <div class="stage split-c">
+     <div class="sc-left">
+      <span style="font-size:11.5px;letter-spacing:.08em;opacity:.85">春日街 · 精品女装店</span>
+      <div>
+       <strong>把一间小店<br>做成五层旗舰</strong>
+       <span>进货陈列、试衣穿搭、团队排班与好友协店</span>
+      </div>
+     </div>
+     <div class="sc-right">
+      <div class="seg" role="tablist">
+       <button type="button" class="on" data-lc-tab="login">账号登录</button>
+       <button type="button" data-lc-tab="reg">新用户注册</button>
+      </div>
+      <input class="in-a3" type="text" spellcheck="false" autocapitalize="off" placeholder="账号">
+      <input class="in-a3" type="password" spellcheck="false" placeholder="密码">
+      <input class="in-a3" id="lcNick" type="text" placeholder="店长昵称（可选）" hidden>
+      <button type="button" class="btn-primary" id="lcSubmit" style="height:38px;font-size:13px">登录进入店铺</button>
+      <button type="button" class="btn-ghost" style="height:34px;font-size:12.5px">游客开店（默认配齐）</button>
+      <details class="adv-details">
+       <summary><span>自定义首批货源与墙色</span><span>展开</span></summary>
+       <div class="adv-pills"><span>桃花短衫</span><span>翡翠绿</span><span>进门左</span><span>横向</span></div>
+      </details>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>单屏即可完成登录或开店，把 4 组低频选店项折叠进抽屉，左侧保留完整 3D 橱窗取景感。</span></div>
+     <div><b>权衡注意</b><span>窄屏手机需退化为上下堆叠，视觉密度仍略高于方案 A。</span></div>
+    </div>
+   </article>
+  </div>
+ </section>
+
+ <!-- ==================== MODULE 2: MAIN STORE HUD ==================== -->
+ <section class="sec" id="sec-hud">
+  <div class="sec-head">
+   <div>
+    <h2>模块二 · 营业主屏边缘 HUD 与视野释放</h2>
+    <p>遵循 <b>Wave-4 实机游戏 17 款终审公理（T3）</b>：把 85%–95% 画面还给立体活世界，彻底终结顶部 14 颗按钮横铺的后台工具栏感。</p>
+   </div>
+   <span class="sec-tag">T3 极薄边缘 HUD · 可点按抽屉与切态</span>
+  </div>
+
+  <div class="before-strip">
+   <div class="before-top">
+    <strong>现网主屏实拍图例（改造前）</strong>
+    <span>桌面顶栏横铺 14 枚形状不一的按钮；手机顶栏仅露 3 枚即被硬截断</span>
+   </div>
+   <div class="before-grid">
+    <figure class="plate">
+     <img src="proposals-assets/before-hud-desktop.jpg" alt="现网桌面主屏HUD实拍">
+     <figcaption><b>桌面端 1280×720</b><span>14 枚按钮占满顶边，右侧高差错位</span></figcaption>
+    </figure>
+    <figure class="plate">
+     <img src="proposals-assets/before-hud-mobile.jpg" alt="现网手机主屏HUD实拍">
+     <figcaption><b>手机端 390×844</b><span>顶条硬切半截，任务条贴边</span></figcaption>
+    </figure>
+    <div class="issue-card">
+     <h3>主屏 HUD 诊断</h3>
+     <div class="issue-item"><b>高频低频混排</b>：「音乐」「说明」「福利」「登录」等低频设置与「现金」「楼层」平级霸占顶栏。</div>
+     <div class="issue-item"><b>视觉杂音叠层</b>：左上任务卡、左下轮盘、底部气泡、右上检视台同时常驻，削弱 3D 逛店沉浸感。</div>
+     <div class="issue-item"><b>手机端断点硬切</b>：横向滚动无渐隐边界，玩家不知道后面还藏着员工/好友/账号入口。</div>
+    </div>
+   </div>
+  </div>
+
+  <div class="proposals-3">
+   <!-- HUD H1 -->
+   <article class="p-card picked" data-group="hud" data-choice="方案 H1 · 圣日耳曼极薄顶栏 + 右上折叠抽屉（推荐）">
+    <div class="p-head">
+     <div>
+      <h3>方案 H1 · 圣日耳曼极薄顶栏</h3>
+      <small>对标 Anno 1800 / Northgard · 顶条 ≤4%h + 92% 视野</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>已选中</button>
+    </div>
+    <div class="hud-stage">
+     <div class="h1-bar">
+      <div class="h1-cluster num">
+       <span>第 1 天 11:00</span><i class="h1-div"></i>
+       <span style="color:var(--emerald)">¥ 28,800</span><i class="h1-div"></i>
+       <span>1F 总店</span>
+      </div>
+      <div style="display:flex;gap:6px">
+       <button type="button" class="h1-btn" aria-label="店铺地图">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/></svg>地图
+       </button>
+       <button type="button" class="h1-btn" id="h1Toggle" aria-expanded="true">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>店务
+       </button>
+      </div>
+     </div>
+     <div class="h1-drawer" id="h1Drawer">
+      <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-8 0v2"/><circle cx="12" cy="7" r="4"/></svg>员工与排班</button>
+      <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M4 19h16M6 17V9h12v8"/></svg>8 层扩建 / 分店</button>
+      <button type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.5 5.5 21l2-7.8L2 9h7Z"/></svg>剧情与 VIP 委托</button>
+      <button type="button"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>图鉴 · 音效 · 账号</button>
+     </div>
+     <div class="h1-joy" aria-hidden="true"><i></i></div>
+     <button type="button" class="h1-act">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 9h16l2 11H2Z"/></svg>门口领箱
+     </button>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>顶栏从 14 枚减到 3 组齐平器物，点「店务」展开清晰二级菜单；手机端零截断。</span></div>
+     <div><b>适用气质</b><span>最契合圣日耳曼精品女装店的克制高级感与桌面/手机双端一致性。</span></div>
+    </div>
+   </article>
+
+   <!-- HUD H2 -->
+   <article class="p-card" data-group="hud" data-choice="方案 H2 · 四角实体雕塑挂件（Hay Day GM02）">
+    <div class="p-head">
+     <div>
+      <h3>方案 H2 · 四角实体雕塑挂件</h3>
+      <small>对标 Hay Day GM02 · 去底槽描边数字 + 厚环圆钮</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>选择此方案</button>
+    </div>
+    <div class="hud-stage">
+     <div class="h2-tl num">
+      <div class="h2-stat"><span class="h2-medal">¥</span>28,800</div>
+      <div class="h2-stat"><span class="h2-medal" style="background:linear-gradient(180deg,#5db38d,#1a4b3f);color:#fff;box-shadow:0 3px 0 #0e2e26">Lv</span>9</div>
+     </div>
+     <div class="h2-tr">
+      <button type="button" class="h2-orb" title="楼层与地图"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/></svg></button>
+      <button type="button" class="h2-orb" title="更多店务"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+     </div>
+     <div class="h1-joy" aria-hidden="true"><i></i></div>
+     <div class="h2-br">
+      <button type="button" class="h2-cta">接待顾客</button>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>彻底消灭顶部横条，视野释放到 ~95%，浓厚的纯经营手游实体手感与亲和力。</span></div>
+     <div><b>权衡注意</b><span>需要额外绘制实体质感图标（金币/礼帽/衣架雕塑），且较偏向休闲手游而非轻奢杂志感。</span></div>
+    </div>
+   </article>
+
+   <!-- HUD H3 -->
+   <article class="p-card" data-group="hud" data-choice="方案 H3 · 巡店态 / 经营态双阶段自适应（Dave the Diver）">
+    <div class="p-head">
+     <div>
+      <h3>方案 H3 · 巡店 / 经营双态自适应</h3>
+      <small>对标 Dave the Diver · 巡店极简 · 切经营展开侧轨</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>选择此方案</button>
+    </div>
+    <div class="hud-stage alt-bg">
+     <div class="h3-roam-pill num"><span>11:15</span><span>¥ 29,686</span><span>1F</span></div>
+     <div class="h3-mode" role="tablist">
+      <button type="button" class="on" data-h3="roam">巡店态</button>
+      <button type="button" data-h3="ops">经营态</button>
+     </div>
+     <div class="h3-rail" id="h3Rail" hidden>
+      <button type="button">陈列补货</button>
+      <button type="button">员工排班</button>
+      <button type="button">货源设施</button>
+      <button type="button">8 层电梯</button>
+      <button type="button">剧情委托</button>
+     </div>
+     <div class="h3-prompt" id="h3Prompt">
+      <span class="kbd">E</span><span>靠近收银台 · 接待林婉清</span>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>走动时近乎零 HUD 干扰，只在靠近互动点弹出单行上下文胶囊；切「经营态」立即展开 ≤14%w 侧栏。</span></div>
+     <div><b>适用人群</b><span>最适合想兼顾「第一人称 3D 逛店沉浸」与「高频多楼层经营调度」的玩家。</span></div>
+    </div>
+   </article>
+  </div>
+ </section>
+
+ <!-- ==================== MODULE 3: STORY & NPC ==================== -->
+ <section class="sec" id="sec-story">
+  <div class="sec-head">
+   <div>
+    <h2>模块三 · 剧情演出、NPC 角色与经营抉择</h2>
+    <p>彻底把「新手任务清单」和「春日街人物故事」分离，复用你们已做好的 11 位 3D 写实人物档案（林婉清、许嘉宁、沈微澜、顾清韵等）替代简笔圆头 SVG。</p>
+   </div>
+   <span class="sec-tag">2 套叙事演出方案 · 可点选分支体验</span>
+  </div>
+
+  <div class="before-strip">
+   <div class="before-top">
+    <strong>现网剧情面板实拍图例（改造前）</strong>
+    <span>7 章全是 2 列等宽任务卡 + 简笔小圆头 SVG，缺少人物冲突与经营抉择</span>
+   </div>
+   <div class="before-grid two">
+    <figure class="plate">
+     <img src="proposals-assets/before-story.jpg" alt="现网花间物语剧情面板实拍">
+     <figcaption><b>现网「花间物语」</b><span>实质是操作任务清单，与 3D 人物图鉴完全脱节</span></figcaption>
+    </figure>
+    <div class="issue-card">
+     <h3>剧情与角色系统自省</h3>
+     <div class="issue-item"><b>美术割裂</b>：店内已有精致 3D 人物与法式半身特写框（<code>portrait-closeup.js</code>），剧情和员工面板却还在用扁平简笔圆头。</div>
+     <div class="issue-item"><b>无故事弧光</b>：七章全是「去收银 → 签工坊 → 买自助机 → 冲 ¥6,000」，缺少春日街商街竞争、老裁缝传承、VIP 晚宴急单等有温度的桥段。</div>
+     <div class="issue-item"><b>无玩家选择</b>：只有单向“领取奖励”，没有「加急定制（高口碑）vs 常规走量（稳现金）」这类真实经营取舍。</div>
+    </div>
+   </div>
+  </div>
+
+  <div class="proposals-2">
+   <!-- Story S1 -->
+   <article class="p-card picked" data-group="story" data-choice="方案 S1 · 影院半身立绘对话 + 经营抉择事件（推荐）">
+    <div class="p-head">
+     <div>
+      <h3>方案 S1 · 影院立绘对话 + 经营抉择</h3>
+      <small>复用 3D 真实角色特写 · 关键节点触发 2 选 1 经营取舍</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>已选中</button>
+    </div>
+    <div class="story-stage">
+     <div class="vn-box">
+      <div class="vn-top">
+       <div class="vn-who">
+        <img class="vn-avatar" src="proposals-assets/before-facade.jpg" alt="林婉清头像示意">
+        <div>
+         <strong>林婉清 · 艺术收藏家</strong>
+         <span>第二章 · 晚宴急单抉择</span>
+        </div>
+       </div>
+       <span class="plan-badge">真实 3D 立绘联动</span>
+      </div>
+      <p class="vn-line">“明晚画廊酒会想穿那件真丝改良旗袍，但腰线得收半寸。如果今晚能赶出来，我带两位策展朋友周末一起来选春装。”</p>
+      <div class="vn-choices" id="s1Choices">
+       <button type="button" data-s1="a"><b>接下加急改衣</b><small>暂停 1 次常规接待 · 口碑 +6 · 预付 ¥380</small></button>
+       <button type="button" data-s1="b"><b>婉拒并推荐现货披肩</b><small>不占裁缝工位 · 立得 ¥160 · 稳保排队</small></button>
+      </div>
+      <div class="vn-reply" id="s1Reply" hidden></div>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>真正让 3D 角色“活起来”，每一次经营选择都会影响口碑、客群偏好与后续熟客回访剧情。</span></div>
+     <div><b>边界自律</b><span>仅在章节里程碑或 VIP 到店触发，日常营业零强弹窗打断。</span></div>
+    </div>
+   </article>
+
+   <!-- Story S2 -->
+   <article class="p-card" data-group="story" data-choice="方案 S2 · 春日街来信与 VIP 手账委托（轻打扰）">
+    <div class="p-head">
+     <div>
+      <h3>方案 S2 · 春日街来信与 VIP 手账</h3>
+      <small>纸质手账风邀请笺 · 玩家随时主动翻阅、零强制打断</small>
+     </div>
+     <button type="button" class="pick-btn" data-pick>选择此方案</button>
+    </div>
+    <div class="letter-stage">
+     <div class="letter-card">
+      <div class="letter-head">
+       <strong>顾清韵的春日选品笺</strong>
+       <span>建筑杂志主编 · 熟客档案</span>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.6">“下周专题拍摄需要一套低饱和驼色风衣与哑光真丝方巾，不求繁复刺绣，只要垂坠自然。若贵店备妥，我周四午后亲来试装。”</p>
+      <div class="letter-specs">
+       <span>目标品类：驼色精纺风衣</span>
+       <span>预算上限：¥1,400</span>
+       <span>完成回馈：杂志专栏曝光 +20% 客流</span>
+      </div>
+      <div style="display:flex;gap:8px">
+       <button type="button" class="btn-primary" style="height:36px;font-size:13px">收入委托手账</button>
+       <button type="button" class="btn-ghost" style="height:36px;font-size:13px;width:auto;padding:0 14px">稍后再看</button>
+      </div>
+     </div>
+    </div>
+    <div class="p-meta">
+     <div><b>核心优势</b><span>完全不打断 3D 走动与收银节奏，纸墨手账质感高度贴合轻奢精品店世界观。</span></div>
+     <div><b>组合建议</b><span>也可以与方案 S1 互补：主线大事件用 S1 立绘抉择，日常 VIP 委托用 S2 手账笺。</span></div>
+    </div>
+   </article>
+  </div>
+ </section>
+
+ <!-- ==================== MODULE 4: 3D SHOP & PANELS AUDIT ==================== -->
+ <section class="sec" id="sec-space">
+  <div class="sec-head">
+   <div>
+    <h2>模块四 · 3D 店铺空间、活世界微动效与业务面板自省图例</h2>
+    <p>对照 <b>L2-B 3D 去 AI 味管线</b> 与你在 <code>COLLABORATORS.md</code> 提出的 <b>活世界微动效铁律</b>，盘点 4 个最直接影响质感的真实问题与改法。</p>
+   </div>
+   <span class="sec-tag">实景问题证据 + 改造蓝图</span>
+  </div>
+
+  <div class="proposals-2">
+   <article class="p-card">
+    <div class="p-head">
+     <div>
+      <h3>1. 3D 入口动线、倒角与活世界微生态</h3>
+      <small>对应 L2-B（3D-1 倒角 / 3D-7 风格统一）+ 活世界微动效</small>
+     </div>
+    </div>
+    <figure class="plate">
+     <img src="proposals-assets/before-facade.jpg" alt="1F 门口收货纸箱与入口实拍">
+     <figcaption><b>现网 1F 入口实拍</b><span>三层大牛皮纸箱堵在精品正门左侧；右侧近景人物与部分低模顾客质感跨度大</span></figcaption>
+    </figure>
+    <div class="p-meta">
+     <div><b>问题 1</b><span>1F 进门左手就是三层硬纸箱「收货区」，且店内右侧存在未倒角纯棕色大长方体块，破坏精品店优雅动线。</span></div>
+     <div><b>改法</b><span>将收货区移至后场/侧廊并改做「胡桃木藤编理货车 + 压印帆布衣袋」；给长凳/岛台补齐倒角与软垫褶皱；新增微生态动效（吊灯暖光微呼吸、窗外树影摇曳、门厅轻风垂帘、VIP 入场微光与收银轻柔飘币）。</span></div>
+    </div>
+   </article>
+
+   <article class="p-card">
+    <div class="p-head">
+     <div>
+      <h3>2. 业务面板去后台化（经营 / 员工 / 账号统一语言）</h3>
+      <small>对应 L4-A2（去框套框）/ P4（图标双轨统一）/ 数据诚实</small>
+     </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+     <figure class="plate">
+      <img src="proposals-assets/before-manage.jpg" alt="现网经营总览面板实拍">
+      <figcaption><b>经营总览</b><span>星号装饰 + 4 列后台 KPI 盒</span></figcaption>
+     </figure>
+     <figure class="plate">
+      <img src="proposals-assets/before-staff.jpg" alt="现网员工管理面板实拍">
+      <figcaption><b>员工管理</b><span>简笔头像割裂 + 单卡 10 颗按钮</span></figcaption>
+     </figure>
+    </div>
+    <figure class="plate">
+     <img src="proposals-assets/before-account.jpg" alt="现网账号弹窗实拍">
+     <figcaption><b>顶栏「账号」弹窗</b><span>与首屏登录框样式割裂，右下大段广告说明文字墙（违背 L4 去废话）</span></figcaption>
+    </figure>
+    <div class="p-meta">
+     <div><b>改法</b><span>① 统一全站「注册/登录」组件（首屏与账号弹窗复用同一套 A1/A3 原语）；② 员工卡片改用 3D 真实定妆照缩略图，楼层调派收进下拉选择器（从 10 颗钮减至 2 颗主操作）；③ 经营看板落位 Known-Totals 账实核对与清爽无框发丝表。</span></div>
+    </div>
+   </article>
+  </div>
+ </section>
+
+ <!-- ==================== MODULE 5: MASTER PLAN ==================== -->
+ <section class="sec" id="sec-plan">
+  <div class="sec-head">
+   <div>
+    <h2>模块五 · 分阶段完善计划（Director-Draft 8 步法）</h2>
+    <p>按 <code>remove-ai-design</code>「每次只精修 1 个模块 → 桌面 + 手机双视口截图核验 → 同步 GitHub &amp; 公网部署」的节奏稳步推进，绝不一把梭大重写。</p>
+   </div>
+   <span class="sec-tag">6 个可独立验收的里程碑</span>
+  </div>
+
+  <div class="plan-grid">
+   <div class="plan-card">
+    <h3><span>Phase 1 · 注册 / 登录与开店首屏金标准母版</span><span class="plan-badge">优先级 P0</span></h3>
+    <ul>
+     <li><b>落位你拍板的登录方案（A / B / C）</b>，同步统一顶栏「账号」弹窗视觉与组件。</li>
+     <li><b>修复硬伤</b>：清掉 <code>padding:0</code> 标题左贴边、删星号/硬箭头、收窄弹窗露出 3D 店铺、隐藏首屏底层 <code>#earlyStore</code> 杂条。</li>
+     <li><b>补全 L4 工程细节</b>：A1/A3 输入原语、<code>spellcheck="false"</code>、IME <code>isComposing</code> 回车防误触、密码显隐、C1 保宽加载态、<code>overscroll-behavior: contain</code>。</li>
+    </ul>
+   </div>
+
+   <div class="plan-card">
+    <h3><span>Phase 2 · 营业主屏边缘 HUD 瘦身与双端适配</span><span class="plan-badge">优先级 P0</span></h3>
+    <ul>
+     <li><b>落位你拍板的 HUD 方案（H1 / H2 / H3）</b>，将 14 枚顶栏按钮收敛至 3 组核心指标 + 折叠店务抽屉。</li>
+     <li><b>手机 390×844 / 844×390 重排</b>：根除顶栏硬截断与任务条贴边，确保拇指热区 ≥ 44×44px、视野留出 85–92%。</li>
+     <li><b>同步沉淀 Design Tokens</b>：在项目根目录建立 <code>.interface-design/system.md</code> 锁定色彩、同心圆角与 <code>Allowed patterns:</code>。</li>
+    </ul>
+   </div>
+
+   <div class="plan-card">
+    <h3><span>Phase 3 · 业务面板去后台化（经营 / 员工 / 货源 / 电脑）</span><span class="plan-badge">优先级 P1</span></h3>
+    <ul>
+     <li><b>员工管理重制</b>：替换简笔小圆头为 3D 角色写实定妆头像，楼层调派改为紧凑下拉，删 <code>→分店1</code> 模板符号。</li>
+     <li><b>经营与账务看板</b>：去星号与框套框，落位 <code>tabular-nums</code> 发丝线账表、Known-Totals 透明核对与 6 大边界态（加载/空/错/禁/超长/权限）。</li>
+     <li><b>店务电脑与货源商城</b>：建立清晰筛选与一屏对比节奏，减少长弹窗滚屏疲劳。</li>
+    </ul>
+   </div>
+
+   <div class="plan-card">
+    <h3><span>Phase 4 · 剧情演出与角色记忆系统升级</span><span class="plan-badge">优先级 P1</span></h3>
+    <ul>
+     <li><b>拆分「新手引导」与「春日街物语」</b>：前者走轻步进提示，后者升级为有起承转合的 7 章人物故事 + 经营 2 选 1 抉择。</li>
+     <li><b>打通 3D 人物图鉴</b>：让林婉清、许嘉宁、沈微澜、顾清韵等真实 3D 客群在剧情对话、VIP 委托与回头客彩蛋中联动出场。</li>
+     <li><b>落位方案 S1 / S2</b>（或 S1 主线 + S2 日常手账组合）。</li>
+    </ul>
+   </div>
+
+   <div class="plan-card">
+    <h3><span>Phase 5 · 3D 店铺空间细化与活世界微动效</span><span class="plan-badge">优先级 P2</span></h3>
+    <ul>
+     <li><b>入口与硬表面精修</b>：1F 门口牛皮纸箱移至后场并改为胡桃木藤编理货车；补齐长凳/中岛倒角与织物软垫；统一人物批次材质观感。</li>
+     <li><b>活世界微生态</b>：吊灯暖晕呼吸、窗外树影微风、试衣垂帘微摆、收银成交轻反馈与主题走秀灯束动态（严格受控于帧率与 <code>prefers-reduced-motion</code>）。</li>
+     <li><b>稳态性能红线</b>：保持首屏可玩 &lt; 3s、稳态三角面 ≤ 50 万、零编译长帧掉帧。</li>
+    </ul>
+   </div>
+
+   <div class="plan-card">
+    <h3><span>Phase 6 · 留存节奏、联机协店与全视口回归验收</span><span class="plan-badge">优先级 P2</span></h3>
+    <ul>
+     <li><b>数值与开局节奏</b>：梳理第 1–5 天现金流、缺码率与扩层门槛，让纯经营正向反馈丝滑不卡死。</li>
+     <li><b>联机协店与音效细节</b>：优化好友邀请码/链接体验与环境音层次。</li>
+     <li><b>自动化回归门禁</b>：每次发版跑完 <code>1440×900</code> + <code>390×844</code> 截图回归、1/4 缩略构图检查与全部功能测试后同步 GitHub 与 <code>8.163.63.117:85</code>。</li>
+    </ul>
+   </div>
+  </div>
+ </section>
+</main>
+
+<!-- Sticky Ask-Gate Ballot Bar -->
+<aside class="ballot" aria-label="人类审美裁决汇总">
+ <div class="ballot-in">
+  <div class="ballot-summary">
+   <strong>你的当前选择（Ask Gate）：</strong>
+   <span class="ballot-chip" id="sumAuth">登录：方案 A</span>
+   <span class="ballot-chip" id="sumHud">HUD：方案 H1</span>
+   <span class="ballot-chip" id="sumStory">剧情：方案 S1</span>
+  </div>
+  <div class="ballot-act">
+   <button type="button" class="copy-btn" id="copyBallot">复制选型结论发给我</button>
+  </div>
+ </div>
+</aside>
+
+<script>
+// 1. Ask-Gate Selection State
+const picks = {
+ auth: '方案 A · 暖纸墨两步专注流（推荐）',
+ hud: '方案 H1 · 圣日耳曼极薄顶栏 + 右上折叠抽屉（推荐）',
+ story: '方案 S1 · 影院半身立绘对话 + 经营抉择事件（推荐）'
+}
+function renderBallot(){
+ document.getElementById('sumAuth').textContent = '登录：' + picks.auth.split(' · ')[0]
+ document.getElementById('sumHud').textContent = 'HUD：' + picks.hud.split(' · ')[0]
+ document.getElementById('sumStory').textContent = '剧情：' + picks.story.split(' · ')[0]
+}
+document.querySelectorAll('[data-pick]').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  const card = btn.closest('.p-card'), grp = card.dataset.group
+  document.querySelectorAll(`.p-card[data-group="${grp}"]`).forEach(c=>{
+   const on = c === card
+   c.classList.toggle('picked', on)
+   c.querySelector('[data-pick]').textContent = on ? '已选中' : '选择此方案'
+  })
+  picks[grp] = card.dataset.choice
+  renderBallot()
+ })
+})
+document.getElementById('copyBallot').addEventListener('click', async e=>{
+ const btn = e.currentTarget
+ const txt = `我选定了改造方案：\n1. 注册与登录：${picks.auth}\n2. 主屏 HUD：${picks.hud}\n3. 剧情演出：${picks.story}\n请先从 Phase 1 开始按此落地并截图核验。`
+ try { await navigator.clipboard.writeText(txt); btn.textContent = '已复制，直接粘贴回复即可' }
+ catch { btn.textContent = '请直接告诉我方案编号' }
+ setTimeout(()=>{ btn.textContent = '复制选型结论发给我' }, 2200)
+})
+
+// 2. Interactive Proposal A (Two-step + A1 clear/eye/counter + C1 width-preserving loading + IME guard)
+const laUser = document.getElementById('laUser'), laClear = document.getElementById('laClear'), laCnt = document.getElementById('laUserCnt')
+const laPass = document.getElementById('laPass'), laEye = document.getElementById('laEye'), laNickRow = document.getElementById('laNickRow')
+const laSubmit = document.getElementById('laSubmit'), laStep1 = document.getElementById('laStep1'), laStep2 = document.getElementById('laStep2')
+let laMode = 'login'
+laUser.addEventListener('input',()=>{
+ laCnt.textContent = `${laUser.value.length} / 20`
+ laClear.hidden = !laUser.value.length
+})
+laClear.addEventListener('click',()=>{ laUser.value=''; laUser.dispatchEvent(new Event('input')); laUser.focus() })
+laEye.addEventListener('click',()=>{ laPass.type = laPass.type === 'password' ? 'text' : 'password' })
+document.querySelectorAll('[data-la-tab]').forEach(b=>b.addEventListener('click',()=>{
+ laMode = b.dataset.laTab
+ document.querySelectorAll('[data-la-tab]').forEach(x=>x.classList.toggle('on', x===b))
+ laNickRow.hidden = laMode !== 'reg'
+ laSubmit.textContent = laMode === 'reg' ? '注册并开启云端存档' : '登录并读取云端存档'
+}))
+function goLaStep(step){
+ const s2 = step === 2
+ laStep1.hidden = s2; laStep2.hidden = !s2
+ document.getElementById('laStepLabel').textContent = s2 ? '2 / 2 · 开业首件布置' : '1 / 2 · 账号入口'
+ document.getElementById('laSub').textContent = s2 ? '挑好首日色调与主打款，立刻拉起卷帘门' : '登录云端存档，或先以游客身份走进春日街'
+}
+laSubmit.addEventListener('click',()=>{
+ if(laSubmit.disabled) return
+ const prev = laSubmit.textContent
+ laSubmit.disabled = true
+ laSubmit.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>正在验证…</span>'
+ setTimeout(()=>{ laSubmit.disabled = false; laSubmit.textContent = prev; goLaStep(2) }, 650)
+})
+document.getElementById('mockA').addEventListener('keydown', e=>{
+ if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !laStep1.hidden){ e.preventDefault(); laSubmit.click() }
+})
+document.getElementById('laGuest').addEventListener('click',()=>goLaStep(2))
+document.getElementById('laBack').addEventListener('click',()=>goLaStep(1))
+document.getElementById('laOpenShop').addEventListener('click', e=>{
+ const b = e.currentTarget; b.textContent = '已开门 · 进入 3D 卖场'; setTimeout(()=>{ b.textContent = '开门迎客' }, 1400)
+})
+document.querySelectorAll('[data-sw]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-sw]').forEach(x=>x.classList.toggle('on', x===b))
+}))
+document.querySelectorAll('[data-sku]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-sku]').forEach(x=>x.classList.toggle('on', x===b))
+}))
+
+// 3. Interactive Proposal B & C Tabs
+document.querySelectorAll('[data-lb-tab]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-lb-tab]').forEach(x=>x.classList.toggle('on', x===b))
+ const reg = b.dataset.lbTab === 'reg'
+ document.getElementById('lbNick').hidden = !reg
+ document.getElementById('lbSubmit').textContent = reg ? '创建云端账号' : '继续'
+}))
+document.querySelectorAll('[data-lc-tab]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-lc-tab]').forEach(x=>x.classList.toggle('on', x===b))
+ const reg = b.dataset.lcTab === 'reg'
+ document.getElementById('lcNick').hidden = !reg
+ document.getElementById('lcSubmit').textContent = reg ? '注册并开启云端存档' : '登录进入店铺'
+}))
+
+// 4. Interactive HUD H1 Drawer & H3 Mode Switch
+const h1Toggle = document.getElementById('h1Toggle'), h1Drawer = document.getElementById('h1Drawer')
+h1Toggle.addEventListener('click',()=>{
+ h1Drawer.hidden = !h1Drawer.hidden
+ h1Toggle.setAttribute('aria-expanded', String(!h1Drawer.hidden))
+})
+document.querySelectorAll('[data-h3]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-h3]').forEach(x=>x.classList.toggle('on', x===b))
+ const ops = b.dataset.h3 === 'ops'
+ document.getElementById('h3Rail').hidden = !ops
+ document.getElementById('h3Prompt').hidden = ops
+}))
+
+// 5. Interactive Story S1 Choice
+const s1Reply = document.getElementById('s1Reply')
+document.querySelectorAll('[data-s1]').forEach(b=>b.addEventListener('click',()=>{
+ s1Reply.hidden = false
+ s1Reply.textContent = b.dataset.s1 === 'a'
+  ? '林婉清：“太贴心了！周末我一定带画廊的朋友们来光顾。”（口碑 +6 · 周末 VIP 客流预约已记录）'
+  : '林婉清：“这条真丝披肩确实衬肤色，那旗袍我下周再约时间来改。”（现金 +¥160 · 当前队列零延误）'
+}))
+</script>
+</body>
+</html>
