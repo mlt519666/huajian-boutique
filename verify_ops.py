@@ -73,6 +73,26 @@ class OpsTest(unittest.TestCase):
         with patch.object(server,'DB',str(self.db.parent/'missing.sqlite')):
             self.assertEqual(self.call('/api/health')[0], 503)
 
+    def test_events(self):
+        body=dict(event='client_error',host='web',value=2)
+        with patch.dict(os.environ,SHOP_DIAGNOSTICS='0'):
+            self.assertEqual(self.call('/api/client_error',body)[0],404)
+        with patch.dict(os.environ,SHOP_DIAGNOSTICS='1'):
+            self.assertEqual(self.call('/api')[1]['X-Shop-Diagnostics'],'1')
+            self.assertEqual(self.call('/api/client_error',dict(body,stack='disallowed'))[0],400)
+            self.assertEqual(self.call('/api/events',dict(event='session_start',host='tap'))[0],202)
+            self.assertEqual(self.call('/api/client_error',body)[0],202)
+            for action in server.AD_ACTIONS:
+                self.assertEqual(self.call('/api/events',dict(event='ad_request',host='tap',action=action))[0],202)
+
+    def test_alert_tail(self):
+        from datetime import datetime, timezone
+        from deploy.check_ops import count_recent
+        now=datetime.now(timezone.utc)
+        log=Path(self.tmp.name)/'nginx.log'
+        log.write_text(f'{now.isoformat()} /api 500 0.12\n{now.isoformat()} /auth/me 200 1.50\n')
+        self.assertEqual(count_recent(log,now),(1,1))
+
     def test_burst(self):
         with patch.object(server, '_rates', {k:(0,1) for k in server._rates}):
             for path, action in [('/auth/login','login'),('/api','buy'),('/api','ad_relief')]:

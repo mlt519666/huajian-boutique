@@ -20,6 +20,36 @@ const names=['桃花短衫','青黛半裙','杏色旗袍','云纱长裙','墨竹
 const cost=[34,46,60,72,86,105],base=[68,88,118,142,168,208]
 const supplierLvls=[2,2,3,2,3,4],supplierPrices=[90,90,180,120,160,220]
 const roles=['收银','补货','裁剪','宣传','设计','整理','推销']
+// Only enumerated diagnostics, opt-in per deployment. No identity, URL or exception text.
+let diagnostics=false, sessionReported=false, firstOrderReported=false, errorSamples=0
+function shopEvent(event,action,value){
+ const tap=!!window.taptapBridge?.isTapHost?.()
+ if(!diagnostics||window.singlePreview||(tap&&!window.taptapBridge.isPrivacyConsented()))return
+ if(event==='client_error'&&errorSamples++>=3)return
+ const path=event==='client_error'?'/api/client_error':'/api/events'
+ fetch(path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({event,host:tap?'tap':'web',action,value})}).catch(()=>{})
+}
+function startDiagnostics(){
+ if(!diagnostics||sessionReported||window.singlePreview)return
+ if(window.taptapBridge?.isTapHost?.()&&!window.taptapBridge.isPrivacyConsented())return
+ sessionReported=true
+ shopEvent('session_start')
+ setTimeout(()=>{
+  if(document.hidden)return
+  let start=performance.now(),frames=0
+  function sample(){
+   if(document.hidden)return
+   const elapsed=performance.now()-start
+   frames++
+   if(elapsed<3000)requestAnimationFrame(sample)
+   else shopEvent('fps_sample',undefined,Math.min(360,Math.round(1000*frames/elapsed)))
+  }
+  requestAnimationFrame(sample)
+ },10000)
+}
+addEventListener('error',e=>shopEvent('client_error',undefined,e.error instanceof TypeError?1:0))
+addEventListener('unhandledrejection',()=>shopEvent('client_error',undefined,2))
 let d,s,g,busy=false,page='',timer,seen='',frame
 const fmt=x=>x.toLocaleString('zh-CN')
 const skuOf=a=>a[4]??(a[0]<3?a[0]:-1)
@@ -1090,6 +1120,7 @@ async function submitAuth(mode){
   const r=await fetch(mode==='register'?'/auth/register':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')},credentials:'same-origin',body:JSON.stringify(payload)})
   res=await r.json()
   if(!r.ok||res.error){showAuthInlineError(prefix,res.error||'操作失败，请重试');return}
+  shopEvent('login_success')
   authUser=res.user;authMsg='';authErr=false;authSwitchOpen=false;onboardDismissed=false;okAuth=true
   if(online&&res.user.room&&/^[0-9a-f]{32}$/.test(res.user.room)){
    invite=res.user.room;demoHeaders['X-Boutique']=invite
@@ -2438,7 +2469,10 @@ async function sync(p,force=false){
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
  let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
+ if(!r.ok&&(p?.action==='skip_build'||p?.action?.startsWith('ad_')))shopEvent('ad_reject',p.action)
  let data=await r.json()
+ diagnostics=r.headers?.get?.('X-Shop-Diagnostics')==='1'
+ startDiagnostics()
  if(r.status===401){
   if(await fetchAuthMe()){location.reload();return}
   const logout=await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})
@@ -2449,6 +2483,14 @@ async function sync(p,force=false){
  if(data.error){if(!p?.automatic||!p.employee)toast((data.code?'['+data.code+'] ':'')+data.error);return}
  const changed=d&&((data.work?.id!==d.work?.id)||(data.activeInvite?.id!==d.activeInvite?.id))
  let settled=!s?.closed&&data.shop.closed&&!data.work&&!data.activeInvite
+ if(!authUser&&['setup','starter'].includes(p?.action)&&data.shop.setup)shopEvent('guest_start')
+ if(p?.action==='skip_build'||p?.action?.startsWith('ad_'))shopEvent('ad_reward',p.action)
+ if(settled&&s?.setup)shopEvent('day_close')
+ if(!firstOrderReported&&!data.work&&!data.activeInvite&&s?.setup&&s.day===1&&s.sold===0&&
+    d.at===data.at&&s.day===data.shop.day&&data.shop.sold>0&&['收银','self_checkout','staff_duty'].includes(p?.action)){
+  firstOrderReported=true
+  shopEvent('first_order_done',undefined,Math.min(86400,Math.round(performance.now()/1000)))
+ }
  const newArrival=data.shop.orders.some(q=>q.arrived&&!s?.orders.some(old=>old.id===q.id&&old.arrived))
  let prev=s?.last
  if(coach?.step===2&&coach.key===tourKey()&&p?.action==='收银'&&p.gesture==='bag'&&data.shop.sold>s.sold){

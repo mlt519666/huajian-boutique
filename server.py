@@ -2705,11 +2705,46 @@ class Handler(SimpleHTTPRequestHandler):
         if req_path not in ['/','/proposals.html','/real-character-stage.html','/char-asset-pipeline.js','/OrbitControls.js','/RoomEnvironment.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/char-anim.js','/materials-pbr.js','/fleur-inspect-overlay.js','/fleur-cast-book.js','/portrait-closeup.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb','/models/prop_shoe_rack.glb','/models/prop_bag_rack.glb','/models/prop_pants_rack.glb','/models/prop_grid_shelf.glb','/models/prop_garment_cart.glb','/models/prop_warehouse_rack.glb','/models/prop_escalator.glb','/models/prop_elevator.glb','/models/prop_sewing_machine.glb','/models/prop_design_bench.glb','/models/scanner_wireless_brass.glb','/models/hanger_walnut_brass.glb','/models/garment_blouse_linen.glb','/models/fp_hands.glb','/models/cat_shirt.glb','/models/cat_coat.glb','/models/cat_dress.glb','/models/cat_skirt.glb','/models/cat_trousers.glb','/models/cat_bag.glb','/models/cat_shoe.glb','/models/cat_accessories.glb','/models/cat_jewelry.glb']:
             return self.send_error(404)
         self._serve_static()
+    def _client_event(self,path):
+        if os.environ.get('SHOP_DIAGNOSTICS')!='1':
+            self.close_connection=True
+            return self.send_error(404)
+        if not self._allowed('event'):
+            return
+        try:
+            n=int(self.headers['Content-Length'])
+            if not 0<n<=512 or self.headers.get_content_type()!='application/json':
+                raise ValueError
+            body=json.loads(self.rfile.read(n))
+            if type(body)!=dict or set(body)-{'event','host','action','value'}:
+                raise ValueError
+            event,host=body['event'],body['host']
+            if host not in ('web','tap') or (path=='/api/client_error')!=(event=='client_error'):
+                raise ValueError
+            row=dict(event=event,host=host)
+            if event in ('ad_request','ad_complete','ad_reward','ad_reject'):
+                if body['action'] not in AD_ACTIONS:
+                    raise ValueError
+                row['action']=body['action']
+            elif event in ('fps_sample','first_order_done','client_error'):
+                cap={'fps_sample':360,'first_order_done':86400,'client_error':3}[event]
+                if type(body['value'])!=int or not 0<=body['value']<=cap:
+                    raise ValueError
+                row['value']=body['value']
+            elif event not in ('session_start','login_success','guest_start','day_close'):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, RecursionError):
+            self.close_connection=True
+            return self._send_json({'ok':False},400)
+        print('shop_event '+json.dumps(row,separators=(',',':')),flush=True)
+        self._send_json({'ok':True},202)
     def do_POST(self):
         req_path=urlsplit(self.path).path
         if not self._valid_origin():
             self.close_connection=True
             return self.send_error(403)
+        if req_path in ('/api/events','/api/client_error'):
+            return self._client_event(req_path)
         if req_path.startswith('/auth/'):
             if not self._allowed('auth'): return
             key=self.headers.get('Idempotency-Key')
@@ -2770,6 +2805,8 @@ class Handler(SimpleHTTPRequestHandler):
             body=json.dumps(data).encode()
             status=409
         self.send_response(status)
+        if os.environ.get('SHOP_DIAGNOSTICS')=='1':
+            self.send_header('X-Shop-Diagnostics','1')
         if not has_cookie:
             self._set_cookie(f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
