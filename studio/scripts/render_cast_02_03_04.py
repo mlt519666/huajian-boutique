@@ -160,9 +160,9 @@ def tailor_kenji_body():
     lum = arr.mean(axis=2)
     yy, xx = np.mgrid[0:H, 0:W]
 
-    # Protect hands (bottom left/right) and dark leather shoes
+    # Protect hands (bottom left/right) and dark leather shoes strictly on lower side regions (never cut across lower vest!)
     is_hand = (yy > 410) & ((xx < 126) | (xx > 386)) & (r > b + 16)
-    is_shoe = (yy > 350) & (xx > 110) & (xx < 402) & (lum < 65)
+    is_shoe = (yy > 415) & (((xx > 108) & (xx < 178)) | ((xx > 334) & (xx < 404))) & (lum < 65)
     # Center shirt/neck V opening + crisp Oxford collar wings -> crisp white Oxford shirt
     is_vneck = (yy > 215) & (yy < 310) & (xx > 220) & (xx < 292) & (lum > 72)
     is_collar = (yy > 110) & (yy < 325) & ((xx > 130) & (xx < 192) | (xx > 320) & (xx < 382)) & (lum > 105)
@@ -224,20 +224,48 @@ def tailor_mei_body():
     den = gaussian_filter(wb_good, sigma=6.0)[..., None]
     out[150:255, 18:48] = np.where(den > 1e-4, num / np.maximum(den, 1e-4), skin_ref)
 
-    # 3. Convert ALL purple dress/top pixels cleanly to luminous ivory linen (#f3ede2)
+    # 3. Convert ALL purple/plum dress/top pixels cleanly to luminous ivory linen (#f3ede2)
     is_purple = (r > g + 14) & (b > g + 8) & (lum > 35)
     is_purple = binary_fill_holes(binary_closing(is_purple, iterations=2))
-    # Also catch dark violet/indigo bottom trim below skirt
+    # Also catch dark violet/indigo bottom trim & residual plum border patches along dress edges
     is_violet = (b > r + 4) & (b > g + 10) & (yy > 400) & (lum > 25)
-    garment = is_purple | is_violet
+    is_plum_edge = (r > g + 3) & (b > g + 3) & (lum > 10) & (lum < 95) & (xx > 140) & (xx < 372) & (yy > 15) & ((yy < 138) | (yy > 265))
+    garment = is_purple | is_violet | is_plum_edge
     if np.any(garment):
-        gl = np.clip(lum[garment] / 118.0, 0.72, 1.12)
+        gl = np.clip(lum[garment] / 118.0, 0.78, 1.12)
         out[garment] = np.clip(np.stack([242 * gl, 236 * gl, 224 * gl], axis=-1), 0, 255)
 
-    # 4. Soften harsh dark charcoal trousers/flats -> quiet-lux warm taupe-sand (#8a7e72)
+    # 3b. Match bare chest/arm skin smoothly to mei_03_head lower-chest border RGB (kills pentagonal seam!)
+    mei_head_path = os.path.join(OUT_DIR, "mei_03_head.png")
+    if os.path.exists(mei_head_path):
+        mh_arr = np.asarray(Image.open(mei_head_path).convert("RGB"), dtype=np.float32)
+        npatch = mh_arr[680:760, 340:680].reshape(-1, 3)
+        npatch_valid = npatch[npatch.mean(axis=1) > 90]
+        target_skin = np.median(npatch_valid, axis=0) if len(npatch_valid) else np.array([188.0, 139.0, 106.0], dtype=np.float32)
+    else:
+        target_skin = np.array([188.0, 139.0, 106.0], dtype=np.float32)
+    is_chest_bare = (r - b >= 18) & (r > 120) & (~garment) & (yy > 85) & (yy < 310)
+    if np.any(is_chest_bare):
+        src_med = np.median(out[is_chest_bare], axis=0)
+        gain = np.clip(target_skin / np.maximum(src_med, 40.0), 0.88, 1.24)
+        w_sk = gaussian_filter(is_chest_bare.astype(np.float32), sigma=1.6) * is_chest_bare.astype(np.float32)
+        out = np.clip(out * (1.0 - w_sk[..., None]) + np.clip(out * gain[None, None, :], 0, 255) * w_sk[..., None], 0, 255)
+        # Soften harsh dark center shadow dip across upper sternum (xx in 195..317, yy in 140..255)
+        st_y0, st_y1, st_x0, st_x1 = 140, 255, 195, 317
+        st_mask = is_chest_bare[st_y0:st_y1, st_x0:st_x1]
+        if np.any(st_mask):
+            st_roi = out[st_y0:st_y1, st_x0:st_x1]
+            st_l = st_roi.mean(axis=2)
+            t_l = float(target_skin.mean())
+            st_soft = np.clip(st_roi * np.clip(t_l / np.maximum(st_l, 80.0), 0.96, 1.14)[..., None], 0, 255)
+            sm_w = (gaussian_filter(st_mask.astype(np.float32), sigma=2.2) * st_mask.astype(np.float32))[..., None]
+            out[st_y0:st_y1, st_x0:st_x1] = st_roi * (1.0 - sm_w * 0.65) + st_soft * (sm_w * 0.65)
+
+    # 4. Soften harsh dark charcoal trousers/flats -> quiet-lux warm taupe-sand (#8a7e72), erasing dark bottom blotches
     is_pants = (yy > 255) & ((xx < 155) | (xx > 355)) & (lum > 8)
     if np.any(is_pants):
-        pl = np.clip(lum[is_pants] / 38.0, 0.70, 1.30)
+        smooth_pl = gaussian_filter(np.maximum(lum, 26.0), sigma=1.4)
+        pl = np.clip(smooth_pl[is_pants] / 38.0, 0.80, 1.24)
         out[is_pants] = np.clip(np.stack([132 * pl, 122 * pl, 112 * pl], axis=-1), 0, 255)
 
     out_im = Image.fromarray(out.astype(np.uint8), "RGB").resize((1024, 1024), Image.Resampling.LANCZOS)

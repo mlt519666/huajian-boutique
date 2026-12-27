@@ -153,6 +153,31 @@ export function applySkinTint(root: THREE.Object3D, preset: SkinTintPreset): voi
       const cloned = std.clone();
       if (isAccent && accentColor) {
         cloned.color.copy(accentColor);
+      } else if (preset.baseModelKey === 'mei_casual') {
+        // Keep bare arms/neck/chest skin 100% natural: tint ONLY luminous low-chroma ivory dress pixels.
+        cloned.color.setHex(0xffffff);
+        const tintVec = garmentColor.clone();
+        cloned.customProgramCacheKey = () => 'fleur-mei-garment-tint-v1';
+        cloned.onBeforeCompile = (shader) => {
+          shader.uniforms.uGarmentTint = { value: tintVec };
+          shader.fragmentShader =
+            `uniform vec3 uGarmentTint;\n` +
+            shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              `#ifdef USE_MAP
+                vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+                #ifdef DECODE_VIDEO_TEXTURE
+                  sampledDiffuseColor = sRGBTransferEOTF( sampledDiffuseColor );
+                #endif
+                vec3 fSrgb = pow( max( sampledDiffuseColor.rgb, vec3( 0.0 ) ), vec3( 1.0 / 2.2 ) );
+                float fLum = dot( fSrgb, vec3( 0.299, 0.587, 0.114 ) );
+                float fChroma = max( fSrgb.r, max( fSrgb.g, fSrgb.b ) ) - min( fSrgb.r, min( fSrgb.g, fSrgb.b ) );
+                float fGarment = smoothstep( 0.56, 0.68, fLum ) * smoothstep( 0.13, 0.07, fChroma );
+                sampledDiffuseColor.rgb *= mix( vec3( 1.0 ), uGarmentTint, fGarment );
+                diffuseColor *= sampledDiffuseColor;
+              #endif`,
+            );
+        };
       } else {
         cloned.color.multiply(garmentColor);
       }

@@ -73,8 +73,8 @@ def main():
     is_chest_skin = (rr - bb >= 34) & (rr > 150) & (gg > 105) & (gg < 195)
     if np.any(is_chest_skin):
         chest_med = np.median(skin_roi[is_chest_skin], axis=0)
-        # Stage 9: lift collarbone target +6% to match f020_head SSS brightness cleanly
-        target_neck = np.clip(neck_rgb * 1.06, 0, 248)
+        # Stage 10: lift collarbone target +9% to eliminate faint collarbone seam against f020_head SSS
+        target_neck = np.clip(neck_rgb * 1.09, 0, 248)
         delta_rgb = target_neck - chest_med
         w_skin = np.clip(gaussian_filter(is_chest_skin.astype(np.float32), sigma=1.8) * is_chest_skin.astype(np.float32), 0.0, 1.0)[..., None]
         skin_roi = np.clip(skin_roi + delta_rgb * w_skin, 0, 255)

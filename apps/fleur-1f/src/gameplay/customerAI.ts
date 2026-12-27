@@ -50,13 +50,15 @@ export const FLEUR_1F_ANCHORS = {
 
 const BROWSE_SPOTS: readonly Vec2XZ[] = [
   { x: 0.85, z: -3.15 },   // northRack staggered
-  { x: 2.55, z: 2.05 },    // rightRack staggered (>= 0.35m clear of double_rack collider)
-  { x: 2.35, z: -0.25 },   // atelierDesk staggered
+  { x: 2.75, z: 2.25 },    // rightRack widened clear of Sophia foreground
+  { x: 2.35, z: -0.65 },   // atelierDesk staggered back
   { x: -2.85, z: 2.35 },   // jewelryCase staggered (>= 1.05m clear of static vipSophia)
 ];
 
 const NPC_MIN_SEP_M = 0.95;
 const PLAYER_MIN_SEP_M = 0.85;
+const STATIC_VIP_POS: Vec2XZ = { x: -1.75, z: 2.25 };
+const STATIC_VIP_MIN_SEP_M = 1.25;
 
 /** Default obstacle-aware fallback if caller hasn't mounted an A* grid yet. */
 function defaultFindPath(from: Vec2XZ, to: Vec2XZ): readonly Vec2XZ[] {
@@ -271,6 +273,16 @@ export class CustomerAIController {
         const d = Math.hypot(dx, dz);
         if (d > 1e-4 && d < PLAYER_MIN_SEP_M) {
           const push = (PLAYER_MIN_SEP_M - d) * 1.8 * stepDt;
+          rx += (dx / d) * push;
+          rz += (dz / d) * push;
+        }
+      }
+      {
+        const dx = a.position.x - STATIC_VIP_POS.x;
+        const dz = a.position.z - STATIC_VIP_POS.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1e-4 && d < STATIC_VIP_MIN_SEP_M) {
+          const push = (STATIC_VIP_MIN_SEP_M - d) * 2.2 * stepDt;
           rx += (dx / d) * push;
           rz += (dz / d) * push;
         }

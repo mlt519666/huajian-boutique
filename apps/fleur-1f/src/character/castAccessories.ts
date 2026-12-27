@@ -40,25 +40,73 @@ export function attachVipKellyBag(root: THREE.Object3D): THREE.Group | null {
     roughness: 0.24,
   });
 
-  // Tapered Kelly body (compact quiet-luxury proportions: 28cm x 21cm x 11cm)
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.20, 0.26), leatherMat);
+  // Sculpted beveled tapered trapezoid Kelly body (0.24m base -> 0.20m top, 0.095m depth)
+  const trapShape = new THREE.Shape();
+  trapShape.moveTo(-0.12, -0.095);
+  trapShape.lineTo(0.12, -0.095);
+  trapShape.lineTo(0.10, 0.088);
+  trapShape.lineTo(-0.10, 0.088);
+  trapShape.closePath();
+
+  const bodyGeo = new THREE.ExtrudeGeometry(trapShape, {
+    depth: 0.083,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.006,
+    bevelSegments: 3,
+  });
+  bodyGeo.center();
+  bodyGeo.rotateY(Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, leatherMat);
   body.position.set(0, -0.175, 0);
   body.castShadow = true;
 
-  // Front flap & crisp gold turn-lock clasp
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.075, 0.264), leatherMat);
-  flap.position.set(0, -0.112, 0);
-  const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.022, 0.036), brassMat);
-  clasp.position.set(0.060, -0.132, 0);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.20), leatherMat);
-  strap.position.set(0.056, -0.132, 0);
+  // Tapered saddle flap overlapping front upper face
+  const flapShape = new THREE.Shape();
+  flapShape.moveTo(-0.104, -0.036);
+  flapShape.lineTo(0.104, -0.036);
+  flapShape.lineTo(0.096, 0.032);
+  flapShape.lineTo(-0.096, 0.032);
+  flapShape.closePath();
 
-  // Curved top handle wrapped around wrist/fingers
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.0085, 8, 20, Math.PI), leatherMat);
+  const flapGeo = new THREE.ExtrudeGeometry(flapShape, {
+    depth: 0.089,
+    bevelEnabled: true,
+    bevelThickness: 0.0045,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+  });
+  flapGeo.center();
+  flapGeo.rotateY(Math.PI / 2);
+  const flap = new THREE.Mesh(flapGeo, leatherMat);
+  flap.position.set(0, -0.118, 0);
+
+  // Twin leather sangles straps + brushed brass turn-lock plaque + miniature hanging padlock
+  const sanglesL = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, 0.088), leatherMat);
+  sanglesL.position.set(0.050, -0.132, -0.050);
+  const sanglesR = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, 0.088), leatherMat);
+  sanglesR.position.set(0.050, -0.132, 0.050);
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.022, 0.038), brassMat);
+  plaque.position.set(0.052, -0.132, 0);
+  const turnLock = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.012, 10), brassMat);
+  turnLock.rotation.z = Math.PI / 2;
+  turnLock.position.set(0.056, -0.132, 0);
+  const padlock = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.016, 0.012), brassMat);
+  padlock.position.set(0.055, -0.148, 0.008);
+  const bail = new THREE.Mesh(new THREE.TorusGeometry(0.004, 0.0012, 6, 10, Math.PI), brassMat);
+  bail.rotation.y = Math.PI / 2;
+  bail.position.set(0.055, -0.140, 0.008);
+
+  // Slender arched rolled-leather top handle & brass bridge brackets
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0062, 10, 24, Math.PI), leatherMat);
   handle.rotation.y = Math.PI / 2;
-  handle.position.set(0, -0.072, 0);
+  handle.position.set(0, -0.082, 0);
+  const anchorL = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.012, 0.012), brassMat);
+  anchorL.position.set(0, -0.082, -0.048);
+  const anchorR = anchorL.clone();
+  anchorR.position.set(0, -0.082, 0.048);
 
-  bag.add(body, flap, clasp, strap, handle);
+  bag.add(body, flap, sanglesL, sanglesR, plaque, turnLock, padlock, bail, handle, anchorL, anchorR);
 
   // Compute bone-local orientation so bag hangs naturally vertical toward -Y regardless of hand pose
   const invBoneMat = hand.matrixWorld.clone().invert();
