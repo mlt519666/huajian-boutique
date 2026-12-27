@@ -352,3 +352,12 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 - **跨挂架共享衣架与架构/工位合批（`public/scene.js` / `public/workshop.js`）**：将挂架中静止的胡桃木衣架与单一曲线黄铜钩抽离出可拾取成衣动态节点，由 `batch(decor, true)` 跨全楼层实例化为 2 组共享调用；补齐 `archCounter / archChandelier / archFitting / archTailor` 合计 `335` 次未合批建筑调用，并复用 `workshop.js` 试衣回收推车几何与静态合批。实测 `1280×720` 中位帧时压至 **`p50 = 25.0 ms`**，总调用降至 **`1064–1069`**，`decor` 调用降至 **`486`**。
 - **门头海报、宣传员与 `B1` 侧展台精修（`public/scene.js`）**：重排室外海报 `updatePoster()` 图文分层消除样衣遮挡店名；宣传员切换真实蒙皮 GLB 后隐藏漂浮程序化橙色扩音器，将双层大牌收紧为单行法式墨绿金字迎宾牌；`B1` 左右展示台升级为 28 边平滑胡桃木黄铜圆台。
 - **最终全量 7 项回归通过**：`qa_cold_start.py` **`1.08–1.31 s`**、`qa_first_play.py` 首绘 `879 ms` / 位姿接续 `0.000m`、`qa_lookdev4.py`（9 机位全清）、`qa_detour.py`、`qa_storefront.py`（5 视口）、`verify_fitting.py`（`held/entered/worn` 完整链路）与 `44/44` 单元测试全部通过，零报错。
+
+### m43r15 门面合批、4F/5F 壁龛配饰展架与部署缓存对齐
+
+基线为 `a93880a`。完成上线检验前最后收口：
+
+- **门面合批与次级道具错峰解码（`public/scene.js`）**：在 `street()` 末尾补齐 `batch(archFacade, true)`、`batch(noticeBoard, true)`、`batch(posterStand, true)`，`storefront` 未合批方块由 `117` 降至 **`38`（-67.5%）**，全场景调用压至 **`1035`**、载入期三角面降至 **`84.3 万`**；次级道具 `loadSecondaryProps()` 增加 `55ms` 让出并延后至角色主队列优先完成后触发。
+- **`4F / 5F` 配饰/珠宝壁龛悬浮展架（`public/scene.js`）**：在 `extendedRails()` 为 `accessories / jewelry` 分区的 6 处墙龛补齐胡桃木黄铜悬浮展板与真实解锁配饰/珠宝 3D 模型（支持点击 360° 工艺检视），彻底填补 `4F` 两侧空白墙板。
+- **Nginx 静态缓存对齐（`deploy/boutique.conf`）**：将 `/vendor/` 纳入 7 天静态缓存规则并补充 `image/svg+xml` gzip 类型，便于公网服务器拉取后直接生效。
+- **全量回归通过**：`qa_lookdev4.py`（9 机位）、`qa_cold_start.py`（`1.28–1.51 s`）、`qa_first_play.py`、`qa_detour.py`、`qa_storefront.py`、`verify_fitting.py` 与 `44/44` 单元测试全部零报错通过。

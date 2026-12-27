@@ -91,14 +91,19 @@ const castLoaded=shopReady.then(async()=>{
  }
  await Promise.all([castWorker(),castWorker(),castWorker()])
 })
-// Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
+// Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1; yield between prop decodes to prevent stalls.
 async function loadSecondaryProps(){
  const queue=EXTRA_PROPS.slice()
- async function worker(){while(queue.length)await loadPropByKey(queue.shift())}
+ async function worker(){
+  while(queue.length){
+   await loadPropByKey(queue.shift())
+   await new Promise(r=>setTimeout(r,55))
+  }
+ }
  await Promise.all([worker(),worker()])
 }
 // Let visible characters finish first, but keep furniture progressing on a stalled link.
-shopReady.then(()=>Promise.race([castLoaded,new Promise(resolve=>setTimeout(resolve,4500))])).then(loadSecondaryProps)
+shopReady.then(()=>Promise.race([castLoaded,new Promise(resolve=>setTimeout(resolve,6500))])).then(loadSecondaryProps)
 loadGLB(new URL('./models/scanner_wireless_brass.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs.scanner=g;upgradePropCB?.('counter')})
  .catch(e=>console.warn('GLB scanner load fallback:',e))
@@ -1629,6 +1634,9 @@ function street(){
  }
  batch(farStreet,true)
  batch(outer,true)
+ batch(archFacade,true)
+ batch(noticeBoard,true)
+ batch(posterStand,true)
 }
 let boardKey='',signTime,signStatus
 function updateBoard(s){
@@ -3146,6 +3154,31 @@ function extendedRails(items,shop,floor){
  const {rails,wall}=ShopDisplay.assortment(items,shop,floor)
  let cursor=0
  // Wall bays show a selection from the remaining assortment, even on a full 1F layout.
+ const zone=shop.floorMeta?.[floor]?.zone
+ if((zone==='accessories'||zone==='jewelry')&&!wall.length){
+  const dept=zone==='jewelry'?4:3
+  const pool=BD.CATALOG_200.filter(it=>it.dept===dept&&shop.extUnlocked?.includes(it.id))
+  const fallbackPool=pool.length?pool:BD.CATALOG_200.filter(it=>it.dept===dept)
+  let piIdx=0
+  for(const side of [-1,1])for(const z of [0,2.89,-2.89]){
+   const it=fallbackPool[(piIdx++)%Math.max(1,fallbackPool.length)]
+   if(!it)break
+   const bay=group(decor,side*5.48,0,z)
+   bay.rotation.y=-side*pi/2
+   // Floating walnut & brushed-brass gallery shelf inside 4F/5F wall alcove
+   box(bay,walnut,0,1.56,.14,1.38,.045,.26)
+   box(bay,trimFinish,0,1.585,.14,1.40,.01,.275)
+   box(bay,cream,0,1.596,.14,.52,.018,.22)
+   for(const sx of [-.48,.48])box(bay,trimFinish,sx,1.50,.06,.024,.10,.14)
+   const piece=group(bay,0,1.615,.15)
+   const hint=it.dept===4?'jewelry':/包/.test(it.name)?'bag':/帽/.test(it.name)?'hat':/巾|披肩/.test(it.name)?'scarf':/鞋|靴/.test(it.name)?'shoe':'bag'
+   sampleModel(piece,it,hint)
+   piece.scale.setScalar(it.dept===4?.24:.20)
+   piece.traverse(o=>o.userData.racked=true)
+   inspectOnlyItems.push({node:piece,k:-1,inspectSku:it.id,label:it.name})
+  }
+  return rails
+ }
  for(const side of [-1,1])for(const z of [0,2.89,-2.89]){
   const it=wall[cursor++]
   if(!it)return rails
