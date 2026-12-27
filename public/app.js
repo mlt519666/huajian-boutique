@@ -1915,11 +1915,12 @@ function draw(){
      '<button type="button" data-a="openCastBook">'+icon('people')+'<span>3D 人物图鉴</span></button>'+
      '<button type="button" data-a="openMasterInspect">'+icon('bag')+'<span>360° 全店检视台</span></button>'+
      '<button type="button" id="perkBtn" data-a="perks">'+icon('video')+'<span id="perkTxt">店铺福利</span></button>'+
+     '<button type="button" class="narrowHelp" data-a="guide">玩法说明</button>'+
      '<button type="button" id="audioBtn" data-a="audio">'+icon('music')+'<span>音乐与音效</span></button>'+
     '</div>'
   }
   $('#clkLed').classList.toggle('paused',spd===0)
-  set('#clkTxt','第'+s.day+'天 <b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
+  set('#clkTxt','<span class="dayLabel">第'+s.day+'天 </span><b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
   set('#satTxt','¥ '+fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货 '+d.shortage+'%':''))
   const curF=s.currentFloor??1
   const curLbl=s.floorMeta?.[String(curF)]?.label||(curF===0?'B1':curF+'F')
