@@ -15,7 +15,7 @@ setCatalogPBR(pbrLib)
 preloadCatalogGLBs()
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='32'
+const GLB_VER='33'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
@@ -1716,6 +1716,45 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
  if(demoType==='boy')return skinnedCharGLBs.cust_boy_base?'cust_boy_base':(skinnedCharGLBs.crowd_boy?'crowd_boy':anyMan())
  return null
 }
+// Shared cached geometries & PBR materials for artisanal Parisian FLEUR carried shopping bags (zero boxy cardboard!)
+const npcKraftOuterMat=new T.MeshStandardMaterial({color:'#c89b6b',roughness:.84,metalness:.02})
+const npcKraftCuffMat=new T.MeshStandardMaterial({color:'#d4ad80',roughness:.80,metalness:.02})
+const npcKraftInnerMat=new T.MeshStandardMaterial({color:'#7c5636',roughness:.92,metalness:.0})
+const npcCordMat=new T.MeshStandardMaterial({color:'#69452a',roughness:.76,metalness:.06})
+const npcBrassMat=new T.MeshStandardMaterial({color:'#c9a45c',metalness:.82,roughness:.26})
+const npcTagPaperMat=new T.MeshStandardMaterial({color:'#fbf6ea',roughness:.74,metalness:.02})
+const npcBagBodyGeo=new T.BoxGeometry(.138,.256,.278)
+const npcBagCuffGeo=new T.BoxGeometry(.144,.028,.284)
+const npcBagInnerGeo=new T.BoxGeometry(.124,.012,.262)
+const npcBagPleatGeo=new T.BoxGeometry(.005,.246,.007)
+const npcBagHandleGeo=new T.TubeGeometry(new T.QuadraticBezierCurve3(new V(0,-.016,-.082),new V(0,.104,0),new V(0,-.016,.082)),16,.0052,8,false)
+const npcBagEyeletGeo=new T.TorusGeometry(.0065,.0018,6,14)
+const npcBagFrameGeo=new T.BoxGeometry(.004,.064,.198)
+const npcBagCardGeo=new T.BoxGeometry(.005,.056,.190)
+function makeBoutiqueBag(parent,x,y,z,scale=1){
+ const bag=group(parent,x,y,z)
+ const add=(geo,mat,px,py,pz)=>{const m=new T.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;bag.add(m);return m}
+ add(npcBagBodyGeo,npcKraftOuterMat,0,-.138,0)
+ add(npcBagCuffGeo,npcKraftCuffMat,0,-.022,0)
+ add(npcBagInnerGeo,npcKraftInnerMat,0,-.010,0)
+ for(const sz of [-1,1]){
+  const pl=add(npcBagPleatGeo,npcKraftInnerMat,0,-.138,sz*.140);pl.rotation.y=pi/4
+ }
+ for(const sx of [-1,1]){
+  add(npcBagHandleGeo,npcCordMat,sx*.070,0,0)
+  for(const sz of [-.082,.082]){
+   const eye=new T.Mesh(npcBagEyeletGeo,npcBrassMat)
+   eye.rotation.y=pi/2;eye.position.set(sx*.073,-.020,sz);bag.add(eye)
+  }
+  add(npcBagFrameGeo,npcBrassMat,sx*.071,-.140,0)
+  add(npcBagCardGeo,npcTagPaperMat,sx*.072,-.140,0)
+  const lbl=label(bag,'F L E U R',sx*.076,-.140,0,.176,.046,'','#3a2a1a')
+  lbl.rotation.y=sx>0?pi/2:-pi/2
+ }
+ if(scale!==1)bag.scale.setScalar(scale)
+ bag.visible=false
+ return bag
+}
 function buildSkinnedPerson(id,staff,demoType,skinKey){
  const tmpl=skinnedCharGLBs[skinKey]
  if(!tmpl)return null
@@ -1757,11 +1796,7 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
  const head=rig.bones.head||group(torso,0,isKid?1.12:1.58,0)
  const armL=group(torso,.22,isKid?.92:1.34,0), armR=group(torso,-.22,isKid?.92:1.34,0)
  const elbowL=group(armL,0,isKid?-.18:-.28,.04), elbowR=group(armR,0,isKid?-.18:-.28,.04)
- const bag=group(root,isKid?-.19:-.27,isKid?.48:.72,.05)
- box(bag,'#c89964',0,-.135,0,.14,.25,.28)
- for(const a of [-1,1])link(bag,walnut,[0,.095,0],[0,-.01,a*.105],.010)
- label(bag,'衣装',.072,-.142,0,.22,.068,'','#513923').rotation.y=pi/2
- bag.visible=false
+ const bag=makeBoutiqueBag(root,isKid?-.19:-.27,isKid?.48:.72,.05,isKid?.84:1)
  if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.76,.22,'#19493f')
  root.userData.blink=id*.623
  let moodSprite=null
@@ -1823,11 +1858,7 @@ function buildGLBPerson(id,staff,demoType,isCrowd=false){
  groundObject(glbRoot,0)
  shade(root,0,0,isKid?.62:.82,isKid?.50:.62)
  const bagHost=elbows[1]||torso
- const bag=group(bagHost,.075,isKid?-.22:-.32,.04)
- box(bag,'#c89964',0,-.115,0,.16,.285,.32)
- for(const a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
- label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
- bag.visible=false
+ const bag=makeBoutiqueBag(bagHost,.075,isKid?-.22:-.32,.04,isKid?.88:1.06)
  if(typeof staff==='string')label(root,staff,0,isMan?2.04:1.94,0,.76,.22,'#19493f')
  root.userData.blink=id*.623
  let moodSprite=null
@@ -2082,11 +2113,7 @@ function person(id,staff,forcedType,isCrowd=false){
   box(torso,isMan?'#2b333d':'#8f5537',.181,.878,.11,.133,.177,.116)
   box(torso,gold,.181,.898,.171,.04,.018,.013)
  }
- const bag=group(elbows[1],.095,-.399,.045)
- box(bag,'#c89964',0,-.115,0,.16,.285,.32)
- for(let a of [-1,1])link(bag,walnut,[0,.13,0],[0,0,a*.115],.012)
- label(bag,'衣装',.083,-.123,0,.255,.079,'','#513923').rotation.y=pi/2
- bag.visible=false
+ const bag=makeBoutiqueBag(elbows[1],.095,-.399,.045,1.06)
  if(typeof staff=='string')label(root,staff,0,1.99,0,.85,.26,'#19493f')
  root.scale.set(width,height,width)
  batch(head)
@@ -5382,7 +5409,7 @@ function render(t){
  }
  updateFocus(t,dt)
  if(!ride)floorGlide=T.MathUtils.lerp(floorGlide,0,1-Math.exp(-6.5*dt))
- for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
+ for(const item of furnishings)item.visible=(!work.active()||work.active()!=='收银'||!['电脑','定价','联机','经营','高峰','日报','service_desk','staff'].includes(item.userData.place))&&(curFl===1||['ambiance','floors','staff','commissions','fashion_show','商城','分店','经营'].includes(item.userData.place))
  const idleSc=archCounter.getObjectByName('idleCounterScanner')
  if(idleSc)idleSc.visible=work.active()!=='收银'
  const inRange=!!held&&byRack(held.i)
