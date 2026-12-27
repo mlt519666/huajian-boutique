@@ -178,13 +178,18 @@ class OfferTest(unittest.TestCase):
         self.assertTrue(t1['coopDecorAllowed'])
         t2=self.cmd('toggle_coop_decor')
         self.assertFalse(t2['coopDecorAllowed'])
-        # Emergency ad relief (only when cash < 100, anti-replay, 3/day cap)
+        # Emergency ad relief (only when cash < 100, anti-replay, 2/day cap)
         with self.assertRaises(ValueError):
             reward('rcpt_rich')
         self.world['users']['host']['cash']=40
         r1=reward('rcpt_001')
-        self.assertEqual(r1['cash'],220)
+        self.assertEqual(r1['cash'],160)
         self.world['users']['host']['cash']=40
         with self.assertRaises(ValueError):
             reward('rcpt_001')
-        self.assertEqual(reward('rcpt_002')['adReliefLeftToday'],1)
+        with self.assertRaises(server.floor.GameError) as cd:
+            reward('rcpt_002')
+        self.assertEqual(cd.exception.code,'E_AD_WAIT')
+        self.world['users']['host']['adLastBySlot']['ad_relief']-=1800
+        self.world['users']['host']['lastAdAt']-=1800
+        self.assertEqual(reward('rcpt_002')['adReliefLeftToday'],0)

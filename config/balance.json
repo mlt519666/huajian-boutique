@@ -1,5 +1,23 @@
 {
   "schema_version": "2.0.0",
+  "adDailyGlobalLimit": 14,
+  "adCooldownSeconds": 45,
+  "adDailyCashCap": 350,
+  "adSlots": {
+    "skip_build":        {"limit": 3, "cooldown": 600},
+    "ad_relief":         {"limit": 2, "cooldown": 1800},
+    "ad_daily_bonus":    {"limit": 1, "cooldown": 0},
+    "ad_gacha":          {"limit": 2, "cooldown": 1800},
+    "ad_rush_promo":     {"limit": 2, "cooldown": 900},
+    "ad_airdrop_orders": {"limit": 2, "cooldown": 900},
+    "ad_fabric":         {"limit": 2, "cooldown": 1200},
+    "ad_vip_visit":      {"limit": 1, "cooldown": 0},
+    "ad_staff_boost":    {"limit": 1, "cooldown": 0},
+    "ad_offline_double": {"limit": 2, "cooldown": 600},
+    "ad_restock_size":   {"limit": 2, "cooldown": 600},
+    "ad_auto_tidy":      {"limit": 2, "cooldown": 600},
+    "ad_design_bonus":   {"limit": 2, "cooldown": 1200}
+  },
   "startCash": 880,
   "dailyRent": 80,
   "tailorReward": 55,

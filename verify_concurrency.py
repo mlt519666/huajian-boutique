@@ -158,10 +158,12 @@ def run_suite():
     _, h_g = host.call()
     st, lay_res = host.call('layout', items=h_g['shop']['layout'] + [[9, -1.5, 4.5, 0]], revision=h_g['shop']['revision'], theme=h_g['shop']['theme'])
     assert st == 200, (st, lay_res)
+    time.sleep(45)  # real global cooldown
     st, g1 = reward('ad_gacha', 'gacha_rcpt_1')
     assert st == 200 and g1['adGachaLeftToday'] == 1, (st, g1)
     st, cl = host.call('close')
     assert st == 200 and cl['shop']['closed'] is True, (st, cl)
+    time.sleep(45)
     with ThreadPoolExecutor(max_workers=2) as pool:
         b1 = pool.submit(reward, 'ad_daily_bonus', 'bonus_rcpt_1')
         b2 = pool.submit(reward, 'ad_daily_bonus', 'bonus_rcpt_2')

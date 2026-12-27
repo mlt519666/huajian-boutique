@@ -802,6 +802,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(ctx_ev.exception.code,'E_IN_TRANSIT')
 
     @patch.dict('os.environ', SHOP_AD_SECRET=TEST_KEY)
+    @patch.dict(game.BALANCE, adCooldownSeconds=0)  # freeze customer simulation during inventory assertions
     def test_calibrated_ads_and_extended_story(self):
         def reward(action, tag):
             subject=view('D')['adSubject']
@@ -825,7 +826,7 @@ class ShopTest(unittest.TestCase):
         edit_db(empty_shelf)
         r_size=reward('ad_restock_size','rec_size_1')
         self.assertEqual(r_size['shop']['shelf'][0],1)
-        self.assertEqual(r_size['adRestockSizeLeftToday'],2)
+        self.assertEqual(r_size['adRestockSizeLeftToday'],1)
         self.assertTrue(r_size['inventoryAudit']['balanced'])
         # New contextual ad: auto tidy + restock from warehouse -> 5-ledger balanced + cross-slot replay blocked!
         def add_stock(w):

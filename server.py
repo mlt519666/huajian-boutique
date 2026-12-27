@@ -90,6 +90,39 @@ AD_ACTIONS = {
     'ad_auto_tidy':'AutoTidy', 'ad_design_bonus':'DesignBonus',
 }
 
+BALANCE=json.loads((ROOT/'config'/'balance.json').read_text(encoding='utf8'))
+AD_SLOTS=BALANCE['adSlots']
+if AD_SLOTS.keys()!=AD_ACTIONS.keys():
+    raise ValueError('奖励配置与服务端操作列表不匹配')
+
+def ad_budget(user,now):
+    day=time.strftime('%Y-%m-%d',time.gmtime(now))
+    used={a:user.get(f'ad{k}CountToday',0) if user.get(f'ad{k}Day')==day else 0
+          for a,k in AD_ACTIONS.items()}
+    total=max(0,BALANCE['adDailyGlobalLimit']-sum(used.values()))
+    spent=user.get('adCashToday',0) if user.get('adCashDay')==day else 0
+    left=max(0,round(BALANCE['adDailyCashCap']-spent,1))
+    global_next=user.get('lastAdAt',-86400)+BALANCE['adCooldownSeconds']
+    slots={}
+    for a,spec in AD_SLOTS.items():
+        ready=max(global_next,user.get('adLastBySlot',{}).get(a,-86400)+spec['cooldown'])
+        slots[a]=dict(left=max(0,spec['limit']-used[a]),limit=spec['limit'],readyAt=ready)
+    return dict(day=day,globalLeft=total,cashLeft=left,slots=slots)
+
+def authorize_ad(user,action,now):
+    budget=ad_budget(user,now)
+    slot=budget['slots'][action]
+    check(budget['globalLeft'] and slot['left'],'今日视频次数已用完','E_AD_LIMIT')
+    check(now>=slot['readyAt'],'视频奖励冷却中，请稍后再试','E_AD_WAIT')
+    if action in ('ad_relief','ad_daily_bonus','ad_vip_visit','ad_offline_double'):
+        check(budget['cashLeft']>0,'今日视频现金额度已用完','E_AD_CASH')
+    key='ad'+AD_ACTIONS[action]
+    user[key+'Day']=budget['day']
+    user[key+'CountToday']=slot['limit']-slot['left']+1
+    user['lastAdAt']=now
+    user.setdefault('adLastBySlot',{})[action]=now
+    return budget
+
 def ad_secret():
     value=os.environ.get('SHOP_AD_SECRET','').strip().encode()
     return value if len(value)>=32 else None
@@ -766,18 +799,8 @@ def run(world,u,p,now):
                        for k,sh in enumerate(me['shops'])]
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         sub_used=me.get('subsidyCountToday',0) if me.get('subsidyDay')==day_key else 0
-        ad_relief_used=me.get('adReliefCountToday',0) if me.get('adReliefDay')==day_key else 0
-        ad_bonus_used=me.get('adBonusCountToday',0) if me.get('adBonusDay')==day_key else 0
-        ad_gacha_used=me.get('adGachaCountToday',0) if me.get('adGachaDay')==day_key else 0
-        ad_rush_used=me.get('adRushCountToday',0) if me.get('adRushDay')==day_key else 0
-        ad_airdrop_used=me.get('adAirdropCountToday',0) if me.get('adAirdropDay')==day_key else 0
-        ad_fabric_used=me.get('adFabricCountToday',0) if me.get('adFabricDay')==day_key else 0
-        ad_vip_used=me.get('adVipCountToday',0) if me.get('adVipDay')==day_key else 0
-        ad_staff_used=me.get('adStaffCountToday',0) if me.get('adStaffDay')==day_key else 0
-        ad_offline_used=me.get('adOfflineCountToday',0) if me.get('adOfflineDay')==day_key else 0
-        ad_restock_size_used=me.get('adRestockSizeCountToday',0) if me.get('adRestockSizeDay')==day_key else 0
-        ad_auto_tidy_used=me.get('adAutoTidyCountToday',0) if me.get('adAutoTidyDay')==day_key else 0
-        ad_design_bonus_used=me.get('adDesignBonusCountToday',0) if me.get('adDesignBonusDay')==day_key else 0
+        budget=ad_budget(me,now)
+        counters={'ad'+key+'LeftToday':budget['slots'][a]['left'] for a,key in AD_ACTIONS.items()}
         if s['setup'] and not s['closed'] and me.get('lastActiveAt') and (now-me['lastActiveAt'])>=120 and not me.get('offlinePending'):
             mins=min(360,int((now-me['lastActiveAt'])//60))
             amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
@@ -786,18 +809,7 @@ def run(world,u,p,now):
         return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
-                    adReliefLeftToday=max(0,3-ad_relief_used),
-                    adBonusLeftToday=max(0,1-ad_bonus_used),
-                    adGachaLeftToday=max(0,2-ad_gacha_used),
-                    adRushLeftToday=max(0,2-ad_rush_used),
-                    adAirdropLeftToday=max(0,2-ad_airdrop_used),
-                    adFabricLeftToday=max(0,2-ad_fabric_used),
-                    adVipLeftToday=max(0,1-ad_vip_used),
-                    adStaffLeftToday=max(0,1-ad_staff_used),
-                    adOfflineLeftToday=max(0,2-ad_offline_used),
-                    adRestockSizeLeftToday=max(0,3-ad_restock_size_used),
-                    adAutoTidyLeftToday=max(0,2-ad_auto_tidy_used),
-                    adDesignBonusLeftToday=max(0,2-ad_design_bonus_used),
+                    adBudget=budget,**counters,
                     offlinePending=me.get('offlinePending'),
                     coopDecorAllowed=bool(s.get('coopDecorAllowed')),
                     rateableCoops=[x for x in me.get('rateableCoops',[]) if not x.get('rated')][-4:],
@@ -825,6 +837,9 @@ def run(world,u,p,now):
     a=p['action']
     if a in AD_ACTIONS:
         journal=verify_ad_receipt(a,p.get('receipt'),me,now)
+        reward_budget=authorize_ad(me,a,now)
+        cash_left=reward_budget['cashLeft']
+        ad_cash=0
     w=mine()
     fi=active_friend_invite(u)
     if a=='showcase':
@@ -1228,11 +1243,6 @@ def run(world,u,p,now):
         meta=s.get('floorMeta',{}).get(str(fl))
         check(meta is not None,'楼层不存在')
         check(meta.get('readyAt',0)>now and not meta.get('completedOnce'),'当前没有施工任务')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adSkipDay')!=day_key:
-            me['adSkipDay']=day_key;me['adSkipCountToday']=0
-        check(me['adSkipCountToday']<5,'今日施工加速已达 5 次上限')
-        me['adSkipCountToday']+=1
         meta['readyAt']=now;meta['completedOnce']=True
         s['last']=f'{meta["label"]} 已通过激励加速完工开放！'
     elif a=='build_transit':
@@ -1770,23 +1780,14 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取周转补贴','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(me['cash']<100,'当前资金充足，无需应急周转补贴')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adReliefDay')!=day_key:
-            me['adReliefDay']=day_key;me['adReliefCountToday']=0
-        check(me['adReliefCountToday']<3,'今日应急周转激励已达 3 次上限')
-        me['adReliefCountToday']+=1
-        me['cash']=round(me['cash']+180,1)
-        s['last']=f'应急周转补贴已到账 +¥180（今日 {me["adReliefCountToday"]}/3）'
+        ad_cash=min(120,cash_left)
+        me['cash']=round(me['cash']+ad_cash,1)
+        s['last']=f'应急周转补贴已到账 +¥{ad_cash}（今日 {me["adReliefCountToday"]}/2）'
     elif a=='ad_daily_bonus':
         check(not fi and not w,'仅店主本人可领取日结补贴','E_PERMISSION')
         check(s['closed'] and s.get('bill'),'请先打烊生成营业日报后再领取')
         check(not s['bill'].get('adBonusClaimed'),'本日营业补贴已领取','E_DUPLICATE')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adBonusDay')!=day_key:
-            me['adBonusDay']=day_key;me['adBonusCountToday']=0
-        check(me['adBonusCountToday']<1,'今日日结经营补贴已达 1 次上限')
-        bonus=round(min(240.0,max(60.0,s['bill'].get('sales',0)*0.2)),1)
-        me['adBonusCountToday']+=1
+        ad_cash=bonus=round(min(cash_left,180.0,max(60.0,s['bill'].get('sales',0)*0.2)),1)
         s['bill']['adBonusClaimed']=True
         s['bill']['adBonus']=bonus
         me['cash']=round(me['cash']+bonus,1)
@@ -1796,12 +1797,11 @@ def run(world,u,p,now):
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=3 or any(x[0]==9 for x in s['layout']) or (len(s.get('owned',[]))>9 and s['owned'][9]>0),'需店铺达 Lv.3 或购入花间扭蛋机后解锁')
         check(s['gachaCount']<8,'今日扭蛋次数已用完')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adGachaDay')!=day_key:
-            me['adGachaDay']=day_key;me['adGachaCountToday']=0
-        check(me['adGachaCountToday']<2,'今日免费激励扭蛋已达 2 次上限')
-        me['adGachaCountToday']+=1
-        roll=(s['day']*13+s['gachaCount']*7+s['sold']+1)%4
+        roll=secrets.randbelow(4)
+        if me.get('adGachaPity') or cash_left<80:
+            roll=1
+        me['adGachaPity']=roll in (0,2)
+        ad_cash={0:55,3:80}.get(roll,0)
         s['gachaCount']+=1
         if roll==0:
             me['cash']=round(me['cash']+55,1);s['profit']=round(s['profit']+55,1)
@@ -1820,11 +1820,6 @@ def run(world,u,p,now):
     elif a=='ad_rush_promo':
         check(not fi and not w,'仅店主本人可开启热潮宣传','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adRushDay')!=day_key:
-            me['adRushDay']=day_key;me['adRushCountToday']=0
-        check(me['adRushCountToday']<2,'今日热潮宣传激励已达 2 次上限')
-        me['adRushCountToday']+=1
         s['boost']=min(30,s['boost']+12)
         s['promoUntil']=now+45
         s['satisfaction']=min(100,s['satisfaction']+5)
@@ -1835,11 +1830,6 @@ def run(world,u,p,now):
         pending=[q for q in s.get('orders',[]) if not q.get('arrived')]
         ext_pend=list(s.get('extOrders',[]))
         check(len(pending)>0 or len(ext_pend)>0,'当前没有在途货单需要空运')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adAirdropDay')!=day_key:
-            me['adAirdropDay']=day_key;me['adAirdropCountToday']=0
-        check(me['adAirdropCountToday']<2,'今日极速空运激励已达 2 次上限')
-        me['adAirdropCountToday']+=1
         for q in pending:
             s['stock'][q['i']]+=q['qty']
             s['ledgerIn'][q['i']]+=q['qty']
@@ -1857,23 +1847,13 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2 or len(s['designs'])>floor.BASE_COUNT or 'W12' in s.get('wholesalers',[]),'需达 Lv.2、创作原创或签约面料商后解锁')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adFabricDay')!=day_key:
-            me['adFabricDay']=day_key;me['adFabricCountToday']=0
-        check(me['adFabricCountToday']<2,'今日免费面料补给已达 2 次上限')
-        me['adFabricCountToday']+=1
         s['fabricRolls']=s.get('fabricRolls',0)+2
         s['last']=f'🧵 免费高定面料补给到账 +2 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/2）'
     elif a=='ad_vip_visit':
         check(not fi and not w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adVipDay')!=day_key:
-            me['adVipDay']=day_key;me['adVipCountToday']=0
-        check(me['adVipCountToday']<1,'今日时尚博主探店已达 1 次上限')
-        me['adVipCountToday']+=1
-        amt=360.0 if s['level']>=6 else 260.0 if s['level']>=4 else 160.0
+        ad_cash=amt=min(cash_left,360.0 if s['level']>=6 else 260.0 if s['level']>=4 else 160.0)
         me['cash']=round(me['cash']+amt,1)
         s['sales']=round(s['sales']+amt,1);s['totalSales']=round(s['totalSales']+amt,1);s['profit']=round(s['profit']+amt,1)
         s['vipCount']=s.get('vipCount',0)+1
@@ -1881,16 +1861,11 @@ def run(world,u,p,now):
         s['satisfaction']=min(100,s['satisfaction']+6)
         s['boost']=min(30,s['boost']+12)
         s['promoUntil']=max(s.get('promoUntil',0),now)+35
-        s['last']=f'🌟 时尚博主探店大单成交 +¥{int(amt)} · 全店好评 +2 · 满意度 +6！'
+        s['last']=f'🌟 时尚博主探店大单成交 +¥{amt} · 全店好评 +2 · 满意度 +6！'
     elif a=='ad_staff_boost':
         check(not fi and not w,'仅店主本人可开启全员特训提速','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(len(s.get('staff',[]))>0,'请先招募至少 1 名在岗员工')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adStaffDay')!=day_key:
-            me['adStaffDay']=day_key;me['adStaffCountToday']=0
-        check(me['adStaffCountToday']<1,'今日员工免费特训提速已达 1 次上限')
-        me['adStaffCountToday']+=1
         trainee=min(s['staff'],key=lambda e:(e.get('level',1),e.get('xp',0)))
         if trainee.get('level',1)<10:trainee['level']=trainee.get('level',1)+1
         else:trainee['xp']=100
@@ -1905,18 +1880,13 @@ def run(world,u,p,now):
         need_size=g.get('size','M')
         check(g.get('sizeShortage') or (s['shelf'][sku_i]<=0),'当前队首顾客尺码现货充足，无需急救调货')
         check(floor.capacity(s,sku_i)>s['shelf'][sku_i] or g.get('sizeShortage'),'对应货架已满，请先腾出货位')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adRestockSizeDay')!=day_key:
-            me['adRestockSizeDay']=day_key;me['adRestockSizeCountToday']=0
-        check(me['adRestockSizeCountToday']<3,'今日缺码急救调货已达 3 次上限')
-        me['adRestockSizeCountToday']+=1
         s['shelf'][sku_i]+=1
         s['ledgerIn'][sku_i]+=1
         sz_map=s.setdefault('sizes',{}).setdefault(str(sku_i),{'S':0,'M':0,'L':0})
         sz_map[need_size]=sz_map.get(need_size,0)+1
         sync_sizes(s)
         item_nm=catalog.BASE_SIX[sku_i]['name'] if sku_i<floor.BASE_COUNT else s['designs'][sku_i]['name']
-        s['last']=f'🚚 缺码急救调货送达！{item_nm}（{need_size} 码）+1 件已直上货架（今日 {me["adRestockSizeCountToday"]}/3）'
+        s['last']=f'🚚 缺码急救调货送达！{item_nm}（{need_size} 码）+1 件已直上货架（今日 {me["adRestockSizeCountToday"]}/2）'
     elif a=='ad_auto_tidy':
         check(not fi and not w,'仅店主本人可使用一键理货整理','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
@@ -1929,11 +1899,6 @@ def run(world,u,p,now):
             mv=min(s['stock'][k],space)
             if mv>0:can_restock.append((k,mv))
         check(left_trials or can_restock,'试衣间与货架已整齐，暂无可自动整理补货项目')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adAutoTidyDay')!=day_key:
-            me['adAutoTidyDay']=day_key;me['adAutoTidyCountToday']=0
-        check(me['adAutoTidyCountToday']<2,'今日一键理货整理已达 2 次上限')
-        me['adAutoTidyCountToday']+=1
         tidied=0
         for tr in left_trials:
             restore(s,tr['i']);tr['state']='tidied';tidied+=1
@@ -1953,11 +1918,6 @@ def run(world,u,p,now):
         check(len(s['designs'])>floor.BASE_COUNT,'请先在原创设计台创作至少 1 款原创服装')
         sku_k=p.get('sku',len(s['designs'])-1)
         check(type(sku_k)==int and floor.BASE_COUNT<=sku_k<len(s['designs']),'无效原创款式')
-        day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-        if me.get('adDesignBonusDay')!=day_key:
-            me['adDesignBonusDay']=day_key;me['adDesignBonusCountToday']=0
-        check(me['adDesignBonusCountToday']<2,'今日原创高定增产已达 2 次上限')
-        me['adDesignBonusCountToday']+=1
         s['stock'][sku_k]+=3
         s['ledgerIn'][sku_k]+=3
         s['last']=f'✂️ 原创高定增产完工！「{s["designs"][sku_k]["name"]}」+3 件已入库（今日 {me["adDesignBonusCountToday"]}/2）'
@@ -1965,18 +1925,11 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取托管收益','E_PERMISSION')
         pend=me.get('offlinePending')
         check(pend and pend.get('amount',0)>0,'当前没有待领取的托管收益')
-        mult=1
-        if a=='ad_offline_double':
-            day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
-            if me.get('adOfflineDay')!=day_key:
-                me['adOfflineDay']=day_key;me['adOfflineCountToday']=0
-            check(me['adOfflineCountToday']<2,'今日离线双倍收益已达 2 次上限')
-            me['adOfflineCountToday']+=1
-            mult=2
-        gain=round(pend['amount']*mult,1)
+        ad_cash=min(cash_left,pend['amount']) if a=='ad_offline_double' else 0
+        gain=round(pend['amount']+ad_cash,1)
         me['offlinePending']=None;me['lastActiveAt']=now
         me['cash']=round(me['cash']+gain,1);s['profit']=round(s['profit']+gain,1)
-        s['last']=(f'✨ 双倍托管收益到账 +¥{gain}' if mult==2 else f'💰 托管收益已领取 +¥{gain}')+f'（离店 {pend["minutes"]} 分钟）'
+        s['last']=(f'✨ 托管收益到账 +¥{gain}（含额外 ¥{ad_cash}）' if ad_cash else f'💰 托管收益已领取 +¥{gain}')+f'（离店 {pend["minutes"]} 分钟）'
     elif a=='staff_duty':
         kind=p.get('kind')
         fl=s.get('currentFloor',1)
@@ -2260,7 +2213,11 @@ def run(world,u,p,now):
     else:
         raise ValueError('未知操作')
     if a in AD_ACTIONS:
+        check(0<=ad_cash<=cash_left,'视频现金额度不足','E_AD_CASH')
+        journal[-1]['cash']=ad_cash
         me['adJournal']=journal
+        me['adCashDay']=reward_budget['day']
+        me['adCashToday']=round(BALANCE['adDailyCashCap']-cash_left+ad_cash,1)
     if fi and a not in ('layout','rate_coop'):
         finish_invite(fi, True)
     elif w and w['shift']:
