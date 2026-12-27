@@ -180,16 +180,10 @@ const npcPortrait=ch=>{
   '<path d="M21 38l7 5 7-5" fill="none" stroke="#f3cf7b" stroke-width="2.2"/>'
  return '<svg class="npcArt" viewBox="0 0 56 56"><circle cx="28" cy="28" r="26" fill="'+bg+'" stroke="#f0cd80" stroke-width="2.5"/><path d="M12 52c2-11 9-16 16-16s14 5 16 16" fill="'+coat+'"/><circle cx="28" cy="26" r="10.5" fill="#f2c6a0"/><path d="M17.5 24c1-9 6-12 10.5-12s9.5 3 10.5 12c-3-4-7-5-10.5-5s-7.5 1-10.5 5Z" fill="'+hair+'"/><circle cx="24" cy="27" r="1.4" fill="#2b1e16"/><circle cx="32" cy="27" r="1.4" fill="#2b1e16"/><path d="M24.5 31.5q3.5 3 7 0" fill="none" stroke="#9e4e44" stroke-width="1.6" stroke-linecap="round"/>'+acc+'</svg>'
 }
-const staffPortrait=(roleId,cls='')=>{
- const cfg={
-  cashier:{bg:'#e5f1ec',coat:'#1b4f42',accent:'#e8c170',hair:'#2c211d',prop:'<rect x="36" y="38" width="12" height="10" rx="2" fill="#f5d58c" stroke="#5b3e14" stroke-width="1.2"/><path d="M39 42h6M39 45h4" stroke="#1b4f42" stroke-width="1.2"/>'},
-  merchandiser:{bg:'#f5ede0',coat:'#8d5b35',accent:'#f5e2ba',hair:'#3e2a1e',prop:'<path d="M36 45l6-5 6 5" fill="none" stroke="#f5d58c" stroke-width="1.8" stroke-linecap="round"/><path d="M42 40v-3a2 2 0 1 1 2 2" fill="none" stroke="#f5d58c" stroke-width="1.4"/>'},
-  tailor:{bg:'#f5e7ea',coat:'#6f2c3f',accent:'#f2cf88',hair:'#2a2024',prop:'<path d="M17 16q11-6 22 0c-1-6-6-9-11-9s-10 3-11 9Z" fill="#7d2f45"/><path d="M22 39q6 5 12 0" fill="none" stroke="#f5d27b" stroke-width="2" stroke-dasharray="2 2"/>'},
-  stylist:{bg:'#e7eef6',coat:'#2f5478',accent:'#f3cf80',hair:'#3d2720',prop:'<path d="M22 38l6 7 6-7" fill="#d97a66"/><path d="M41 37l1.5 3 3.2.5-2.3 2.2.5 3.3-2.9-1.5-2.9 1.5.5-3.3-2.3-2.2 3.2-.5Z" fill="#f3c862"/>'},
-  promoter:{bg:'#f6eee1',coat:'#b06c35',accent:'#fff1cc',hair:'#43281d',prop:'<path d="M20 39l16 12" stroke="#f5d58c" stroke-width="3.2" stroke-linecap="round"/><circle cx="39" cy="42" r="4" fill="#f5d58c"/>'},
-  barista:{bg:'#e6f1ec',coat:'#355f4f',accent:'#f6e6c2',hair:'#2f221b',prop:'<rect x="36" y="40" width="9" height="8" rx="2" fill="#fff7e2" stroke="#6c4d27" stroke-width="1.2"/><path d="M45 42h2a2 2 0 0 1 0 4h-2" fill="none" stroke="#fff7e2" stroke-width="1.2"/><path d="M39 38v-2M42 38v-2" stroke="#d9a653" stroke-width="1.2" stroke-linecap="round"/>'}
- }[roleId]||{bg:'#edf2ee',coat:'#245347',accent:'#f0cc7e',hair:'#2d211b',prop:''}
- return '<svg class="staffPortrait '+cls+'" viewBox="0 0 56 56"><rect width="56" height="56" rx="13" fill="'+cfg.bg+'"/><path d="M10 56c2-12 9-18 18-18s16 6 18 18Z" fill="'+cfg.coat+'"/><path d="M23 38l5 6 5-6" fill="'+cfg.accent+'" opacity=".88"/><circle cx="28" cy="24" r="10.2" fill="#f4cba8"/><path d="M17.5 23c.8-8.8 5.6-12 10.5-12s9.7 3.2 10.5 12c-3.2-3.8-7-4.8-10.5-4.8S20.7 19.2 17.5 23Z" fill="'+cfg.hair+'"/><circle cx="24.2" cy="25.2" r="1.35" fill="#2c1e16"/><circle cx="31.8" cy="25.2" r="1.35" fill="#2c1e16"/><path d="M25 29.8q3 2.4 6 0" fill="none" stroke="#a65246" stroke-width="1.5" stroke-linecap="round"/>'+cfg.prop+'</svg>'
+const staffPortrait=(roleId,cls='',name='')=>{
+ const male=roleId==='merchandiser'||['陆景明','周屿白','程慕远','江砚辞'].includes(name)
+ const file=male?'staff_male_ready':'staff_female_welcome'
+ return '<img class="staffPortrait '+cls+'" alt="" src="/portraits/'+file+'.webp">'
 }
 const sizeStockHtml=i=>{
  const total=s.shelf?.[i]||0,sz=s.sizes?.[i]
@@ -2253,7 +2247,7 @@ function openPage(a){
  const rosterHtml=roster.length?'<div class="staffRoster">'+roster.map(st=>{
   const spec=BD.STAFF_ROLES.find(r=>r.id===st.role)||BD.STAFF_ROLES[0]
   const stLbl=s.floorMeta?.[String(st.floor??1)]?.label||((st.floor??1)+'F')
-  return '<div class="staffItem"><div class="staffHead">'+staffPortrait(st.role,'sm')+'<div class="staffInfo"><div class="staffNameRow"><b>'+st.name+'</b><span class="staffBadge" style="background:'+spec.color+'">'+spec.name+'</span><span class="pillTag gold">Lv.'+st.level+'</span><span class="pillTag">日薪 ¥'+(spec.dailyWage||80)+'</span></div>'+
+  return '<div class="staffItem"><div class="staffHead">'+staffPortrait(st.role,'sm',st.name)+'<div class="staffInfo"><div class="staffNameRow"><b>'+st.name+'</b><span class="staffBadge" style="background:'+spec.color+'">'+spec.name+'</span><span class="pillTag gold">Lv.'+st.level+'</span><span class="pillTag">日薪 ¥'+(spec.dailyWage||80)+'</span></div>'+
   '<div class="stockBar"><i style="width:'+st.xp+'%"></i><span>熟练度 '+st.xp+'/100 · 值守 '+stLbl+'</span></div></div></div>'+
   '<div class="staffMetrics">'+staffStatText(st)+'</div>'+
   '<div class="staffFooter"><div class="floorChips">'+(fmList.length>1?fmList.map(m=>'<button type="button" class="'+((st.floor??1)===m.floor?'picked':'')+'" data-a="assignStaff:'+st.id+':'+m.floor+'">'+m.label+'</button>').join(''):'')+
