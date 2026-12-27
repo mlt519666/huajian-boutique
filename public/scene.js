@@ -71,7 +71,7 @@ async function loadCast(file){
    if(!upgradeFrame)upgradeFrame=requestAnimationFrame(()=>{upgradeFrame=0;upgradeReadyCB?.()})
   }catch(e){console.warn('Character fallback',file,e)}
 }
-const starter=loadCast(files[0])
+loadCast(files[0])
 // Load core 1F storefront props immediately; stagger secondary props slightly so starter character GLBs aren't starved on slower links
 const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin']
 const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
@@ -80,7 +80,9 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
 // Queue the rest behind core props without waiting for CPU-side skin decoding.
-const castLoaded=Promise.race([starter,new Promise(resolve=>setTimeout(resolve,2200))])
+// Keep large background transfers out of the save request's HTTP/1.1 queue.
+const shopReady=new Promise(resolve=>addEventListener('shopready',resolve,{once:true}))
+const castLoaded=shopReady
  .then(()=>Promise.all(files.slice(1).map(loadCast)))
 // Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
 async function loadSecondaryProps(){
@@ -89,7 +91,7 @@ async function loadSecondaryProps(){
  await Promise.all([worker(),worker()])
 }
 // Let visible characters finish first, but keep furniture progressing on a stalled link.
-Promise.race([castLoaded,new Promise(resolve=>setTimeout(resolve,4500))]).then(loadSecondaryProps)
+shopReady.then(()=>Promise.race([castLoaded,new Promise(resolve=>setTimeout(resolve,4500))])).then(loadSecondaryProps)
 loadGLB(new URL('./models/scanner_wireless_brass.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs.scanner=g;upgradePropCB?.('counter')})
  .catch(e=>console.warn('GLB scanner load fallback:',e))

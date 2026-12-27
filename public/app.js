@@ -1008,7 +1008,9 @@ function refreshAuthUi(){
 async function fetchAuthMe(start=false){
  if(window.singlePreview)return null
  try{
-  const r=start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin',priority:'high'})
+  const early=start&&window.startupAccount
+  if(start)delete window.startupAccount
+  const r=(early&&await early)||(start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin',priority:'high'}))
   if(!r.ok)return null
   const res=await r.json()
   authUser=res.loggedIn?res.user:null
@@ -1751,7 +1753,10 @@ function draw(){
  const sec=Math.ceil(+el.dataset.eta-d.now)
  el.textContent=sec>0?sec+'s':'已送达'
  }
- $('#load').style.display='none'
+ if($('#load').style.display!=='none'){
+  $('#load').style.display='none'
+  window.dispatchEvent(new Event('shopready'))
+ }
  const minute=s.closed?s.hours[1]:Math.floor(s.hours[0]+(s.clockElapsed??0))
  const spd=s.clockSpeed??1
  const spdBadge=s.closed?'':spd===0?'⏸':spd+'×'
