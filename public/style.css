@@ -1545,3 +1545,334 @@ body :is(.fi-dept-tabs,.fcb-tabs) button{flex:none}
 body .fi-price-main,body #fiListCount{white-space:nowrap}
 @media(max-width:960px){body .fi-count-bar span+span{display:none}}
 @media(min-width:1151px){body #fleurMasterStationBtn{right:calc(var(--edge) + 7vw)}body #fleurCastBookBtn{right:calc(var(--edge) + 7vw + 122px)}body #head .headLeft{max-width:calc(93vw - 289px - var(--edge) - env(safe-area-inset-left))}}
+
+
+/* ============================================================================
+ * remove-ai-design v0.3.7 Locked Implementation:
+ * Proposal A (Two-Step Warm Paper Auth & A1 Inputs)
+ * Proposal H1 (Saint-Germain Ultra-Thin Top HUD Bar + Collapsible Shop-Ops Drawer)
+ * Proposal S1 (Cinema Portrait Story Dialogue + 2-Choice Management Dilemmas)
+ * ============================================================================ */
+dialog {
+  overscroll-behavior: contain;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+button, input, select { touch-action: manipulation; }
+button:active:not(:disabled) { transform: scale(0.97); }
+body:has(dialog[open]) #earlyStore header,
+body:has(dialog[open]) #earlyStore #earlyMove { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+
+/* ---- Proposal A: Two-Step Warm Paper Auth / Welcome & Unified Account ---- */
+dialog.authNarrow {
+  width: min(432px, 94vw) !important;
+  max-width: 94vw;
+  padding: 20px !important;
+  border-radius: 18px !important;
+  background: #faf7f1 !important;
+  border: 1px solid rgba(166, 124, 59, 0.36) !important;
+  box-shadow: 0 22px 52px rgba(20, 16, 12, 0.34), 0 0 0 1px rgba(255, 253, 248, 0.65) inset !important;
+  color: #26251e;
+}
+.openCardA { display: grid; gap: 13px; min-width: 0; }
+.openHeadA { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.openHeadA h2 {
+  margin: 0; font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+  font-size: 22px !important; line-height: 1.2; letter-spacing: -0.015em; color: #26251e !important;
+}
+.openHeadA p { margin: 4px 0 0; font-size: 13px; color: rgba(38, 37, 30, 0.68); line-height: 1.5; }
+.openStepPill {
+  flex: none; font-size: 11.5px; font-weight: 600; color: rgba(38, 37, 30, 0.68);
+  background: #efece4; padding: 4px 9px; border-radius: 7px; white-space: nowrap;
+}
+.authTabsA1 {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px;
+  padding: 3px; background: rgba(38, 37, 30, 0.07); border-radius: 10px; border: 0;
+}
+.authTabsA1 button {
+  height: 34px; min-height: 34px !important; padding: 0 10px; border: 0 !important;
+  border-radius: 7px !important; background: transparent !important; box-shadow: none !important;
+  color: rgba(38, 37, 30, 0.68) !important; font-size: 13px; font-weight: 600;
+  transition: background-color 140ms cubic-bezier(.23,1,.32,1), color 140ms cubic-bezier(.23,1,.32,1);
+}
+.authTabsA1 button.picked {
+  background: #ffffff !important; color: #26251e !important; border: 0 !important; outline: none !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+.authFormA1 { display: grid; gap: 11px; }
+.authFieldA1 { display: grid; gap: 5px; min-width: 0; }
+.authFieldA1 label {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: 12.5px; font-weight: 600; color: #464238;
+}
+.authFieldA1 label em {
+  font-style: normal; font-weight: 500; font-size: 11.5px;
+  color: rgba(38, 37, 30, 0.50); font-variant-numeric: tabular-nums;
+}
+.inWrapA1 { position: relative; display: flex; align-items: center; }
+.inA1 {
+  width: 100% !important; height: 42px; min-height: 42px; padding: 0 38px 0 12px !important;
+  border: 1px solid transparent !important; border-radius: 10px !important;
+  background: rgba(120, 120, 128, 0.12) !important; color: #1f1e19 !important;
+  font-size: 14px; box-shadow: none !important;
+  transition: background-color 140ms cubic-bezier(.23,1,.32,1), box-shadow 140ms cubic-bezier(.23,1,.32,1);
+}
+.inA1::placeholder { color: rgba(60, 60, 67, 0.72); }
+.inA1:focus {
+  outline: none !important; background: #ffffff !important;
+  box-shadow: 0 0 0 1px rgba(26, 75, 63, 0.45), 0 0 0 3.5px rgba(26, 75, 63, 0.16) !important;
+}
+.inActA1 {
+  position: absolute; right: 6px; width: 28px; height: 28px; min-height: 28px !important;
+  padding: 0 !important; border: 0 !important; border-radius: 7px !important;
+  background: transparent !important; box-shadow: none !important;
+  color: rgba(38, 37, 30, 0.58) !important; display: grid; place-items: center;
+}
+.inActA1:hover { background: rgba(38, 37, 30, 0.08) !important; color: #26251e !important; }
+.inActA1 svg { width: 15px; height: 15px; stroke-width: 1.8; }
+.btnA1Primary {
+  height: 42px; min-height: 42px !important; width: 100%; border: 0 !important;
+  border-radius: 10px !important; background: #1a4b3f !important; color: #ffffff !important;
+  font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  box-shadow: none !important;
+  transition: background-color 140ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1);
+}
+.btnA1Primary:hover:not(:disabled) { background: #143b32 !important; }
+.btnA1Primary.isLoading { opacity: 0.92; cursor: wait; }
+.btnSpin {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #ffffff;
+  animation: bootspin 0.7s linear infinite;
+}
+.btnA1Ghost {
+  height: 38px; min-height: 38px !important; width: 100%;
+  border: 1px solid rgba(38, 37, 30, 0.18) !important; border-radius: 10px !important;
+  background: transparent !important; color: #26251e !important;
+  font-size: 13.5px; font-weight: 600; box-shadow: none !important;
+  transition: background-color 140ms cubic-bezier(.23,1,.32,1), transform 120ms cubic-bezier(.23,1,.32,1);
+}
+.btnA1Ghost:hover:not(:disabled) { background: rgba(38, 37, 30, 0.05) !important; }
+.btnA1Link {
+  border: 0 !important; background: transparent !important; box-shadow: none !important;
+  padding: 2px 4px !important; min-height: 28px !important; border-radius: 6px !important;
+  color: #1a4b3f !important; font-size: 12.5px; font-weight: 600;
+}
+.btnA1Link:hover { background: rgba(26, 75, 63, 0.08) !important; }
+.openSubLinks { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.openFootA {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding-top: 10px; border-top: 1px solid rgba(38, 37, 30, 0.10);
+  font-size: 12px; color: rgba(38, 37, 30, 0.56);
+}
+.openFootActs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.authLoggedBar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 10px; background: #eef4f1;
+  border: 1px solid rgba(26, 75, 63, 0.22);
+}
+.authLoggedBar b { font-size: 13.5px; color: #163d33; display: block; }
+.authLoggedBar small { margin: 2px 0 0; font-size: 12px; color: rgba(22, 61, 51, 0.72); }
+.openCardStep2 .setupCards { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 8px; margin: 0; }
+.openCardStep2 .setupBlock { gap: 4px; }
+.openCardStep2 .setupBlock b { font-size: 12.5px; color: #464238; }
+.openCardStep2 .choiceRow button,
+.openCardStep2 .spotGrid button {
+  min-height: 36px; padding: 6px 9px; border-radius: 9px !important;
+  background: #ffffff; border: 1px solid rgba(38, 37, 30, 0.14); color: #26251e;
+}
+.openCardStep2 .choiceRow button.picked,
+.openCardStep2 .spotGrid button.picked {
+  background: #1a4b3f !important; color: #ffffff !important; border-color: #1a4b3f !important;
+}
+.openCardStep2 .choiceRow button.picked small { color: rgba(255, 255, 255, 0.80) !important; }
+.accSingleCol { max-width: 480px; margin: 0 auto; display: grid; gap: 12px; }
+.accCardA1 {
+  background: #ffffff; border-radius: 14px; padding: 16px;
+  border: 1px solid rgba(38, 37, 30, 0.10); display: grid; gap: 12px;
+}
+.accPrivacy {
+  background: #f3efe6; border-radius: 10px; padding: 10px 12px;
+  border: 1px solid rgba(38, 37, 30, 0.10); font-size: 12.5px; color: rgba(38, 37, 30, 0.72);
+}
+.accPrivacy summary {
+  cursor: pointer; list-style: none; display: flex; justify-content: space-between;
+  align-items: center; font-weight: 600; color: #26251e;
+}
+.accPrivacyBody { margin-top: 10px; }
+@media (max-height: 520px) {
+  dialog.authNarrow { padding: 12px 16px !important; max-height: 94dvh; overflow-y: auto; }
+  .openCardA { gap: 8px; }
+  .openHeadA h2 { font-size: 18px !important; }
+  .inA1 { height: 36px; min-height: 36px; }
+  .btnA1Primary { height: 36px; min-height: 36px !important; }
+  .btnA1Ghost { height: 34px; min-height: 34px !important; }
+}
+
+/* ---- Proposal H1: Saint-Germain Ultra-Thin Top HUD Bar + Collapsible Shop-Ops Drawer ---- */
+body #fleurMasterStationBtn,
+body #fleurCastBookBtn {
+  position: fixed !important; left: -9999px !important; top: -9999px !important;
+  width: 1px !important; height: 1px !important; opacity: 0 !important;
+  pointer-events: none !important; overflow: hidden !important;
+}
+body #head {
+  position: fixed !important;
+  top: calc(10px + env(safe-area-inset-top)) !important;
+  left: max(12px, env(safe-area-inset-left)) !important;
+  right: max(12px, env(safe-area-inset-right)) !important;
+  inset: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left)) !important;
+  padding: 0 !important;
+  display: flex !important; align-items: center; justify-content: space-between; gap: 8px;
+  pointer-events: none; z-index: 28;
+}
+html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important; }
+.hudCluster {
+  pointer-events: auto; display: inline-flex; align-items: center; height: 36px;
+  background: rgba(250, 246, 238, 0.94); color: #26251e;
+  border: 1px solid rgba(166, 124, 59, 0.36); border-radius: 9px;
+  box-shadow: 0 4px 16px rgba(20, 16, 12, 0.14);
+  overflow: hidden; min-width: 0; max-width: calc(100vw - 190px);
+}
+#head .hudSeg {
+  height: 36px !important; min-height: 36px !important; padding: 0 11px !important;
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  box-shadow: none !important; backdrop-filter: none !important;
+  color: #26251e !important; font-size: 12.5px; font-weight: 600;
+  font-family: "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+  font-variant-numeric: tabular-nums; gap: 6px; white-space: nowrap; flex-shrink: 0;
+}
+#head .hudSeg:hover { background: rgba(26, 75, 63, 0.08) !important; }
+#head .hudSeg b { color: #26251e !important; font-weight: 700; font-family: inherit; }
+#head .hudCash { color: #1a4b3f !important; font-weight: 700; }
+#head .hudFloor em { font-style: normal; font-weight: 500; color: rgba(38, 37, 30, 0.62); }
+.hudSep { width: 1px; height: 15px; background: rgba(38, 37, 30, 0.14); flex: none; }
+.hudRight {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; flex: none;
+}
+#head .h1Btn {
+  height: 36px !important; min-height: 36px !important; padding: 0 11px !important;
+  border-radius: 9px !important; background: rgba(250, 246, 238, 0.94) !important;
+  color: #26251e !important; border: 1px solid rgba(166, 124, 59, 0.36) !important;
+  box-shadow: 0 4px 16px rgba(20, 16, 12, 0.14) !important; backdrop-filter: none !important;
+  font-size: 12.5px; font-weight: 600; gap: 5px; position: relative;
+}
+#head .h1Btn:hover { background: #ffffff !important; border-color: rgba(166, 124, 59, 0.65) !important; }
+#head .h1Btn svg { width: 16px; height: 16px; color: #3d352c !important; stroke-width: 1.75; }
+#head .h1Icon { width: 36px !important; padding: 0 !important; justify-content: center; }
+#head #authBtn.logged {
+  background: #1a4b3f !important; color: #fffaf0 !important; border-color: #1a4b3f !important;
+}
+.opsDot {
+  position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%;
+  background: #c77c2e; box-shadow: 0 0 0 2px #faf6ee;
+}
+.opsDrawer {
+  pointer-events: auto; position: fixed;
+  top: calc(52px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  width: 210px; max-height: calc(100dvh - 76px); overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(250, 247, 241, 0.98); border: 1px solid rgba(166, 124, 59, 0.42);
+  border-radius: 12px; padding: 8px; z-index: 35;
+  box-shadow: 0 16px 38px rgba(20, 16, 12, 0.24);
+  display: grid; gap: 2px;
+}
+.opsSecTitle {
+  font-size: 11px; font-weight: 700; color: rgba(38, 37, 30, 0.50);
+  padding: 6px 8px 3px; letter-spacing: 0.03em;
+}
+.opsSecTitle:not(:first-child) { margin-top: 4px; border-top: 1px solid rgba(38, 37, 30, 0.08); padding-top: 8px; }
+#head .opsDrawer button {
+  width: 100%; height: 34px !important; min-height: 34px !important; padding: 0 9px !important;
+  justify-content: flex-start; gap: 8px; border: 0 !important; border-radius: 7px !important;
+  background: transparent !important; box-shadow: none !important; color: #26251e !important;
+  font-size: 13px; font-weight: 600;
+}
+#head .opsDrawer button:hover { background: rgba(26, 75, 63, 0.09) !important; }
+#head .opsDrawer button svg { width: 15px; height: 15px; color: #4a4035 !important; }
+#head .opsDrawer button.hasPending { color: #9c5a14 !important; background: #fbf1dc !important; }
+#head .opsDrawer button.lit { color: #1a4b3f !important; background: #eaf3ef !important; }
+@media (max-width: 680px) {
+  .hudCluster { max-width: calc(100vw - 144px); }
+  #head .hudSeg { padding: 0 7px !important; font-size: 11.5px; gap: 4px; }
+  #head .hudFloor em, #head .h1Lbl, #head .spdPill { display: none; }
+  #head .h1Btn { padding: 0 8px !important; height: 34px !important; min-height: 34px !important; font-size: 11.5px; }
+  #head .h1Icon, #head .h1Btn[data-a="菜单"], #head .h1OpsBtn { width: 34px !important; padding: 0 !important; }
+  .hudCluster, #head .hudSeg { height: 34px !important; min-height: 34px !important; }
+}
+@media (max-width: 420px) {
+  #head #guideBtn { width: 30px !important; }
+  #head #authBtn { padding: 0 6px !important; font-size: 11px; }
+  .hudRight { gap: 4px; }
+  .hudCluster { max-width: calc(100vw - 150px); }
+}
+
+/* ---- Proposal S1: Cinema Portrait Story Dialogue & 2-Choice Dilemmas ---- */
+#storyGuide {
+  position: fixed !important; left: 50% !important; top: calc(54px + env(safe-area-inset-top)) !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(460px, calc(100vw - 28px)) !important; max-width: min(460px, calc(100vw - 28px)) !important;
+  padding: 10px 13px !important; border-radius: 12px !important;
+  background: rgba(250, 247, 241, 0.96) !important; color: #26251e !important;
+  border: 1px solid rgba(166, 124, 59, 0.42) !important;
+  box-shadow: 0 12px 30px rgba(20, 16, 12, 0.24) !important;
+  display: flex; align-items: center; gap: 11px; pointer-events: none; z-index: 14;
+}
+#storyGuide .sgAvatar {
+  width: 44px; height: 44px; border-radius: 8px; object-fit: cover; object-position: 50% 18%;
+  flex: none; box-shadow: 0 0 0 1px rgba(38, 37, 30, 0.14);
+}
+#storyGuide .sgBody { min-width: 0; flex: 1; display: grid; gap: 2px; }
+#storyGuide .sgHead { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+#storyGuide .sgHead b { color: #1a4b3f !important; font-size: 13px; margin: 0 !important; font-weight: 700; }
+#storyGuide .sgHead span { font-size: 11px; color: rgba(38, 37, 30, 0.56); }
+#storyGuide .sgText { margin: 0; font-size: 12.5px; line-height: 1.48; color: #26251e; }
+@media (max-width: 680px) {
+  #storyGuide {
+    bottom: auto !important; top: calc(52px + env(safe-area-inset-top)) !important;
+    width: calc(100vw - 20px) !important; padding: 8px 10px !important;
+  }
+  #storyGuide .sgAvatar { width: 36px; height: 36px; }
+}
+.storyGridS1 { gap: 14px; }
+.storyCardS1 {
+  background: #ffffff !important; border: 1px solid rgba(38, 37, 30, 0.11) !important;
+  border-radius: 14px !important; padding: 14px !important; display: grid; gap: 11px;
+  box-shadow: 0 1px 3px rgba(20, 16, 12, 0.05) !important;
+}
+.storyCardS1.ready { border-color: #c79a44 !important; background: #fffcf3 !important; }
+.storyCardS1.done { border-color: rgba(26, 75, 63, 0.30) !important; background: #f8fbf9 !important; }
+.storyPortraitS1 {
+  width: 56px; height: 56px; border-radius: 10px; object-fit: cover; object-position: 50% 18%;
+  flex: none; box-shadow: 0 0 0 1px rgba(38, 37, 30, 0.14);
+}
+.storyHeadMeta { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.storyRole { margin: 0 !important; font-size: 11.5px; color: rgba(38, 37, 30, 0.56); }
+.storyCardS1 .quote { margin: 4px 0 0; font-size: 13px; color: #3a342c; font-style: normal; line-height: 1.55; }
+.dilemmaBox {
+  background: #f7f4ec; border: 1px solid rgba(38, 37, 30, 0.09); border-radius: 10px;
+  padding: 10px 11px; display: grid; gap: 7px;
+}
+.dilemmaHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dilemmaHead b { font-size: 12.5px; color: #26251e; }
+.dilemmaPrompt { margin: 0 !important; font-size: 12.5px; color: rgba(38, 37, 30, 0.74); line-height: 1.5; }
+.dilemmaBtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.dilemmaOpt {
+  display: grid !important; gap: 2px; text-align: left; justify-content: start !important;
+  align-content: start; padding: 8px 9px !important; border-radius: 8px !important;
+  background: #ffffff !important; border: 1px solid rgba(38, 37, 30, 0.15) !important;
+  color: #26251e !important; white-space: normal !important; overflow-wrap: anywhere;
+  min-width: 0; min-height: 0 !important;
+}
+.dilemmaOpt:hover { border-color: #1a4b3f !important; background: #f4f9f7 !important; }
+.dilemmaOpt.picked { border-color: #1a4b3f !important; background: #e9f3ef !important; }
+.dilemmaOpt b { font-size: 12.5px; color: #1a4b3f; line-height: 1.3; }
+.dilemmaOpt small { margin: 0 !important; font-size: 11px; color: rgba(38, 37, 30, 0.62); line-height: 1.35; }
+.dilemmaReply {
+  font-size: 12px; line-height: 1.5; color: #164438; background: #e8f3ee;
+  padding: 7px 9px; border-radius: 7px; font-weight: 500;
+}
+.storyFootS1 { padding-top: 8px; border-top: 1px solid rgba(38, 37, 30, 0.08); align-items: center; }
+@media (max-width: 520px) { .dilemmaBtns { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled) { transform: none !important; }
+  .btnSpin { animation: none !important; }
+}
