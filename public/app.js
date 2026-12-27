@@ -743,7 +743,10 @@ function deviceAction(a){
  const m=/^pick(Source|Wall|Spot|Axis)(\d)$/.exec(a)
  const map={Source:'#source',Wall:'#wall',Spot:'#spot',Axis:'#axis'}
  const sel=$(map[m[1]])
- if(sel){sel.selectedIndex=+m[2]}
+ if(sel){
+  sel.selectedIndex=+m[2]
+  $('#setupSummary').textContent=Object.values(map).map(q=>$(q).selectedOptions[0].text.split(' · ').at(-1)).join(' · ')
+ }
  const group=document.querySelector('[data-group="'+m[1]+'"]')
  if(group)for(const b of group.children)b.classList.toggle('picked',b.dataset.a===a)
  return true
@@ -1549,15 +1552,14 @@ function opening(){
  const step1Html='<div class="openCardA">'+
   '<div class="openHeadA"><div><h2>人靠衣装</h2><p>登录云端存档，或先以游客身份走进春日街</p></div><span class="openStepPill">1 / 2 · 账号入口</span></div>'+
   '<div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+
-  (touchPlay()
-   ?'<button type="button" class="btnA1Ghost wide" data-a="quickStart">游客直接开店 · ¥880 起步</button><div class="openSubLinks"><button type="button" class="btnA1Link" data-a="openStep:2">自定义首日布置</button></div>'
-   :'<button type="button" class="btnA1Ghost wide" data-a="openStep:2">游客先逛逛 · 布置新店</button>')+
+  '<button type="button" class="btnA1Ghost wide" data-a="quickStart">游客直接开店 · ¥880 起步</button><div class="openSubLinks"><button type="button" class="btnA1Link" data-a="openStep:2">选择首日布置</button></div>'+
   '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="showcase">满配旗舰店</button><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
  const step2Html='<div class="openCardA openCardStep2">'+
-  '<div class="openHeadA"><div><h2>人靠衣装</h2><p>挑好首日色调与主打款，立刻开启你的精品服装店</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 开业布置')+'</span></div>'+
+  '<div class="openHeadA"><div><h2>人靠衣装</h2><p>首批上架 3 件，首日免租</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 开业布置')+'</span></div>'+
   (authUser?openAuthCardHtml():'')+
-  '<div class="setupCards">'+
+  '<div id="setupSummary">桃花短衫 · 翡翠绿 · 进门左侧 · 横向</div>'+
+  '<details class="setupOptions"><summary>自定义布置</summary><div class="setupCards">'+
   '<div class="setupBlock"><b>首批货源（1F 女装）</b><div class="choiceRow" data-group="Source">'+
   '<button type="button" data-a="pickSource0" class="picked">'+productIcon(0)+'<span>桃花短衫<small>棉禾制衣 · ¥34</small></span></button>'+
   '<button type="button" data-a="pickSource1">'+productIcon(1)+'<span>青黛半裙<small>青黛织造 · ¥46</small></span></button></div></div>'+
@@ -1570,7 +1572,7 @@ function opening(){
   '<button type="button" data-a="pickSpot0" class="picked">进门左</button><button type="button" data-a="pickSpot1">进门右</button></div></div>'+
   '<div class="setupBlock"><b>陈列方向</b><div class="choiceRow" data-group="Axis">'+
   '<button type="button" data-a="pickAxis0" class="picked"><i class="axisBar"></i>横向陈列</button>'+
-  '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div>'+
+  '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div></details>'+
   '<button type="button" class="btnA1Primary wide" data-a="setup">'+(window.singlePreview?'立即开店营业':'开门迎客 · ¥880 起步（首日免租）')+'</button>'+
   '<div class="openFootA">'+(!window.singlePreview&&!authUser?'<button type="button" class="btnA1Link" data-a="openStep:1">返回账号入口</button>':'<span>首日免租 · 随时可重装</span>')+
   '<div class="openFootActs">'+(!window.singlePreview?'<button type="button" class="btnA1Link" data-a="showcase">试玩满配旗舰店</button>':'')+'<button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
