@@ -7,11 +7,8 @@ import './ui/tokens.css';
 import { getFoleyEngine } from './audio/foleyEngine.ts';
 import { CharacterManager, type CharRenderMode } from './character/characterManager.ts';
 import type { QualityTier } from './character/meshCharacter.ts';
-import {
-  createFleurRenderer,
-  createFleurSceneShell,
-  setupFleurLighting,
-} from './engine/index.ts';
+import { installDebugBridge, type CustomCameraOverride } from './debugBridge.ts';
+import { createFleurRenderer, createFleurSceneShell, setupFleurLighting } from './engine/index.ts';
 import { CustomerAIController } from './gameplay/customerAI.ts';
 import { FleurGameLoop, VIP_MICRO_DIALOGUES } from './gameplay/gameLoop.ts';
 import { MultiplayerPreviewBridge } from './gameplay/multiplayerBridge.ts';
@@ -21,6 +18,7 @@ import {
   encodeAndVerifyPrintDesign,
   renderPrintToCanvas,
 } from './gameplay/printStudioBridge.ts';
+import { InputController } from './inputController.ts';
 import { CameraRig, type CameraPreset } from './locomotion/cameraRig.ts';
 import { ColliderDebugOverlay, shouldEnableColliderDebugFromUrl } from './locomotion/colliderDebug.ts';
 import { getActiveTriggerZones, isInsideObstacle, PLAYER_CAPSULE_RADIUS } from './locomotion/colliders.ts';
@@ -30,7 +28,6 @@ import { FleurHud, type ContextAction } from './ui/hud.ts';
 import { LedgerDrawer, type LedgerSnapshot, type RewardedAdId } from './ui/ledgerDrawer.ts';
 import { NarrativeCards } from './ui/narrativeCards.ts';
 import { PrintCanvasModal } from './ui/printCanvasModal.ts';
-import { installDebugBridge, type CustomCameraOverride } from './debugBridge.ts';
 
 function parseUrlConfig(): { charMode: CharRenderMode; tier: QualityTier; debugColliders: boolean } {
   const sp = new URLSearchParams(window.location.search);
@@ -48,6 +45,13 @@ function parseUrlConfig(): { charMode: CharRenderMode; tier: QualityTier; debugC
   return { charMode, tier, debugColliders: shouldEnableColliderDebugFromUrl() };
 }
 
+const STATION_ACTIONS: Readonly<Record<string, ContextAction>> = {
+  atelier_design: { id: 'atelier_design', label: '原创设计', icon: 'paint-brush', hotkey: 'E' },
+  cashier: { id: 'cashier', label: '收银结账', icon: 'shopping-bag', hotkey: 'E' },
+  rack_powerwall: { id: 'rack_powerwall', label: '主推陈列', icon: 'sparkle', hotkey: 'E' },
+  fitting_room: { id: 'fitting_room', label: '试衣鉴赏', icon: 'camera', hotkey: 'E' },
+};
+
 async function bootstrap(): Promise<void> {
   const cfg = parseUrlConfig();
   const canvas = document.getElementById('fleur-canvas') as HTMLCanvasElement;
@@ -63,7 +67,7 @@ async function bootstrap(): Promise<void> {
     onContextRestored: () => console.info('[FLEUR] WebGL2 context restored'),
   });
   const lights = setupFleurLighting(scene, rendererCtx.renderer, cfg.tier);
-  const shell = await createFleurSceneShell({ scene });
+  const shell = await createFleurSceneShell({ scene, quality: cfg.tier });
   await shell.loadShell();
   await shell.loadFixtures();
   await shell.loadRackGarments();
@@ -94,14 +98,11 @@ async function bootstrap(): Promise<void> {
   let minFootY = 999;
   let maxPenetrations = 0;
   let footIK: FootIKController | null = null;
-
   const bindPlayerIK = (): void => {
     const root = characters.getPlayerRoot();
     if (!root) return;
     footIK = new FootIKController(root, {
-      onFootstep: (_side, surface, isSprint) => {
-        foley.playFootstep({ surface, sprint: isSprint });
-      },
+      onFootstep: (_side, surface, isSprint) => foley.playFootstep({ surface, sprint: isSprint }),
     });
   };
   bindPlayerIK();
@@ -109,6 +110,7 @@ async function bootstrap(): Promise<void> {
   const gameLoop = new FleurGameLoop(undefined, { skipNoviceQuietWindow: true });
   await gameLoop.initStorage();
 
+  const narrative = new NarrativeCards(uiRoot);
   const customerAI = new CustomerAIController({
     findPath: (from, to) => gait.navGrid.findPath(from.x, from.z, to.x, to.z),
     onEvent: (ev) => {
@@ -155,15 +157,18 @@ async function bootstrap(): Promise<void> {
     };
   };
 
-  const narrative = new NarrativeCards(uiRoot);
+  const applyCanvasPrint = (canvasEl: HTMLCanvasElement): void => {
+    const tex = new THREE.CanvasTexture(canvasEl);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    shell.applyPrintTexture(tex);
+  };
+
   const printModal = new PrintCanvasModal({
     parent: uiRoot,
     onApply: (encoded, name, previewCanvas) => {
-      const tex = new THREE.CanvasTexture(previewCanvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.flipY = false;
-      tex.needsUpdate = true;
-      shell.applyPrintTexture(tex);
+      applyCanvasPrint(previewCanvas);
       gameLoop.applyPrintDesign(encoded, name);
       foley.playFabric({ kind: 'silk' });
       narrative.showDialogue({ speaker: '工坊', text: `「${name || '原创印花'}」已挂上北墙样衣架。` });
@@ -178,21 +183,16 @@ async function bootstrap(): Promise<void> {
       paletteHex: ['#fff0ca', '#e1a83e', '#9c302d', '#145a4c', '#242834'],
       strokes: [stroke],
     });
-    if (res.ok) {
-      const canvasEl = document.createElement('canvas');
-      canvasEl.width = 512;
-      canvasEl.height = 512;
-      const ctx2d = canvasEl.getContext('2d');
-      if (ctx2d) {
-        renderPrintToCanvas(ctx2d, res.bundle.decoded);
-        const tex = new THREE.CanvasTexture(canvasEl);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.flipY = false;
-        tex.needsUpdate = true;
-        shell.applyPrintTexture(tex);
-      }
-      gameLoop.applyPrintDesign(res.bundle.encodedB64Url, name);
+    if (!res.ok) return;
+    const canvasEl = document.createElement('canvas');
+    canvasEl.width = 512;
+    canvasEl.height = 512;
+    const ctx2d = canvasEl.getContext('2d');
+    if (ctx2d) {
+      renderPrintToCanvas(ctx2d, res.bundle.decoded);
+      applyCanvasPrint(canvasEl);
     }
+    gameLoop.applyPrintDesign(res.bundle.encodedB64Url, name);
   };
 
   const setCharModeAndSync = async (mode: CharRenderMode): Promise<boolean> => {
@@ -201,7 +201,6 @@ async function bootstrap(): Promise<void> {
     syncUi();
     return ok;
   };
-
   const setQualityTierAndSync = async (tier: QualityTier): Promise<void> => {
     rendererCtx.setQuality(tier);
     await characters.setQualityTier(tier);
@@ -210,9 +209,11 @@ async function bootstrap(): Promise<void> {
   };
 
   let cameraOverride: CustomCameraOverride | null = null;
-  const syncLightingToPreset = (p: CameraPreset): void => {
+  const applyPresetUi = (p: CameraPreset): void => {
     if (p === 'follow') lights.setPreset('boutique');
     else lights.setPreset('portrait_studio', new THREE.Vector3(gait.x, 1.48, gait.z));
+    hud.setInspectMode(p !== 'follow');
+    hud.setReticleVisible(p === 'follow' && cameraOverride === null);
   };
 
   const ledger = new LedgerDrawer(uiRoot, buildLedgerSnapshot(), {
@@ -221,19 +222,12 @@ async function bootstrap(): Promise<void> {
     onChangeCharMode: (mode) => { void setCharModeAndSync(mode === 'gs' ? '3dgs' : 'mesh'); },
     onChangeTier: (tier) => { void setQualityTierAndSync(tier === 'mobile' ? 'mobile_64mb' : 'cinema'); },
     onToggleColliders: (show) => { colliderDebug.setVisible(show); syncUi(); },
-    onCycleCloseup: () => {
-      cameraOverride = null;
-      const next = cameraRig.cyclePreset();
-      syncLightingToPreset(next);
-      hud.setInspectMode(next !== 'follow');
-      ledger.close();
-    },
+    onCycleCloseup: () => { cameraOverride = null; applyPresetUi(cameraRig.cyclePreset()); ledger.close(); },
     onEnterInspect: () => {
       cameraOverride = null;
       cameraRig.setPreset('face_front');
       cameraRig.setCleanInspectMode(true);
-      lights.setPreset('portrait_studio', new THREE.Vector3(gait.x, 1.48, gait.z));
-      hud.setInspectMode(true);
+      applyPresetUi('face_front');
       ledger.close();
     },
     onOpenPrintStudio: () => { ledger.close(); printModal.open(); foley.playPaper(); },
@@ -243,53 +237,42 @@ async function bootstrap(): Promise<void> {
     onTriggerReceipt: () => {
       ledger.close();
       const s = gameLoop.getSnapshot();
-      const rev = 840;
-      const bonus = Math.round(rev * 0.477);
-      const cost = 360;
-      const wage = s.hasClaire ? 90 : 0;
-      const rent = 120;
+      const rev = 840, bonus = Math.round(rev * 0.477), cost = 360, wage = s.hasClaire ? 90 : 0, rent = 120;
       narrative.showReceipt({ day: s.day, salesCount: 3, revenue: rev, breathingBonus: bonus, cost, wage, rent, net: rev + bonus - cost - wage - rent });
       foley.playWaxSeal();
     },
     onTriggerAd: async (adId) => {
       const outcome = await gameLoop.invokeAdSlot(adId);
-      if (outcome.rewarded) {
-        adRemaining[adId] = Math.max(0, adRemaining[adId] - 1);
-        foley.playChime();
-      }
+      if (outcome.rewarded) { adRemaining[adId] = Math.max(0, adRemaining[adId] - 1); foley.playChime(); }
       narrative.showDialogue({ speaker: '沙龙', text: outcome.note.slice(0, 28) });
       syncUi();
     },
   });
+
+  const handleStationAction = (actionId: string): void => {
+    if (actionId === 'atelier_design') { printModal.open(); foley.playPaper(); }
+    else if (actionId === 'cashier') {
+      const res = gameLoop.triggerCheckout();
+      if (res.ok) foley.playChime();
+      narrative.showDialogue({ speaker: '收银台', text: res.ok ? `成交入账，当前现金 ¥${gameLoop.getSnapshot().cash}` : '暂无人排队结账。' });
+      syncUi();
+    } else if (actionId === 'fitting_room') {
+      cameraOverride = null;
+      cameraRig.setPreset('face_front');
+      cameraRig.setCleanInspectMode(true);
+      applyPresetUi('face_front');
+    } else {
+      narrative.showDialogue({ speaker: '展架', text: '货品留白充足，顾客停留率提升。' });
+    }
+  };
 
   let joyVec = { x: 0, y: 0 };
   const hud = new FleurHud({
     parent: uiRoot,
     initialCash: gameLoop.getSnapshot().cash,
     onOpenLedger: () => { foley.playPaper(); ledger.update(buildLedgerSnapshot()); ledger.open(); hud.setDrawerOpen(true); },
-    onContextAction: (actionId) => {
-      if (actionId === 'atelier_design') { printModal.open(); foley.playPaper(); }
-      else if (actionId === 'cashier') {
-        const res = gameLoop.triggerCheckout();
-        if (res.ok) foley.playChime();
-        narrative.showDialogue({ speaker: '收银台', text: res.ok ? `成交入账，当前现金 ¥${gameLoop.getSnapshot().cash}` : '暂无人排队结账。' });
-        syncUi();
-      } else if (actionId === 'fitting_room') {
-        cameraOverride = null;
-        cameraRig.setPreset('face_front');
-        cameraRig.setCleanInspectMode(true);
-        hud.setInspectMode(true);
-      } else {
-        narrative.showDialogue({ speaker: '展架', text: '货品留白充足，顾客停留率提升。' });
-      }
-    },
-    onExitInspect: () => {
-      cameraOverride = null;
-      cameraRig.setCleanInspectMode(false);
-      cameraRig.setPreset('follow');
-      lights.setPreset('boutique');
-      hud.setInspectMode(false);
-    },
+    onContextAction: handleStationAction,
+    onExitInspect: () => { cameraOverride = null; cameraRig.setCleanInspectMode(false); cameraRig.setPreset('follow'); applyPresetUi('follow'); },
     onJoystickMove: (v) => { joyVec = v; },
   });
 
@@ -298,83 +281,33 @@ async function bootstrap(): Promise<void> {
     ledger.update(buildLedgerSnapshot());
   };
 
-  const keys = new Set<string>();
   let syntheticInput: { forward: number; right: number; sprint: boolean } | null = null;
-  let rightDragging = false;
-  let lastPtrX = 0;
-  let lastPtrY = 0;
-  const raycaster = new THREE.Raycaster();
-  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-  window.addEventListener('keydown', (e) => {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    const k = e.key.toLowerCase();
-    keys.add(k);
-    if (k === 'v') {
-      cameraOverride = null;
-      const next = cameraRig.cyclePreset();
-      syncLightingToPreset(next);
-      hud.setInspectMode(next !== 'follow');
-    } else if (k === 'c') {
-      colliderDebug.toggle();
-      syncUi();
-    } else if (k === 'e') {
-      const zones = getActiveTriggerZones(gait.x, gait.z);
-      if (zones[0]) {
-        const id = zones[0].id;
-        if (id === 'atelier_design') { printModal.open(); foley.playPaper(); }
-        else if (id === 'cashier') { const res = gameLoop.triggerCheckout(); if (res.ok) foley.playChime(); syncUi(); }
-      }
-    }
-  });
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 2) {
-      rightDragging = true;
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
-    } else if (e.button === 0 && !cameraRig.isCleanInspectMode()) {
-      const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      const hit = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(groundPlane, hit)) {
-        cameraOverride = null;
-        if (cameraRig.getPreset() !== 'follow') { cameraRig.setPreset('follow'); lights.setPreset('boutique'); hud.setInspectMode(false); }
-        gait.setMoveTarget(hit.x, hit.z);
-      }
-    }
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (!rightDragging) return;
-    cameraOverride = null;
-    cameraRig.addOrbitDelta(e.clientX - lastPtrX, e.clientY - lastPtrY);
-    lastPtrX = e.clientX;
-    lastPtrY = e.clientY;
-  });
-  window.addEventListener('pointerup', () => { rightDragging = false; });
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    camera.updateProjectionMatrix();
-    rendererCtx.resize(window.innerWidth, window.innerHeight);
+  const input = new InputController({
+    canvas,
+    camera,
+    cameraRig,
+    gait,
+    onResize: (w, h) => rendererCtx.resize(w, h),
+    onPresetChanged: applyPresetUi,
+    onToggleColliders: () => { colliderDebug.toggle(); syncUi(); },
+    onClearCameraOverride: () => { cameraOverride = null; },
+    onInteractZone: handleStationAction,
   });
 
   let fpsSmoothed = 60;
   let lastCash = gameLoop.getSnapshot().cash;
+  let prevPlayerX = gait.x;
+  let prevPlayerZ = gait.z;
 
   const step = (dtRaw: number): void => {
     const dt = Math.min(0.05, Math.max(0.001, dtRaw));
     if (dt > 0) fpsSmoothed = fpsSmoothed * 0.9 + (1 / dt) * 0.1;
 
-    const fwd = syntheticInput ? syntheticInput.forward : ((keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - joyVec.y);
-    const rgt = syntheticInput ? syntheticInput.right : ((keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joyVec.x);
-    const spr = syntheticInput ? syntheticInput.sprint : keys.has('shift');
-
+    const inp = syntheticInput ?? input.sampleMovement(joyVec.x, joyVec.y);
     const tel = gait.update(dt, {
-      forward: Math.max(-1, Math.min(1, fwd)),
-      right: Math.max(-1, Math.min(1, rgt)),
-      sprint: spr,
+      forward: inp.forward,
+      right: inp.right,
+      sprint: inp.sprint,
       cameraYawRad: cameraRig.getCameraYawRad(),
       movementLocked: cameraRig.blocksMovement && !syntheticInput,
     });
@@ -383,24 +316,30 @@ async function bootstrap(): Promise<void> {
 
     const walkW = tel.state === 'walk' ? 1 : tel.state === 'stop' ? 0.35 : 0;
     const runW = tel.state === 'run' ? 1 : 0;
-    const idleW = Math.max(0, 1 - walkW - runW);
     characters.setPlayerTransform(gait.x, tel.floorY, gait.z, tel.yaw);
-    characters.setPlayerAnimWeights(idleW, walkW, runW, tel.animTimeScale);
+    characters.setPlayerAnimWeights(Math.max(0, 1 - walkW - runW), walkW, runW, tel.animTimeScale);
+
+    const velX = (gait.x - prevPlayerX) / dt;
+    const velZ = (gait.z - prevPlayerZ) / dt;
+    prevPlayerX = gait.x;
+    prevPlayerZ = gait.z;
 
     gameLoop.tick(dt);
-    customerAI.update(dt);
+    customerAI.update(dt, { x: gait.x, z: gait.z });
     characters.syncCustomers(customerAI.getAgents());
-    const friendPose = multiplayer.update(dt);
-    characters.syncFriendShadow(friendPose);
+    characters.syncFriendShadow(multiplayer.update(dt));
 
     if (cameraOverride) {
       camera.fov = cameraOverride.fov;
       camera.position.copy(cameraOverride.pos);
       camera.lookAt(cameraOverride.target);
       camera.updateProjectionMatrix();
+      hud.setReticleVisible(false);
     } else {
-      cameraRig.update(dt, { x: gait.x, y: tel.floorY, z: gait.z, yawRad: tel.yaw });
+      cameraRig.update(dt, { x: gait.x, y: tel.floorY, z: gait.z, yawRad: tel.yaw, velX, velZ });
+      hud.setReticleVisible(cameraRig.getPreset() === 'follow');
     }
+
     lights.update(dt);
     characters.update(dt, camera, window.innerWidth, window.innerHeight);
 
@@ -413,23 +352,11 @@ async function bootstrap(): Promise<void> {
     }
 
     colliderDebug.update(gait.x, tel.floorY, gait.z, tel.blockedByCollider, gait.getActivePath());
-
-    const zones = getActiveTriggerZones(gait.x, gait.z);
-    const z = zones[0];
-    const actionMap: Record<string, ContextAction> = {
-      atelier_design: { id: 'atelier_design', label: '原创设计', icon: 'paint-brush', hotkey: 'E' },
-      cashier: { id: 'cashier', label: '收银结账', icon: 'shopping-bag', hotkey: 'E' },
-      rack_powerwall: { id: 'rack_powerwall', label: '主推陈列', icon: 'sparkle', hotkey: 'E' },
-      fitting_room: { id: 'fitting_room', label: '试衣鉴赏', icon: 'camera', hotkey: 'E' },
-    };
-    hud.setContextAction(z && actionMap[z.id] ? actionMap[z.id]! : null);
+    const z = getActiveTriggerZones(gait.x, gait.z)[0];
+    hud.setContextAction(z && STATION_ACTIONS[z.id] ? STATION_ACTIONS[z.id]! : null);
 
     const curCash = gameLoop.getSnapshot().cash;
-    if (curCash !== lastCash) {
-      lastCash = curCash;
-      hud.setCash(curCash);
-    }
-
+    if (curCash !== lastCash) { lastCash = curCash; hud.setCash(curCash); }
     rendererCtx.renderFrame(scene, camera);
   };
 
@@ -444,6 +371,7 @@ async function bootstrap(): Promise<void> {
     resetLocomotionStats: () => { maxFootSlip = 0; minFootY = 999; maxPenetrations = 0; footIK?.reset(); },
     setSyntheticInput: (inp) => { syntheticInput = inp; },
     setCameraOverride: (ov) => { cameraOverride = ov; },
+    setReticleVisible: (v) => hud.setReticleVisible(v),
     setCharModeAndSync,
     setQualityTierAndSync,
     applyDemoPrint,

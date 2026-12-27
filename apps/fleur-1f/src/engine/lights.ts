@@ -133,8 +133,8 @@ export function setupFleurLighting(
   hemiLight.name = 'fleur_scheme_a_hemi';
   scene.add(hemiLight);
 
-  // Primary warm morning sun directional light (#FFF1D8) with r188 PCFShadowMap
-  const sunLight = new THREE.DirectionalLight(0xfff1d8, BOUTIQUE_TARGETS.sunIntensity);
+  // Primary warm morning sun directional light (#FFECD0) harmonizing herringbone oak + walnut arches
+  const sunLight = new THREE.DirectionalLight(0xffecd0, BOUTIQUE_TARGETS.sunIntensity);
   sunLight.name = 'fleur_scheme_a_sun';
   sunLight.position.set(-4, 9, 6);
   sunLight.target.position.set(0, 0.8, 0);
@@ -154,21 +154,21 @@ export function setupFleurLighting(
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Soft east French-window morning fill (5200K diffused across the atelier desk)
-  const windowFill = new THREE.DirectionalLight(0xfff6eb, BOUTIQUE_TARGETS.windowFillIntensity);
+  // Soft east French-window morning fill (warm diffused across the atelier desk)
+  const windowFill = new THREE.DirectionalLight(0xfff1de, BOUTIQUE_TARGETS.windowFillIntensity);
   windowFill.name = 'fleur_east_window_fill';
   windowFill.position.set(6.5, 3.2, 0.5);
   windowFill.target.position.set(0.5, 0.9, -0.3);
   scene.add(windowFill);
   scene.add(windowFill.target);
 
-  // Two warm 3000K pendant lights (#FFDFB5)
-  const pendantLeft = new THREE.PointLight(0xffdfb5, BOUTIQUE_TARGETS.pendantIntensity, 6.0, 1.6);
+  // Two warm 2900K pendant lights (#FFD9A8)
+  const pendantLeft = new THREE.PointLight(0xffd9a8, BOUTIQUE_TARGETS.pendantIntensity, 6.2, 1.6);
   pendantLeft.name = 'fleur_pendant_left';
   pendantLeft.position.set(-3, 3, -2);
   scene.add(pendantLeft);
 
-  const pendantRight = new THREE.PointLight(0xffdfb5, BOUTIQUE_TARGETS.pendantIntensity, 6.0, 1.6);
+  const pendantRight = new THREE.PointLight(0xffd9a8, BOUTIQUE_TARGETS.pendantIntensity, 6.2, 1.6);
   pendantRight.name = 'fleur_pendant_right';
   pendantRight.position.set(3, 3, -2);
   scene.add(pendantRight);

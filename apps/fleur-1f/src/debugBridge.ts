@@ -48,6 +48,7 @@ export interface DebugBridgeDeps {
   setCameraOverride: (ov: CustomCameraOverride | null) => void;
   setCharModeAndSync: (mode: CharRenderMode) => Promise<boolean>;
   setQualityTierAndSync: (tier: QualityTier) => Promise<void>;
+  setReticleVisible?: (visible: boolean) => void;
   applyDemoPrint: (name: string) => void;
   syncUi: () => void;
 }
@@ -101,6 +102,7 @@ export function installDebugBridge(deps: DebugBridgeDeps): FleurDebugHandle {
       target: new THREE.Vector3(target[0], target[1], target[2]),
       fov,
     });
+    deps.setReticleVisible?.(false);
   };
 
   const handle: FleurDebugHandle = {
@@ -155,7 +157,8 @@ export function installDebugBridge(deps: DebugBridgeDeps): FleurDebugHandle {
         return;
       }
       if (preset === 'walk_side' || preset === 'run_side') {
-        setCustomShot([px, 1.02, pz + 2.65], [px, 0.88, pz], 38);
+        const leadX = px + fwdX * 0.12;
+        setCustomShot([leadX, 1.02, pz + 2.75], [leadX, 0.88, pz], 40);
         lights.setPreset('boutique');
         return;
       }
@@ -185,6 +188,7 @@ export function installDebugBridge(deps: DebugBridgeDeps): FleurDebugHandle {
         return;
       }
       deps.setCameraOverride(null);
+      deps.setReticleVisible?.(preset === 'follow');
       lights.setPreset('boutique');
       cameraRig.setPreset(preset);
     },

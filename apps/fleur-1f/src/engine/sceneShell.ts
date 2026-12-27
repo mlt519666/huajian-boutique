@@ -6,6 +6,13 @@ import {
   disposeObjectSubtree,
   estimateObjectVramBytes,
 } from './assetBudget';
+import {
+  buildVipFittingRoomCurtain,
+  configureMeshLayer,
+  createHerringboneParquetTextures,
+  isGlassMaterial,
+  type ParquetTextureSet,
+} from './boutiqueCraft';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -64,47 +71,6 @@ export interface FleurSceneShellHandle {
   dispose(): void;
 }
 
-function isGlassMaterial(mat: THREE.MeshStandardMaterial): boolean {
-  return /glass|vitrine|display_glass|lens/i.test(mat.name) || (mat.transparent && mat.opacity < 0.85);
-}
-
-/** Contract 02 renderOrder: L0 shell=0, L1 opaque=10, L3 glass=30 (depthWrite=false). */
-function configureMeshLayer(mesh: THREE.Mesh, isShell: boolean): void {
-  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-  let hasGlass = false;
-
-  for (const raw of mats) {
-    const std = raw as THREE.MeshStandardMaterial;
-    if (!std.isMeshStandardMaterial) continue;
-
-    if (isGlassMaterial(std)) {
-      hasGlass = true;
-      std.transparent = true;
-      std.depthWrite = false;
-      std.side = THREE.FrontSide;
-      if (std.opacity > 0.35) std.opacity = 0.22;
-      if (std.roughness > 0.12) std.roughness = 0.05;
-      continue;
-    }
-
-    std.depthWrite = true;
-    if (isShell) {
-      std.side = THREE.FrontSide;
-      if (
-        /plaster|wall|floor|limestone|stone|ceil/i.test(std.name) ||
-        (std.color.r > 0.88 && std.color.g > 0.88 && std.color.b > 0.86)
-      ) {
-        std.color.multiply(new THREE.Color(0xefeae0));
-      }
-      if (std.roughness < 0.35 && !/mirror|brass|gold|chrome|metal/i.test(std.name)) {
-        std.roughness = 0.78;
-      }
-    }
-  }
-
-  mesh.renderOrder = hasGlass ? 30 : isShell ? 0 : 10;
-}
-
 async function loadGltf(loader: GLTFLoader, url: string): Promise<GLTF> {
   const resp = await fetch(url, { cache: 'no-cache' });
   if (!resp.ok) throw new Error(`Failed to fetch GLB (${resp.status}): ${url}`);
@@ -128,6 +94,7 @@ function hangGarmentOnRail(obj: THREE.Object3D, x: number, railY: number, z: num
 export interface CreateSceneShellOptions {
   scene: THREE.Scene;
   budget?: AssetBudgetManager;
+  quality?: 'cinema' | 'mobile_64mb';
   assetsBaseUrl?: string;
   layoutUrl?: string;
 }
@@ -155,6 +122,9 @@ export async function createFleurSceneShell(
   const fixturesById = new Map<string, THREE.Object3D>();
   const printSlots: PrintSlotTarget[] = [];
   const registeredBudgetKeys: string[] = [];
+  let parquetTex: ParquetTextureSet | null = null;
+  let parquetFloorMesh: THREE.Mesh | null = null;
+  let curtainGroup: THREE.Group | null = null;
 
   const trackAsset = (key: string, obj: THREE.Object3D): void => {
     if (!options.budget) return;
@@ -169,6 +139,29 @@ export async function createFleurSceneShell(
     root.position.set(...layout.shell.position);
     root.rotation.y = layout.shell.rotationYDeg * DEG2RAD;
     root.scale.setScalar(layout.shell.scale);
+
+    const isMobile = options.quality === 'mobile_64mb';
+    if (!parquetTex) parquetTex = createHerringboneParquetTextures(isMobile ? 256 : 512, 6, !isMobile);
+    if (!parquetFloorMesh) {
+      const fGeo = new THREE.PlaneGeometry(13.1, 11.3);
+      fGeo.rotateX(-Math.PI / 2);
+      const fMat = new THREE.MeshStandardMaterial({
+        name: 'fleur_herringbone_oak_floor',
+        color: 0xffffff,
+        map: parquetTex.colorMap,
+        bumpMap: isMobile ? null : parquetTex.bumpMap,
+        bumpScale: isMobile ? 0 : 0.015,
+        roughness: 0.62,
+        metalness: 0.02,
+      });
+      parquetFloorMesh = new THREE.Mesh(fGeo, fMat);
+      parquetFloorMesh.name = 'fleur_herringbone_oak_plane';
+      parquetFloorMesh.position.set(0, 0.0005, -0.35);
+      parquetFloorMesh.receiveShadow = true;
+      parquetFloorMesh.castShadow = false;
+      parquetFloorMesh.renderOrder = 1;
+      shellGroup.add(parquetFloorMesh);
+    }
 
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
@@ -217,6 +210,11 @@ export async function createFleurSceneShell(
       obj.updateMatrixWorld(true);
       fixturesById.set(fx.id, obj);
       trackAsset(`fixture:${fx.id}`, obj);
+    }
+
+    if (!curtainGroup) {
+      curtainGroup = buildVipFittingRoomCurtain(fixturesById.get('fx_fitting_room_vip'));
+      fixturesGroup.add(curtainGroup);
     }
 
     return fixturesById;
@@ -360,6 +358,9 @@ export async function createFleurSceneShell(
       disposeObjectSubtree(fixturesGroup);
       disposeObjectSubtree(garmentsGroup);
     }
+    if (parquetFloorMesh) { parquetFloorMesh.geometry.dispose(); (parquetFloorMesh.material as THREE.Material).dispose(); parquetFloorMesh = null; }
+    if (parquetTex) { parquetTex.dispose(); parquetTex = null; }
+    if (curtainGroup) { disposeObjectSubtree(curtainGroup); curtainGroup = null; }
     shellGroup.removeFromParent();
     fixturesGroup.removeFromParent();
     garmentsGroup.removeFromParent();

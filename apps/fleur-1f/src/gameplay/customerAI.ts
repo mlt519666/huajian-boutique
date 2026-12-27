@@ -49,11 +49,14 @@ export const FLEUR_1F_ANCHORS = {
 } as const;
 
 const BROWSE_SPOTS: readonly Vec2XZ[] = [
-  FLEUR_1F_ANCHORS.northRack,
-  FLEUR_1F_ANCHORS.rightRack,
-  FLEUR_1F_ANCHORS.atelierDesk,
-  FLEUR_1F_ANCHORS.jewelryCase,
+  { x: 0.85, z: -3.15 },   // northRack staggered
+  { x: 2.85, z: 2.25 },    // rightRack staggered
+  { x: 2.35, z: -0.25 },   // atelierDesk staggered
+  { x: -2.85, z: 2.35 },   // jewelryCase staggered (>= 1.05m clear of static vipSophia)
 ];
+
+const NPC_MIN_SEP_M = 0.95;
+const PLAYER_MIN_SEP_M = 0.85;
 
 /** Default obstacle-aware fallback if caller hasn't mounted an A* grid yet. */
 function defaultFindPath(from: Vec2XZ, to: Vec2XZ): readonly Vec2XZ[] {
@@ -163,7 +166,7 @@ export class CustomerAIController {
     return FLEUR_1F_ANCHORS.queueSlots[slotIdx]!;
   }
 
-  update(dt: number): void {
+  update(dt: number, playerPos?: Vec2XZ): void {
     const stepDt = Math.max(0, Math.min(dt, 0.1));
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i]!;
@@ -239,6 +242,42 @@ export class CustomerAIController {
             });
           }
           break;
+      }
+    }
+
+    // Soft separation repulsion prevents shoulder-to-shoulder clipping between shoppers & player
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i]!;
+      let rx = 0;
+      let rz = 0;
+      for (let j = i + 1; j < this.agents.length; j++) {
+        const b = this.agents[j]!;
+        const dx = a.position.x - b.position.x;
+        const dz = a.position.z - b.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1e-4 && d < NPC_MIN_SEP_M) {
+          const push = (NPC_MIN_SEP_M - d) * 1.45 * stepDt;
+          const nx = dx / d;
+          const nz = dz / d;
+          rx += nx * push * 0.5;
+          rz += nz * push * 0.5;
+          b.position.x = Math.max(-5.1, Math.min(5.1, b.position.x - nx * push * 0.5));
+          b.position.z = Math.max(-4.6, Math.min(4.6, b.position.z - nz * push * 0.5));
+        }
+      }
+      if (playerPos) {
+        const dx = a.position.x - playerPos.x;
+        const dz = a.position.z - playerPos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1e-4 && d < PLAYER_MIN_SEP_M) {
+          const push = (PLAYER_MIN_SEP_M - d) * 1.8 * stepDt;
+          rx += (dx / d) * push;
+          rz += (dz / d) * push;
+        }
+      }
+      if (rx !== 0 || rz !== 0) {
+        a.position.x = Math.max(-5.1, Math.min(5.1, a.position.x + rx));
+        a.position.z = Math.max(-4.6, Math.min(4.6, a.position.z + rz));
       }
     }
   }

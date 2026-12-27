@@ -167,6 +167,10 @@ export class FleurHud {
     }
   }
 
+  public setReticleVisible(visible: boolean): void {
+    this.reticleEl.style.opacity = visible ? '' : '0';
+  }
+
   public showHangTagFallback(tag: HangTagData): void {
     this.hangTagEl.innerHTML =
       `<div><strong>${escapeHtml(tag.name)}</strong><small class="fleur-cjk">${escapeHtml(tag.fabricNote)}</small></div>` +

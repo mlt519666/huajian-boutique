@@ -57,6 +57,8 @@ export interface CameraTargetState {
   z: number;
   yawRad: number;
   eyeHeight?: number;
+  velX?: number;
+  velZ?: number;
 }
 
 export class CameraRig {
@@ -263,7 +265,15 @@ export class CameraRig {
         );
         const safeDist = Math.max(0.75, hitDist - this.config.wallMargin);
 
-        this.desiredLook.set(target.x, target.y + this.config.followLookHeight, target.z);
+        // Subtle horizontal velocity look-ahead (up to 0.35m) keeps movement framed ahead of avatar
+        const vx = target.velX ?? 0;
+        const vz = target.velZ ?? 0;
+        const spd = Math.hypot(vx, vz);
+        const leadScale = spd > 0.05 ? Math.min(0.35, spd * 0.14) / spd : 0;
+        const leadX = vx * leadScale;
+        const leadZ = vz * leadScale;
+
+        this.desiredLook.set(target.x + leadX, target.y + this.config.followLookHeight, target.z + leadZ);
         this.desiredPos.set(
           target.x + dirX * safeDist,
           Math.max(0.55, Math.min(3.45, target.y + this.config.followHeight * 0.72 + vertOff)),

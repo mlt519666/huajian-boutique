@@ -193,7 +193,8 @@ async function run() {
       window.__fleurDebug.setCameraPreset('walk_side');
     });
     const walkTel = await page.evaluate(() => window.__fleurDebug.getTelemetry());
-    await capture(page, 'loco_walk_side.png');
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('walk_side'));
+    await page.screenshot({ path: path.join(OUT_DIR, 'loco_walk_side.png') });
 
     await page.evaluate(() => {
       window.__fleurDebug.setPlayerPose(-1.85, 2.65, Math.PI / 2);
@@ -204,7 +205,8 @@ async function run() {
       window.__fleurDebug.setCameraPreset('run_side');
     });
     const runTel = await page.evaluate(() => window.__fleurDebug.getTelemetry());
-    await capture(page, 'loco_run_side.png');
+    await page.evaluate(() => window.__fleurDebug.setCameraPreset('run_side'));
+    await page.screenshot({ path: path.join(OUT_DIR, 'loco_run_side.png') });
 
     // A* pathfinding around center island from entrance to cashier side
     await page.evaluate(() => {

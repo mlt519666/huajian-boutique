@@ -138,6 +138,8 @@ export class CharacterManager {
         const [x, z, yaw] = spots[i]!;
         guest.root.position.set(x, 0, z);
         guest.root.rotation.y = yaw;
+        const heightScale = [0.96, 1.0, 1.02, 0.98][i % 4]!;
+        guest.root.scale.setScalar(heightScale);
         guest.setAnimPhase(i * 0.27);
         this.npcGroup.add(guest.root, guest.shadow.mesh);
         this.guestNpcs.push(guest);
@@ -293,7 +295,7 @@ export class CharacterManager {
       } else {
         this.playerGsplat.group.rotation.x = 0;
       }
-      this.playerGsplat.updateFromDriver(camera, viewportW, viewportH, this.playerMesh.getBoneMatrices(this.playerGsplat.boneNames));
+      this.playerGsplat.updateFromDriver(camera, viewportW, viewportH);
     }
   }
 

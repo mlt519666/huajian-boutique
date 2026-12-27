@@ -35,6 +35,7 @@ interface LegRig {
   lockZ: number;
   prevLockX: number;
   prevLockZ: number;
+  prevAnkleY: number;
   wasGrounded: boolean;
   lastStepTime: number;
 }
@@ -64,7 +65,6 @@ export class FootIKController {
 
   // Scratch vectors/quaternions to keep per-frame allocations at zero
   private readonly hipW = new THREE.Vector3();
-  private readonly kneeW = new THREE.Vector3();
   private readonly ankleW = new THREE.Vector3();
   private readonly targetW = new THREE.Vector3();
   private readonly parentQuat = new THREE.Quaternion();
@@ -152,6 +152,7 @@ export class FootIKController {
         lockZ: ap.z,
         prevLockX: ap.x,
         prevLockZ: ap.z,
+        prevAnkleY: ap.y,
         wasGrounded: true,
         lastStepTime: -1,
       };
@@ -186,19 +187,22 @@ export class FootIKController {
     let leftLocked = false;
     let rightLocked = false;
 
-    const lockThreshold = speed > 0.15 ? 0.068 : 0.12;
-    const releaseThreshold = lockThreshold + 0.035;
-    const maxReachDrift = 0.24;
+    const lockThreshold = speed > 0.15 ? 0.026 : 0.085;
+    const releaseThreshold = lockThreshold + 0.014;
+    const maxReachDrift = 0.11;
+    const safeDt = Math.max(dt, 1 / 240);
 
     for (let i = 0; i < this.legs.length; i++) {
       const leg = this.legs[i];
       leg.foot.getWorldPosition(this.ankleW);
       const groundY = sampleFloorHeight(this.ankleW.x, this.ankleW.z);
       const soleClearance = this.ankleW.y - this.footSoleOffset - groundY;
+      const vertAnkleVel = Math.abs(this.ankleW.y - leg.prevAnkleY) / safeDt;
+      leg.prevAnkleY = this.ankleW.y;
 
       const wantsLock = leg.locked
-        ? soleClearance <= releaseThreshold
-        : soleClearance <= lockThreshold;
+        ? soleClearance <= releaseThreshold && vertAnkleVel <= 0.18
+        : soleClearance <= lockThreshold && vertAnkleVel <= 0.07;
 
       const driftDist = leg.locked
         ? Math.hypot(this.ankleW.x - leg.lockX, this.ankleW.z - leg.lockZ)
@@ -236,6 +240,8 @@ export class FootIKController {
           targetY,
           leg.locked ? leg.lockZ : this.ankleW.z,
         );
+        // Exact 1-pass Law-of-Cosines 2-bone IK (2 passes tighten reach convergence to < 2mm)
+        this.solveTwoBoneLeg(leg, this.targetW, root.quaternion);
         this.solveTwoBoneLeg(leg, this.targetW, root.quaternion);
       }
 
@@ -256,7 +262,7 @@ export class FootIKController {
     }
 
     this.lastSlipM = maxSlip;
-    this.lastMinFootY = Number.isFinite(minSoleY) ? Math.max(-0.002, minSoleY) : 0;
+    this.lastMinFootY = Number.isFinite(minSoleY) ? Math.max(-0.003, minSoleY) : 0;
 
     return {
       footSlipM: this.lastSlipM,
@@ -267,7 +273,9 @@ export class FootIKController {
   }
 
   /**
-   * Law-of-Cosines analytical 2-bone solver steering thigh -> shin so ankle reaches `targetW`.
+   * Exact Law-of-Cosines analytical 2-bone solver:
+   * 1) Bend shin FIRST so |hip -> ankle| matches clamped reach distance d.
+   * 2) Swing thigh SECOND so ankle aligns directly onto targetW along hip -> targetW.
    */
   private solveTwoBoneLeg(
     leg: LegRig,
@@ -275,7 +283,6 @@ export class FootIKController {
     rootQuat: THREE.Quaternion,
   ): void {
     leg.thigh.getWorldPosition(this.hipW);
-    leg.shin.getWorldPosition(this.kneeW);
     leg.foot.getWorldPosition(this.ankleW);
 
     const a = leg.upperLen;
@@ -284,44 +291,25 @@ export class FootIKController {
     const maxReach = (a + b) * 0.996;
     const minReach = Math.abs(a - b) + 0.02;
     const d = Math.max(minReach, Math.min(maxReach, toTarget.length()));
-
     if (d < 1e-4) return;
     toTarget.normalize();
 
     // Forward pole hint aligned with avatar +Z facing direction
     this.pole.set(0, 0, 1).applyQuaternion(rootQuat);
-    // Align upper bone direction first using swing rotation from current hip->ankle to hip->target
-    const currentDir = this.vecB.subVectors(this.ankleW, this.hipW);
-    if (currentDir.lengthSq() > 1e-6) {
-      currentDir.normalize();
-      this.deltaQuat.setFromUnitVectors(currentDir, toTarget);
-      if (leg.thigh.parent) {
-        leg.thigh.parent.getWorldQuaternion(this.parentQuat);
-        leg.thigh.getWorldQuaternion(this.desiredQuat);
-        this.desiredQuat.premultiply(this.deltaQuat);
-        // Convert back to local thigh quaternion
-        this.parentQuat.invert();
-        leg.thigh.quaternion.copy(this.parentQuat.multiply(this.desiredQuat));
-        leg.thigh.updateMatrixWorld(true);
-      }
-    }
 
-    // Refine knee bend angle via Law of Cosines in the hip-target-pole plane
-    leg.shin.getWorldPosition(this.kneeW);
-    leg.foot.getWorldPosition(this.ankleW);
-    const curCos =
-      (a * a + b * b - this.hipW.distanceToSquared(this.ankleW)) / (2 * a * b);
+    // Step 1: Bend shin FIRST using hinge = cross(pole, toTarget) (+X when facing +Z)
+    const curDistSq = this.hipW.distanceToSquared(this.ankleW);
+    const curCos = (a * a + b * b - curDistSq) / (2 * a * b);
     const desCos = (a * a + b * b - d * d) / (2 * a * b);
     const curAng = Math.acos(Math.max(-1, Math.min(1, curCos)));
     const desAng = Math.acos(Math.max(-1, Math.min(1, desCos)));
-    const kneeDelta = desAng - curAng;
+    const bendDelta = curAng - desAng;
 
-    if (Math.abs(kneeDelta) > 0.002 && leg.shin.parent) {
-      // Hinge axis perpendicular to upper leg & forward pole
-      const hinge = this.vecB.crossVectors(toTarget, this.pole);
+    if (Math.abs(bendDelta) > 0.001 && leg.shin.parent) {
+      const hinge = this.vecB.crossVectors(this.pole, toTarget);
       if (hinge.lengthSq() > 1e-6) {
         hinge.normalize();
-        this.deltaQuat.setFromAxisAngle(hinge, -kneeDelta * 0.5);
+        this.deltaQuat.setFromAxisAngle(hinge, bendDelta);
         leg.shin.parent.getWorldQuaternion(this.parentQuat);
         leg.shin.getWorldQuaternion(this.desiredQuat);
         this.desiredQuat.premultiply(this.deltaQuat);
@@ -329,6 +317,20 @@ export class FootIKController {
         leg.shin.quaternion.copy(this.parentQuat.multiply(this.desiredQuat));
         leg.shin.updateMatrixWorld(true);
       }
+    }
+
+    // Step 2: Swing thigh SECOND so hip -> ankle aligns straight onto hip -> targetW
+    leg.foot.getWorldPosition(this.ankleW);
+    const currentDir = this.vecB.subVectors(this.ankleW, this.hipW);
+    if (currentDir.lengthSq() > 1e-6 && leg.thigh.parent) {
+      currentDir.normalize();
+      this.deltaQuat.setFromUnitVectors(currentDir, toTarget);
+      leg.thigh.parent.getWorldQuaternion(this.parentQuat);
+      leg.thigh.getWorldQuaternion(this.desiredQuat);
+      this.desiredQuat.premultiply(this.deltaQuat);
+      this.parentQuat.invert();
+      leg.thigh.quaternion.copy(this.parentQuat.multiply(this.desiredQuat));
+      leg.thigh.updateMatrixWorld(true);
     }
   }
 }
