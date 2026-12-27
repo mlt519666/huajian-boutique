@@ -1,6 +1,7 @@
 """Full-module & multiplayer concurrency race verification (local SQLite server + remote Durable Object)."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from ad_test_fixture import TEST_KEY, issue
 import json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid
 
 REMOTE = '--remote' in sys.argv
@@ -137,32 +138,38 @@ def run_suite():
     assert st_rep in (409, 429), st_rep
     print('5. Concurrent mutual rating idempotency OK', flush=True)
 
+    if REMOTE:
+        print('6. Skipped signed reward race outside the isolated local test provider')
+        return
+    subject=host.call()[1]['adSubject']
+    def reward(action, tag):
+        return host.call(action,receipt=issue(action,subject,time.time(),tag))
     # Race 6: TapTap voluntary rewarded-ad slots (ad_rush_promo, ad_gacha, close -> ad_daily_bonus -> open rollover)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        r1 = pool.submit(host.call, 'ad_rush_promo', receiptId='rush_rcpt_1')
-        r2 = pool.submit(host.call, 'ad_rush_promo', receiptId='rush_rcpt_1')
+        r1 = pool.submit(reward, 'ad_rush_promo', 'rush_rcpt_1')
+        r2 = pool.submit(reward, 'ad_rush_promo', 'rush_rcpt_1')
         pa, pb = r1.result(), r2.result()
     codes6 = sorted([pa[0], pb[0]])
     assert codes6[0] == 200 and codes6[1] in (409, 429), (pa, pb)
     time.sleep(0.35)
-    st_rep_ad, rep_ad = host.call('ad_rush_promo', receiptId='rush_rcpt_1')
+    st_rep_ad, rep_ad = reward('ad_rush_promo', 'rush_rcpt_1')
     assert st_rep_ad == 409 and rep_ad.get('code') == 'E_REPLAY', (st_rep_ad, rep_ad)
     # Place gacha machine on 1F via layout before testing ad_gacha
     _, h_g = host.call()
     st, lay_res = host.call('layout', items=h_g['shop']['layout'] + [[9, -1.5, 4.5, 0]], revision=h_g['shop']['revision'], theme=h_g['shop']['theme'])
     assert st == 200, (st, lay_res)
-    st, g1 = host.call('ad_gacha', receiptId='gacha_rcpt_1')
+    st, g1 = reward('ad_gacha', 'gacha_rcpt_1')
     assert st == 200 and g1['adGachaLeftToday'] == 1, (st, g1)
     st, cl = host.call('close')
     assert st == 200 and cl['shop']['closed'] is True, (st, cl)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        b1 = pool.submit(host.call, 'ad_daily_bonus', receiptId='bonus_rcpt_1')
-        b2 = pool.submit(host.call, 'ad_daily_bonus', receiptId='bonus_rcpt_2')
+        b1 = pool.submit(reward, 'ad_daily_bonus', 'bonus_rcpt_1')
+        b2 = pool.submit(reward, 'ad_daily_bonus', 'bonus_rcpt_2')
         ba, bb = b1.result(), b2.result()
     codes_b = sorted([ba[0], bb[0]])
     assert codes_b[0] == 200 and codes_b[1] in (409, 429), (ba, bb)
     time.sleep(0.35)
-    st_rep_b, rep_b = host.call('ad_daily_bonus', receiptId='bonus_rcpt_3')
+    st_rep_b, rep_b = reward('ad_daily_bonus', 'bonus_rcpt_3')
     assert st_rep_b == 409, (st_rep_b, rep_b)
     vip_pts_before = host.call()[1]['shop']['vipPoints']
     st, d2 = host.call('open')
@@ -181,7 +188,7 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory() as tmp:
             proc = subprocess.Popen(
                 [sys.executable, 'server.py', '--port', '18791'],
-                env={**os.environ, 'SHOP_DB': str(Path(tmp) / 'conc.sqlite')},
+                env={**os.environ, 'SHOP_AD_SECRET':TEST_KEY, 'SHOP_DB': str(Path(tmp) / 'conc.sqlite')},
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
             try:

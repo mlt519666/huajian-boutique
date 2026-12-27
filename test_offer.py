@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 from copy import deepcopy
 import server
+from ad_test_fixture import TEST_KEY, issue
 
 class OfferTest(unittest.TestCase):
     def setUp(self):
@@ -151,7 +152,11 @@ class OfferTest(unittest.TestCase):
         self.assertGreater(rung['shop']['staff'][1]['paidSales'],0)
         self.assertTrue(rung['inventoryAudit']['balanced'])
 
+    @patch.dict('os.environ', SHOP_AD_SECRET=TEST_KEY)
     def test_sizes_after_sales_coop_perm_and_ad_relief(self):
+        def reward(tag):
+            subject=self.world['users']['host']['adSubject']
+            return self.cmd('ad_relief',receipt=issue('ad_relief',subject,self.now,tag))
         res=self.cmd('showcase')
         # Real persisted S/M/L sizes sum exactly to shelf count
         sizes0=res['shop']['sizes']['0']
@@ -175,11 +180,11 @@ class OfferTest(unittest.TestCase):
         self.assertFalse(t2['coopDecorAllowed'])
         # Emergency ad relief (only when cash < 100, anti-replay, 3/day cap)
         with self.assertRaises(ValueError):
-            self.cmd('ad_relief',receiptId='rcpt_rich')
+            reward('rcpt_rich')
         self.world['users']['host']['cash']=40
-        r1=self.cmd('ad_relief',receiptId='rcpt_001')
+        r1=reward('rcpt_001')
         self.assertEqual(r1['cash'],220)
         self.world['users']['host']['cash']=40
         with self.assertRaises(ValueError):
-            self.cmd('ad_relief',receiptId='rcpt_001')
-        self.assertEqual(self.cmd('ad_relief',receiptId='rcpt_002')['adReliefLeftToday'],1)
+            reward('rcpt_001')
+        self.assertEqual(reward('rcpt_002')['adReliefLeftToday'],1)

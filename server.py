@@ -82,6 +82,38 @@ def check(ok,msg='操作已失效，请刷新后重试',code=None):
     if not ok:
         raise floor.GameError(msg,code)
 
+AD_ACTIONS = {
+    'skip_build':'Skip', 'ad_relief':'Relief', 'ad_daily_bonus':'Bonus',
+    'ad_gacha':'Gacha', 'ad_rush_promo':'Rush', 'ad_airdrop_orders':'Airdrop',
+    'ad_fabric':'Fabric', 'ad_vip_visit':'Vip', 'ad_staff_boost':'Staff',
+    'ad_offline_double':'Offline', 'ad_restock_size':'RestockSize',
+    'ad_auto_tidy':'AutoTidy', 'ad_design_bonus':'DesignBonus',
+}
+
+def ad_secret():
+    value=os.environ.get('SHOP_AD_SECRET','').strip().encode()
+    return value if len(value)>=32 else None
+
+def verify_ad_receipt(action, receipt, user, now):
+    """A trusted issuer signs only after a verified completion. No client minting."""
+    check(action in AD_ACTIONS,'未知视频奖励','E_AD_SLOT')
+    secret=ad_secret()
+    check(secret,'视频奖励暂未开通，请继续正常经营','E_AD_DISABLED')
+    check(isinstance(receipt,dict) and receipt.get('action')==action
+          and receipt.get('userId')==user['adSubject'],'视频凭证不匹配','E_AD_SCOPE')
+    ts,nonce,sig=(receipt.get(k) for k in ('ts','nonce','sig'))
+    check(type(ts) is int and abs(now-ts)<=300,'视频凭证已过期','E_AD_TIME')
+    check(isinstance(nonce,str) and re.fullmatch('[a-zA-Z0-9_-]{16,96}',nonce)
+          and isinstance(sig,str) and re.fullmatch('[a-f0-9]{64}',sig),'视频凭证格式错误','E_AD_SIG')
+    message=f"{action}|{user['adSubject']}|{ts}|{nonce}".encode()
+    expected=hmac.new(secret,message,hashlib.sha256).hexdigest()
+    check(hmac.compare_digest(expected,sig),'视频凭证签名无效','E_AD_SIG')
+    # Account journal lives in the same SQLite transaction as the award. Retain 48h
+    # across UTC reset, far longer than any valid receipt and all cooldowns.
+    journal=[e for e in user.get('adJournal',[]) if e['at']>=now-172800]
+    check(all(e['nonce']!=nonce for e in journal),'该视频奖励已领取','E_REPLAY')
+    return journal+[dict(nonce=nonce,action=action,at=now)]
+
 def staff_daily_wage(st):
     role=next((r for r in catalog.STAFF_ROLES if r['id']==st.get('role')),None)
     return role['dailyWage'] if role else 80
@@ -512,7 +544,7 @@ def ensure_user(users, u):
     acc.setdefault('adGachaCountToday', 0)
     acc.setdefault('adRushDay', '')
     acc.setdefault('adRushCountToday', 0)
-    acc.setdefault('usedAdReceipts', [])
+    if 'adSubject' not in acc: acc['adSubject']=uuid.uuid4().hex
     acc.setdefault('rateableCoops', [])
     acc.setdefault('transfers', [])
     acc.setdefault('brandReviews', max((sh.get('reviews', 0) for sh in acc['shops']), default=0))
@@ -751,7 +783,7 @@ def run(world,u,p,now):
             amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
             me['offlinePending']=dict(amount=amt,minutes=mins,at=now)
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
-        return dict(name=me['name'],pid=me['pid'],cash=me['cash'],earned=me['earned'],
+        return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
                     adReliefLeftToday=max(0,3-ad_relief_used),
@@ -791,6 +823,8 @@ def run(world,u,p,now):
         return view()
     me['lastActiveAt']=now
     a=p['action']
+    if a in AD_ACTIONS:
+        journal=verify_ad_receipt(a,p.get('receipt'),me,now)
     w=mine()
     fi=active_friend_invite(u)
     if a=='showcase':
@@ -1193,16 +1227,11 @@ def run(world,u,p,now):
         fl=p.get('floor')
         meta=s.get('floorMeta',{}).get(str(fl))
         check(meta is not None,'楼层不存在')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        if meta.get('completedOnce'):
-            return view()
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已使用','E_REPLAY')
+        check(meta.get('readyAt',0)>now and not meta.get('completedOnce'),'当前没有施工任务')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adSkipDay')!=day_key:
             me['adSkipDay']=day_key;me['adSkipCountToday']=0
         check(me['adSkipCountToday']<5,'今日施工加速已达 5 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adSkipCountToday']+=1
         meta['readyAt']=now;meta['completedOnce']=True
         s['last']=f'{meta["label"]} 已通过激励加速完工开放！'
@@ -1741,15 +1770,10 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取周转补贴','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(me['cash']<100,'当前资金充足，无需应急周转补贴')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取，不可重复发放','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adReliefDay')!=day_key:
             me['adReliefDay']=day_key;me['adReliefCountToday']=0
         check(me['adReliefCountToday']<3,'今日应急周转激励已达 3 次上限')
-        me['usedAdReceipts'].append(rid)
-        me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adReliefCountToday']+=1
         me['cash']=round(me['cash']+180,1)
         s['last']=f'应急周转补贴已到账 +¥180（今日 {me["adReliefCountToday"]}/3）'
@@ -1757,15 +1781,11 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取日结补贴','E_PERMISSION')
         check(s['closed'] and s.get('bill'),'请先打烊生成营业日报后再领取')
         check(not s['bill'].get('adBonusClaimed'),'本日营业补贴已领取','E_DUPLICATE')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adBonusDay')!=day_key:
             me['adBonusDay']=day_key;me['adBonusCountToday']=0
         check(me['adBonusCountToday']<1,'今日日结经营补贴已达 1 次上限')
         bonus=round(min(240.0,max(60.0,s['bill'].get('sales',0)*0.2)),1)
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adBonusCountToday']+=1
         s['bill']['adBonusClaimed']=True
         s['bill']['adBonus']=bonus
@@ -1776,19 +1796,10 @@ def run(world,u,p,now):
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=3 or any(x[0]==9 for x in s['layout']) or (len(s.get('owned',[]))>9 and s['owned'][9]>0),'需店铺达 Lv.3 或购入花间扭蛋机后解锁')
         check(s['gachaCount']<8,'今日扭蛋次数已用完')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        ad_sec=os.environ.get('SHOP_AD_SECRET','')
-        if ad_sec:
-            sig=str(p.get('signature') or '').strip()
-            exp=hmac.new(ad_sec.encode(),f'ad_gacha:{rid}'.encode(),hashlib.sha256).hexdigest()
-            check(hmac.compare_digest(sig,exp),'广告回执签名校验失败','E_AD_SIG')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adGachaDay')!=day_key:
             me['adGachaDay']=day_key;me['adGachaCountToday']=0
         check(me['adGachaCountToday']<2,'今日免费激励扭蛋已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adGachaCountToday']+=1
         roll=(s['day']*13+s['gachaCount']*7+s['sold']+1)%4
         s['gachaCount']+=1
@@ -1809,14 +1820,10 @@ def run(world,u,p,now):
     elif a=='ad_rush_promo':
         check(not fi and not w,'仅店主本人可开启热潮宣传','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adRushDay')!=day_key:
             me['adRushDay']=day_key;me['adRushCountToday']=0
         check(me['adRushCountToday']<2,'今日热潮宣传激励已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adRushCountToday']+=1
         s['boost']=min(30,s['boost']+12)
         s['promoUntil']=now+45
@@ -1828,14 +1835,10 @@ def run(world,u,p,now):
         pending=[q for q in s.get('orders',[]) if not q.get('arrived')]
         ext_pend=list(s.get('extOrders',[]))
         check(len(pending)>0 or len(ext_pend)>0,'当前没有在途货单需要空运')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adAirdropDay')!=day_key:
             me['adAirdropDay']=day_key;me['adAirdropCountToday']=0
         check(me['adAirdropCountToday']<2,'今日极速空运激励已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adAirdropCountToday']+=1
         for q in pending:
             s['stock'][q['i']]+=q['qty']
@@ -1854,14 +1857,10 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2 or len(s['designs'])>floor.BASE_COUNT or 'W12' in s.get('wholesalers',[]),'需达 Lv.2、创作原创或签约面料商后解锁')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adFabricDay')!=day_key:
             me['adFabricDay']=day_key;me['adFabricCountToday']=0
         check(me['adFabricCountToday']<2,'今日免费面料补给已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adFabricCountToday']+=1
         s['fabricRolls']=s.get('fabricRolls',0)+2
         s['last']=f'🧵 免费高定面料补给到账 +2 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/2）'
@@ -1869,14 +1868,10 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adVipDay')!=day_key:
             me['adVipDay']=day_key;me['adVipCountToday']=0
         check(me['adVipCountToday']<1,'今日时尚博主探店已达 1 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adVipCountToday']+=1
         amt=360.0 if s['level']>=6 else 260.0 if s['level']>=4 else 160.0
         me['cash']=round(me['cash']+amt,1)
@@ -1891,14 +1886,10 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可开启全员特训提速','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(len(s.get('staff',[]))>0,'请先招募至少 1 名在岗员工')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adStaffDay')!=day_key:
             me['adStaffDay']=day_key;me['adStaffCountToday']=0
         check(me['adStaffCountToday']<1,'今日员工免费特训提速已达 1 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adStaffCountToday']+=1
         trainee=min(s['staff'],key=lambda e:(e.get('level',1),e.get('xp',0)))
         if trainee.get('level',1)<10:trainee['level']=trainee.get('level',1)+1
@@ -1914,14 +1905,10 @@ def run(world,u,p,now):
         need_size=g.get('size','M')
         check(g.get('sizeShortage') or (s['shelf'][sku_i]<=0),'当前队首顾客尺码现货充足，无需急救调货')
         check(floor.capacity(s,sku_i)>s['shelf'][sku_i] or g.get('sizeShortage'),'对应货架已满，请先腾出货位')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adRestockSizeDay')!=day_key:
             me['adRestockSizeDay']=day_key;me['adRestockSizeCountToday']=0
         check(me['adRestockSizeCountToday']<3,'今日缺码急救调货已达 3 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adRestockSizeCountToday']+=1
         s['shelf'][sku_i]+=1
         s['ledgerIn'][sku_i]+=1
@@ -1942,14 +1929,10 @@ def run(world,u,p,now):
             mv=min(s['stock'][k],space)
             if mv>0:can_restock.append((k,mv))
         check(left_trials or can_restock,'试衣间与货架已整齐，暂无可自动整理补货项目')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adAutoTidyDay')!=day_key:
             me['adAutoTidyDay']=day_key;me['adAutoTidyCountToday']=0
         check(me['adAutoTidyCountToday']<2,'今日一键理货整理已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adAutoTidyCountToday']+=1
         tidied=0
         for tr in left_trials:
@@ -1970,14 +1953,10 @@ def run(world,u,p,now):
         check(len(s['designs'])>floor.BASE_COUNT,'请先在原创设计台创作至少 1 款原创服装')
         sku_k=p.get('sku',len(s['designs'])-1)
         check(type(sku_k)==int and floor.BASE_COUNT<=sku_k<len(s['designs']),'无效原创款式')
-        rid=str(p.get('receiptId') or '').strip()
-        check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-        check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         if me.get('adDesignBonusDay')!=day_key:
             me['adDesignBonusDay']=day_key;me['adDesignBonusCountToday']=0
         check(me['adDesignBonusCountToday']<2,'今日原创高定增产已达 2 次上限')
-        me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
         me['adDesignBonusCountToday']+=1
         s['stock'][sku_k]+=3
         s['ledgerIn'][sku_k]+=3
@@ -1988,14 +1967,10 @@ def run(world,u,p,now):
         check(pend and pend.get('amount',0)>0,'当前没有待领取的托管收益')
         mult=1
         if a=='ad_offline_double':
-            rid=str(p.get('receiptId') or '').strip()
-            check(len(rid)>=4 and len(rid)<=80,'广告凭证无效')
-            check(rid not in me.get('usedAdReceipts',[]),'该激励视频凭证已领取','E_REPLAY')
             day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
             if me.get('adOfflineDay')!=day_key:
                 me['adOfflineDay']=day_key;me['adOfflineCountToday']=0
             check(me['adOfflineCountToday']<2,'今日离线双倍收益已达 2 次上限')
-            me['usedAdReceipts'].append(rid);me['usedAdReceipts']=me['usedAdReceipts'][-64:]
             me['adOfflineCountToday']+=1
             mult=2
         gain=round(pend['amount']*mult,1)
@@ -2284,6 +2259,8 @@ def run(world,u,p,now):
         me['shops'][0]['last']=f'💸 已出售「{spec["name"]}」回笼资金 +¥{salvage}（永久售出，不可赎回）'
     else:
         raise ValueError('未知操作')
+    if a in AD_ACTIONS:
+        me['adJournal']=journal
     if fi and a not in ('layout','rate_coop'):
         finish_invite(fi, True)
     elif w and w['shift']:
