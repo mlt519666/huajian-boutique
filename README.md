@@ -283,3 +283,7 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 - Windows 无头 Chrome 检查 14 套角色 × 2 档 × 4 朝向，每次坐下至起身取 59 个时间点检查骨骼。每个朝向坐稳取一帧扫描坐垫内部顶点，局部 x 绝对值小于 0.72，z 在 −0.21 到 0.335，y 在 0.27 到 0.41 米之间。112 帧均未命中。四人固定选购场景共 460 步，五件商品入篮，最小人物中心间距约 0.86 米，未提前更改库存。该样本不代表所有布局或设备。另通过 42 项 Python 回归测试。未测真机性能和多人公网并发。
 
 [脱敏复盘](https://github.com/mlt519666/engineering-playbook/blob/main/cases/character-skinning-review.md)
+
+### m43r5 货架与跨屏回归
+
+在安装 Playwright 和 Edge 的 Windows 环境执行 `python qa_storefront.py`。使用临时数据库检查首屏分类请求、货架分区和清空、检视台解锁以及五种模拟视口的几何边界。截图保存在 `.local/`。未做真机性能推断。参见[脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/storefront-assets-and-stock.md)。

@@ -2,7 +2,7 @@ import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} fro
 import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
-import {sampleModel,preloadCatalogGLBs,setCatalogPBR} from './samples.js'
+import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
@@ -12,7 +12,7 @@ R.toneMappingExposure=0.98
 R.outputColorSpace=T.SRGBColorSpace
 const pbrLib=initParisianPBR(R)
 setCatalogPBR(pbrLib)
-preloadCatalogGLBs()
+
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
 const GLB_VER='33'
@@ -53,31 +53,28 @@ const loadSharedCharGLB=fn=>{
  }
  return rawCharFileCache.get(fn)
 }
-// Kick off first 3 starter character GLBs immediately in parallel with tiny mocap packs so custom models appear ASAP!
-const priorityCharBoot=Promise.all([
- loadSharedCharGLB('user_custom_01_lod1.glb').catch(()=>null),
- loadSharedCharGLB('user_custom_03_lod0.glb').catch(()=>null),
- loadSharedCharGLB('user_custom_02_lod1.glb').catch(()=>null),
-])
-Promise.all([
+// Use three download lanes. Bind each file to all its roles as soon as its motions are ready.
+const motionReady=Promise.allSettled([
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2',import.meta.url).href,{idle:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2',import.meta.url).href,{walk:'*',walk_female:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/walk_male.glb?v=sym2',import.meta.url).href,{walk_male:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/talk.glb?v=sym2',import.meta.url).href,{talk:'*',checkout:'*',hand_over:'*',fitting:'*'}),
  realCharPipe.registerSharedMotionPack(new URL('./assets/animations/browse.glb?v=sym2',import.meta.url).href,{browse:'*'}),
-]).then(async ()=>{
- await priorityCharBoot
- // Load characters in gentle batches of 3 (already-cached filenames resolve instantly)
- for(let i=0;i<SKINNED_SPECS.length;i+=3){
-  const batch=SKINNED_SPECS.slice(i,i+3)
-  await Promise.all(batch.map(([k,fn])=>
-   loadSharedCharGLB(fn)
-    .then(g=>{skinnedCharGLBs[k]=g})
-    .catch(e=>console.warn('Real GLB character load fallback:',k,e))
-  ))
-  upgradeReadyCB?.()
+])
+const files=[...new Set(SKINNED_SPECS.map(([,file])=>file))]
+let upgradeFrame=0
+async function loadCast(){
+ while(files.length){
+  const file=files.shift()
+  try{
+   const model=await loadSharedCharGLB(file)
+   await motionReady
+   for(const [key,fn] of SKINNED_SPECS)if(fn===file)skinnedCharGLBs[key]=model
+   if(!upgradeFrame)upgradeFrame=requestAnimationFrame(()=>{upgradeFrame=0;upgradeReadyCB?.()})
+  }catch(e){console.warn('Character fallback',file,e)}
  }
-}).catch(e=>console.warn('Optical mocap pack load warning:',e))
+}
+for(let i=0;i<3;i++)loadCast()
 // Load core 1F storefront props immediately; stagger secondary props slightly so starter character GLBs aren't starved on slower links
 const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin']
 const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
@@ -85,7 +82,13 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
-setTimeout(()=>{EXTRA_PROPS.forEach(loadPropByKey)},900)
+// Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
+async function loadSecondaryProps(){
+ const queue=EXTRA_PROPS.slice()
+ async function worker(){while(queue.length)await loadPropByKey(queue.shift())}
+ await Promise.all([worker(),worker()])
+}
+setTimeout(loadSecondaryProps,900)
 loadGLB(new URL('./models/scanner_wireless_brass.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs.scanner=g;upgradePropCB?.('counter')})
  .catch(e=>console.warn('GLB scanner load fallback:',e))
@@ -865,13 +868,15 @@ function rack(p,k,count,price,live=true){
   link(p,gold,[-.92,1.64,0],[.92,1.64,0],.024)
  }
  for(let i=0;i<count;i++){
- let g=group(p,-.66+i*.264,1.442,0);g.rotation.y=-.58
- let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)
+ let g=group(p,count===1?0:-.66+1.32*i/(count-1),1.442,0);g.rotation.y=-.58
+ const ext=p.userData.goods?.[i]
+ if(ext)garment(g,ext.kind<6?ext.kind:0,ext.color||palettes[0][i%8])
+ else {let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)}
  batch(g);g.traverse(m=>m.userData.racked=true)
- if(live)displayItems.push({node:g,k,home:g.position.clone()})
+ if(live)displayItems.push({node:g,k,inspectSku:ext?.id,home:g.position.clone()})
  else inspectOnlyItems.push({node:g,k,label:shortNames[k%6]||'精选成衣'})
  }
- if(!live)return
+ if(!live||k<0)return
  const tagGroup=group(p,0,1.88,0)
  cyl(tagGroup,gold,0,-.065,0,.012,.06)
  for(let a of [0,pi]){
@@ -2678,10 +2683,12 @@ function priceTag(g,id,price,y=1.86,z=.024){
 function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
  const spec=data?.shop?.designs?.[id]
  const m=group(g,x,y,z);m.rotation.y=rotY
- garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
+ const ext=g.userData.goods?.[idx]
+ if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn)
+ else garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
  if(scale!==1)m.scale.setScalar(scale)
  batch(m);m.traverse(n=>n.userData.racked=true)
- displayItems.push({node:m,k:id,home:m.position.clone()})
+ displayItems.push({node:m,k:id,inspectSku:ext?.id,home:m.position.clone()})
 }
 function storeDisplay(g,k,id,count,price){
  const fx=BD.FIXTURES_60[k-2],c=fx.color||gold,sh=fx.shape
@@ -2768,21 +2775,63 @@ function storeDisplay(g,k,id,count,price){
   }
  }
 }
+// Keep the extended catalog separate from original designs sharing the same numeric IDs.
+function extendedRails(items,shop,floor){
+ const dept={women:0,men:1,kids:2}[shop.floorMeta?.[floor]?.zone]??(floor===1?0:-1)
+ const stock=BD.CATALOG_200.filter(it=>it.id>=6&&it.dept===dept&&shop.extShelf?.[it.id]>0&&shop.extUnlocked?.includes(it.id))
+ const rails=items.map(([k],i)=>{
+  const shape=BD.FIXTURES_60[Math.max(0,k-2)]?.shape
+  if(dept<0||!ShopDisplay.capacity(k)||(floor===1&&product(items[i])>=0)||!['rack','cabinet','arch_rack','double_rack','round_rack','kids_rack','garment_cart','duo_mannequin','pants_rack','grid_shelf'].includes(shape))return null
+  return {shape,cap:Math.min(ShopDisplay.capacity(k)||5,shape==='duo_mannequin'?2:shape==='double_rack'?8:6),goods:[]}
+ })
+ // Distribute first pieces before repeats and never exceed a SKU's shelf quantity.
+ const remaining={...shop.extShelf}
+ let cursor=0
+ for(let pass=0;pass<8;pass++)for(const rail of rails){
+  if(!rail||rail.goods.length>=rail.cap)continue
+  const it=stock[cursor++]
+  if(!it)continue
+  rail.goods.push(it)
+  if(--remaining[it.id]>0)stock.push(it)
+ }
+ // Wall bays show a selection from the remaining assortment, even on a full 1F layout.
+ for(const side of [-1,1])for(const z of [0,2.89,-2.89]){
+  const goods=stock.slice(cursor,cursor+3)
+  if(!goods.length)return rails
+  cursor+=goods.length
+  const bay=group(decor,side*5.48,0,z)
+  bay.rotation.y=-side*pi/2
+  link(bay,gold,[-1.28,2.13,0],[1.28,2.13,0],.015)
+  goods.forEach((it,n)=>{
+   const cloth=group(bay,(n-(goods.length-1)/2)*.68,1.98,0)
+   cloth.scale.setScalar(.78)
+   garment(cloth,it.kind<6?it.kind:0,it.color||palettes[0][n])
+   batch(cloth);cloth.traverse(o=>o.userData.racked=true)
+   inspectOnlyItems.push({node:cloth,k:-1,inspectSku:it.id,label:it.name})
+  })
+ }
+ return rails
+}
 function rebuild(items,t){
  const curFloor=data?.shop?.currentFloor??1
  const activeItems=edit||curFloor===1?items:(data?.shop?.floorLayouts?.[String(curFloor)]||[])
- let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.floorMeta,data.shop.shelf,data.shop.extShelf,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
+ let key=JSON.stringify([activeItems,t,curFloor,data.shop.scale,data.shop.transit,data.shop.floorMeta,data.shop.shelf,data.shop.extShelf,data.shop.extUnlocked,data.shop.price,data.shop.designs,data.shop.expanded,edit,sel])
  if(key===signature)return
  signature=key
  if(grip)putDown()
  extend(data.shop.expanded,data.shop.scale||0);clear(decor);displayItems.length=inspectOnlyItems.length=priceTags.length=allPriceTags.length=decorProxLabels.length=0;backdrop(t);layout=activeItems;hit=[]
  const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
+ const rails=extendedRails(activeItems,data.shop,curFloor)
  activeItems.forEach(([k,x,z,r],i)=>{
  const startIndex=displayItems.length
  const g=group(decor,x,0,z);g.rotation.y=r*pi/2
- const id=product(activeItems[i])
+ const rail=rails[i],id=rail?-1:product(activeItems[i])
  const small=smallKinds.includes(k)
- if(k>=6){
+ if(rail){
+  g.userData.goods=rail.goods
+  if(rail.shape==='rack')rack(g,-1,rail.goods.length,0)
+  else storeDisplay(g,k,-1,rail.goods.length,0)
+ }else if(k>=6){
  const qty=amounts[i]
  if(curFloor===1&&k>=13&&id>=0&&ShopDisplay.capacity(k))storeDisplay(g,k,id,qty,data.shop.price[id])
  else fixtureModel(g,k,id,qty,id>=0?data.shop.price[id]:0)
@@ -3568,7 +3617,7 @@ function animatePeople(dt){
  for(let j=0;j<frames;j++)distance+=steer(w,elapsed/frames,speed)
  if(lane&&withinReach(lane,p)&&now>=lane.arriveAt)angle=Math.atan2(lane.x-p.x,lane.z-p.z)
  else if(distance>elapsed*.22&&w.path.length)angle=Math.atan2(p.x-x,p.z-z)
- const nearCamera=work.active()&&Math.hypot(player.x-p.x,player.z-p.z)<.36
+ const nearCamera=Math.hypot(player.x-p.x,player.z-p.z)<(work.active() ? .36 : camera.aspect<1 ? .83 : .62)
  w.root.visible=(data.shop.currentFloor??1)===1&&!(depart&&!w.path.length||nearCamera)
  const booth=id%2
  const inside=phase==='试穿'&&Math.hypot(p.x-X,p.z-Z)<.62
@@ -3728,8 +3777,8 @@ function animatePeople(dt){
 // Adaptive landscape FOV for crisp, natural framing across all aspect ratios.
 const baseFov=()=>{
  const W=Math.max(1,innerWidth),H=Math.max(1,innerHeight),aspect=W/H
- if(H>W)return 80
- return Math.round(Math.max(58,Math.min(68,76-aspect*7.5)))
+ if(H>W)return Math.min(98,74+(1-aspect)*44)
+ return Math.round(Math.max(58,Math.min(74,81-aspect*7.5)))
 }
 function resize(){
  const W=Math.max(1,Math.round(visualViewport?.width||innerWidth)),H=Math.max(1,Math.round(visualViewport?.height||innerHeight))
@@ -4112,7 +4161,7 @@ function sampleInfo(a){
  if(!ext)return (s.currentFloor??1)===1&&s.shelf[a.k]>0?{i:a.k,ext,slot:a.slot,name:window.itemName(a.k)}:null
  const shape=BD.FIXTURES_60[fixture.fixture-2]?.shape
  const choices=BD.CATALOG_200.filter(it=>s.extShelf?.[it.id]>0&&ShopDisplay.offerMatch(shape,it))
- const item=choices[a.piece%choices.length]
+ const item=a.node.parent.userData.goods ? BD.CATALOG_200[a.inspectSku] : choices[a.piece%choices.length]
  return item?{i:item.id,ext,slot:a.slot,name:item.name}:null
 }
 function disposeSample(m){
@@ -5955,7 +6004,12 @@ function render(t){
   }
  }
  camera.visible=!watching
- if(!document.querySelector('#fleurInspectOverlay.open'))R.render(scene,view)
+ // The last reserved piece remains a non-pickable display sample until checkout.
+ for(const a of displayItems){
+  if(a.k>=0&&a.claim&&!a.node.visible&&a.piece===0&&data?.shop.shelf[a.k]>0&&
+     !displayItems.some(b=>b.slot===a.slot&&!b.claim&&b.node.visible))a.node.visible=true
+ }
+ if(!document.querySelector('#fleurInspectOverlay.open,#fleurCastOverlay.open'))R.render(scene,view)
  camera.visible=true
  requestAnimationFrame(render)
 }
@@ -6106,7 +6160,7 @@ const actions={
    glbsLoaded:Object.keys(charGLBs).length+Object.keys(propGLBs).length
   }
  },
- debug(){return {aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
+ debug(){return {rails:hit.map(h=>displayItems.filter(a=>a.slot===h.i&&a.node.visible).map(a=>a.k<0?a.inspectSku:a.k)),aligning:focusMove?.name||null,computer:furnishings.find(o=>o.userData.place==='电脑').localToWorld(new V(0,.39,.06)).project(camera).toArray(),exits:work.departing(),tags:priceTags.map(o=>o.getWorldPosition(new V()).project(camera).toArray()),pitch,eye:camera.position.toArray(),grip:!!grip,angle:grip?.angle,
  deliveries:deliveries.filter(m=>m.visible).map(o=>o.getWorldPosition(new V()).project(camera).toArray()),
  samples:displayItems.filter(a=>!a.claim).map(a=>a.node.localToWorld(new V(0,-.18,0)).project(camera).toArray()),yaw,player:player.toArray(),edit,sel,walkers:walkers.size,peers:peers.size,calls:R.info.render.calls,
  outfits:[...walkers].map(([id,w])=>({id,phase:w.routeKey,expr:w.expr||'happy',uv:w.faceMat?.map?.offset?.toArray()||null,basket:w.cart?.items.map(m=>m.k),pickup:w.cart?.pickup?.time,held:!!(w.cart?.pickup?.taken||w.cart?.items?.length||(w.selected&&!w.entered&&!w.changed)),worn:!!w.outfit?.worn.visible,entered:!!w.entered,visible:w.root.visible,service:w.kioskAction,bag:w.bag.visible,x:w.root.position.x,z:w.root.position.z})),
@@ -6287,7 +6341,8 @@ window.__fleurStudioAPI={
   const deptNames=['女装区','男装区','童装区','饰包鞋区','珠宝高定']
   const sku=item.k>=0?item.k:(item.inspectSku>=0?item.inspectSku:-1)
   if(sku>=0){
-   const spec=s.designs?.[sku]||null
+   if(item.k<0&&!(sku<6?s.suppliers:s.extUnlocked)?.includes(sku))return null
+   const spec=item.k>=0?s.designs?.[sku]||null:null
    const isOrig=sku>=6&&spec&&typeof spec==='object'
    const catItem=BD?.CATALOG_200?.[sku]||null
    const kind=isOrig?(spec.kind??0):(sku<6?sku:(catItem?.kind??0))
@@ -6400,7 +6455,7 @@ window.__fleurStudioAPI={
    if(it.season)tags.push(it.season)
    const fixObj=it.fix!==undefined?BD?.FIXTURES_60?.[it.fix]:null
    list.push({
-    uid:'cat-'+i,mode:'sku',sku:i,name:it.name,code:it.code||('S'+String(i).padStart(3,'0')),
+    locked:!(i<6?s.suppliers:s.extUnlocked)?.includes(i),uid:'cat-'+i,mode:'sku',sku:i,name:it.name,code:it.code||('S'+String(i).padStart(3,'0')),
     dept:uiDept,deptName:deptNames[uiDept]||'精品单品',
     price,onShelf,stock:onShelf+inStock,kind:i<6?i:(it.kind??0),
     color:it.color||'#b89f86',spec:i<6?(s.designs?.[i]||null):null,

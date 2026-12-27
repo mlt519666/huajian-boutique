@@ -503,6 +503,7 @@ triggerBtn.id = 'fleurCastBookBtn'
 triggerBtn.type = 'button'
 triggerBtn.title = '查看已解锁客户与员工 3D 形象图鉴（含身份、年龄、购买力与消费偏好）'
 triggerBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>人物图鉴</span><span class="fcb-count">${unlockedTotal}</span>`
+triggerBtn.setAttribute("aria-label","人物图鉴")
 document.body.appendChild(triggerBtn)
 
 const overlay = document.createElement('div')
@@ -563,6 +564,23 @@ const cardEl = overlay.querySelector('#fcbCard')
 const searchEl = overlay.querySelector('#fcbSearch')
 const countEl = overlay.querySelector('#fcbCountTxt')
 
+// Render into the space left between the actual panels, including on rotation.
+function fitStudio(){
+  if(!renderer || !camera || !overlay.classList.contains('open')) return
+  const cv=renderer.domElement
+  const portrait=innerWidth<=innerHeight
+  const bounds=selector=>overlay.querySelector(selector).getBoundingClientRect()
+  const drawer=bounds('.fi-master-drawer,.fcb-drawer')
+  const card=bounds('.fi-card,.fcb-card')
+  const top=portrait ? Math.max(54,drawer.bottom)+6 : 46
+  const left=portrait ? 0 : drawer.right
+  const width=Math.max(1,portrait ? innerWidth : card.left-left)
+  const height=Math.max(1,(portrait ? card.top : innerHeight-54)-top)
+  Object.assign(cv.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
+  renderer.setSize(width,height,false)
+  camera.aspect=width/height
+  camera.updateProjectionMatrix()
+}
 async function initStage() {
   if (initialized) return
   initialized = true
@@ -673,12 +691,9 @@ async function initStage() {
     dist = T.MathUtils.clamp(dist + e.deltaY * 0.0018, 0.85, 4.2)
   }, { passive: false })
 
-  window.addEventListener('resize', () => {
-    if (!renderer || !camera) return
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
-    camera.aspect = window.innerWidth / window.innerHeight
-    camera.updateProjectionMatrix()
-  })
+  window.addEventListener('resize', fitStudio)
+  const observer=new ResizeObserver(fitStudio)
+  overlay.querySelectorAll('.fi-master-drawer,.fi-card,.fcb-drawer,.fcb-card').forEach(el=>observer.observe(el))
 }
 
 function getLiveStatus() {
@@ -900,7 +915,7 @@ async function selectCharacter(id) {
   statusEl.classList.add('show')
 
   try {
-    const url = new URL(entry.model, import.meta.url).href
+    const url = new URL(entry.model + "?v=33", import.meta.url).href
     const gltf = await pipe.loadRawGLB(url)
     if (seq !== loadSeq) return
     const rig = pipe.buildRigInstance(gltf, {
@@ -947,6 +962,7 @@ function animate(ts) {
 async function openCastBook(initialId = null) {
   if (isOpen) return
   await initStage()
+  requestAnimationFrame(fitStudio)
   isOpen = true
   lastTs = 0
   overlay.classList.add('open')

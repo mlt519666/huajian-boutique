@@ -7,32 +7,23 @@ const GLB_VER = '28'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null
-let _preloadStarted = false
+const pendingCatalog = new Set()
 const _waiters = []
 
 export function setCatalogPBR(pbrLib) {
   _pbrRef = pbrLib
 }
 
-export function preloadCatalogGLBs() {
-  if (_preloadStarted) return
-  _preloadStarted = true
-  for (const k of CAT_KEYS) {
-    loadGLB(new URL(`./models/cat_${k}.glb?v=${GLB_VER}`, import.meta.url).href)
-      .then(g => {
-        catGLBs[k] = g
-        for (const fn of [..._waiters]) fn(k)
-      })
-      .catch(e => console.warn('Catalog GLB load fallback:', k, e))
-  }
-  for (const [k, file] of [['hero_hanger', 'hanger_walnut_brass.glb'], ['hero_blouse', 'garment_blouse_linen.glb']]) {
-    loadGLB(new URL(`./models/${file}?v=${GLB_VER}`, import.meta.url).href)
-      .then(g => {
-        catGLBs[k] = g
-        for (const fn of [..._waiters]) fn(k)
-      })
-      .catch(e => console.warn('Hero GLB load fallback:', k, e))
-  }
+function loadCategory(k) {
+  if (!CAT_KEYS.includes(k) || pendingCatalog.has(k) || catGLBs[k]) return
+  pendingCatalog.add(k)
+  loadGLB(new URL(`./models/cat_${k}.glb?v=${GLB_VER}`, import.meta.url).href)
+    .then(g => {
+      catGLBs[k] = g
+      for (const fn of [..._waiters]) fn(k)
+    })
+    .catch(e => console.warn('Catalog GLB load fallback:', k, e))
+    .finally(() => pendingCatalog.delete(k))
 }
 
 export function onCatalogGLBReady(fn) {
@@ -612,7 +603,7 @@ export function classifySKU(item, key) {
 }
 
 export function sampleModel(parent, item, key, spec = null) {
-  preloadCatalogGLBs()
+  loadCategory(classifySKU(item, key).cat)
   const owned = new Set()
   const root = new T.Group()
   if (parent?.userData?.racked) root.userData.racked = true

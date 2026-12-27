@@ -3,7 +3,7 @@
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
 import * as T from './three.module.min.js'
 import { initParisianPBR, loadGLB, applyCalibratedPropPBR } from './glb.js'
-import { sampleModel, preloadCatalogGLBs, setCatalogPBR, describeItemCraft } from './samples.js'
+import { sampleModel, setCatalogPBR, describeItemCraft } from './samples.js?v=m43r5'
 import { makeCanvas } from './materials-pbr.js'
 
 const styleEl = document.createElement('style')
@@ -179,6 +179,7 @@ masterBtn.id = 'fleurMasterStationBtn'
 masterBtn.type = 'button'
 masterBtn.title = '打开全店藏品汇总检视台（可检视全店 280+ 商品与精模）'
 masterBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M5 9v10M10 9v10M14 9v10M19 9v10M2 19h20M12 3 3 9h18Z"/></svg><span>全店检视台</span>'
+masterBtn.setAttribute("aria-label","全店检视台")
 document.body.appendChild(masterBtn)
 
 const overlay = document.createElement('div')
@@ -236,6 +237,23 @@ function buildDefaultEmbroidery() {
 }
 const defaultDecal = buildDefaultEmbroidery()
 
+// Render into the space left between the actual panels, including on rotation.
+function fitStudio(){
+  if(!renderer || !camera || !overlay.classList.contains('open')) return
+  const cv=renderer.domElement
+  const portrait=innerWidth<=innerHeight
+  const bounds=selector=>overlay.querySelector(selector).getBoundingClientRect()
+  const drawer=bounds('.fi-master-drawer,.fcb-drawer')
+  const card=bounds('.fi-card,.fcb-card')
+  const top=portrait ? Math.max(54,drawer.bottom)+6 : 46
+  const left=portrait ? 0 : drawer.right
+  const width=Math.max(1,portrait ? innerWidth : card.left-left)
+  const height=Math.max(1,(portrait ? card.top : innerHeight-54)-top)
+  Object.assign(cv.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
+  renderer.setSize(width,height,false)
+  camera.aspect=width/height
+  camera.updateProjectionMatrix()
+}
 async function initStage() {
   if (initialized) return
   initialized = true
@@ -248,7 +266,7 @@ async function initStage() {
   renderer.toneMappingExposure = 0.96
   pbr = initParisianPBR(renderer)
   setCatalogPBR(pbr)
-  preloadCatalogGLBs()
+
 
   scene = new T.Scene()
   scene.environment = pbr.envTex
@@ -295,12 +313,9 @@ async function initStage() {
   })
   cv.addEventListener('pointerup', () => { drag = false })
   cv.addEventListener('wheel', e => { dist = T.MathUtils.clamp(dist * (1 + e.deltaY * 0.0007), 0.36, 2.2) }, { passive: true })
-  window.addEventListener('resize', () => {
-    if (!renderer) return
-    camera.aspect = window.innerWidth / window.innerHeight
-    camera.updateProjectionMatrix()
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
-  })
+  window.addEventListener('resize', fitStudio)
+  const observer=new ResizeObserver(fitStudio)
+  overlay.querySelectorAll('.fi-master-drawer,.fi-card,.fcb-drawer,.fcb-card').forEach(el=>observer.observe(el))
 }
 
 function renderDetailCard(tgt) {
@@ -361,10 +376,9 @@ function mountTarget(tgt) {
   stageHolder.clear()
 
   // Center cleanly between left drawer (in master mode) and right detail card!
-  if (window.innerWidth > 860) targetX = isMasterMode ? -0.02 : -0.15
-  else targetX = 0.0
+  targetX = 0
   targetY = 0.0
-  yaw = 0.16; pitch = 0.05; dist = 1.06
+  yaw = 0.16; pitch = 0.05; dist = 1.4
 
   const upgradedFallback = resolveSculptedFallback(tgt)
   if ((tgt.mode === 'sku' && tgt.sku >= 0) || upgradedFallback) {
@@ -432,11 +446,14 @@ function renderMasterDrawer() {
   const q = masterQuery.trim().toLowerCase()
   const filtered = masterItems.filter(it => {
     if (masterDept !== -1 && it.dept !== masterDept) return false
+    if (it.locked) return !q
     if (q && !(it.name + ' ' + it.code + ' ' + (it.tags || []).join(' ')).toLowerCase().includes(q)) return false
     return true
   })
-  countEl.textContent = `共 ${filtered.length} 件藏品`
-  listEl.innerHTML = filtered.slice(0, 320).map(it => `
+  countEl.textContent = `已解锁 ${filtered.filter(it=>!it.locked).length} / ${filtered.length}`
+  listEl.innerHTML = filtered.map(it => it.locked
+    ? '<button type="button" class="fi-item-row" disabled>暂未解锁，敬请期待</button>'
+    : `
     <button type="button" class="fi-item-row ${it.uid === activeMasterUid ? 'on' : ''}" data-uid="${it.uid}">
       <span class="fi-dot" style="background:${it.color || '#b89f86'};"></span>
       <span class="fi-rn">${it.code} · ${it.name}</span>
@@ -466,7 +483,7 @@ function loop(now) {
 let lastLockAt = 0
 async function openSingleInspect(explicitTarget = null) {
   const tgt = explicitTarget || cachedNearTarget || window.__fleurStudioAPI?.getNearbyRackInspectTarget?.()
-  if (!tgt) return
+  if (!tgt || tgt.locked) return
   isMasterMode = false
   overlay.classList.remove('master')
   overlay.classList.add('open')
@@ -474,6 +491,7 @@ async function openSingleInspect(explicitTarget = null) {
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === 'full'))
   isOpen = true; prevT = null
   await initStage()
+  requestAnimationFrame(fitStudio)
   mountTarget(tgt)
   rafId = requestAnimationFrame(loop)
 }
@@ -492,10 +510,17 @@ async function openMasterStation() {
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === 'full'))
   isOpen = true; prevT = null
   await initStage()
-  const initItem = masterItems.find(x => x.uid === activeMasterUid) || masterItems[0]
-  activeMasterUid = initItem.uid
+  requestAnimationFrame(fitStudio)
+  const initItem = masterItems.find(x => !x.locked && x.uid === activeMasterUid) || masterItems.find(x=>!x.locked)
+  activeMasterUid = initItem?.uid || ""
   renderMasterDrawer()
-  mountTarget(initItem)
+  if(initItem) mountTarget(initItem)
+  else {
+    releaseCurrent?.()
+    releaseCurrent=null
+    stageHolder.clear()
+    document.getElementById('fiDetailCard').textContent='暂未解锁，敬请期待'
+  }
   rafId = requestAnimationFrame(loop)
 }
 
@@ -547,7 +572,7 @@ document.getElementById('fiItemList').addEventListener('click', e => {
   if (!row) return
   const uid = row.dataset.uid
   const found = masterItems.find(x => x.uid === uid)
-  if (!found) return
+  if (!found || found.locked) return
   activeMasterUid = uid
   document.querySelectorAll('#fiItemList .fi-item-row').forEach(r => r.classList.toggle('on', r.dataset.uid === uid))
   mountTarget(found)
@@ -565,10 +590,10 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
   const cam = btn.dataset.cam
   if (!cam) return
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b === btn))
-  if (cam === 'full') { yaw = 0.16; pitch = 0.05; dist = 1.06; targetY = 0.0 }
+  if (cam === 'full') { yaw = 0.16; pitch = 0.05; dist = 1.4; targetY = 0.0 }
   else if (cam === 'collar') { autoSpin = false; yaw = 0.06; pitch = 0.10; dist = 0.52; targetY = 0.16 }
   else if (cam === 'fabric') { autoSpin = false; yaw = -0.18; pitch = 0.02; dist = 0.42; targetY = -0.04 }
-  else if (cam === 'back') { autoSpin = false; yaw = Math.PI + 0.12; pitch = 0.06; dist = 1.02; targetY = 0.0 }
+  else if (cam === 'back') { autoSpin = false; yaw = Math.PI + 0.12; pitch = 0.06; dist = 1.4; targetY = 0.0 }
   const sp = document.getElementById('fiSpinBtn')
   sp.textContent = autoSpin ? '缓转: 开' : '缓转: 关'
   sp.classList.toggle('on', autoSpin)

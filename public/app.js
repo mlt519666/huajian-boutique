@@ -615,7 +615,7 @@ let controls=structuredClone(controlDefaults),editingControls=false
 try{Object.assign(controls,JSON.parse(localStorage.getItem('rkyz-controls-v2')||'{}'))}catch{}
 const controlParts=()=>[['pad',$('#pad')],['menu',$('#head .round')],['service',$('#service')]]
 function applyControls(){
- const size=Math.min(controls.size,innerHeight*.4)
+ const size=Math.min(controls.size,Math.max(76,Math.min(innerHeight*.25,innerWidth*.26)))
  document.documentElement.style.setProperty('--wheel',size+'px')
  const tapCapsule=document.documentElement.classList.contains('tap')||!!window.taptapBridge?.isTapHost?.()
  for(const [key,node] of controlParts()){
@@ -658,7 +658,7 @@ document.addEventListener('pointerdown',e=>{
  node.addEventListener('lostpointercapture',()=>node.removeEventListener('pointermove',drag),{once:true})
 },true)
 $('#diameter').oninput=e=>{controls.size=+e.target.value;$('#wheelSize').textContent=controls.size+'px';applyControls()}
-addEventListener('resize',applyControls)
+
 function deviceAction(a){
  if(editingControls){
  if(a==='resetControls'){controls=structuredClone(controlDefaults);$('#diameter').value=controls.size;$('#wheelSize').textContent=controls.size+'px';applyControls()}
@@ -2585,32 +2585,12 @@ try{
  addEventListener('pointerdown',()=>{try{window.tap?.setKeepScreenOn?.({keepScreenOn:true})}catch{}},{once:true,passive:true})
 }catch{}
 setTimeout(()=>{if(window.taptapBridge.needsFirstConsent()&&!document.querySelector('#tapConsentGate[open]'))window.taptapBridge.showConsentGate()},350)
-// Landscape orientation auto-lock + friendly portrait rotation prompt (Top-Layer dialog)
-;(function initLandscape(){
- const tryLock=()=>{try{screen.orientation?.lock?.('landscape').catch?.(()=>{})}catch{}}
- addEventListener('pointerdown',tryLock,{once:true,passive:true})
- let gate=document.getElementById('rotateGate')
- if(!gate){
-  gate=document.createElement('dialog')
-  gate.id='rotateGate'
-  gate.setAttribute('aria-label','横屏游玩提示')
-  gate.innerHTML='<div class="rotateCard"><div class="rotatePhone" aria-hidden="true">📱</div><b>请横屏游玩《人靠衣装》</b><p>横屏自动适配屏幕，视野更宽广，文字与店铺画面更清晰。</p><button type="button" id="rotateSkip">暂时竖屏继续</button></div>'
-  document.body.append(gate)
-  gate.querySelector('#rotateSkip').onclick=()=>{document.body.classList.add('allowPortrait');if(gate.open)gate.close();tryLock()}
- }
- const syncOrient=()=>{
-  const land=innerWidth>=innerHeight
-  const coarse=matchMedia('(pointer:coarse)').matches
-  document.documentElement.classList.toggle('landscape',land)
-  if(land){
-   document.body.classList.remove('allowPortrait')
-   if(gate.open)gate.close()
-  }else if(coarse&&!document.body.classList.contains('allowPortrait')){
-   if(gate.open)gate.close()
-   try{gate.showModal()}catch{}
-  }
- }
- window.__syncRotateGate=syncOrient
- syncOrient();addEventListener('resize',syncOrient);addEventListener('orientationchange',()=>setTimeout(syncOrient,120))
-})()
+function syncOrientation(){
+ document.documentElement.classList.toggle('landscape',innerWidth>=innerHeight)
+ document.body.classList.toggle('allowPortrait',innerWidth<innerHeight)
+ applyControls()
+}
+window.__syncRotateGate=syncOrientation
+syncOrientation()
+addEventListener('resize',syncOrientation)
 setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)

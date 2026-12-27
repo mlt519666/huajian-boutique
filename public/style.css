@@ -1487,3 +1487,61 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 }
 .statusDot.muted { background: #9b8d7a; }
 .statusDot.gold { background: var(--accent-brass); }
+
+/* Keep the map and collection shortcuts outside the scrollable status strip. */
+:root{--edge:max(10px,env(safe-area-inset-right));--hud-top:calc(12px + env(safe-area-inset-top))}
+html.tap{--edge:calc(116px + env(safe-area-inset-right))}
+body #head .headLeft{max-width:calc(100vw - 378px - var(--edge) - env(safe-area-inset-left));touch-action:pan-x}
+body #head .headLeft>*{flex-shrink:0}
+body #fleurMasterStationBtn,body #fleurCastBookBtn{top:var(--hud-top);height:38px;justify-content:center}
+body #fleurMasterStationBtn{right:calc(var(--edge) + 6vw);width:116px}
+body #fleurCastBookBtn{right:calc(var(--edge) + 6vw + 122px);width:138px}
+@media(max-width:1150px),(max-height:540px){
+ :root{--hud-top:calc(10px + env(safe-area-inset-top))}
+ body #head .headLeft{max-width:calc(95vw - 128px - var(--edge) - env(safe-area-inset-left));gap:4px}
+ body #fleurMasterStationBtn,body #fleurCastBookBtn{height:38px;width:38px;padding:0}
+ body #fleurMasterStationBtn{right:calc(var(--edge) + max(48px,5vw + 23px))}
+ body #fleurCastBookBtn{right:calc(var(--edge) + max(90px,5vw + 65px))}
+ body #fleurMasterStationBtn span,body #fleurCastBookBtn span{display:none}
+ body #fleurMasterStationBtn svg,body #fleurCastBookBtn svg{width:19px;height:19px}
+ body #chapterTrack{max-width:min(38vw,165px)}
+}
+body .fi-item-row:disabled{color:#756c61;background:#ebe5da;cursor:default;opacity:1}
+body :is(.fi-item-row,.fcb-item){flex-shrink:0}
+body :is(.fi-brand-pill,.fcb-brand-pill){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body :is(.fi-close,.fcb-close){flex:none}
+body :is(.fi-view-dock,.fcb-dock){max-width:94vw;overflow-x:auto;justify-content:flex-start;white-space:nowrap}
+body :is(.fi-view-dock,.fcb-dock) button{flex:none}
+body :is(.fi-card,.fcb-card){overflow-y:auto}
+@media(orientation:landscape){
+ body :is(.fi-master-drawer,.fcb-drawer,.fi-card,.fcb-card){
+  top:max(52px,9vh);bottom:max(58px,10vh);height:auto;max-height:none;transform:none;
+  width:clamp(166px,26vw,300px);padding:clamp(7px,1vw,14px);gap:5px;overflow-y:auto
+ }
+ body :is(.fi-master-drawer,.fcb-drawer){left:max(8px,env(safe-area-inset-left));right:auto}
+ body :is(.fi-card,.fcb-card){left:auto;right:max(8px,env(safe-area-inset-right))}
+}
+@media(orientation:portrait){
+ body :is(.fi-master-drawer,.fcb-drawer,.fi-card,.fcb-card){
+  left:3vw;right:3vw;width:auto;padding:9px;transform:none;gap:5px;overflow:auto
+ }
+ body :is(.fi-master-drawer,.fcb-drawer){top:calc(54px + env(safe-area-inset-top));height:24dvh;bottom:auto}
+ body :is(.fi-card,.fcb-card){top:auto;bottom:calc(60px + env(safe-area-inset-bottom));max-height:20dvh}
+ body :is(.fi-dept-tabs,.fcb-tabs){flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+ body :is(.fi-dept-tabs,.fcb-tabs) button{flex:none}
+}
+body :is(.fi-topbar,.fcb-topbar){top:calc(7px + env(safe-area-inset-top));left:3vw;right:3vw}
+body :is(.fi-view-dock,.fcb-dock){bottom:calc(6px + env(safe-area-inset-bottom))}
+body :is(.fi-item-list,.fcb-list){min-height:54px}
+
+body :is(.fi-view-dock,.fcb-dock){width:max-content;flex-wrap:nowrap;padding:5px;gap:4px}
+body :is(.fi-dept-tabs,.fcb-tabs){flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+body :is(.fi-dept-tabs,.fcb-tabs) button{flex:none}
+@media(max-height:480px){
+ body :is(.fi-master-drawer,.fcb-drawer){gap:4px;padding:6px}
+ body :is(.fi-master-drawer,.fcb-drawer) input{padding:6px}
+}
+
+body .fi-price-main,body #fiListCount{white-space:nowrap}
+@media(max-width:960px){body .fi-count-bar span+span{display:none}}
+@media(min-width:1151px){body #fleurMasterStationBtn{right:calc(var(--edge) + 7vw)}body #fleurCastBookBtn{right:calc(var(--edge) + 7vw + 122px)}body #head .headLeft{max-width:calc(93vw - 289px - var(--edge) - env(safe-area-inset-left))}}
