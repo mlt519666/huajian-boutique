@@ -1948,3 +1948,5 @@ html.tap body #head { right: calc(104px + env(safe-area-inset-right)) !important
  #head #clkTxt b{font-size:12px}
  #head #flTxt{max-width:3em;overflow:hidden;text-overflow:ellipsis}
 }
+
+img.staffPortrait,img.staffPortrait.sm{object-fit:cover;object-position:center top;border-radius:8px;background:#f3efe6;box-shadow:none}
