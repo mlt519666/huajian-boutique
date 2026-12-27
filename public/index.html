@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="viewport-fit=cover,width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="full-screen" content="yes"><meta name="x5-fullscreen" content="true"><link rel="stylesheet" href="style.css?v=m43r18"><script>if(/^https?:$/.test(location.protocol)&&!window.singlePreview&&!/[?&]fresh=1(?:&|$)/.test(location.search))window.startupAccount=fetch('/auth/me',{credentials:'same-origin',priority:'high'}).catch(()=>null)</script><link rel="manifest" href="manifest.json"><link rel="icon" href="data:,"><title>人靠衣装</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="viewport-fit=cover,width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="screen-orientation" content="landscape"><meta name="x5-orientation" content="landscape"><meta name="full-screen" content="yes"><meta name="x5-fullscreen" content="true"><link rel="stylesheet" href="style.css?v=m43r19"><script>if(/^https?:$/.test(location.protocol)&&!window.singlePreview&&!/[?&]fresh=1(?:&|$)/.test(location.search))window.startupAccount=fetch('/auth/me',{credentials:'same-origin',priority:'high'}).catch(()=>null)</script><link rel="manifest" href="manifest.json?v=m43r19"><link rel="icon" href="data:,"><title>人靠衣装</title>
 <style>
 body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;background:#1c423a;color:white;font:14px system-ui}
 #load span{margin-bottom:calc(7vh + env(safe-area-inset-bottom));padding:10px 18px;background:#162f2bea;border-radius:5px}
@@ -15,6 +15,7 @@ body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;backg
 #earlyStore aside div{display:flex;justify-content:space-between;gap:12px;padding:2px 0;border-bottom:1px solid rgba(198,171,132,.25)}
 #earlyStore aside div:last-child{border-bottom:none}
 #earlyStore #earlyMove{position:absolute;bottom:calc(6vh + env(safe-area-inset-bottom));left:calc(5vw + env(safe-area-inset-left));width:clamp(78px,23vmin,114px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;touch-action:none;background:#253f36bf;color:white;border:2px solid #f7ecd3}
+@media(orientation:portrait){body> :not(#rotateGate):not(script){visibility:hidden!important}body{background:#1a4b3f!important}}
 </style>
 
 <canvas id="world"></canvas><div id="load"><span role="status">正在读取店铺</span></div>
@@ -26,13 +27,21 @@ body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;backg
 <button id="thought" hidden></button>
 <div id="work"><div id="cue"></div><button id="leaveDesk">离开工位</button><div id="pins"></div><div id="choices"></div></div>
 <dialog><div id="panel"></div></dialog><div id="toast" role="status"></div>
-<script src="vendor/first-floor.js?v=m43r9"></script><script src="catalog.js?v=m43r5"></script><script src="display.js?v=m43r8"></script><script src="audio.js?v=m43r5"></script><script src="field.js?v=m43r5"></script><script src="app.js?v=m43r18"></script><script src="tasks.js?v=m43r5"></script><script>
+<template id="landscapeNotice">
+<dialog id="rotateGate" aria-labelledby="rotateTitle"><div class="rotateCard">
+<div class="rotatePhone" aria-hidden="true"></div>
+<b id="rotateTitle">请横屏体验「人靠衣装」</b>
+<p>将设备横过来，或把窗口拉宽，即可继续。</p>
+<button type="button">全屏横向打开</button>
+</div></dialog>
+</template>
+<script src="vendor/first-floor.js?v=m43r9"></script><script src="catalog.js?v=m43r5"></script><script src="display.js?v=m43r8"></script><script src="audio.js?v=m43r5"></script><script src="field.js?v=m43r5"></script><script src="app.js?v=m43r19"></script><script src="tasks.js?v=m43r5"></script><script>
 {
  let booted=false
  const start=()=>{
   if(booted)return
   booted=true
-  import('./scene.js?v=m43r18').then(()=>{
+  import('./scene.js?v=m43r19').then(()=>{
    import('./fleur-inspect-overlay.js?v=m43r5')
    import('./fleur-cast-book.js?v=m43r5')
   }).catch(err=>{

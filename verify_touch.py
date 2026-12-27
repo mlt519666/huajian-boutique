@@ -38,7 +38,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    assert p.evaluate("()=>{const e=document.querySelector('#onboardPopup');return e.hidden||e.scrollHeight<=e.clientHeight+1}"),n
   wait("window.floor3d&&modal.open")
   if width<height:
-   assert not p.locator('#rotateGate[open]').count()
+   p.locator('#rotateGate[open]').wait_for()
+   width,height=height,width
+   p.set_viewport_size(dict(width=width,height=height))
+   p.locator('#rotateGate').wait_for(state='detached')
   p.screenshot(path=f'.local/entry-{width}.png')
   assert p.locator('[data-a=quickStart]').bounding_box()['y']<height-48
   click('quickStart')

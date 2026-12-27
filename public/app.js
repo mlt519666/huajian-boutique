@@ -2833,10 +2833,37 @@ try{
  addEventListener('pointerdown',()=>{try{window.tap?.setKeepScreenOn?.({keepScreenOn:true})}catch{}},{once:true,passive:true})
 }catch{}
 setTimeout(()=>{if(window.taptapBridge.needsFirstConsent()&&!document.querySelector('#tapConsentGate[open]'))window.taptapBridge.showConsentGate()},350)
+const rotateGate=$('#landscapeNotice').content.firstElementChild
+const orientationWatch=new MutationObserver(records=>{
+ if(!rotateGate.open)return
+ // A late sign-in or consent dialog must stay underneath the rotation prompt.
+ if(records.some(({target})=>target!==rotateGate&&target.matches('dialog[open]'))){
+  rotateGate.close()
+  rotateGate.showModal()
+ }
+})
+rotateGate.oncancel=e=>e.preventDefault()
+const rotateAction=rotateGate.querySelector('button')
+rotateAction.hidden=!document.fullscreenEnabled&&!screen.orientation?.lock
+rotateAction.onclick=async()=>{
+ try{if(document.fullscreenEnabled&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch{}
+ try{await screen.orientation?.lock?.('landscape')}catch{}
+ if(rotateGate.open)rotateGate.querySelector('p').textContent='请关闭设备的竖屏锁定并横放，或把窗口拉宽。'
+}
 function syncOrientation(){
- document.documentElement.classList.toggle('landscape',innerWidth>=innerHeight)
- document.body.classList.toggle('allowPortrait',innerWidth<innerHeight)
- applyControls()
+ const wide=innerWidth>innerHeight
+ document.documentElement.classList.toggle('landscape',wide)
+ if(!wide&&!rotateGate.open){
+  window.floor3d?.stop?.()
+  document.body.append(rotateGate)
+  rotateGate.showModal()
+  orientationWatch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
+ }else if(wide&&rotateGate.open){
+  orientationWatch.disconnect()
+  rotateGate.close()
+  rotateGate.remove()
+ }
+ if(wide)applyControls()
 }
 window.__syncRotateGate=syncOrientation
 syncOrientation()
