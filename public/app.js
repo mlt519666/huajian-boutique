@@ -2466,7 +2466,7 @@ addEventListener('floorready',()=>{if(d)draw();void 0})
 const online=!window.singlePreview&&location.protocol==='https:'
 const isRemoteHost=!window.singlePreview&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
 const qs=new URLSearchParams(location.search)
-const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
+const wantShowcase=!window.singlePreview&&qs.get('showcase')==='1',wantStarter=!window.singlePreview&&qs.get('starter')==='1',wantFresh=!window.singlePreview&&qs.get('fresh')==='1',wantInviteToken=!window.singlePreview&&qs.get('invite')||''
 let invite=location.hash.slice(1)
 // New direct previews keep their own room, leaving prior demo links intact.
 if(!invite&&['34','35','36','37','38','39','40'].includes(qs.get('v'))&&(wantShowcase||wantStarter)){
@@ -2480,6 +2480,10 @@ if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'
 const demoHeaders={'X-Boutique':invite}
 ;(async()=>{
  if(!window.singlePreview){
+  if(wantFresh){
+   try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}
+   try{history.replaceState(null,'',location.pathname+(online&&invite?'#'+invite:''))}catch{}
+  }
   const u=await fetchAuthMe(true)
   if(u&&online&&!wantInviteToken&&!wantShowcase&&!wantStarter&&/^[0-9a-f]{32}$/.test(u.room||'')){
    invite=u.room;demoHeaders['X-Boutique']=invite
