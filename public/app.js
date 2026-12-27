@@ -1501,7 +1501,7 @@ function legalDocHtml(tab=legalTab){
   '<p>3. <b>开源组件</b>：内置 Three.js 渲染引擎遵循 MIT 开源许可（详见 <code>THREE-LICENSE.txt</code>）。</p></div>',
   '<div class="legalDoc"><b>三、第三方信息共享与 SDK 清单</b>'+
   '<p>遵循「未经同意不初始化」原则：未同意隐私授权前绝不初始化任何第三方广告 SDK。</p>'+
-  '<p>· <b>组件名称</b>：TapTap 小游戏激励视频接口（<code>window.tap.createRewardedVideoAd</code>）<br>· <b>运营方</b>：易玩（上海）网络科技有限公司（TapTap）<br>· <b>触发条件</b>：仅在 TapTap 宿主环境且玩家明确同意隐私授权后按需初始化<br>· <b>用途</b>：玩家主动点击激励视频按钮时展示广告并回调发放游戏内虚拟奖励。</p></div>',
+  '<p>· <b>组件名称</b>：TapTap 小游戏激励视频接口（<code>window.tap.createRewardedVideoAd</code>）<br>· <b>运营方</b>：易玩（上海）网络科技有限公司（TapTap）<br>· <b>触发条件</b>：仅在 TapTap 宿主环境且玩家明确同意隐私授权后按需初始化<br>· <b>用途</b>：玩家主动点击激励视频按钮时展示广告，服务端验票后发放游戏内虚拟奖励。</p></div>',
   '<div class="legalDoc"><b>四、未成年人保护与账号注销</b>'+
   '<p>1. <b>适龄与防沉迷</b>：适龄提示 8+，无付费诱导；TapTap 小游戏平台运行期间由平台统一提供实名认证与未成年人防沉迷管控。</p>'+
   '<p>2. <b>账号注销 / 数据清除</b>：云端账号可在「账号」页面输入密码立即永久注销并清除全部云端存档；单店 H5 版可在「账号」页面一键清除本机存档与授权记录。</p>'+
@@ -2333,7 +2333,7 @@ function openPage(a){
  const needSize=!!(g&&(g.sizeShortage||(s.shelf[g.i]||0)<=0))
  const canTidy=leftItems().length>0||s.stock.some((n,k)=>n>0&&capacity(k)>s.shelf[k])
  const hasDesign=s.designs.length>BASE_COUNT
- const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready?'或看视频翻倍领':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.adOfflineLeftToday??2)>0?adBtn('加成领取 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
+ const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready?'或看视频领额外收益':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.adOfflineLeftToday??2)>0?adBtn('加成领取 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
  const perks=[
   {title:'队首缺码急救调货',desc:needSize?'队首顾客「'+lineName(g.i)+'（'+(g.size||'M')+' 码）」缺货，立即急救调货 +1 件直上货架促成成交':'当队首顾客因缺尺码/断货红标提醒时激活，紧急调货 1 件直上货架',left:(d.adRestockSizeLeftToday??2)+'/2',ok:!s.closed&&needSize&&(d.adRestockSizeLeftToday??2)>0,act:'openAdRestockSize',btn:'急救调货 +1 件'},
   {title:'一键全店理货整理',desc:canTidy?'立即整理全部试衣间留件并将仓库存货自动补满货架（满意度 +4）':'当试衣间有留件或仓库有待上架存货时可用，省去逐件搬箱整理',left:(d.adAutoTidyLeftToday??2)+'/2',ok:!s.closed&&canTidy&&(d.adAutoTidyLeftToday??2)>0,act:'openAdAutoTidy',btn:'一键整理补架'},
