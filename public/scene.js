@@ -420,6 +420,66 @@ function batch(root,staticDecor=false){
  root.add(inst)
  }
 }
+// Keep the pickable garment graph intact. Only the main colour pass borrows
+// instance buffers. Cloned samples, mirrors and raycasts see the originals.
+let railBatches=[]
+function prepareRailInstances(){
+ const sets=new Map()
+ railBatches=[]
+ for(const {node} of displayItems)node.traverse(m=>{
+  if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.morphTargetInfluences||
+     m.children.length||Array.isArray(m.material)||m.material.transparent||
+     m.layers.mask!==1||m.renderOrder!==0)return
+  const key=[m.geometry.id,m.material.id,m.castShadow,m.receiveShadow].join('/')
+  if(!sets.has(key))sets.set(key,[])
+  sets.get(key).push(m)
+ })
+ for(const parts of sets.values()){
+  if(parts.length<3)continue
+  const first=parts[0],mesh=new T.InstancedMesh(first.geometry,first.material,parts.length)
+  mesh.visible=false
+  mesh.castShadow=first.castShadow
+  mesh.receiveShadow=first.receiveShadow
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  decor.add(mesh)
+  railBatches.push({parts,mesh})
+ }
+}
+const railFrustum=new T.Frustum()
+const railInverse=new T.Matrix4(),railLocal=new T.Matrix4(),borrowed=[]
+function renderStore(view){
+ if(!railBatches.length||!decor.visible||grip||edit)return R.render(scene,view)
+ decor.updateWorldMatrix(true,true)
+ view.updateWorldMatrix(true,false)
+ railFrustum.setFromProjectionMatrix(railLocal.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
+ railInverse.copy(decor.matrixWorld).invert()
+ try{
+  for(const {parts,mesh} of railBatches){
+   mesh.count=0
+   for(const m of parts){
+    if(m.geometry!==mesh.geometry||m.material!==mesh.material||m.layers.mask!==1)continue
+    let p=m
+    while(p&&p!==decor&&p.visible)p=p.parent
+    if(p!==decor||m.frustumCulled&&!railFrustum.intersectsObject(m))continue
+    railLocal.multiplyMatrices(railInverse,m.matrixWorld)
+    if(railLocal.determinant()<=0)continue
+    mesh.setMatrixAt(mesh.count++,railLocal)
+    borrowed.push(m)
+    m.layers.mask=0
+   }
+   if(mesh.count){
+    mesh.instanceMatrix.needsUpdate=true
+    mesh.computeBoundingSphere()
+    mesh.visible=true
+   }
+  }
+  R.render(scene,view)
+ }finally{
+  for(const m of borrowed)m.layers.mask=1
+  borrowed.length=0
+  for(const {mesh} of railBatches)mesh.visible=false
+ }
+}
 function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.material?.name==='Mat_Face'){o.material.map?.dispose?.();o.material.dispose?.()}});p.clear()}
 // Per-floor GPU VRAM hygiene: prune unreferenced floor-local label/cloth CanvasTextures on floor rebuilds!
 function pruneFloorVRAM(){
@@ -3318,7 +3378,7 @@ function rebuild(items,t){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
  })
- batch(decor,true);shadows(decor);pruneFloorVRAM()
+ batch(decor,true);shadows(decor);prepareRailInstances();pruneFloorVRAM()
  if(!free(player.x,player.z)){player.x=0;player.z=4}
  if(goal.length){
  const end=goal.at(-1)
@@ -6516,7 +6576,7 @@ function render(t){
  if(!_cachedCast)_cachedCast=document.querySelector('#fleurCastOverlay')
  if(!(_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open'))){
   if((++shadowFrameTick&3)===0)R.shadowMap.needsUpdate=true
-  reflectShop(view,t);R.render(scene,view)
+  reflectShop(view,t);renderStore(view)
  }
  camera.visible=true
  requestAnimationFrame(render)
