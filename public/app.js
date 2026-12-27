@@ -1739,8 +1739,7 @@ function renderStoryHud(){
 setInterval(renderStoryHud,350)
 let showcaseAuto=false,inviteJoinTried=false
 function draw(){
- if(!window.floor3d)return
- floor3d.update(d)
+ if(window.floor3d)floor3d.update(d)
  if(!s.setup&&!showcaseAuto&&(wantShowcase||wantStarter)){
   showcaseAuto=true;sync({...jobContext(),action:wantShowcase?'showcase':'starter'});return
  }
@@ -1753,7 +1752,15 @@ function draw(){
  const sec=Math.ceil(+el.dataset.eta-d.now)
  el.textContent=sec>0?sec+'s':'已送达'
  }
- if($('#load').style.display!=='none'){
+ if(!window.floor3d){
+  if(window.firstFloor&&!window.singlePreview){
+   try{firstFloor.show(d)}catch(error){console.warn('First floor unavailable',error);firstFloor.finish()}
+   window.dispatchEvent(new Event('firstplay'))
+  }
+  return
+ }
+ if(!window.fullShopReady){
+  window.fullShopReady=true
   $('#load').style.display='none'
   window.dispatchEvent(new Event('shopready'))
  }
@@ -2319,7 +2326,7 @@ async function sync(p,force=false){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
+ let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
  let data=await r.json()
  if(r.status===401){
   if(await fetchAuthMe()){location.reload();return}
@@ -2598,4 +2605,4 @@ function syncOrientation(){
 window.__syncRotateGate=syncOrientation
 syncOrientation()
 addEventListener('resize',syncOrientation)
-setTimeout(()=>{if(!window.floor3d&&$('#load span'))$('#load span').textContent='仍在加载店铺 · 请检查网络和 WebGL 2 支持'},12000)
+setTimeout(()=>{if(!window.floor3d&&!$('#earlyStore')&&$('#load span'))$('#load span').textContent='仍在加载店铺 · 请检查网络和 WebGL 2 支持'},12000)

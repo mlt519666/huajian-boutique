@@ -873,7 +873,7 @@ function rack(p,k,count,price,live=true){
  for(let i=0;i<count;i++){
  let g=group(p,count===1?0:-.66+1.32*i/(count-1),1.442,0);g.rotation.y=-.58
  const ext=p.userData.goods?.[i]
- if(ext)garment(g,ext.kind<6?ext.kind:0,ext.color||palettes[0][i%8])
+ if(ext)displayApparel(g,ext)
  else {let spec=data.shop.designs[k];garment(g,spec?.kind??k,spec?.color||palettes[k%6][i%8],0,spec)}
  batch(g);g.traverse(m=>m.userData.racked=true)
  if(live)displayItems.push({node:g,k,inspectSku:ext?.id,home:g.position.clone()})
@@ -1017,6 +1017,100 @@ function senseEntrance(dt){
  const x=T.MathUtils.lerp(entryDoors[1].position.x,open?1.505:.49,1-Math.exp(-(open?12:5)*dt))
  entryDoors[0].position.x=-x
  entryDoors[1].position.x=x
+}
+// A continuous pleated panel shares its UVs and seam profile with the moving hem.
+function fittingPanel(parent,side){
+ const cols=80,rows=18,positions=[],uv=[],tri=[]
+ function sample(u,v){
+  const phase=u*8*pi+.19*v*v*sin(5*u)
+  return [-side*(.003+u*.654),2.203-v*2.09+.008*v*v*cos(phase),
+   (.041+.013*v)*sin(phase)+.008*sin(phase*2)+.018*v*v]
+ }
+ for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+  const u=x/cols,v=y/rows
+  positions.push(...sample(u,v));uv.push(u,1-v)
+  if(x&&y){
+   const i=y*(cols+1)+x,j=i-cols-1
+   if(side>0)tri.push(j-1,j,i,j-1,i,i-1)
+   else tri.push(j-1,i,j,j-1,i-1,i)
+  }
+ }
+ const cloth=new T.BufferGeometry()
+ cloth.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ cloth.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ cloth.setIndex(tri);cloth.computeVertexNormals()
+ mesh(parent,cloth,pbrLib.MAT.oatmealLinen,0,0,0)
+ for(const v of [.025,.968,.976]){
+  const path=new T.CatmullRomCurve3(Array.from({length:cols+1},(_,i)=>new V(...sample(i/cols,v))))
+  mesh(parent,new T.TubeGeometry(path,80,.0035,5,false),v===.976?trimFinish:'#a48869',0,0,.003)
+ }
+ for(let n=0;n<8;n++){
+  const x=-side*(.041+n*.081)
+  box(parent,trimFinish,x,2.265,0,.036,.033,.041)
+  cyl(parent,gold,x,2.228,0,.007,.055)
+  box(parent,'#b49774',x,2.199,0,.03,.027,.025)
+ }
+}
+// Rounded concentric profiles follow the imported glass and are shared between floor rebuilds.
+const mirrorEdges=[.365,.389].map((r,i)=>{
+ const path=new T.CurvePath()
+ path.add(new T.LineCurve3(new V(-r,.07,0),new V(-r,1.65,0)))
+ for(let j=0;j<32;j++){
+  const point=k=>new V(-r*cos(pi*k/32),1.65+r*sin(pi*k/32),0)
+  path.add(new T.LineCurve3(point(j),point(j+1)))
+ }
+ path.add(new T.LineCurve3(new V(r,1.65,0),new V(r,.07,0)))
+ return new T.TubeGeometry(path,160,i?.009:.005,8,false)
+})
+// One small planar reflection shared by the closest front-facing shop mirror.
+const mirrors=[],reflectionEye=new T.PerspectiveCamera()
+const silver=new T.MeshBasicMaterial({color:'#d9ded7'})
+const mirrorSurface=(()=>{
+ const outline=new T.Shape()
+ outline.moveTo(-.355,.065);outline.lineTo(.355,.065);outline.lineTo(.355,1.65)
+ outline.absarc(0,1.65,.355,0,pi,false);outline.closePath()
+ const geo=new T.ShapeGeometry(outline,32)
+ const {position:p,uv}=geo.attributes
+ for(let i=0;i<p.count;i++)uv.setXY(i,.5-p.getX(i)/.71,(p.getY(i)-.065)/1.94)
+ return geo
+})()
+let reflectionTarget,reflectionMaterial,reflected,lastReflection=-Infinity
+function reflectShop(view,now){
+ if(!mirrors.length||work.active()||edit)return
+ let selected=null,best=3.65
+ const center=new V(),eye=new V(),at=view.getWorldPosition(new V())
+ for(const m of mirrors){
+  const distance=m.localToWorld(center.set(0,1.1,0)).distanceTo(at)
+  if(distance>best||m.worldToLocal(eye.copy(at)).z<.18)continue
+  center.project(view)
+  if(center.z< -1||center.z>1||Math.abs(center.x)>1.22||Math.abs(center.y)>1.6)continue
+  selected=m;best=distance
+ }
+ if(reflected&&reflected!==selected)reflected.material=silver
+ if(!selected){reflected=null;return}
+ const changed=selected!==reflected
+ if(!changed&&now-lastReflection<160)return
+ lastReflection=now
+ if(!reflectionTarget)reflectionTarget=new T.WebGLRenderTarget(180,480)
+ const m=selected
+ m.worldToLocal(eye.copy(at))
+ reflectionEye.position.copy(m.localToWorld(new V(eye.x,eye.y,-eye.z)))
+ m.getWorldQuaternion(reflectionEye.quaternion)
+ reflectionEye.rotateY(pi)
+ reflectionEye.near=eye.z
+ reflectionEye.far=36
+ // The glass itself is the off-axis near plane, clipping the wall behind it.
+ reflectionEye.projectionMatrix.makePerspective(eye.x-.355,eye.x+.355,2.005-eye.y,.065-eye.y,eye.z,36)
+ reflectionEye.projectionMatrixInverse.copy(reflectionEye.projectionMatrix).invert()
+ const old=R.getRenderTarget(),shadowUpdate=R.shadowMap.autoUpdate
+ m.visible=false;R.shadowMap.autoUpdate=false
+ try{
+  R.setRenderTarget(reflectionTarget);R.render(scene,reflectionEye)
+ }finally{
+  R.setRenderTarget(old);R.shadowMap.autoUpdate=shadowUpdate;m.visible=true
+ }
+ if(!reflectionMaterial)reflectionMaterial=new T.MeshBasicMaterial({map:reflectionTarget.texture})
+ m.material=reflectionMaterial;reflected=m
 }
 function room(){
  mesh(main,plane,stone,0,0,0,12,10).rotation.x=-pi/2
@@ -1231,7 +1325,10 @@ function room(){
   box(g,trimFinish,side*.544,1.443,-.6,.067,.127,.048)
   link(g,trimFinish,[side*.544,1.423,-.59],[side*.544,1.496,-.502],.024)
  }
- link(g,gold,[-.65,2.29,.69],[.65,2.29,.69],.021)
+ // Keep the rail in the fixed wall assembly across the GLB swap.
+ box(main,walnut,fx,2.309,-3.446,1.376,.056,.092)
+ for(const dz of [-.026,.026])box(main,trimFinish,fx,2.283,-3.446+dz,1.35,.021,.015)
+ for(const end of [-1,1])box(main,gold,fx+.659*end,2.287,-3.445,.037,.08,.101)
  const fLabelHost=group(main,fx,0,-4.14)
  label(fLabelHost,'试 衣 间  0'+(i+1),0,2.54,.834,1.02,.20,'#f6f1e7','#2c2620')
  shade(main,fx,-3.36,2.1,.94)
@@ -1239,13 +1336,7 @@ function room(){
  const halves=[]
  for(const sign of [-1,1]){
  const curtain=group(scene,fx+sign*.65,0,-3.445)
- for(let n=0;n<8;n++){
- const x=-sign*(.041+n*.081)
- const fold=n%2?.022:-.012
- cyl(curtain,pbrLib.MAT.oatmealLinen,x,1.162,fold,.068,2.132,.058)
- for(const y of [.18,2.149])cyl(curtain,trimFinish,x,y,fold,.069,.017,.06)
- cyl(curtain,trimFinish,x,2.253,0,.012,.103)
- }
+ fittingPanel(curtain,sign)
  batch(curtain);halves.push(curtain)
  }
  curtains.push(halves)
@@ -2295,6 +2386,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  shade(g,0,0,1.3,1.1)
  if(propGLBs.mirror){
   g.add(clonePropGLB(propGLBs.mirror))
+  if(live)mirrors.push(mesh(g,mirrorSurface,silver,0,0,.067))
+  mirrorEdges.forEach((geo,i)=>mesh(g,geo,i?trimFinish:gold,0,0,.078))
+  for(const side of [-1,1]){
+   cyl(g,trimFinish,.392*side,1.04,0,.026,.04).rotation.z=pi/2
+   box(g,walnut,.31*side,.028,-.1,.115,.05,.49)
+   box(g,trimFinish,.31*side,.03,.145,.116,.042,.012)
+  }
  }else{
   box(g,walnut,0,.06,0,.78,.12,.42);box(g,gold,0,1.02,0,.72,1.82,.07)
   box(g,fittingMirror,0,1.02,.038,.62,1.72,.018)
@@ -2683,11 +2781,34 @@ function priceTag(g,id,price,y=1.86,z=.024){
  }
  addDecorProx(tagG,1,1,2.25,1)
 }
+function hangingTrousers(parent,it){
+ const fabric=textile(it.color,it.pattern??0),wide=/宽松|阔腿/.test(it.name)
+ link(parent,gold,[0,.10,0],[0,.20,0],.009)
+ link(parent,walnut,[-.235,.10,0],[.235,.10,0],.015)
+ for(const sign of [-1,1]){
+  box(parent,gold,sign*.161,.053,0,.034,.102,.025)
+  const leg=group(parent,sign*.107,-.128,0)
+  leg.rotation.z=sign*.028
+  const ankle=wide?.111:.081
+  drape(leg,fabric,[[ankle,-.837],[ankle+.005,-.796],[.098,-.48],[.109,-.245],[.113,0]],.52,.008)
+  cyl(leg,fabric,0,-.822,0,ankle+.003,.026,ankle*.53)
+  link(parent,trimFinish,[sign*.18,-.027,.055],[sign*.117,-.103,.065],.003)
+ }
+ drape(parent,fabric,[[.215,-.16],[.219,-.082],[.19,0]],.32,.006)
+ cyl(parent,fabric,0,-.01,0,.196,.045,.066)
+ oval(parent,gold,0,-.01,.068,.011,.011,.006)
+}
+function displayApparel(parent,it){
+ if(it.kind===1&&/裤/.test(it.name))return hangingTrousers(parent,it)
+ const suit=it.sub==='西装'||it.sub==='夹克'
+ garment(parent,it.kind<6?it.kind:0,it.color||palettes[0][0],0,suit?{sleeve:2,length:0,trim:0}:null)
+}
 function pushDisplayGarment(g,id,x,y,z,rotY=-.55,scale=1,worn=false,idx=0){
  const spec=data?.shop?.designs?.[id]
  const m=group(g,x,y,z);m.rotation.y=rotY
  const ext=g.userData.goods?.[idx]
- if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn)
+ if(ext&&!worn)displayApparel(m,ext)
+ else if(ext)garment(m,ext.kind<6?ext.kind:0,ext.color||palettes[0][idx%8],0,null,worn)
  else garment(m,spec?.kind??id,spec?.color||palettes[id%6][idx%8],0,spec,worn)
  if(scale!==1)m.scale.setScalar(scale)
  batch(m);m.traverse(n=>n.userData.racked=true)
@@ -2780,37 +2901,73 @@ function storeDisplay(g,k,id,count,price){
 }
 // Keep the extended catalog separate from original designs sharing the same numeric IDs.
 function extendedRails(items,shop,floor){
- const dept={women:0,men:1,kids:2}[shop.floorMeta?.[floor]?.zone]??(floor===1?0:-1)
- const stock=BD.CATALOG_200.filter(it=>it.id>=6&&it.dept===dept&&shop.extShelf?.[it.id]>0&&shop.extUnlocked?.includes(it.id))
- const rails=items.map(([k],i)=>{
-  const shape=BD.FIXTURES_60[Math.max(0,k-2)]?.shape
-  if(dept<0||!ShopDisplay.capacity(k)||(floor===1&&product(items[i])>=0)||!['rack','cabinet','arch_rack','double_rack','round_rack','kids_rack','garment_cart','duo_mannequin','pants_rack','grid_shelf'].includes(shape))return null
-  return {shape,cap:Math.min(ShopDisplay.capacity(k)||5,shape==='duo_mannequin'?2:shape==='double_rack'?8:6),goods:[]}
- })
- // Distribute first pieces before repeats and never exceed a SKU's shelf quantity.
- const remaining={...shop.extShelf}
+ const {rails,wall}=ShopDisplay.assortment(items,shop,floor)
  let cursor=0
- for(let pass=0;pass<8;pass++)for(const rail of rails){
-  if(!rail||rail.goods.length>=rail.cap)continue
-  const it=stock[cursor++]
-  if(!it)continue
-  rail.goods.push(it)
-  if(--remaining[it.id]>0)stock.push(it)
- }
  // Wall bays show a selection from the remaining assortment, even on a full 1F layout.
  for(const side of [-1,1])for(const z of [0,2.89,-2.89]){
-  const it=stock[cursor++]
+  const it=wall[cursor++]
   if(!it)return rails
   const bay=group(decor,side*5.48,0,z)
   bay.rotation.y=-side*pi/2
   link(bay,gold,[-1.28,2.13,0],[1.28,2.13,0],.015)
   const cloth=group(bay,0,1.98,0)
   cloth.scale.setScalar(.78)
-  garment(cloth,it.kind<6?it.kind:0,it.color||palettes[0][0])
+  displayApparel(cloth,it)
   batch(cloth);cloth.traverse(o=>o.userData.racked=true)
   inspectOnlyItems.push({node:cloth,k:-1,inspectSku:it.id,label:it.name})
  }
  return rails
+}
+function departmentDisplay(g,rail,zone){
+ const kids=zone==='kids',paint=kids?'#70988a':'#283d4e'
+ if(kids&&rail.shape==='grid_shelf'){
+  shade(g,0,0,2.26,1.12)
+  box(g,paint,0,.83,-.32,1.88,1.58,.055)
+  for(const side of [-1,1])box(g,wood,.91*side,.82,0,.065,1.64,.72)
+  for(const y of [.16,.62,1.08,1.54]){
+   box(g,wood,0,y,0,1.86,.06,.71)
+   box(g,trimFinish,0,y,.36,1.86,.013,.014)
+  }
+  rail.goods.forEach((it,i)=>{
+   const m=group(g,i%2?.435:-.435,.262+Math.floor(i/2)*.46,.028)
+   box(m,textile(it.color,it.pattern??0),0,0,0,.58,.123,.444)
+   box(m,cream,0,.065,0,.09,.012,.452)
+   box(m,cream,0,0,.223,.09,.13,.008)
+   box(m,trimFinish,0,.015,.233,.064,.04,.008)
+   m.traverse(o=>o.userData.racked=true)
+   displayItems.push({node:m,k:-1,inspectSku:it.id,home:m.position.clone()})
+  })
+  label(g,'PETIT   /   03',0,1.68,.18,.77,.153,cream,paint)
+  return true
+ }
+ if(!['cabinet','pants_rack','kids_rack'].includes(rail.shape))return false
+ const h=kids?1.32:1.73
+ shade(g,0,0,2.25,1.12)
+ box(g,wood,0,.085,0,1.93,.17,.77)
+ box(g,paint,0,.113,.382,1.9,.093,.021)
+ box(g,trimFinish,0,.175,0,1.935,.015,.78)
+ for(const side of [-1,1]){
+  const x=side*.882
+  cyl(g,paint,x,h/2+.08,0,.035,h-.1)
+  for(const y of [.22,h-.055])cyl(g,trimFinish,x,y,0,.043,.05)
+  if(kids){
+   oval(g,side<0?'#c97359':'#e4bb69',x,h+.046,0,.067,.067,.067)
+   for(let i=0;i<10;i++)box(g,cream,x,.28+i*.09,.036,i%5?.018:.043,.005,.006)
+  }else{
+   box(g,walnut,x,1,-.284,.065,1.72,.064)
+   link(g,trimFinish,[x,h,-.284],[x,h,.02],.017)
+  }
+ }
+ link(g,gold,[-.89,h,0],[.89,h,0],.02)
+ if(!kids){
+  box(g,paint,0,1.852,-.115,1.89,.106,.51)
+  box(g,trimFinish,0,1.867,.143,1.88,.012,.012)
+  box(g,lamp,0,1.792,.04,1.59,.015,.034)
+ }
+ const n=rail.goods.length
+ for(let i=0;i<n;i++)pushDisplayGarment(g,-1,n===1?0:-.663+1.326*i/(n-1),h-(kids?.143:.18),0,-.53,kids?.72:.93,false,i)
+ label(g,kids?'PETIT   /   03':'ATELIER   /   02',0,kids?.115:1.853,kids?.402:.158,.76,kids?.088:.102,cream,paint)
+ return true
 }
 function rebuild(items,t){
  const curFloor=data?.shop?.currentFloor??1
@@ -2819,7 +2976,7 @@ function rebuild(items,t){
  if(key===signature)return
  signature=key
  if(grip)putDown()
- extend(data.shop.expanded,data.shop.scale||0);clear(decor);displayItems.length=inspectOnlyItems.length=priceTags.length=allPriceTags.length=decorProxLabels.length=0;backdrop(t);layout=activeItems;hit=[]
+ extend(data.shop.expanded,data.shop.scale||0);clear(decor);mirrors.length=0;reflected=null;displayItems.length=inspectOnlyItems.length=priceTags.length=allPriceTags.length=decorProxLabels.length=0;backdrop(t);layout=activeItems;hit=[]
  const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
  const rails=extendedRails(activeItems,data.shop,curFloor)
  activeItems.forEach(([k,x,z,r],i)=>{
@@ -2829,8 +2986,11 @@ function rebuild(items,t){
  const small=smallKinds.includes(k)
  if(rail){
   g.userData.goods=rail.goods
-  if(rail.shape==='rack')rack(g,-1,rail.goods.length,0)
-  else storeDisplay(g,k,-1,rail.goods.length,0)
+  const zone=data.shop.floorMeta?.[curFloor]?.zone
+  if(!(['men','kids'].includes(zone)&&departmentDisplay(g,rail,zone))){
+   if(rail.shape==='rack')rack(g,-1,rail.goods.length,0)
+   else storeDisplay(g,k,-1,rail.goods.length,0)
+  }
  }else if(k>=6){
  const qty=amounts[i]
  if(curFloor===1&&k>=13&&id>=0&&ShopDisplay.capacity(k))storeDisplay(g,k,id,qty,data.shop.price[id])
@@ -3609,10 +3769,13 @@ function animatePeople(dt){
  if(lane&&!w.kioskAction&&now>lane.started+.5)walk(p,w.path,Math.min(1.6,now-lane.started)*1.48)
  }
  const x=p.x,z=p.z
- const elapsed=clamp(now-(w.lastTime??now),dt,.48)
+ // During asset compilation a long frame can outlast the walk to a fitting booth.
+ // Integrate the missing time through the same short collision-aware steps.
+ const toBooth=phase==='试穿'
+ const elapsed=clamp(now-(w.lastTime??now),dt,toBooth?Math.min(6.5,age-7):.48)
  w.lastTime=now
  const frames=Math.max(1,Math.ceil(elapsed/.09))
- const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:1.48
+ const speed=lane?clamp(1.12*Math.hypot(p.x-X,p.z-Z)/Math.max(.28,lane.arriveAt-now),1.48,2.08):depart?1.78:toBooth?1.95:1.48
  let distance=0
  for(let j=0;j<frames;j++)distance+=steer(w,elapsed/frames,speed)
  if(lane&&withinReach(lane,p)&&now>=lane.arriveAt)angle=Math.atan2(lane.x-p.x,lane.z-p.z)
@@ -6009,7 +6172,7 @@ function render(t){
   if(a.k>=0&&a.claim&&!a.node.visible&&a.piece===0&&data?.shop.shelf[a.k]>0&&
      !displayItems.some(b=>b.slot===a.slot&&!b.claim&&b.node.visible))a.node.visible=true
  }
- if(!document.querySelector('#fleurInspectOverlay.open,#fleurCastOverlay.open'))R.render(scene,view)
+ if(!document.querySelector('#fleurInspectOverlay.open,#fleurCastOverlay.open')){reflectShop(view,t);R.render(scene,view)}
  camera.visible=true
  requestAnimationFrame(render)
 }
@@ -6036,7 +6199,7 @@ const actions={
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
  player.set(0,1.61,4.27+(d.shop.expanded?3:0));yaw=0;pitch=-.19;goal=[]
  }
- if(!data&&(d.shop.expanded||d.shop.scale))player.z+=(d.shop.scale>=2?6:3)
+ if(!data&&!entryPose&&(d.shop.expanded||d.shop.scale))player.z+=(d.shop.scale>=2?6:3)
  const nextFl=d.shop.currentFloor??1
  if(data&&nextFl!==prevFloor){
   if(!ride){floorGlide=nextFl>prevFloor?-.85:.85;player.set(0,1.61,3.4);yaw=0;goal=[]}
@@ -6172,6 +6335,11 @@ const actions={
  propsLoaded:Object.keys(propGLBs).sort(),
  crowd:[...walkers.values()].filter(w=>w.root.visible).map(w=>[w.root.position.x,w.root.position.z,w.routeKey])}}
 }
+const entryPose=window.firstFloor?.finish()
+if(entryPose){
+ player.x=entryPose.x;player.z=entryPose.z;yaw=entryPose.yaw;pitch=entryPose.pitch
+ entryPose.pressed.forEach(code=>keys.add(code))
+}
 window.floor3d=actions
 function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false){
  const dt=forcedType||oldAv?.demoType
@@ -6223,7 +6391,7 @@ upgradeReadyCB=()=>{
   const want=pickSkinnedKey(wid,null,w.demoType)
   if((!w.isSkinned&&(want||(!w.isGLB&&charGLBs[w.demoType])))||(w.isSkinned&&want&&w.skinKey!==want)){
    const next=swapAvatarGLB(w,wid,null,w.demoType)
-   next.routeKey='';next.path=[];next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
+   next.routeKey='';next.path=[];next.lastTime=w.lastTime;next.started=w.started;next.cabinZ=w.cabinZ;next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
    walkers.set(wid,next)
   }
  }

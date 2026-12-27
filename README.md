@@ -287,3 +287,16 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 ### m43r5 货架与跨屏回归
 
 在安装 Playwright 和 Edge 的 Windows 环境执行 `python qa_storefront.py`。使用临时数据库检查首屏分类请求、货架分区和清空、检视台解锁以及五种模拟视口的几何边界。截图保存在 `.local/`。未做真机性能推断。参见[脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/storefront-assets-and-stock.md)。
+
+### m43r8 轻量 3D 进店和陈列复核
+
+基线为 `6284a60`。保留 Python 服务、存档协议和 Three.js 高清场景。启动时先取账号与店铺，用一批 WebGL 三角形绘制简化展具。当前楼层布局、核心及扩展库存来自同一存档。支持移动和转向、库存查询、暂停与继续营业。高清场景接续相机位姿，收银、试衣、图鉴和人物动画在该阶段提供。轻量阶段不模拟结算，不缓存账号信息。完整场景初始化仍会占用主线程。
+
+运行 `python server.py --port 18798` 后打开 `http://127.0.0.1:18798/?showcase=1`。新建店铺用根路径。若使用静态文件白名单，需包含 `vendor/first-floor.js`。发布需一并更新入口别名。
+
+- `python qa_cold_start.py` 使用临时库、三个新 Edge 浏览器上下文、禁用缓存、844×390 视口、模拟下行 5 Mbps 与延迟 80 ms。计时从导航到移动并打开可见库存，另测新店开业。该门槛仅适用于相同测试条件。
+- `python qa_first_play.py` 检查移动、营业暂停得到服务端确认以及高清切换后的纵向位置。暂停确认后解除限速再检查位置。
+- `python qa_lookdev4.py` 在本地测试请求中加入固定镜头，采集布帘、镜面、男装和童装截图。近景只给当前最近的正面镜子绘制低分辨率反射。生产脚本没有测试镜头入口。
+- `python qa_storefront.py` 检查五种视口、解锁和跨区库存。试衣需另跑 `python verify_fitting.py`，其输出图片写在项目根目录。
+
+[脱敏案例与验证范围](https://github.com/mlt519666/engineering-playbook/blob/main/cases/first-playable-floor.md)
