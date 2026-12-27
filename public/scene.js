@@ -4308,7 +4308,7 @@ function updateHands(t,dt,held){
  hands[1].userData.sleeve.visible=!grip
  hands[1].scale.setScalar(grip?.68:.86)
  const sx=Math.min(.244,camera.aspect*.21)
- const showHands=!!(grip||sample||(work.active()&&work.active()!=='收银'))
+ const showHands=!!(grip||sample)
  for(const [n,h] of hands.entries()){
  h.visible=showHands&&!held&&!(n&&work.grip())
  h.rotation.set(-.29,(n?1:-1)*.52,(n?-1:1)*.59)

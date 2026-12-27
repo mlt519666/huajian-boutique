@@ -58,12 +58,39 @@ export function createWorkshop(lib){
   return new T.TubeGeometry(curve,22,.0075,10,false)
  })()
  const brassMat=new T.MeshStandardMaterial({color:'#c9a45c',metalness:.82,roughness:.26})
+ const walnutMat=new T.MeshStandardMaterial({color:'#6e472b',roughness:.58,metalness:.06})
+ const obsidianMat=new T.MeshStandardMaterial({color:'#1d2326',roughness:.36,metalness:.24})
+ const screenGlassMat=new T.MeshStandardMaterial({color:'#163a35',roughness:.18,metalness:.14})
+ const rubberMat=new T.MeshStandardMaterial({color:'#232629',roughness:.88,metalness:.04})
  const cordMat=new T.MeshStandardMaterial({color:'#6e492e',roughness:.78,metalness:.06})
  const kraftOuterMat=new T.MeshStandardMaterial({color:'#c79b6b',roughness:.84,metalness:.02})
  const kraftSideMat=new T.MeshStandardMaterial({color:'#b18456',roughness:.88,metalness:.02})
  const kraftCuffMat=new T.MeshStandardMaterial({color:'#d2aa7c',roughness:.80,metalness:.02})
  const kraftInnerMat=new T.MeshStandardMaterial({color:'#845e3c',roughness:.92,metalness:.0})
  const tagPaperMat=new T.MeshStandardMaterial({color:'#fbf6ea',roughness:.74,metalness:.02})
+ function beveledBoxGeo(w,h,d,r=.012,b=.005){
+  const s=new T.Shape(),hw=w/2-b,hh=h/2-b,cr=Math.min(r,hw*.8,hh*.8)
+  s.moveTo(-hw+cr,-hh);s.lineTo(hw-cr,-hh);s.quadraticCurveTo(hw,-hh,hw,-hh+cr)
+  s.lineTo(hw,hh-cr);s.quadraticCurveTo(hw,hh,hw-cr,hh)
+  s.lineTo(-hw+cr,hh);s.quadraticCurveTo(-hw,hh,-hw,hh-cr)
+  s.lineTo(-hw,-hh+cr);s.quadraticCurveTo(-hw,-hh,-hw+cr,-hh)
+  const g=new T.ExtrudeGeometry(s,{depth:Math.max(.004,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:6})
+  g.center()
+  return g
+ }
+ let hangerTpl=null
+ const hangerReady=loadGLB(new URL('./models/hanger_walnut_brass.glb?v=28',import.meta.url).href).then(tpl=>{
+  hangerTpl=tpl;return tpl
+ }).catch(()=>null)
+ function mountHanger(parent,x,y,z,ry=0,scale=.78){
+  const host=group(parent,x,y,z);host.rotation.y=ry
+  const apply=tpl=>{
+   if(!tpl||!host.parent)return
+   const m=clonePropGLB(tpl);m.scale.setScalar(scale);host.add(m)
+  }
+  if(hangerTpl)apply(hangerTpl);else hangerReady.then(apply)
+  return host
+ }
  function meshWith(parent,geo,mat,x=0,y=0,z=0){
   const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m
  }
@@ -247,6 +274,7 @@ export function createWorkshop(lib){
    }
    if(wNode)wNode.traverse(o=>{if(o.isMesh)o.visible=false})
    const gm=clonePropGLB(tpl)
+   if(host===machine)gm.position.x=-.08
    host.add(gm)
   }
  }).catch(e=>console.warn('GLB sewing machine fallback:',e))
@@ -497,17 +525,34 @@ export function createWorkshop(lib){
  const returnCart=group(scene,2.22,0,-3.155)
  const returnsPile=group(returnCart)
  const rail=group(returnCart)
+ // Parisian boutique valet trolley: brushed brass legs, rubber swivel casters with brass forks, beveled walnut top & brass gallery rim
  for(let x of [-.39,.39])for(let z of [-.21,.21]){
-  cyl(returnCart,gold,x,.39,z,.015,.68)
-  cyl(returnCart,ink,x,.045,z,.042,.034).rotation.z=pi/2
+  meshWith(returnCart,new T.CylinderGeometry(.014,.014,.68,14),brassMat,x,.40,z)
+  meshWith(returnCart,new T.CylinderGeometry(.021,.018,.024,12),brassMat,x,.085,z)
+  const wheelM=meshWith(returnCart,new T.CylinderGeometry(.040,.040,.028,16),rubberMat,x,.042,z)
+  wheelM.rotation.z=pi/2
+  const hub=meshWith(returnCart,new T.CylinderGeometry(.016,.016,.032,12),brassMat,x,.042,z)
+  hub.rotation.z=pi/2
  }
- box(returnCart,wood,0,.715,0,.90,.06,.52)
- box(returnCart,gold,0,.752,0,.915,.018,.535)
- box(returnCart,sage,0,.46,.22,.82,.38,.05)
- box(returnCart,gold,0,.26,0,.80,.02,.42)
+ meshWith(returnCart,beveledBoxGeo(.90,.52,.056,.024,.008),walnutMat,0,.718,0).rotation.x=pi/2
+ // Raised brushed-brass gallery rails around the valet tray
+ for(const sz of [-.246,.246])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.86,10),brassMat,0,.774,sz).rotation.z=pi/2
+ for(const sx of [-.43,.43])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.49,10),brassMat,sx,.774,0).rotation.x=pi/2
+ for(const sx of [-.43,.43])for(const sz of [-.246,.246])meshWith(returnCart,new T.CylinderGeometry(.0075,.0075,.036,10),brassMat,sx,.758,sz)
+ // Front sage-green linen modesty panel with brass frame & boutique plaque
+ box(returnCart,sage,0,.46,.218,.82,.38,.044)
+ meshWith(returnCart,new T.BoxGeometry(.63,.154,.008),brassMat,0,.47,.244)
+ meshWith(returnCart,beveledBoxGeo(.80,.42,.026,.016,.005),walnutMat,0,.26,0).rotation.x=pi/2
  label(returnCart,'试 衣 回 收',0,.47,.252,.60,.13,'#1a473e','#ffebb5')
- for(let a of [.06,.40])cyl(rail,gold,a,1.08,-.09,.014,.66)
- link(rail,gold,[.06,1.405,-.09],[.40,1.405,-.09],.015)
+ // Brushed brass garment return rail with finial balls & 2 sculpted walnut-brass hangers ready on the bar
+ for(let a of [.06,.40]){
+  meshWith(rail,new T.CylinderGeometry(.013,.014,.66,14),brassMat,a,1.08,-.09)
+  meshWith(rail,new T.SphereGeometry(.021,12,10),brassMat,a,1.41,-.09)
+ }
+ const railBar=meshWith(rail,new T.CylinderGeometry(.013,.013,.38,14),brassMat,.23,1.405,-.09)
+ railBar.rotation.z=pi/2
+ mountHanger(rail,.13,1.35,-.09,pi/2,.74)
+ mountHanger(rail,.33,1.35,-.09,pi/2,.74)
  let hanging=garment(rail,0,'#d08c69',1.27)
  hanging.position.x=.23;hanging.position.z=-.09;hanging.scale.setScalar(.52);hanging.visible=false
  let pileKey='',hangerUntil=0
@@ -629,22 +674,22 @@ export function createWorkshop(lib){
  const s=data.shop,r=s.repair
  if(walking.length||now()<s.clientAt){phase='waiting';cue('客人正在走向改衣台，请稍候');return}
  phase=r?.stage||'receive'
- let piece=folded(table,-.555,.127,-.205,1)
+ let piece=folded(table,-.28,.012,.14,1)
  if(phase==='receive'||phase==='place'){
- carry(piece,pos(-.555,.214,-.205),pos(.139,.191,.104),'接过客人的衣服 · 拖至缝纫机压脚',async()=>{
+ carry(piece,pos(-.28,.115,.14),pos(.06,.191,.104),'接过客人的衣服 · 拖至缝纫机压脚',async()=>{
  if(phase==='receive'&&!await submit('receive'))return
  if(await submit('place'))repair()
  })
 
  }else if(phase==='stitch'){
- piece.position.set(.132,.13,.114)
+ piece.position.set(.055,.13,.114)
  cue('根据客人的要求选择工序')
  choose(types,async i=>{
  if(i!==(s.day+s.cut)%4){notify('客人想要的是「'+types[(s.day+s.cut)%4]+'」');return}
  if(await submit('stitch',{kind:i}))repair()
  })
  }else{
- piece.position.set(.132,.13,.114)
+ piece.position.set(.055,.13,.114)
  cue('正在'+types[(s.day+s.cut)%4]+' · 机缝中')
  let key=serial
  ;(async()=>{
@@ -776,8 +821,25 @@ export function createWorkshop(lib){
  const amount=cash?change:t.value
  const device=group(table,-.48,.28,-.04)
  device.rotation.x=-.46
- box(device,qr?ink:cash?'#ae4743':sage,0,0,0,.205,qr?.366:.138,.025)
- label(device,cash?'¥'+t.tender:qr?'付款码':'人靠衣装 · POS',0,qr?.131:0,.014,.185,.05)
+ // Chamfered obsidian & brushed-brass payment stand / card (replaces sharp flat box)
+ if(qr){
+  meshWith(device,beveledBoxGeo(.218,.382,.024,.022,.005),obsidianMat,0,0,0)
+  meshWith(device,new T.BoxGeometry(.222,.386,.010),brassMat,0,0,-.006)
+  meshWith(device,new T.BoxGeometry(.196,.344,.004),screenGlassMat,0,-.006,.011)
+  // Walnut easel foot under QR plaque
+  const foot=meshWith(device,beveledBoxGeo(.14,.055,.046,.010,.004),walnutMat,0,-.195,-.024)
+  foot.rotation.x=.46
+  label(device,'付款码',0,.136,.015,.185,.048,'#163a35','#f6ebd4')
+ }else if(cash){
+  meshWith(device,beveledBoxGeo(.215,.142,.018,.012,.004),new T.MeshStandardMaterial({color:'#9e3f3b',roughness:.58,metalness:.06}),0,0,0)
+  meshWith(device,new T.BoxGeometry(.196,.122,.004),brassMat,0,0,.008)
+  label(device,'¥'+t.tender,0,0,.013,.182,.055,'#9e3f3b','#fff5e0')
+ }else{
+  // Boutique black & brass VIP card resting on contactless reader
+  meshWith(device,beveledBoxGeo(.196,.126,.010,.014,.003),obsidianMat,0,0,0)
+  meshWith(device,new T.BoxGeometry(.032,.024,.003),brassMat,-.055,.008,.006)
+  label(device,'F L E U R · VIP',0,-.028,.007,.168,.038,'#1d2326','#e7cc8c')
+ }
  terminal.hidden=false
  terminal.className=cash?'cashDrawer':''
  terminal.innerHTML='<header><b>人靠衣装</b><span>'+title+'</span></header><canvas hidden width="100" height="100"></canvas>'+
@@ -786,12 +848,21 @@ export function createWorkshop(lib){
  (cash?'<div class="notes"></div><div class="row"><output></output><button id="undo">撤回</button></div>':'<input type="text" inputmode="decimal" autocomplete="off" maxlength="7" aria-label="收款金额" placeholder="¥ 0.00">')+
  '<button class="gold">'+(cash?'交付找零':'确认收款')+'</button>'
  if(!qr&&!cash){
- const posUnit=group(table,.21,.11,.24)
- box(posUnit,ink,0,0,0,.245,.17,.314)
- box(posUnit,sage,0,.089,-.083,.185,.008,.1)
- label(posUnit,'¥ '+t.value,0,.098,-.083,.174,.072).rotation.x=-pi/2
- for(let i=0;i<12;i++)box(posUnit,i===11?gold:cream,(i%3-1)*.057,.092,.009+Math.floor(i/3)*.038,.046,.011,.028)
- device.position.set(.21,.176,.081)
+  const posUnit=group(table,.21,.10,.24)
+  // Chamfered obsidian POS terminal with brushed-brass card-slot trim, thermal paper lip & tactile sculpted keypad
+  const bodyGeo=beveledBoxGeo(.242,.314,.132,.024,.008)
+  meshWith(posUnit,bodyGeo,obsidianMat,0,.01,0).rotation.x=pi/2
+  meshWith(posUnit,new T.BoxGeometry(.248,.014,.308),brassMat,0,.066,0)
+  meshWith(posUnit,new T.BoxGeometry(.192,.008,.108),screenGlassMat,0,.076,-.082)
+  meshWith(posUnit,new T.BoxGeometry(.148,.022,.026),tagPaperMat,0,.082,-.144)
+  label(posUnit,'¥ '+t.value,0,.083,-.082,.178,.072,'#163a35','#f7ecd3').rotation.x=-pi/2
+  const keyGeo=beveledBoxGeo(.044,.026,.014,.005,.0025)
+  for(let i=0;i<12;i++){
+   const kMat=i===11?brassMat:i===9?new T.MeshStandardMaterial({color:'#9e3f3b',roughness:.45}):tagPaperMat
+   const kM=meshWith(posUnit,keyGeo,kMat,(i%3-1)*.058,.079,.008+Math.floor(i/3)*.038)
+   kM.rotation.x=pi/2
+  }
+  device.position.set(.21,.166,.078)
  }
  if(qr){
  const c=terminal.querySelector('canvas'),ctx=c.getContext('2d')
@@ -843,9 +914,15 @@ export function createWorkshop(lib){
 
  function design(){
  let k=0,spec,model=group(table,-.6,.88,.012)
- cyl(table,gold,-.6,.02,-.126,.168,.03)
- cyl(table,gold,-.6,.502,-.126,.014,.988)
- link(table,gold,[-.6,1,-.126],[-.6,1,.055],.013)
+ // Tiered walnut & brushed-brass Parisian atelier garment display stand + sculpted hanger
+ meshWith(table,new T.CylinderGeometry(.172,.186,.024,28),walnutMat,-.6,.012,-.126)
+ meshWith(table,new T.CylinderGeometry(.138,.148,.018,28),brassMat,-.6,.031,-.126)
+ meshWith(table,new T.CylinderGeometry(.013,.015,.985,16),brassMat,-.6,.51,-.126)
+ meshWith(table,new T.SphereGeometry(.024,14,12),brassMat,-.6,1.01,-.126)
+ const armBar=meshWith(table,new T.CylinderGeometry(.012,.012,.19,14),brassMat,-.6,1.0,-.034)
+ armBar.rotation.x=pi/2
+ meshWith(table,new T.SphereGeometry(.018,12,10),brassMat,-.6,1.0,.058)
+ mountHanger(table,-.6,.93,.02,0,.76)
  shade(table,-.6,-.126,.57,.46,.004)
  const swatches=['#ae4136','#1f5850','#cd8e46','#48567e','#a26c84','#eddbca']
  const render=()=>{
@@ -859,11 +936,22 @@ export function createWorkshop(lib){
  }
  select()
  carry(model,pos(-.6,.62,.012),pos(.13,.185,.14),'线轴选色 · 将样衣拖入机台',make)
+ // Turned walnut-flange atelier silk thread spools with brass center spindles (clickable color swatches)
  for(let i=0;i<6;i++){
- let spool=cyl(table,textile(swatches[i]),-.84+i*.138,.09,.365,.055,.163)
- cyl(table,cream,-.84+i*.138,.181,.365,.051,.023)
- const el={obj:spool,fn:async()=>{spec.color=swatches[i];dye.value=spec.color;render()}}
- items.push(el)
+  const sx=-.84+i*.138,sz=.365
+  const spoolGroup=group(table,sx,0,sz)
+  const threadMat=textile(swatches[i])
+  const mat=threadMat?.isMaterial?threadMat:new T.MeshStandardMaterial({color:swatches[i],roughness:.76,metalness:.04})
+  meshWith(spoolGroup,new T.CylinderGeometry(.054,.057,.018,22),walnutMat,0,.010,0)
+  const core=meshWith(spoolGroup,new T.CylinderGeometry(.047,.047,.146,24),mat,0,.091,0)
+  for(const ry of [.044,.076,.108,.138]){
+   const rib=new T.Mesh(new T.TorusGeometry(.0472,.0028,8,24),mat)
+   rib.rotation.x=pi/2;rib.position.y=ry;spoolGroup.add(rib)
+  }
+  meshWith(spoolGroup,new T.CylinderGeometry(.057,.054,.018,22),walnutMat,0,.172,0)
+  meshWith(spoolGroup,new T.CylinderGeometry(.012,.012,.026,14),brassMat,0,.186,0)
+  const el={obj:spoolGroup,fn:async()=>{spec.color=swatches[i];dye.value=spec.color;render()}}
+  items.push(el)
  }
  const dye=document.createElement('input')
  dye.type='color';dye.value=spec.color;dye.title='选择布料颜色';dye.oninput=()=>{spec.color=dye.value;render()}
@@ -966,29 +1054,38 @@ export function createWorkshop(lib){
  function sidewalk(a){
  const item=group(table)
  if(a==='扩建'){
- box(item,wood,0,.08,0,1.84,.13,.73)
- box(item,'#285c6e',0,.153,0,1.47,.013,.64)
- for(let i=-6;i<=6;i++)box(item,cream,i*.108,.163,0,.004,.004,.55)
- let tape=box(item,gold,-.64,.185,0,.03,.03,.07)
- cue('核对新店面尺寸 · 首次扩建 156㎡ 享开业补贴价 200 金币')
- pin(tape,'拉出卷尺',async()=>{
- await animate(800,t=>{tape.scale.x=.03+1.26*t;tape.position.x=-.64+.63*t})
- cue('确认新门线')
- pin(item,'确认扩建 −200',async()=>{if(await submit('expand',{gesture:'build'}))close()},.22)
- },.05)
+  // Beveled walnut drafting board + architectural cyan blueprint + brass corner clips + round brass tape measure
+  meshWith(item,beveledBoxGeo(1.84,.74,.11,.028,.009),walnutMat,0,.08,0).rotation.x=pi/2
+  const bpMat=new T.MeshStandardMaterial({color:'#1e4d5f',roughness:.72,metalness:.04})
+  meshWith(item,new T.BoxGeometry(1.48,.012,.62),bpMat,0,.142,0)
+  for(let i=-6;i<=6;i++)box(item,cream,i*.108,.151,0,.0035,.003,.54)
+  for(let j=-2;j<=2;j++)box(item,cream,0,.151,j*.11,1.34,.003,.0035)
+  for(const sx of [-.71,.71])for(const sz of [-.28,.28])meshWith(item,new T.BoxGeometry(.055,.018,.022),brassMat,sx,.154,sz)
+  const tapeCase=meshWith(item,new T.CylinderGeometry(.044,.044,.026,20),brassMat,-.69,.168,0)
+  tapeCase.rotation.x=pi/2
+  let tape=meshWith(item,new T.BoxGeometry(.03,.005,.046),brassMat,-.64,.166,0)
+  cue('核对新店面尺寸 · 首次扩建 156㎡ 享开业补贴价 200 金币')
+  pin(tape,'拉出卷尺',async()=>{
+   await animate(800,t=>{tape.scale.x=1+42*t;tape.position.x=-.64+.63*t})
+   cue('确认新门线')
+   pin(item,'确认扩建 −200',async()=>{if(await submit('expand',{gesture:'build'}))close()},.22)
+  },.05)
  }else{
- box(item,walnut,0,.51,0,.98,1.02,.067)
- label(item,'春 日 新 款',0,.73,.04,.92,.21,sage)
- label(item,'F L E U R',0,.37,.04,.91,.4,'#deb278','#522f16')
- const horn=group(item,.62,.42,.2)
- cyl(horn,gold,0,0,0,.04,.16);cyl(horn,'#be6943',0,.1,.08,.11,.18,.04).rotation.x=pi/2
- item.scale.y=.15
- cue('在店门前拉起新款海报，吹响街头喇叭')
- pin(item,'展开海报并拿喇叭',async()=>{
- await animate(660,t=>{item.scale.y=.15+.85*t;horn.rotation.z=.22*Math.sin(t*18)})
- cue('举起喇叭向街上的客人吆喝宣传')
- pin(item,'喇叭吆喝迎客',async()=>{if(await submit('宣传'))close()},.55)
- },.25)
+  // Beveled walnut A-frame sidewalk poster stand with brushed-brass corner brackets & megaphone
+  meshWith(item,beveledBoxGeo(1.00,1.04,.064,.024,.008),walnutMat,0,.52,0)
+  for(const sx of [-.47,.47])for(const sy of [.04,.99])meshWith(item,new T.BoxGeometry(.06,.06,.072),brassMat,sx,sy,0)
+  label(item,'春 日 新 款',0,.73,.038,.90,.21,sage)
+  label(item,'F L E U R',0,.37,.038,.89,.40,'#e8d5b3','#4a2d18')
+  const horn=group(item,.62,.42,.2)
+  meshWith(horn,new T.CylinderGeometry(.036,.038,.16,16),brassMat,0,0,0)
+  meshWith(horn,new T.CylinderGeometry(.108,.040,.19,20),new T.MeshStandardMaterial({color:'#b95f3c',roughness:.38,metalness:.22}),0,.10,.08).rotation.x=pi/2
+  item.scale.y=.15
+  cue('在店门前拉起新款海报，吹响街头喇叭')
+  pin(item,'展开海报并拿喇叭',async()=>{
+   await animate(660,t=>{item.scale.y=.15+.85*t;horn.rotation.z=.22*Math.sin(t*18)})
+   cue('举起喇叭向街上的客人吆喝宣传')
+   pin(item,'喇叭吆喝迎客',async()=>{if(await submit('宣传'))close()},.55)
+  },.25)
  }
  }
  function begin(a){
@@ -1015,6 +1112,12 @@ export function createWorkshop(lib){
  addEventListener('keydown',e=>{if(e.code==='Escape'&&action)close()})
  speech.onclick=()=>window.station('裁剪')
  function refreshAvatars(){
+  if(cashierBoy&&!cashierBoy.isSkinned&&data){
+   const pos=buyer.position.clone(),rot=buyer.rotation.clone(),vis=buyer.visible
+   scene.remove(buyer);clear(buyer)
+   cashierBoy=person(buyerId);buyer=cashierBoy.root
+   buyer.position.copy(pos);buyer.rotation.copy(rot);buyer.visible=vis
+  }
   if(client&&!client.isSkinned&&data){
    const pos=client.root.position.clone(),rot=client.root.rotation.clone(),vis=client.root.visible
    scene.remove(client.root);clear(client.root)
