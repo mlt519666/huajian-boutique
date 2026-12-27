@@ -5,6 +5,8 @@ After=network.target
 User=boutique
 Group=boutique
 WorkingDirectory=/opt/boutique/current
+Environment=SHOP_LOCAL_PROXY=1
+EnvironmentFile=-/etc/boutique/runtime.env
 Environment=SHOP_DB=/var/lib/boutique/save.sqlite
 ExecStart=/usr/bin/python3.11 -B server.py --host 127.0.0.1 --port 18796
 Restart=on-failure

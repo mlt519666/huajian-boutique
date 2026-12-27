@@ -1,0 +1,15 @@
+[Unit]
+Description=Verify boutique SQLite snapshot
+[Service]
+Type=oneshot
+User=boutique
+Group=boutique
+UMask=0077
+StateDirectory=boutique
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3.11 -B /opt/boutique/current/deploy/backup.py /var/lib/boutique/save.sqlite /var/lib/boutique/backups
+TimeoutStartSec=10min
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+ProtectSystem=strict

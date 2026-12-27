@@ -2375,7 +2375,67 @@ _static_gzip_cache={}
 _GZIP_EXTS=frozenset({'.js','.css','.html','.json','.svg','.txt'})
 _IMMUTABLE_PREFIXES=('/assets/','/models/','/vendor/','/lessons/','/portraits/')
 
+# The single Python writer accepts proxy identity only from its local nginx.
+from collections import OrderedDict
+_rate_lock = threading.Lock()
+_buckets = OrderedDict()
+_rates = {'ad': (1, 6), 'sale': (10, 32), 'auth': (2, 16), 'event': (2, 20), 'write': (15, 60)}
+
+def allow_request(ip, group):
+    rate, burst = _rates[group]
+    key = (ip, group)
+    with _rate_lock:
+        now = time.monotonic()
+        left, last = _buckets.pop(key, (burst, now))
+        left = min(burst, left + (now-last)*rate)
+        _buckets[key] = (max(0, left-1) if left >= 1 else left, now)
+        if len(_buckets) > 16384:
+            _buckets.popitem(last=False)
+        return left >= 1
+
+def reserve_auth(conn, uid, mode, key):
+    if not key:
+        return True  # older clients still use UNIQUE username on registration
+    now = time.time()
+    conn.execute('DELETE FROM auth_requests WHERE expires<=?', (now,))
+    return conn.execute('INSERT OR IGNORE INTO auth_requests VALUES (?,?,?,?)',
+                        (uid,mode,key,now+600)).rowcount == 1
+
 class Handler(SimpleHTTPRequestHandler):
+    def _proxied(self):
+        return os.environ.get('SHOP_LOCAL_PROXY')=='1' and self.client_address[0] in ('127.0.0.1','::1')
+    def _allowed(self,group):
+        ip = self.client_address[0]
+        if self._proxied():
+            ip = self.headers.get('X-Real-IP') or ip
+        if allow_request(ip,group):
+            return True
+        self.close_connection=True
+        self._send_json({'error':'操作太快，请稍后重试','code':'E_RATE'},429)
+        return False
+    def _valid_origin(self):
+        origin=self.headers.get('Origin')
+        if not origin:
+            return True
+        scheme=self.headers.get('X-Forwarded-Proto') if self._proxied() else 'http'
+        if origin==f"{scheme}://{self.headers.get('Host')}":
+            return True
+        return origin.startswith('https://') and origin in os.environ.get('SHOP_CORS_ORIGINS','').split()
+    def end_headers(self):
+        origin=self.headers.get('Origin')
+        if origin and self._valid_origin() and urlsplit(self.path).path.startswith(('/api','/auth/')):
+            self.send_header('Access-Control-Allow-Origin',origin)
+            self.send_header('Access-Control-Allow-Credentials','true')
+            self.send_header('Vary','Origin')
+        super().end_headers()
+    def do_OPTIONS(self):
+        if not self._valid_origin() or urlsplit(self.path).path not in ('/api','/auth/me','/auth/logout','/auth/login','/auth/register','/auth/delete'):
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Methods','GET, POST')
+        self.send_header('Access-Control-Allow-Headers','Content-Type, Idempotency-Key')
+        self.end_headers()
+
     protocol_version='HTTP/1.1'
     def log_message(self,*args): pass
     def _serve_static(self, head_only=False):
@@ -2426,11 +2486,15 @@ class Handler(SimpleHTTPRequestHandler):
         if not head_only:
             with open(fs_path,'rb') as f:
                 shutil.copyfileobj(f,self.wfile,65536)
+    def _set_cookie(self,cookie):
+        if self._proxied() and self.headers.get('X-Forwarded-Proto')=='https':
+            cookie+='; Secure'
+        self.send_header('Set-Cookie',cookie)
     def _send_json(self, data, status=200, cookies=None):
         body=json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
         for ck in (cookies or []):
-            self.send_header('Set-Cookie', ck)
+            self._set_cookie(ck)
         self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
@@ -2482,6 +2546,9 @@ class Handler(SimpleHTTPRequestHandler):
                     data=json.dumps(world, ensure_ascii=False)
                     conn.execute('UPDATE state SET data=?', (data,))
                     _state_cache['saved_json']=data
+                if not reserve_auth(conn,uid,'register',self.headers.get('Idempotency-Key')):
+                    conn.rollback()
+                    return self._send_json({'error':'注册已处理，请登录'},409)
                 conn.execute('INSERT INTO accounts VALUES(?,?,?,?,?,?)', (username, salt, ph, uid, display_name, now))
                 conn.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, uid, now))
                 conn.commit()
@@ -2511,8 +2578,11 @@ class Handler(SimpleHTTPRequestHandler):
             if not row or not hmac.compare_digest(_hash_password(password, row[0]), row[1]):
                 return self._send_json({'error':'账号或密码错误'}, 401)
             tok=secrets.token_hex(32)
-            conn.execute('INSERT OR REPLACE INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
-            conn.commit()
+            with conn:
+                conn.execute('BEGIN IMMEDIATE')
+                if not reserve_auth(conn,row[2],'login',self.headers.get('Idempotency-Key')):
+                    return self._send_json({'error':'该登录请求已处理，请刷新查看登录状态'},409)
+                conn.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
             _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
         return self._send_json(
             {'ok': True, 'user': {'username': username, 'displayName': row[3], 'uid': row[2], 'room': 'local'}},
@@ -2562,6 +2632,7 @@ class Handler(SimpleHTTPRequestHandler):
                 conn.execute('BEGIN IMMEDIATE')
                 conn.execute('DELETE FROM sessions WHERE username=? OR uid=?', (username, uid))
                 conn.execute('DELETE FROM accounts WHERE username=?', (username,))
+                conn.execute('DELETE FROM auth_requests WHERE uid=?',(uid,))
                 conn.execute('DELETE FROM receipts WHERE actor=?', (uid,))
                 users=world.get('users', {})
                 if uid in users:
@@ -2608,6 +2679,13 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_error(404)
     def do_GET(self):
         req_path=urlsplit(self.path).path
+        if req_path=='/api/health':
+            try:
+                with closing(sqlite3.connect(Path(DB).resolve().as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
+                    ok=bool(db.execute('SELECT 1 FROM state LIMIT 1').fetchone())
+            except sqlite3.Error:
+                ok=False
+            return self._send_json({'ok':ok},200 if ok else 503)
         if req_path=='/api':
             return self.api(None)
         if req_path=='/auth/me':
@@ -2629,6 +2707,15 @@ class Handler(SimpleHTTPRequestHandler):
         self._serve_static()
     def do_POST(self):
         req_path=urlsplit(self.path).path
+        if not self._valid_origin():
+            self.close_connection=True
+            return self.send_error(403)
+        if req_path.startswith('/auth/'):
+            if not self._allowed('auth'): return
+            key=self.headers.get('Idempotency-Key')
+            if key is not None and not re.fullmatch('[a-zA-Z0-9_-]{8,80}',key):
+                self.close_connection=True
+                return self.send_error(400)
         if req_path=='/auth/logout':
             return self._auth_logout()
         if req_path in ('/auth/register','/auth/login','/auth/delete'):
@@ -2655,7 +2742,13 @@ class Handler(SimpleHTTPRequestHandler):
             check(isinstance(p,dict) and p)
         except Exception:
             return self.send_error(400)
-        self.api(p)
+        action=p.get('action')
+        if not isinstance(action,str):
+            return self._send_json({'error':'操作格式无效'},400)
+        group='ad' if action.startswith('ad_') or action=='skip_build' else (
+            'sale' if action in ('收银','buy','buy_ext','self_checkout','scan','pack','cancel_order','accept_delivery') else 'write')
+        if self._allowed(group):
+            self.api(p)
     def api(self,p):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         has_cookie='shop' in cookie
@@ -2678,7 +2771,7 @@ class Handler(SimpleHTTPRequestHandler):
             status=409
         self.send_response(status)
         if not has_cookie:
-            self.send_header('Set-Cookie',f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
+            self._set_cookie(f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
@@ -2699,6 +2792,7 @@ def init():
         db.execute('create table if not exists state(data text)')
         db.execute('create table if not exists receipts(actor text,id text,body text,primary key(actor,id))')
         db.execute('create table if not exists accounts(username text primary key,salt text not null,passhash text not null,uid text not null,display_name text not null,created_at real not null)')
+        db.execute('CREATE TABLE IF NOT EXISTS auth_requests(uid TEXT,mode TEXT,id TEXT,expires REAL,PRIMARY KEY(uid,mode,id))')
         db.execute('create table if not exists sessions(token text primary key,username text not null,uid text not null,created_at real not null)')
         if not db.execute('select count(*) from state').fetchone()[0]:
             db.execute('insert into state values(?)',(json.dumps(dict(users={},jobs=[])),))

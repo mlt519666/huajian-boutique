@@ -1087,7 +1087,7 @@ async function submitAuth(mode){
  if(submitBtn){submitBtn.disabled=true;submitBtn.classList.add('isLoading');submitBtn.innerHTML='<span class="btnSpin" aria-hidden="true"></span><span>正在验证…</span>'}
  try{
   const payload=mode==='register'?{username,password,displayName,bindCurrent,room:invite}:{username,password}
-  const r=await fetch(mode==='register'?'/auth/register':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)})
+  const r=await fetch(mode==='register'?'/auth/register':'/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')},credentials:'same-origin',body:JSON.stringify(payload)})
   res=await r.json()
   if(!r.ok||res.error){showAuthInlineError(prefix,res.error||'操作失败，请重试');return}
   authUser=res.user;authMsg='';authErr=false;authSwitchOpen=false;onboardDismissed=false;okAuth=true
