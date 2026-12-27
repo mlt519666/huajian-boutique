@@ -300,3 +300,16 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 - `python qa_storefront.py` 检查五种视口、解锁和跨区库存。试衣需另跑 `python verify_fitting.py`，其输出图片写在项目根目录。
 
 [脱敏案例与验证范围](https://github.com/mlt519666/engineering-playbook/blob/main/cases/first-playable-floor.md)
+
+### m43r9 渲染降面减卡、服务端压缩与陈列精修
+
+基线为 `62ef2a0`。针对实机反馈的加载与渲染卡顿及四项陈列短板做专项改造：
+
+- **渲染降面与防卡顿（`public/scene.js`）**：将高频小件共享基础体由高细分降为适配精度（`ball` 32×24→12×8、`rod` 28→12、`drape` 径向 84→32、`form` 36→20）；修正 `batch()` 静态色块实例化因默认粗糙度变更（`0.68→0.76`）导致的失效问题；角色换模改为按帧时间片队列（每帧最多 1–2 个，优先当前楼层），剩余角色 GLB 改为双并发错峰解码并让出主线程；阴影改用 `1024×1024` `PCFShadowMap` 按每 4 帧刷新，落地镜反射降为 `144×360` 并按移动状态 `380–650ms` 节流，引入自适应 DPR 上限（`1.5` / `1.65M px`）。
+- **静态传输提速（`server.py`）**：为 `.js / .css / .html / .json` 启用内存缓存 `gzip` 压缩，并为版本化静态资源与 `.glb / .webp` 资产补充 `ETag`（304）与 7 天 `Cache-Control`。
+- **四项陈列精修（`public/scene.js` / `public/index.html` / `public/vendor/first-floor.js`）**：
+  - `1F` 自助收银终端（`selfTerminal`）在 `prop_kiosk.glb` 屏幕上贴合绘制高对比度法式墨绿金框交互界面、状态灯与嵌入式扫码感应区，消除旧版白板与漂浮文字。
+  - `2F` 男装上衣（`hangingMensTop`）拆出独立硬挺肩线、直身下摆、西装驳领/袋巾与衬衫门襟，不再复用女装蕾丝下摆。
+  - `3F` 童装（`hangingKidsTop`）拆出圆领娃娃领与迷你木衣架比例；叠装柜（`PETIT / 03`）改用 3 层圆角倒角软布（`ExtrudeGeometry`）叠衣替换锐角方砖。
+  - 轻量首屏库存浮层改为双栏等宽对齐并修复小屏裁切；`online/build-*.mjs` 同步纳入 `vendor/first-floor.js`。
+- **同条件复验（Windows 无头 Edge / SwiftShader）**：`qa_cold_start.py`（5 Mbps / 80ms，禁用缓存）由 `2.10–2.19s` 降至 **`1.15–1.28s`**；`1280×720` 场景稳态三角面由 `477.7 万` 降至 **`75.9 万`**（降幅 `84%`），载入期 P95 帧时由 `1025ms` 降至 **`426ms`**（降幅 `58.5%`）；`qa_lookdev4.py`、`qa_first_play.py`、`qa_storefront.py`、`qa_detour.py`、`verify_fitting.py` 与 `44/44` 单元测试全部通过。未测移动真机 P95/P99。

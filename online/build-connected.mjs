@@ -4,7 +4,7 @@ const {buildSync,transformSync}=createRequire(import.meta.url)('esbuild')
 export function buildConnected(out){
  mkdirSync(out,{recursive:true})
  const read=f=>readFileSync('public/'+f,'utf8')
- const scripts=['catalog.js','display.js','audio.js','field.js','app.js','tasks.js']
+ const scripts=['vendor/first-floor.js','catalog.js','display.js','audio.js','field.js','app.js','tasks.js']
  let code=scripts.map(read).join('\n;\n')
  code=code.replace(/^setTimeout\(.*未能启动 3D 场景.*$/m,'')
  writeFileSync(out+'/client.js',transformSync(code,{minifyWhitespace:true,minifySyntax:true,target:'es2020',charset:'utf8'}).code)

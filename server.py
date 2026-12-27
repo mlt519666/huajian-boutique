@@ -1,6 +1,6 @@
 """人靠衣装 • trusted local server V2.0 (8-floor B1+7F, 7 non-repeatable styles, invite-only friend co-op, 2 branches with custody & crisis sale)."""
 from contextlib import closing
-import atexit, json, os, secrets, shutil, signal, sqlite3, time, uuid, argparse
+import atexit, gzip, json, os, secrets, shutil, signal, sqlite3, time, uuid, argparse
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
@@ -2394,9 +2394,61 @@ class BoutiqueHTTPServer(ThreadingHTTPServer):
     daemon_threads=True
     allow_reuse_address=True
 
+_static_gzip_cache={}
+_GZIP_EXTS=frozenset({'.js','.css','.html','.json','.svg','.txt'})
+_IMMUTABLE_PREFIXES=('/assets/','/models/','/vendor/','/lessons/','/portraits/')
+
 class Handler(SimpleHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     def log_message(self,*args): pass
+    def _serve_static(self, head_only=False):
+        parts=urlsplit(self.path)
+        fs_path=self.translate_path(parts.path)
+        if os.path.isdir(fs_path):
+            fs_path=os.path.join(fs_path,'index.html')
+        if not os.path.isfile(fs_path):
+            return self.send_error(404)
+        st=os.stat(fs_path)
+        etag=f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        ext=os.path.splitext(fs_path)[1].lower()
+        ctype=self.guess_type(fs_path)
+        cache_hdr='public, max-age=604800' if (parts.path.startswith(_IMMUTABLE_PREFIXES) or 'v=' in parts.query) else 'no-cache'
+        if self.headers.get('If-None-Match')==etag:
+            self.send_response(304)
+            self.send_header('ETag',etag)
+            self.send_header('Cache-Control',cache_hdr)
+            self.end_headers()
+            return
+        use_gzip=ext in _GZIP_EXTS and st.st_size>=512 and 'gzip' in self.headers.get('Accept-Encoding','')
+        if use_gzip:
+            ckey=(fs_path,st.st_mtime_ns,st.st_size)
+            body=_static_gzip_cache.get(ckey)
+            if body is None:
+                with open(fs_path,'rb') as f:
+                    body=gzip.compress(f.read(),compresslevel=5)
+                if len(_static_gzip_cache)>96:
+                    _static_gzip_cache.clear()
+                _static_gzip_cache[ckey]=body
+            self.send_response(200)
+            self.send_header('Content-Type',ctype)
+            self.send_header('Content-Encoding','gzip')
+            self.send_header('Vary','Accept-Encoding')
+            self.send_header('Content-Length',str(len(body)))
+            self.send_header('ETag',etag)
+            self.send_header('Cache-Control',cache_hdr)
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(body)
+            return
+        self.send_response(200)
+        self.send_header('Content-Type',ctype)
+        self.send_header('Content-Length',str(st.st_size))
+        self.send_header('ETag',etag)
+        self.send_header('Cache-Control',cache_hdr)
+        self.end_headers()
+        if not head_only:
+            with open(fs_path,'rb') as f:
+                shutil.copyfileobj(f,self.wfile,65536)
     def _send_json(self, data, status=200, cookies=None):
         body=json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
@@ -2575,7 +2627,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_HEAD(self):
         req_path=urlsplit(self.path).path
         if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
-            return super().do_HEAD()
+            return self._serve_static(head_only=True)
         return self.send_error(404)
     def do_GET(self):
         req_path=urlsplit(self.path).path
@@ -2584,18 +2636,18 @@ class Handler(SimpleHTTPRequestHandler):
         if req_path=='/auth/me':
             return self._auth_me()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
-            return super().do_GET()
+            return self._serve_static()
         if re.fullmatch(r'/portraits/[a-z0-9_]+[.]webp',req_path):
-            return super().do_GET()
+            return self._serve_static()
         if re.fullmatch(r'/models/chars/[a-z0-9_]+[.](?:glb|json)',req_path):
-            return super().do_GET()
+            return self._serve_static()
         if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
-            return super().do_GET()
+            return self._serve_static()
         if re.fullmatch(r'/vendor/[A-Za-z0-9_.-]+[.](?:js|wasm)',req_path):
-            return super().do_GET()
+            return self._serve_static()
         if req_path not in ['/','/real-character-stage.html','/char-asset-pipeline.js','/OrbitControls.js','/RoomEnvironment.js','/field.js','/manual.html','/legal.html','/manifest.json','/catalog.js','/display.js','/app.js','/audio.js','/tasks.js','/samples.js','/glb.js','/char-anim.js','/materials-pbr.js','/fleur-inspect-overlay.js','/fleur-cast-book.js','/portrait-closeup.js','/workshop.js','/style.css','/scene.js','/three.core.min.js','/three.module.min.js','/models/char_woman.glb','/models/char_man.glb','/models/char_boy.glb','/models/char_girl.glb','/models/prop_facade.glb','/models/prop_counter.glb','/models/prop_chandelier.glb','/models/prop_rack.glb','/models/prop_jewelry_case.glb','/models/prop_fitting_room.glb','/models/prop_tailor_bench.glb','/models/prop_kiosk.glb','/models/prop_tea_bar.glb','/models/prop_mannequin.glb','/models/prop_island.glb','/models/prop_mirror.glb','/models/prop_streetlamp.glb','/models/prop_bench.glb','/models/prop_photo_wall.glb','/models/prop_gacha.glb','/models/prop_sofa.glb','/models/prop_planter.glb','/models/prop_shoe_rack.glb','/models/prop_bag_rack.glb','/models/prop_pants_rack.glb','/models/prop_grid_shelf.glb','/models/prop_garment_cart.glb','/models/prop_warehouse_rack.glb','/models/prop_escalator.glb','/models/prop_elevator.glb','/models/prop_sewing_machine.glb','/models/prop_design_bench.glb','/models/scanner_wireless_brass.glb','/models/hanger_walnut_brass.glb','/models/garment_blouse_linen.glb','/models/fp_hands.glb','/models/cat_shirt.glb','/models/cat_coat.glb','/models/cat_dress.glb','/models/cat_skirt.glb','/models/cat_trousers.glb','/models/cat_bag.glb','/models/cat_shoe.glb','/models/cat_accessories.glb','/models/cat_jewelry.glb']:
             return self.send_error(404)
-        super().do_GET()
+        self._serve_static()
     def do_POST(self):
         req_path=urlsplit(self.path).path
         if req_path=='/auth/logout':

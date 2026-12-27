@@ -170,19 +170,22 @@
    geometry(shop,depth);signature=sig
    const panel=root.querySelector('aside')
    panel.replaceChildren()
+   const addRow=(name,n,m)=>{
+    const row=document.createElement('div')
+    const title=document.createElement('span');title.textContent=name
+    const qty=document.createElement('span');qty.textContent='上架 '+n+' · 库存 '+m
+    row.append(title,qty)
+    panel.append(row)
+   }
    shop.shelf.forEach((n,i)=>{
     if(!shop.suppliers.includes(i)&&!shop.designs?.[i]&&!n&&!shop.stock[i])return
-    const row=document.createElement('div')
-    row.textContent=window.itemName(i)+'　上架 '+n+'　库存 '+shop.stock[i]
-    panel.append(row)
+    addRow(window.itemName(i),n,shop.stock[i])
    })
    for(const it of BOUTIQUE_DATA.CATALOG_200){
     if(it.id<6||!shop.extUnlocked?.includes(it.id))continue
     const n=shop.extShelf?.[it.id]||0,m=shop.extStock?.[it.id]||0
     if(!(n+m))continue
-    const row=document.createElement('div')
-    row.textContent=it.name+'　上架 '+n+'　库存 '+m
-    panel.append(row)
+    addRow(it.name,n,m)
    }
    if(!panel.childElementCount)panel.textContent='暂无商品'
   }

@@ -79,11 +79,18 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
-// Queue the rest behind core props without waiting for CPU-side skin decoding.
-// Keep large background transfers out of the save request's HTTP/1.1 queue.
+// Queue remaining cast with controlled concurrency + main-thread yields so GLB decoding never causes multi-second freezes.
 const shopReady=new Promise(resolve=>addEventListener('shopready',resolve,{once:true}))
-const castLoaded=shopReady
- .then(()=>Promise.all(files.slice(1).map(loadCast)))
+const castLoaded=shopReady.then(async()=>{
+ const q=files.slice(1)
+ async function castWorker(){
+  while(q.length){
+   await loadCast(q.shift())
+   await new Promise(r=>setTimeout(r,60))
+  }
+ }
+ await Promise.all([castWorker(),castWorker()])
+})
 // Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1.
 async function loadSecondaryProps(){
  const queue=EXTRA_PROPS.slice()
@@ -100,7 +107,7 @@ scene.background=new T.Color(0xe5ddd0)
 scene.fog=new T.FogExp2(0xefe7da,.0075)
 const pi=Math.PI, sin=Math.sin,cos=Math.cos, clamp=T.MathUtils.clamp, V=T.Vector3
 const maxAniso=Math.min(16,R.capabilities.getMaxAnisotropy?.()||8)
-const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,32,24),rod=new T.CylinderGeometry(1,1,1,28)
+const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,8),rod=new T.CylinderGeometry(1,1,1,12)
 let studioEnv=pbrLib.envTex
 scene.environment=studioEnv
 scene.environmentIntensity=0.68
@@ -208,7 +215,7 @@ function link(p,c,a,b,r){
 const profiles=new Map()
 function form(p,c,points,x=0,y=0,z=0,depth=.65){
  let id=points.join()
- if(!profiles.has(id))profiles.set(id,new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(a,b)),36))
+ if(!profiles.has(id))profiles.set(id,new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(a,b)),20))
  return mesh(p,profiles.get(id),c,x,y,z,1,1,depth)
 }
 function texture(w,h,paint){
@@ -351,11 +358,14 @@ function applyLightMode(m=0){
  sun.color.setHex(cfg.sun);sun.intensity=cfg.suni
  R.toneMappingExposure=cfg.exp
  for(const l of roomLights){l.color.setHex(cfg.pt);l.intensity=cfg.pti}
+ R.shadowMap.needsUpdate=true
 }
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-12.5,right:12.5,bottom:-12.5,top:12.5,near:.5,far:32})
-sun.shadow.normalBias=.022;sun.shadow.bias=-.00018;sun.shadow.radius=2.8
+sun.shadow.normalBias=.024;sun.shadow.bias=-.00022;sun.shadow.radius=2.2
+let shadowFrameTick=0
+const markShadowsDirty=()=>{R.shadowMap.needsUpdate=true}
 function shadows(obj){
  obj.traverse(m=>{
  if(!m.isMesh||m.material.transparent)return
@@ -366,7 +376,7 @@ function shadows(obj){
 // Batch repeated geometry. Material and primitive buffers stay shared across edits.
 // Only static décor can share a white material with per-instance tints.
 // Moving parts, themes and textured surfaces keep their own materials.
-const decorPaint=new T.MeshStandardMaterial({roughness:.68,envMapIntensity:.65})
+const decorPaint=new T.MeshStandardMaterial({roughness:.76,envMapIntensity:.50})
 function batch(root,staticDecor=false){
  root.updateWorldMatrix(true,true)
  const inv=root.matrixWorld.clone().invert(),sets=new Map(),painted=new Set()
@@ -376,7 +386,7 @@ function batch(root,staticDecor=false){
  while(cur&&cur!==root.parent){if(!cur.visible){vis=false;break}cur=cur.parent}
  if(!vis)return
  const material=m.material
- const byTint=staticDecor&&material.isMeshStandardMaterial&&material.roughness===.68&&!material.metalness&&!material.map&&!material.emissive.getHex()&&material.envMapIntensity===.65
+ const byTint=staticDecor&&material.isMeshStandardMaterial&&material.roughness===.76&&!material.metalness&&!material.map&&!material.emissive.getHex()&&material.envMapIntensity===.50
  if(byTint)painted.add(m)
  let k=m.geometry.uuid+(byTint?decorPaint:material).uuid
  if(!sets.has(k))sets.set(k,[])
@@ -482,11 +492,11 @@ function drape(p,c,profile,depth,pleat=.035){
  let key=JSON.stringify([profile,depth,pleat])
  if(!drapes.has(key)){
  let pts=[],uv=[],index=[]
- const segs=84
+ const segs=32
  // Subdivide long panels only. Preserve cuffs, hems and the authored silhouettes.
  const rings=[profile[0]]
  for(let j=1;j<profile.length;j++){
-  const [r0,y0]=profile[j-1],[r1,y1]=profile[j],n=Math.ceil(Math.abs(y1-y0)/.075)||1
+  const [r0,y0]=profile[j-1],[r1,y1]=profile[j],n=Math.ceil(Math.abs(y1-y0)/.115)||1
   for(let h=1;h<=n;h++)rings.push([r0+(r1-r0)*h/n,y0+(y1-y0)*h/n])
  }
  for(let j=0;j<rings.length;j++){
@@ -671,7 +681,7 @@ function garment(p,k,c,y=0,spec=null,worn=false){
  oval(g,trim,x,y,.46*Math.sqrt(Math.max(.002,hem*hem-x*x)),.006,.009,.005).rotation.z=side*j*.58
  }
  }
- const edging=mesh(g,new T.TorusGeometry(hem,.0032,5,48),trim,0,-len+.018,0)
+ const edging=mesh(g,new T.TorusGeometry(hem,.0032,5,20),trim,0,-len+.018,0)
  edging.rotation.x=pi/2;edging.scale.y=.45;edging.userData.hem=true
  if(k==1){
  drape(g,fabric,[[hem,-len],[.292,-len*.85],[.264,-len*.63],[.215,-len*.22],[.18,-.03],[.185,0]],.45,.089)
@@ -1075,10 +1085,11 @@ const mirrorSurface=(()=>{
  return geo
 })()
 let reflectionTarget,reflectionMaterial,reflected,lastReflection=-Infinity
+const _mirrorCenter=new V(),_mirrorEye=new V(),_mirrorAt=new V(),_mirrorCamPos=new V()
 function reflectShop(view,now){
  if(!mirrors.length||work.active()||edit)return
  let selected=null,best=3.65
- const center=new V(),eye=new V(),at=view.getWorldPosition(new V())
+ const center=_mirrorCenter,eye=_mirrorEye,at=view.getWorldPosition(_mirrorAt)
  for(const m of mirrors){
   const distance=m.localToWorld(center.set(0,1.1,0)).distanceTo(at)
   if(distance>best||m.worldToLocal(eye.copy(at)).z<.18)continue
@@ -1089,12 +1100,13 @@ function reflectShop(view,now){
  if(reflected&&reflected!==selected)reflected.material=silver
  if(!selected){reflected=null;return}
  const changed=selected!==reflected
- if(!changed&&now-lastReflection<160)return
+ const interval=walkingInput?650:380
+ if(!changed&&now-lastReflection<interval)return
  lastReflection=now
- if(!reflectionTarget)reflectionTarget=new T.WebGLRenderTarget(180,480)
+ if(!reflectionTarget)reflectionTarget=new T.WebGLRenderTarget(144,360)
  const m=selected
  m.worldToLocal(eye.copy(at))
- reflectionEye.position.copy(m.localToWorld(new V(eye.x,eye.y,-eye.z)))
+ reflectionEye.position.copy(m.localToWorld(_mirrorCamPos.set(eye.x,eye.y,-eye.z)))
  m.getWorldQuaternion(reflectionEye.quaternion)
  reflectionEye.rotateY(pi)
  reflectionEye.near=eye.z
@@ -1102,12 +1114,15 @@ function reflectShop(view,now){
  // The glass itself is the off-axis near plane, clipping the wall behind it.
  reflectionEye.projectionMatrix.makePerspective(eye.x-.355,eye.x+.355,2.005-eye.y,.065-eye.y,eye.z,36)
  reflectionEye.projectionMatrixInverse.copy(reflectionEye.projectionMatrix).invert()
- const old=R.getRenderTarget(),shadowUpdate=R.shadowMap.autoUpdate
- m.visible=false;R.shadowMap.autoUpdate=false
+ const old=R.getRenderTarget(),shadowUpdate=R.shadowMap.autoUpdate,shadowNeeds=R.shadowMap.needsUpdate
+ const hiddenStreet=[]
+ for(const sw of streetWalkers){if(sw.av?.root?.visible){sw.av.root.visible=false;hiddenStreet.push(sw.av.root)}}
+ m.visible=false;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false
  try{
   R.setRenderTarget(reflectionTarget);R.render(scene,reflectionEye)
  }finally{
-  R.setRenderTarget(old);R.shadowMap.autoUpdate=shadowUpdate;m.visible=true
+  R.setRenderTarget(old);R.shadowMap.autoUpdate=shadowUpdate;R.shadowMap.needsUpdate=shadowNeeds;m.visible=true
+  for(const r of hiddenStreet)r.visible=true
  }
  if(!reflectionMaterial)reflectionMaterial=new T.MeshBasicMaterial({map:reflectionTarget.texture})
  m.material=reflectionMaterial;reflected=m
@@ -1575,7 +1590,7 @@ function street(){
   }
  }
  }
- batch(outer,true);shadows(outer)
+ batch(outer,true)
 }
 let boardKey='',signTime,signStatus
 function updateBoard(s){
@@ -2236,15 +2251,82 @@ let hit=[],pointer=null,selectedBox
 const product=a=>a[4]??(a[0]<3?a[0]:-1)
 // The terminal faces local +Z. Only meshes that change after instancing stay separate.
 const kioskLED=['#75efbd','#ffd66b','#6deaff','#ffcc56','#a6ed92','#9cf5bd'].map(color=>new T.MeshBasicMaterial({color}))
+const kioskStageInfo=[
+ ['欢迎自助结账','将吊牌条码对准下方感应区','#75efbd'],
+ ['顾客前往中','自助收银台准备就绪','#ffd66b'],
+ ['正在扫描商品','已识别吊牌 · 正在核价','#6deaff'],
+ ['请扫码付款','支持微信 / 支付宝 / 会员卡','#f4c86a'],
+ ['请取走购物袋','小票已打印 · 欢迎再次光临','#a6ed92'],
+ ['支付成功','感谢惠顾 FLEUR 花间衣铺','#9cf5bd']
+]
+const kioskScreenMats=kioskStageInfo.map(([title,sub,accent],idx)=>{
+ const cv=document.createElement('canvas');cv.width=320;cv.height=240
+ const c=cv.getContext('2d')
+ const bg=c.createLinearGradient(0,0,0,240)
+ bg.addColorStop(0,'#122e28');bg.addColorStop(1,'#1a3d35')
+ c.fillStyle=bg;c.fillRect(0,0,320,240)
+ c.strokeStyle='rgba(204,167,104,.55)';c.lineWidth=3;c.strokeRect(10,10,300,220)
+ c.fillStyle='#e8cfa0';c.font='600 13px "Noto Sans SC",sans-serif';c.textAlign='left'
+ c.fillText('FLEUR · 自助收银终端',22,34)
+ c.fillStyle=accent;c.beginPath();c.arc(292,29,5,0,pi*2);c.fill()
+ c.strokeStyle='rgba(232,207,160,.25)';c.lineWidth=1;c.beginPath();c.moveTo(22,46);c.lineTo(298,46);c.stroke()
+ c.fillStyle='rgba(255,250,240,.08)';c.fillRect(22,58,276,84)
+ c.strokeStyle='rgba(232,207,160,.22)';c.strokeRect(22,58,276,84)
+ c.fillStyle='#fff6e4';c.font='700 24px "Noto Sans SC",sans-serif';c.textAlign='center'
+ c.fillText(title,160,97)
+ c.fillStyle='#cddcd4';c.font='400 12px "Noto Sans SC",sans-serif'
+ c.fillText(sub,160,124)
+ // Minimalist barcode / QR cue card
+ c.fillStyle='#f8f3e8';c.fillRect(118,156,84,48)
+ c.fillStyle='#1b2e2a'
+ if(idx===3){
+  for(let r=0;r<5;r++)for(let col=0;col<5;col++)if((r+col)%2===0||(r===0&&col<2)||(r===4&&col>2))c.fillRect(138+col*9,161+r*8,7,6)
+ }else{
+  for(let b=0;b<14;b++)c.fillRect(126+b*5,163,b%3===0?3:1.8,32)
+ }
+ // Step indicator dots
+ for(let s=0;s<6;s++){
+  c.fillStyle=s===idx?accent:'rgba(255,255,255,.22)'
+  c.beginPath();c.arc(120+s*16,217,s===idx?4:2.5,0,pi*2);c.fill()
+ }
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ return new T.MeshStandardMaterial({map:tex,roughness:.24,metalness:.06,emissive:'#0d241f',emissiveMap:tex,emissiveIntensity:.55})
+})
 function selfTerminal(g){
  shade(g,0,0,1.38,1.35)
  const stand=group(g)
- const display=group(stand,0,1.408,-.113)
- display.rotation.x=-.146
+ let screenMesh=null,signal=null,beam=null,slip=null
  if(propGLBs.kiosk){
-  stand.add(clonePropGLB(propGLBs.kiosk))
-  label(stand,'衣 装',0,.407,.325,.179,.069,'','#654020')
+  const km=clonePropGLB(propGLBs.kiosk)
+  stand.add(km)
+  km.updateMatrixWorld(true)
+  let glowObj=null,frameObj=null,pedObj=null
+  km.traverse(o=>{
+   if(!o.isMesh)return
+   if(o.name==='Kiosk_GlowScreen')glowObj=o
+   else if(o.name==='Kiosk_BrassFrame')frameObj=o
+   else if(o.name==='Kiosk_WalnutPedestal')pedObj=o
+  })
+  const bScreen=glowObj?new T.Box3().setFromObject(glowObj):new T.Box3(new V(-.26,1.08,.04),new V(.26,1.44,.12))
+  const bFrame=frameObj?new T.Box3().setFromObject(frameObj):bScreen
+  const bPed=pedObj?new T.Box3().setFromObject(pedObj):new T.Box3(new V(-.34,0,-.3),new V(.34,.96,.3))
+  if(glowObj)glowObj.material=new T.MeshStandardMaterial({color:'#162c27',roughness:.3,metalness:.1})
+  const sw=Math.max(.34,bScreen.max.x-bScreen.min.x-.025),sh=Math.max(.26,bScreen.max.y-bScreen.min.y-.025)
+  const scx=(bScreen.min.x+bScreen.max.x)/2,scy=(bScreen.min.y+bScreen.max.y)/2
+  screenMesh=mesh(stand,plane,kioskScreenMats[0],scx,scy,bScreen.max.z+.006,sw,sh)
+  const fy=bFrame.max.y+.014,fz=(bFrame.min.z+bFrame.max.z)/2
+  box(stand,trimFinish,scx,fy-.002,fz,sw*.76,.024,.032)
+  signal=box(stand,kioskLED[0],scx,fy+.012,fz,sw*.68,.014,.02)
+  const py=bPed.max.y+.006,pz=Math.min(bPed.max.z-.09,.17)
+  box(stand,ink,.06,py,pz,.31,.014,.22)
+  box(stand,trimFinish,.06,py+.008,pz,.322,.004,.232)
+  box(stand,'#1c3e3a',.06,py+.011,pz,.26,.004,.175)
+  beam=box(stand,kioskLED[2],.06,py+.016,pz,.23,.007,.011)
+  slip=box(stand,white,-.18,py-.14,bPed.max.z+.01,.14,.09,.005)
+  slip.rotation.x=-.42
  }else{
+  const display=group(stand,0,1.408,-.113)
+  display.rotation.x=-.146
   box(stand,ink,0,.052,0,.69,.1,.6)
   box(stand,sage,0,.54,0,.61,.92,.52)
   box(stand,gold,0,.14,0,.62,.035,.53)
@@ -2258,9 +2340,8 @@ function selfTerminal(g){
    box(stand,'#d4ab78',0,.433-j*.014,z,.326,.257,.014)
    for(const dx of [-.07,.07])link(stand,walnut,[dx,.537-j*.014,z],[0,.624-j*.014,z],.008)
   }
-  label(stand,'衣 装',0,.407,.325,.179,.069,'','#654020')
   box(stand,ink,.074,1.044,.129,.343,.02,.279)
-  box(stand,'#386266',.074,1.056,.129,.304,.01,.239)
+  box(stand,'#224a45',.074,1.056,.129,.304,.01,.239)
   const reader=group(stand,-.239,1.101,.167)
   reader.rotation.x=-.61
   box(reader,ink,0,0,0,.14,.218,.068)
@@ -2268,33 +2349,27 @@ function selfTerminal(g){
   for(let i=0;i<3;i++)box(reader,i===2?gold:cream,-.038+i*.038,-.057,.039,.028,.023,.009)
   box(stand,steelMat,0,1.359,-.196,.095,.675,.082)
   box(display,ink,0,0,0,.656,.474,.075)
-  box(display,'#174641',0,0,.041,.602,.414,.014)
-  box(display,gold,0,-.166,.052,.464,.01,.015)
+  screenMesh=mesh(display,plane,kioskScreenMats[0],0,0,.042,.59,.41)
+  signal=box(stand,kioskLED[0],0,1.677,-.153,.46,.022,.034)
+  beam=box(stand,kioskLED[2],.074,1.067,.13,.26,.009,.012)
+  slip=box(stand,white,0,.802,.299,.16,.095,.006)
+  slip.rotation.x=-.42
  }
- label(display,'自 助 收 银',0,.116,.052,.538,.113,'','#fff2cb')
- const status=['欢迎自助结账','顾客前往中','扫描商品','扫码付款','整理装袋','支付成功'].map((text,n)=>{
-  const panel=label(display,text,0,-.048,.054,.526,.131,n===3?'#f2c875':'#dff5e7','#173830')
-  panel.visible=!n
-  return panel
- })
- const signal=box(stand,kioskLED[0],0,1.677,-.153,.535,.035,.053)
- const beam=box(stand,kioskLED[2],.074,1.067,.13,.298,.01,.014)
- const slip=box(stand,white,0,.802,.299,.181,.104,.006)
- slip.rotation.x=-.42
- for(const m of [signal,beam,slip])m.userData.racked=true
+ const beamBaseZ=beam.position.z
+ for(const m of [screenMesh,signal,beam,slip])m.userData.racked=true
  beam.visible=slip.visible=false
  batch(stand)
  stand.traverse(m=>{if(m.isMesh)m.userData.racked=true})
- g.userData.kiosk={stand,status,signal,beam,slip,stage:0}
+ g.userData.kiosk={stand,screenMesh,signal,beam,beamBaseZ,slip,stage:0}
 }
 function showTerminal(k,stage,now){
  if(k.stage!==stage){
-  k.status[k.stage].visible=false
-  k.stage=stage;k.status[stage].visible=true
+  k.stage=stage
+  if(k.screenMesh)k.screenMesh.material=kioskScreenMats[stage]||kioskScreenMats[0]
   k.signal.material=kioskLED[stage]
   k.beam.visible=stage===2;k.slip.visible=stage===5
  }
- if(stage===2)k.beam.position.z=.13+.105*sin(now*9)
+ if(stage===2)k.beam.position.z=(k.beamBaseZ??.13)+.075*sin(now*9)
 }
 function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  if(k===6){
@@ -2798,8 +2873,106 @@ function hangingTrousers(parent,it){
  cyl(parent,fabric,0,-.01,0,.196,.045,.066)
  oval(parent,gold,0,-.01,.068,.011,.011,.006)
 }
+function hangingHanger(parent,span=.22,woodMat=walnut){
+ for(const a of [-1,1])link(parent,woodMat,[0,.115,0],[a*span,.012,0],.017)
+ cyl(parent,gold,0,.143,0,.008,.082)
+ for(let a=0;a<7;a++){
+  const t=a*.51
+  link(parent,gold,[.026*(1-cos(t)),.176+.032*sin(t),0],[.026*(1-cos(t+.51)),.176+.032*sin(t+.51),0],.0045)
+ }
+}
+function hangingMensTop(parent,it){
+ const fabric=textile(it.color||'#334556',it.pattern??0)
+ const labelText=(it.sub||'')+(it.name||'')
+ const isCoat=/大衣|风衣/.test(labelText)
+ const isTailored=/西装|夹克|马甲|燕尾|礼服/.test(labelText)||isCoat
+ const isShort=/短袖|T恤|POLO|背心/.test(labelText)
+ const len=isCoat?.96:isTailored?.74:.68
+ hangingHanger(parent,.235,walnut)
+ // Structured broad-shouldered straight menswear block (zero skirt flare, zero lace scallops)
+ drape(parent,fabric,[[.216,-len],[.214,-len+.05],[.208,-len*.5],[.224,-.12],[.232,-.02],[.202,.034],[.088,.072]],.42,.007)
+ // Crisp hem fold
+ cyl(parent,fabric,0,-len+.01,0,.216,.022,.092)
+ // Structured sleeves
+ if(!/马甲|背心/.test(labelText)){
+  const sl=isShort?.24:(isCoat?.62:.57)
+  for(const side of [-1,1]){
+   const arm=group(parent,side*.216,-.016,0);arm.rotation.z=side*(isShort?.24:.15)
+   drape(arm,fabric,[[.064,-sl],[.068,-sl+.03],[.073,-sl*.5],[.084,-.04],[.064,.02],[.028,.028]],.86,.004)
+   cyl(arm,fabric,0,-sl+.01,0,.066,.024,.062)
+   if(isTailored)for(let b=0;b<2;b++)oval(arm,ink,side*.052,-sl+.045+b*.026,.026,.005,.005,.004)
+  }
+ }
+ if(isTailored){
+  // Crisp dress shirt V-insert + tailored notched lapels + pocket square
+  box(parent,'#f4efe4',0,-.055,.072,.108,.22,.018)
+  box(parent,'#233342',0,-.082,.083,.026,.155,.008)
+  for(const side of [-1,1]){
+   const lap=box(parent,fabric,side*.066,-.072,.088,.062,.235,.014)
+   lap.rotation.z=-side*.24;lap.rotation.y=side*.12
+   box(parent,trimFinish,side*.125,-.36,.09,.088,.014,.01)
+  }
+  // Breast welt pocket + folded ivory pocket square
+  box(parent,fabric,.108,-.158,.094,.074,.014,.012)
+  box(parent,'#f7f1e3',.108,-.144,.095,.052,.018,.006)
+  // Horn buttons
+  const btns=/双排/.test(labelText)?[[-.042,-.24],[.042,-.24],[-.042,-.36],[.042,-.36]]:[[0,-.24],[0,-.36]]
+  for(const [bx,by] of btns)oval(parent,ink,bx,by,.097,.009,.009,.005)
+ }else{
+  // Crisp menswear shirt / knit collar + center placket + matte buttons
+  cyl(parent,fabric,0,.062,0,.092,.034,.054)
+  if(/衬衫|POLO/.test(labelText)){
+   for(const side of [-1,1]){
+    const col=box(parent,fabric,side*.054,.04,.068,.062,.054,.012)
+    col.rotation.z=-side*.48
+   }
+  }else{
+   const rib=mesh(parent,new T.TorusGeometry(.088,.012,8,24),fabric,0,.06,0)
+   rib.rotation.x=pi/2;rib.scale.y=.56
+  }
+  box(parent,fabric,0,-.22,.091,.034,.42,.008)
+  for(let i=0;i<4;i++)oval(parent,'#d8cebe',0,-.05-i*.108,.097,.0065,.0065,.004)
+  box(parent,fabric,.102,-.17,.09,.076,.082,.009)
+ }
+}
+function hangingKidsTop(parent,it){
+ const fabric=textile(it.color||'#f0b599',it.pattern??0)
+ const labelText=(it.sub||'')+(it.name||'')
+ const isDress=/裙/.test(labelText)
+ const isShort=/短袖|T恤|背心|夏/.test(labelText)
+ const len=isDress?.84:.56,hem=isDress?.285:.208
+ hangingHanger(parent,.19,'#d4a678')
+ drape(parent,fabric,[[hem,-len],[hem-.006,-len+.03],[.195,-len*.55],[.186,-.15],[.194,-.02],[.17,.026],[.076,.062]],.48,.014)
+ // Contrast soft ribbed hem trim
+ const hemRing=mesh(parent,new T.TorusGeometry(hem-.002,.007,6,32),cream,0,-len+.012,0)
+ hemRing.rotation.x=pi/2;hemRing.scale.y=.48
+ // Sleeves
+ const sl=isShort?.18:.42
+ for(const side of [-1,1]){
+  const arm=group(parent,side*.182,-.018,0);arm.rotation.z=side*(isShort?.32:.22)
+  drape(arm,fabric,[[.055,-sl],[.059,-sl+.02],[.064,-sl*.5],[.07,-.03],[.052,.015],[.022,.02]],.9,.005)
+  cyl(arm,cream,0,-sl+.008,0,.058,.018,.055)
+ }
+ // Soft rounded Peter-Pan collar + playful wood buttons
+ for(const side of [-1,1]){
+  const tab=oval(parent,cream,side*.052,.036,.072,.048,.032,.012)
+  tab.rotation.z=-side*.36
+ }
+ const btnCount=isDress?3:4
+ for(let i=0;i<btnCount;i++)oval(parent,'#d7b488',0,-.035-i*.088,.094,.009,.009,.006)
+ if(isDress){
+  // Soft grosgrain waist ribbon
+  cyl(parent,cream,0,-.29,0,.198,.036,.098)
+  for(const side of [-1,1])oval(parent,'#d48d7a',side*.032,-.29,.102,.028,.017,.01)
+ }else{
+  // Rounded cute chest pocket
+  oval(parent,cream,.082,-.18,.09,.038,.038,.008)
+ }
+}
 function displayApparel(parent,it){
  if(it.kind===1&&/裤/.test(it.name))return hangingTrousers(parent,it)
+ if(it.dept===1)return hangingMensTop(parent,it)
+ if(it.dept===2)return hangingKidsTop(parent,it)
  const suit=it.sub==='西装'||it.sub==='夹克'
  garment(parent,it.kind<6?it.kind:0,it.color||palettes[0][0],0,suit?{sleeve:2,length:0,trim:0}:null)
 }
@@ -2918,6 +3091,17 @@ function extendedRails(items,shop,floor){
  }
  return rails
 }
+// Soft beveled rounded-corner folded garment geometry (shared across shelves to avoid sharp box bricks).
+const foldedSlabGeo=(()=>{
+ const w=.52,d=.38,r=.055,sh=new T.Shape()
+ sh.moveTo(-w/2+r,-d/2);sh.lineTo(w/2-r,-d/2);sh.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r)
+ sh.lineTo(w/2,d/2-r);sh.quadraticCurveTo(w/2,d/2,w/2-r,d/2)
+ sh.lineTo(-w/2+r,d/2);sh.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r)
+ sh.lineTo(-w/2,-d/2+r);sh.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2)
+ const g=new T.ExtrudeGeometry(sh,{depth:.024,bevelEnabled:true,bevelThickness:.011,bevelSize:.014,bevelSegments:3,curveSegments:8})
+ g.rotateX(pi/2);g.center()
+ return g
+})()
 function departmentDisplay(g,rail,zone){
  const kids=zone==='kids',paint=kids?'#70988a':'#283d4e'
  if(kids&&rail.shape==='grid_shelf'){
@@ -2929,11 +3113,16 @@ function departmentDisplay(g,rail,zone){
    box(g,trimFinish,0,y,.36,1.86,.013,.014)
   }
   rail.goods.forEach((it,i)=>{
-   const m=group(g,i%2?.435:-.435,.262+Math.floor(i/2)*.46,.028)
-   box(m,textile(it.color,it.pattern??0),0,0,0,.58,.123,.444)
-   box(m,cream,0,.065,0,.09,.012,.452)
-   box(m,cream,0,0,.223,.09,.13,.008)
-   box(m,trimFinish,0,.015,.233,.064,.04,.008)
+   const m=group(g,i%2?.435:-.435,.215+Math.floor(i/2)*.46,.028)
+   const fab=textile(it.color,it.pattern??0)
+   for(let layer=0;layer<3;layer++){
+    const slab=mesh(m,foldedSlabGeo,fab,layer===1?.006:-.004,layer*.046,layer===2?.005:0)
+    slab.rotation.y=(layer-1)*.024
+   }
+   box(m,cream,0,.118,0,.086,.012,.412)
+   box(m,cream,0,.048,.208,.086,.138,.009)
+   box(m,cream,0,.048,-.208,.086,.138,.009)
+   box(m,trimFinish,0,.056,.216,.062,.034,.008)
    m.traverse(o=>o.userData.racked=true)
    displayItems.push({node:m,k:-1,inspectSku:it.id,home:m.position.clone()})
   })
@@ -2976,6 +3165,7 @@ function rebuild(items,t){
  if(key===signature)return
  signature=key
  if(grip)putDown()
+ markShadowsDirty()
  extend(data.shop.expanded,data.shop.scale||0);clear(decor);mirrors.length=0;reflected=null;displayItems.length=inspectOnlyItems.length=priceTags.length=allPriceTags.length=decorProxLabels.length=0;backdrop(t);layout=activeItems;hit=[]
  const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
  const rails=extendedRails(activeItems,data.shop,curFloor)
@@ -3026,7 +3216,7 @@ function rebuild(items,t){
  box(g,new T.MeshBasicMaterial({color:0xffba46,transparent:true,opacity:.45}),0,.029,0,w+.22,.036,small?1.04:1.04)
  }
  })
- batch(decor);shadows(decor);pruneFloorVRAM()
+ batch(decor,true);shadows(decor);pruneFloorVRAM()
  if(!free(player.x,player.z)){player.x=0;player.z=4}
  if(goal.length){
  const end=goal.at(-1)
@@ -3943,9 +4133,12 @@ const baseFov=()=>{
  if(H>W)return Math.min(98,74+(1-aspect)*44)
  return Math.round(Math.max(58,Math.min(74,81-aspect*7.5)))
 }
+let dprScale=1,baseDpr=1,adaptFrames=0,adaptSum=0,lastW=1,lastH=1
 function resize(){
  const W=Math.max(1,Math.round(visualViewport?.width||innerWidth)),H=Math.max(1,Math.round(visualViewport?.height||innerHeight))
- R.setPixelRatio(Math.min(devicePixelRatio||1,2,Math.sqrt(4200000/(W*H))));R.setSize(W,H,false)
+ lastW=W;lastH=H
+ baseDpr=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1650000/(W*H)))
+ R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(W,H,false)
  camera.aspect=W/H;camera.fov=baseFov();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,120));visualViewport?.addEventListener('resize',resize)
@@ -5519,12 +5712,28 @@ function updateVisits(dt,floor){
  }
 }
 
+const _renderLastPlayer=new V(),_renderKnees=new V(),_renderNdc=new V(),_renderWp=new V()
+let _cachedThought=null,_cachedInspect=null,_cachedCast=null
 function render(t){
  if(contextLost)return
  const rawMs=t-last
- if(rawMs>0&&rawMs<250){frameTimes.push(rawMs);if(frameTimes.length>60)frameTimes.shift()}
+ if(rawMs>0&&rawMs<250){
+  frameTimes.push(rawMs);if(frameTimes.length>60)frameTimes.shift()
+  adaptSum+=rawMs;adaptFrames++
+  if(adaptFrames>=24){
+   const avg=adaptSum/adaptFrames;adaptSum=0;adaptFrames=0
+   if(avg>44&&dprScale>.72){
+    dprScale=Math.max(.7,+(dprScale-.12).toFixed(2))
+    R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(lastW,lastH,false)
+   }else if(avg<22&&dprScale<1){
+    dprScale=Math.min(1,+(dprScale+.08).toFixed(2))
+    R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(lastW,lastH,false)
+   }
+  }
+ }
  let dt=clamp((t-last)/1000,0,.1);last=t
- const lastPlayer=player.clone()
+ drainAvatarQueue(rawMs)
+ const lastPlayer=_renderLastPlayer.copy(player)
  const held=heldCargo()
  load.visible=!!held&&!work.active()
  load.position.y=-.47
@@ -6119,7 +6328,7 @@ function render(t){
  const nextZoom=T.MathUtils.lerp(camera.zoom,targetZoom,Math.min(1,dt*8.5))
  if(Math.abs(camera.zoom-nextZoom)>.0008){camera.zoom=nextZoom;camera.updateProjectionMatrix()}
  work.frame(t,dt)
- if(grip)document.querySelector('#thought').hidden=true
+ if(grip){if(!_cachedThought)_cachedThought=document.querySelector('#thought');if(_cachedThought)_cachedThought.hidden=true}
  updateHands(t,dt,held)
  updateOffer(t)
  // Keep only one nearby exchange readable. Hide plaques while people speak.
@@ -6134,7 +6343,7 @@ function render(t){
   if(watching?.av===av&&av.pitchLine&&watching.pitchTimer<2.25)return
   const dist=view.position.distanceTo(av.root.position)
   if(dist>=best||dist<1.1)return
-  const ndc=av.root.position.clone();ndc.y+=line.position.y;ndc.project(view)
+  const ndc=_renderNdc.copy(av.root.position);ndc.y+=line.position.y;ndc.project(view)
   if(ndc.z<0||ndc.z>1||Math.abs(ndc.x)>.82||Math.abs(ndc.y)>.73)return
   best=dist;speaker=line
  }
@@ -6154,7 +6363,7 @@ function render(t){
   speaker.visible=true
  }
  // Smooth 2.2m whisper proximity-driven reveal for ALL interior plaques & rack price tags (zero long-range game-UI clutter!)
- const wp=new V()
+ const wp=_renderWp
  for(const list of [proximityLabels,decorProxLabels]){
   for(const pl of list){
    if(!pl.mesh.parent)continue
@@ -6172,7 +6381,12 @@ function render(t){
   if(a.k>=0&&a.claim&&!a.node.visible&&a.piece===0&&data?.shop.shelf[a.k]>0&&
      !displayItems.some(b=>b.slot===a.slot&&!b.claim&&b.node.visible))a.node.visible=true
  }
- if(!document.querySelector('#fleurInspectOverlay.open,#fleurCastOverlay.open')){reflectShop(view,t);R.render(scene,view)}
+ if(!_cachedInspect)_cachedInspect=document.querySelector('#fleurInspectOverlay')
+ if(!_cachedCast)_cachedCast=document.querySelector('#fleurCastOverlay')
+ if(!(_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open'))){
+  if((++shadowFrameTick&3)===0)R.shadowMap.needsUpdate=true
+  reflectShop(view,t);R.render(scene,view)
+ }
  camera.visible=true
  requestAnimationFrame(render)
 }
@@ -6365,34 +6579,16 @@ function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false){
  parent.remove(oldAv.root);clear(oldAv.root)
  return next
 }
-upgradeReadyCB=()=>{
- // Upgrade street pedestrians, transit shoppers & upper-floor shoppers to lightweight LOD2 crowd tier!
- streetWalkers.forEach((sw,i)=>{sw.av=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType,true)})
- transitShoppers.forEach((ts,i)=>{ts.av=swapAvatarGLB(ts.av,60+i,null,ts.av.demoType,true)})
- upperShoppers.forEach((us,i)=>{us.av=swapAvatarGLB(us.av,42+i,null,us.av.demoType,true)})
- runwayModels.forEach((m,i)=>{
-  const labels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],types=['woman','man','woman']
-  const next=swapAvatarGLB(m,11+i*2,labels[i],types[i],true)
-  if(next!==m){
-   if(!next.isSkinned){
-    const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
-    next.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
-    if(next.skirt)next.skirt.visible=false
-    const [kind,col,spec]=runwayOutfits[i]
-    const couture=garment(next.torso,kind,col,next.demoType==='man'?1.44:1.36,spec,true)
-    couture.scale.setScalar(next.demoType==='man'?1.06:1.02)
-   }
-   next.root.scale.multiplyScalar(1.04)
-   next.posedCycle=-1
-   runwayModels[i]=next
-  }
- })
+// Time-sliced avatar upgrade queue: prevents multi-second frame freezes when many GLB rigs arrive at once.
+let avatarUpgradePending=false
+function upgradeOneAvatar(){
  for(const [wid,w] of walkers){
   const want=pickSkinnedKey(wid,null,w.demoType)
   if((!w.isSkinned&&(want||(!w.isGLB&&charGLBs[w.demoType])))||(w.isSkinned&&want&&w.skinKey!==want)){
    const next=swapAvatarGLB(w,wid,null,w.demoType)
    next.routeKey='';next.path=[];next.lastTime=w.lastTime;next.started=w.started;next.cabinZ=w.cabinZ;next.spot=w.spot;next.spotKey=w.spotKey;next.pick=w.pick;next.entered=w.entered;next.selected=w.selected;next.changed=w.changed
    walkers.set(wid,next)
+   return true
   }
  }
  for(const stObj of staffAvatars.values()){
@@ -6410,6 +6606,7 @@ upgradeReadyCB=()=>{
    carriedBox.scale.setScalar(.66)
    stObj.crateMount.visible=crateVis
    if(sku>=0)mountStaffGarment(stObj,sku)
+   return true
   }
  }
  if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,'宣传员',streetPromoter.demoType,true)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
@@ -6417,18 +6614,76 @@ upgradeReadyCB=()=>{
   streetPromoter=swapAvatarGLB(streetPromoter,7,'宣传员',streetPromoter.demoType,true)
   ;(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
   streetPromoter.root.add(promoterSign)
+  return true
  }
  if(!pitchStaff.isSkinned&&(pickSkinnedKey(5,'推销顾问',pitchStaff.demoType,true)||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]))){
   pitchHold.removeFromParent();pitchSign.removeFromParent()
   pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType,true)
   ;(pitchStaff.elbows[0]||pitchStaff.torso).add(pitchHold)
   pitchStaff.root.add(pitchSign)
+  return true
+ }
+ for(let i=0;i<streetWalkers.length;i++){
+  const sw=streetWalkers[i],next=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType,true)
+  if(next!==sw.av){sw.av=next;return true}
+ }
+ for(let i=0;i<transitShoppers.length;i++){
+  const ts=transitShoppers[i],next=swapAvatarGLB(ts.av,60+i,null,ts.av.demoType,true)
+  if(next!==ts.av){ts.av=next;return true}
+ }
+ for(let i=0;i<upperShoppers.length;i++){
+  const us=upperShoppers[i],next=swapAvatarGLB(us.av,42+i,null,us.av.demoType,true)
+  if(next!==us.av){us.av=next;return true}
+ }
+ const runwayLabels=['✨ 高定女模','✨ 绅士男模','✨ 霓裳主秀'],runwayTypes=['woman','man','woman']
+ for(let i=0;i<runwayModels.length;i++){
+  const m=runwayModels[i],next=swapAvatarGLB(m,11+i*2,runwayLabels[i],runwayTypes[i],true)
+  if(next!==m){
+   if(!next.isSkinned){
+    const hideNames=new Set(['Body','Skirt','Belt','Buckle','BlouseCollar','ShirtV','Tie','Sleeve_L','Sleeve_R','Shoulder_L','Shoulder_R'])
+    next.torso.traverse(ch=>{if(hideNames.has(ch.name)||ch.name.startsWith('Btn_'))ch.visible=false})
+    if(next.skirt)next.skirt.visible=false
+    const [kind,col,spec]=runwayOutfits[i]
+    const couture=garment(next.torso,kind,col,next.demoType==='man'?1.44:1.36,spec,true)
+    couture.scale.setScalar(next.demoType==='man'?1.06:1.02)
+   }
+   next.root.scale.multiplyScalar(1.04)
+   next.posedCycle=-1
+   runwayModels[i]=next
+   return true
+  }
  }
  work.refreshAvatars?.()
+ return false
 }
+function drainAvatarQueue(prevFrameMs){
+ if(!avatarUpgradePending)return
+ if(prevFrameMs>110)return
+ const t0=performance.now()
+ const budget=prevFrameMs<28?8:4
+ let done=0
+ while(done<2&&(done===0||performance.now()-t0<budget)){
+  if(!upgradeOneAvatar()){avatarUpgradePending=false;break}
+  done++
+ }
+ if(done)markShadowsDirty()
+}
+upgradeReadyCB=()=>{avatarUpgradePending=true}
 if(Object.keys(charGLBs).length>0||Object.keys(skinnedCharGLBs).length>0)upgradeReadyCB()
 let propRefresh=0
+const propNeedsFloorRebuild=k=>{
+ if(!data)return false
+ if(k==='rack')return layout.some(([fk])=>fk<=3||(BD.FIXTURES_60[Math.max(0,fk-2)]?.shape==='rack'))
+ const shapeMap={jewelry_case:['jewelry_case','glass_case'],kiosk:['kiosk'],tea_bar:['tea','tea_bar'],mannequin:['mannequin','duo_mannequin'],island:['island'],mirror:['mirror'],photo_wall:['photo','photo_wall'],gacha:['gacha'],sofa:['sofa'],planter:['plant'],shoe_rack:['shoe_rack'],bag_rack:['bag_rack'],pants_rack:['pants_rack'],grid_shelf:['grid_shelf'],garment_cart:['garment_cart'],warehouse_rack:['warehouse_rack']}
+ const shapes=shapeMap[k]
+ if(!shapes)return true
+ return layout.some(([fk])=>{
+  const sh=BD.FIXTURES_60[Math.max(0,fk-2)]?.shape
+  return shapes.includes(sh)||(k==='island'&&fk===6)||(k==='mannequin'&&fk===7)||(k==='kiosk'&&fk===8)||(k==='mirror'&&fk===11)||(k==='sofa'&&fk===10)||(k==='planter'&&fk===9)
+ })
+}
 upgradePropCB=(k)=>{
+ markShadowsDirty()
  if(k==='sg_shell'&&propGLBs.sg_shell){
   clear(archShell)
   const m=clonePropGLB(propGLBs.sg_shell)
@@ -6487,13 +6742,13 @@ upgradePropCB=(k)=>{
   shadows(archBenches)
  }else if(['escalator','elevator'].includes(k)&&data){
   backdrop(theme)
- }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack'].includes(k)&&data&&!edit&&!grip){
-  if(!propRefresh)propRefresh=requestAnimationFrame(()=>{
+ }else if(['rack','jewelry_case','kiosk','tea_bar','mannequin','island','mirror','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack'].includes(k)&&data&&!edit&&!grip&&propNeedsFloorRebuild(k)){
+  if(!propRefresh)propRefresh=setTimeout(()=>{
    propRefresh=0
    if(!data||edit||grip)return
    signature=''
    rebuild(data.shop.layout,data.shop.theme)
-  })
+  },220)
  }
 }
 for(const k of Object.keys(propGLBs))upgradePropCB(k)

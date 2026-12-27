@@ -11,7 +11,9 @@ body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;backg
 #earlyStore header{position:absolute;inset:calc(env(safe-area-inset-top) + 10px) auto auto calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:wrap;gap:6px;max-width:94%;align-items:center;pointer-events:auto}
 #earlyStore button,#earlyStore aside,#earlyStore small{background:#fffbefef;color:#342e29;font-size:13px;border:1px solid #c6ab84;border-radius:6px;padding:9px 12px;pointer-events:auto}
 #earlyStore small{font-size:11px;background:#244339ed;border:none;color:white}
-#earlyStore aside{position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 94px);max-height:40vh;overflow:auto;line-height:2}
+#earlyStore aside{position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 58px);min-width:214px;max-width:min(300px,82vw);max-height:calc(100vh - 156px);overflow-y:auto;padding:8px 12px;font-size:12px;line-height:1.55;font-variant-numeric:tabular-nums;box-shadow:0 8px 22px rgba(26,22,16,.14)}
+#earlyStore aside div{display:flex;justify-content:space-between;gap:12px;padding:2px 0;border-bottom:1px solid rgba(198,171,132,.25)}
+#earlyStore aside div:last-child{border-bottom:none}
 #earlyStore #earlyMove{position:absolute;bottom:calc(6vh + env(safe-area-inset-bottom));left:calc(5vw + env(safe-area-inset-left));width:clamp(78px,23vmin,114px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;touch-action:none;background:#253f36bf;color:white;border:2px solid #f7ecd3}
 </style>
 
@@ -24,13 +26,13 @@ body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;backg
 <button id="thought" hidden></button>
 <div id="work"><div id="cue"></div><button id="leaveDesk">离开工位</button><div id="pins"></div><div id="choices"></div></div>
 <dialog><div id="panel"></div></dialog><div id="toast" role="status"></div>
-<script src="vendor/first-floor.js?v=m43r8"></script><script src="catalog.js?v=m43r5"></script><script src="display.js?v=m43r8"></script><script src="audio.js?v=m43r5"></script><script src="field.js?v=m43r5"></script><script src="app.js?v=m43r8"></script><script src="tasks.js?v=m43r5"></script><script>
+<script src="vendor/first-floor.js?v=m43r9"></script><script src="catalog.js?v=m43r5"></script><script src="display.js?v=m43r8"></script><script src="audio.js?v=m43r5"></script><script src="field.js?v=m43r5"></script><script src="app.js?v=m43r8"></script><script src="tasks.js?v=m43r5"></script><script>
 {
  let booted=false
  const start=()=>{
   if(booted)return
   booted=true
-  import('./scene.js?v=m43r8').then(()=>{
+  import('./scene.js?v=m43r9').then(()=>{
    import('./fleur-inspect-overlay.js?v=m43r5')
    import('./fleur-cast-book.js?v=m43r5')
   }).catch(err=>{
