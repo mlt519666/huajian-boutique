@@ -1008,7 +1008,7 @@ function refreshAuthUi(){
 async function fetchAuthMe(start=false){
  if(window.singlePreview)return null
  try{
-  const r=start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin'})
+  const r=start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin',priority:'high'})
   if(!r.ok)return null
   const res=await r.json()
   authUser=res.loggedIn?res.user:null
@@ -2314,7 +2314,7 @@ async function sync(p,force=false){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
+ let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:floor3d.pose().slice(0,2).map(Number),key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
  let data=await r.json()
  if(r.status===401){
   if(await fetchAuthMe()){location.reload();return}
@@ -2593,4 +2593,4 @@ function syncOrientation(){
 window.__syncRotateGate=syncOrientation
 syncOrientation()
 addEventListener('resize',syncOrientation)
-setTimeout(()=>{if(!window.floor3d)$('#load').textContent='未能启动 3D 场景，请使用启用 WebGL 2 的浏览器刷新'},12000)
+setTimeout(()=>{if(!window.floor3d&&$('#load span'))$('#load span').textContent='仍在加载店铺 · 请检查网络和 WebGL 2 支持'},12000)
