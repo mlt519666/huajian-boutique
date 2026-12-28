@@ -105,14 +105,19 @@ def test_browser_batch3():
             page.wait_for_selector('button[data-a="authTapTap:login"]', timeout=45000)
             s1 = page.evaluate('''() => {
                 const dlg = document.querySelector('dialog[open]')
+                const formY = document.querySelector('#openAuthSlot').getBoundingClientRect().top
+                const tapY = document.querySelector('button[data-a="authTapTap:login"]').getBoundingClientRect().top
+                const guestY = document.querySelector('button[data-a="openStep:2"]').getBoundingClientRect().top
                 return {
                     hasAdCard: !!document.querySelector('button[data-a="openAdFlagshipTrial"]'),
+                    hasQuickStart: !!document.querySelector('button[data-a="quickStart"]'),
                     hasGuestNext: !!document.querySelector('button[data-a="openStep:2"]'),
+                    formAboveButtons: formY < tapY && tapY < guestY,
                     scrollH: dlg.scrollHeight,
                     clientH: dlg.clientHeight,
                 }
             }''')
-            assert not s1['hasAdCard'] and s1['hasGuestNext'], s1
+            assert not s1['hasAdCard'] and not s1['hasQuickStart'] and s1['hasGuestNext'] and s1['formAboveButtons'], s1
             assert s1['scrollH'] <= s1['clientH'] + 2, f'Layer 1 still overflows: {s1}'
             page.screenshot(path=out / '01-step1-clean-auth.png')
 
@@ -161,6 +166,39 @@ def test_browser_batch3():
             page.wait_for_timeout(700)
             page.click('#assistWork')
             page.wait_for_function('s.ticket && s.ticket.scanned >= 1', timeout=15000)
+            page.click('#leaveDesk')
+            page.wait_for_function('!floor3d.work.active()', timeout=10000)
+
+            # Test auto-facing rack when carrying cargo box from back-of-house bay to front-left rack!
+            page.evaluate('''async () => {
+                await sync({...jobContext(), action: 'buy', i: 0, qty: 3, delivery: 'instant'})
+            }''')
+            page.wait_for_function('s.orders.some(q=>q.arrived) || s.stock[0] > 0', timeout=15000)
+            page.evaluate('''async () => {
+                const arr = s.orders.find(q=>q.arrived)
+                if (arr) await sync({...jobContext(), action: 'accept_delivery', orderId: arr.id})
+                floor3d.teleport(-3.95, -2.42, -3.95, -4.0) // facing North away from front-left rack (-3, 1)
+                await sync({...jobContext(), action: 'pickup', i: 0})
+                const [rx, rz] = dest('rack')
+                floor3d.goto(rx, rz)
+            }''')
+            page.wait_for_function('''() => {
+                if (!floor3d.byRack(0)) return false
+                const [px, pz, yaw] = floor3d.pose().map(Number)
+                const fx = Math.sin(yaw), fz = -Math.cos(yaw)
+                const dx = -3 - px, dz = 1 - pz, len = Math.hypot(dx, dz) || 1
+                return ((fx * dx + fz * dz) / len) > 0.92 && !floor3d.debug().aligning
+            }''', timeout=30000)
+            rack_aim = page.evaluate('''() => {
+                const [px, pz, yaw] = floor3d.pose().map(Number)
+                const fx = Math.sin(yaw), fz = -Math.cos(yaw)
+                const rx = -3, rz = 1
+                const dx = rx - px, dz = rz - pz, len = Math.hypot(dx, dz) || 1
+                const dot = (fx * dx + fz * dz) / len
+                return { px, pz, yaw, dot }
+            }''')
+            assert rack_aim['dot'] > 0.92, f'Camera did not face rack after goto: {rack_aim}'
+            page.screenshot(path=out / '05-rack-facing-after-route.png')
 
             assert not errors, errors
             browser.close()

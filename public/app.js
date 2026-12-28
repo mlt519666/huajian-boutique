@@ -1113,15 +1113,15 @@ function deviceAction(a){
 const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 let authUser=null,authMeta={taptapLoginAvailable:false,previewSandbox:false},authMode='login',accAuthTab='register',openStep=1,opsDrawerOpen=false,authMsg='',authErr=false,authSwitchOpen=false,guideTab=0,onboardDismissed=false,userCompletedSetup=false
 
-function tapLoginBtnHtml(isBind=false){
+function tapLoginBtnHtml(isBind=false,withDivider=false){
  const avail=!!(authMeta.taptapLoginAvailable||d?.taptapLoginAvailable)
  const isPreview=!!(authMeta.previewSandbox||d?.previewSandbox)&&!window.taptapBridge?.isTapHost?.()
  if(!avail&&!window.taptapBridge?.isTapHost?.())return ''
  const label=isBind
   ?(isPreview?'TapTap 一键绑定当前存档（预览联调）':'TapTap 一键绑定当前存档')
   :(isPreview?'TapTap 一键登录（预览联调）':'TapTap 一键登录')
- return '<button type="button" class="btnTapTap wide" data-a="authTapTap:'+(isBind?'bind':'login')+'"><span class="tapLogo" aria-hidden="true">Tap</span><span>'+label+'</span></button>'+
-  '<div class="authDivider"><span>或使用普通账号 / 游客</span></div>'
+ return (withDivider?'<div class="authDivider"><span>或快捷登录</span></div>':'')+
+  '<button type="button" class="btnTapTap wide" data-a="authTapTap:'+(isBind?'bind':'login')+'"><span class="tapLogo" aria-hidden="true">Tap</span><span>'+label+'</span></button>'
 }
 
 function authFormHtml(mode,prefix,showBind){
@@ -1141,8 +1141,7 @@ function openAuthCardHtml(){
   const badge=authUser.provider==='taptap'?'TapTap 账号':authUser.provider==='taptap_preview'?'TapTap 预览账号':'云端账号'
   return '<div class="authLoggedBar"><div><b>已登录 · '+escHtml(authUser.displayName)+'</b><small>'+badge+' · @'+escHtml(authUser.username)+' · 自动云端存档</small></div><button type="button" class="btnA1Link" data-a="authLogout">切换账号</button></div>'
  }
- return tapLoginBtnHtml(false)+
-  '<div class="authTabsA1" role="tablist"><button type="button" data-a="authTab:login" class="'+(authMode==='login'?'picked':'')+'">账号登录</button><button type="button" data-a="authTab:register" class="'+(authMode==='register'?'picked':'')+'">新用户注册</button></div>'+
+ return '<div class="authTabsA1" role="tablist"><button type="button" data-a="authTab:login" class="'+(authMode==='login'?'picked':'')+'">账号登录</button><button type="button" data-a="authTab:register" class="'+(authMode==='register'?'picked':'')+'">新用户注册</button></div>'+
   authFormHtml(authMode,'openAuth',false)
 }
 
@@ -1725,9 +1724,9 @@ function accountPanelHtml(){
  const privBlock='<details class="accPrivacy"'+(inTap?' open':'')+'><summary><span>隐私政策与可选激励说明</span><span>展开</span></summary><div class="accPrivacyBody">'+adPrivacyCardHtml()+'</div></details>'
  return '<div class="accSingleCol">'+headNotice+
   '<div class="accCardA1">'+
-   tapLoginBtnHtml(!authUser)+
    '<div class="authTabsA1" role="tablist"><button type="button" data-a="accTab:register" class="'+(accAuthTab==='register'?'picked':'')+'">新用户注册</button><button type="button" data-a="accTab:login" class="'+(accAuthTab==='login'?'picked':'')+'">已有账号登录</button></div>'+
    (accAuthTab==='register'?authFormHtml('register','accReg',!authUser):authFormHtml('login','accLog',false))+
+   tapLoginBtnHtml(!authUser,true)+
   '</div>'+privBlock+'</div>'
 }
 
@@ -1757,8 +1756,11 @@ function opening(){
  const step1Html='<div class="openCardA">'+
   '<div class="openHeadA"><div><h2>人靠衣装</h2><p>第一步：登录云端存档，或先以游客身份继续</p></div><span class="openStepPill">1 / 2 · 账号入口</span></div>'+
   '<div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+
-  '<button type="button" class="btnA1Ghost wide" data-a="openStep:2">以游客身份继续 · 下一步选开店方式 →</button>'+
-  '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="quickStart">直接 ¥880 快速开店</button><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
+  '<div class="openBtnGroup">'+
+   tapLoginBtnHtml(false,false)+
+   '<button type="button" class="btnA1Ghost wide" data-a="openStep:2">以游客身份继续 · 下一步选开店方式 →</button>'+
+  '</div>'+
+  '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
  const step2Html='<div class="openCardA openCardStep2">'+
   '<div class="openHeadA"><div><h2>人靠衣装</h2><p>第二步：首日布置与开局方式（首日免租）</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 首日设置')+'</span></div>'+

@@ -43,8 +43,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    p.set_viewport_size(dict(width=width,height=height))
    p.locator('#rotateGate').wait_for(state='detached')
   p.screenshot(path=f'.local/entry-{width}.png')
-  assert p.locator('[data-a=quickStart]').bounding_box()['y']<height-48
-  click('quickStart')
+  assert p.locator('[data-a="openStep:2"]').bounding_box()['y']<height-44
+  click('openStep:2')
+  p.locator('[data-a="setup"]:visible').wait_for()
+  click('setup')
   step(0)
   print('seconds to shop',time.monotonic()-start)
   c=p.context.new_cdp_session(p)

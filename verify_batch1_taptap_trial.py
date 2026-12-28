@@ -166,13 +166,15 @@ def test_browser_e2e_preview():
             assert not state_after['flagshipTrialEligible']
             page.screenshot(path=out / '04-starter-with-bonus.png')
 
-            # Step 4: Fresh visitor chooses NO-AD starter -> clean ¥880 starter shop
+            # Step 4: Fresh visitor chooses NO-AD starter via 2-layer flow -> clean ¥880 starter shop
             ctx2 = browser.new_context(viewport={'width': 1180, 'height': 640})
             p2 = ctx2.new_page()
             p2.on('pageerror', lambda e: errors.append(str(e)))
             p2.goto(f'http://127.0.0.1:{port}/')
-            p2.wait_for_selector('button[data-a="quickStart"]', timeout=45000)
-            p2.click('button[data-a="quickStart"]')
+            p2.wait_for_selector('button[data-a="openStep:2"]', timeout=45000)
+            p2.click('button[data-a="openStep:2"]')
+            p2.wait_for_selector('button[data-a="setup"]', timeout=15000)
+            p2.click('button[data-a="setup"]')
             p2.wait_for_function('!document.querySelector("dialog[open]")', timeout=15000)
             st2 = p2.evaluate('fetch("/api").then(r=>r.json())')
             assert st2['shop']['setup'] and st2['cash'] == 880.0 and st2['brandLevel'] == 1, st2['cash']

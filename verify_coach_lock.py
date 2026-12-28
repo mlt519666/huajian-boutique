@@ -39,7 +39,9 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{port}/')
             page.wait_for_function('window.floor3d && modal.open', timeout=90000)
-            page.click('button[data-a="quickStart"]')
+            page.click('button[data-a="openStep:2"]')
+            page.wait_for_selector('button[data-a="setup"]', timeout=10000)
+            page.click('button[data-a="setup"]')
             page.wait_for_function('coach?.step === 0 && document.body.classList.contains("coachLock")', timeout=30000)
 
             # 1. Step 0: HUD buttons grayed out & blocked; forced JS click cannot open ops drawer or floors

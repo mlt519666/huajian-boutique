@@ -4759,13 +4759,13 @@ const stationViews={
  整理:[2.12,-2.12,.53,2.22,.97,-3.155],
  设计:[3.15,3.32,.65,4.87,1.18,3.32]
 }
-let focusMove=null,lastDesk='',stoppedAt=null,walkingInput=false
+let focusMove=null,lastDesk='',stoppedAt=null,walkingInput=false,autoArrived=false
 function stopMotion(){
  velX=velZ=stick.x=stick.z=0;goal=[];stopAt=null;keys.clear()
  pad.firstChild.style.transform='';pad.classList.remove('moving')
- braked=false;walkingInput=false;cancelFocus()
+ braked=false;walkingInput=false;autoArrived=false;cancelFocus()
 }
-function cancelFocus(){focusMove=null;stoppedAt=null}
+function cancelFocus(){focusMove=null;stoppedAt=null;autoArrived=false}
 function faceTarget(name,x,y,z,explicit=false){
  const dx=x-player.x,dz=z-player.z
  const angle=Math.atan2(dx,-dz)-yaw
@@ -4773,7 +4773,7 @@ function faceTarget(name,x,y,z,explicit=false){
  const tilt=clamp(Math.atan2(y-player.y,Math.hypot(dx,dz)),-1.15,1.05)-pitch
  if(!explicit&&(Math.abs(turn)>.98||Math.abs(tilt)>.72))return
  if(Math.max(Math.abs(turn),Math.abs(tilt))<.013)return
- focusMove={name,from:yaw,level:pitch,turn,tilt,elapsed:0,duration:clamp(.22+Math.abs(turn)*.19,.22,.74)}
+ focusMove={name,from:yaw,level:pitch,turn,tilt,elapsed:0,duration:clamp(.20+Math.abs(turn)*.11,.20,.52)}
 }
 function faceDesk(name,explicit=false){
  const spot=stationViews[name]
@@ -4789,27 +4789,36 @@ function updateFocus(t,dt){
  }
  if(edit||ride||grip||editingControls||document.querySelector('dialog[open]')){cancelFocus();return}
  if(!desk&&stoppedAt!==null&&t-stoppedAt>=180&&!pointer){
-  stoppedAt=null
+  const explicit=autoArrived
+  stoppedAt=null;autoArrived=false
   let closest=Infinity,station=null
   for(const [name,[x,z,r]] of Object.entries(stationViews)){
    const d=Math.hypot(player.x-x,player.z-z)
    if(d<r&&d<closest){station=name;closest=d}
   }
-  const bayDist=deliveries[0]?.visible?Math.hypot(player.x-BAY_STAND_X,player.z-BAY_STAND_Z):Infinity
-  if(bayDist<.95&&bayDist<=closest){
-   faceTarget('收货区',BAY_X,.78,BAY_Z)
-  }else if(station)faceDesk(station)
-  else if(deliveries[0]?.visible&&Math.hypot(player.x-BAY_X,player.z-BAY_Z)<1.48){
-   faceTarget('收货区',BAY_X,.78,BAY_Z)
-  }else{
-   const cargo=heldCargo()
-   const stands=hit.filter(b=>b.k>=0&&(!cargo||b.k===cargo.i))
+  const cargo=heldCargo()
+  const bayDist=!cargo&&deliveries[0]?.visible?Math.hypot(player.x-BAY_STAND_X,player.z-BAY_STAND_Z):Infinity
+  if(cargo){
+   const stands=hit.filter(b=>b.k===cargo.i)
    let rackDist=Infinity,rack=null
    for(const b of stands){
     const d=Math.hypot(player.x-b.x,player.z-b.z)
-    if(d<(cargo?1.55:1.45)&&d<rackDist){rack=b;rackDist=d}
+    if(d<1.85&&d<rackDist){rack=b;rackDist=d}
    }
-   if(rack)faceTarget('摊位',rack.x,1.24,rack.z)
+   if(rack)faceTarget('摊位',rack.x,1.24,rack.z,true)
+  }else if(bayDist<.95&&bayDist<=closest){
+   faceTarget('收货区',BAY_X,.78,BAY_Z,explicit)
+  }else if(station)faceDesk(station,explicit)
+  else if(deliveries[0]?.visible&&Math.hypot(player.x-BAY_X,player.z-BAY_Z)<1.48){
+   faceTarget('收货区',BAY_X,.78,BAY_Z,explicit)
+  }else{
+   const stands=hit.filter(b=>b.k>=0)
+   let rackDist=Infinity,rack=null
+   for(const b of stands){
+    const d=Math.hypot(player.x-b.x,player.z-b.z)
+    if(d<1.45&&d<rackDist){rack=b;rackDist=d}
+   }
+   if(rack)faceTarget('摊位',rack.x,1.24,rack.z,explicit)
   }
  }
  const f=focusMove
@@ -6175,8 +6184,9 @@ function render(t){
   if(free(player.x,player.z+dz))player.z+=dz
  }
  const gap=stopAt?Math.hypot(player.x-stopAt.x,player.z-stopAt.z)-(stopAt.radius??.12):Infinity
- if(gap<.015){goal=[];stopAt=null}
+ if(gap<.015){goal=[];stopAt=null;autoArrived=true;stoppedAt=t-200}
  walk(player,goal,Math.max(0,Math.min(dt*pace,gap)))
+ if(!goal.length&&stopAt){stopAt=null;autoArrived=true;stoppedAt=t-200}
  }
  // Auto-board when walking directly onto Escalator comb-plate or into Glass Elevator cabin!
  const readyFls=Object.values(data?.shop?.floorMeta||{}).filter(m=>(data?.now||0)>=(m.readyAt||0)).sort((a,b)=>a.floor-b.floor)
@@ -6823,7 +6833,7 @@ const actions={
   if(edit||work.active())return false
   cancelFocus();stopMotion()
   pitch=-.14
-  const dx=player.x,dz=player.z+2.6
+  const dx=-player.x,dz=player.z+2.6
   yaw=Math.hypot(dx,dz)>.35?Math.atan2(dx,dz):0
   return true
  },
@@ -6838,8 +6848,8 @@ const actions={
   }
   player.set(tx,1.61,tz)
   pitch=-.14
-  if(lookX!=null&&lookZ!=null&&Math.hypot(tx-lookX,tz-lookZ)>.15){
-   yaw=Math.atan2(tx-lookX,tz-lookZ)
+  if(lookX!=null&&lookZ!=null&&Math.hypot(lookX-tx,tz-lookZ)>.15){
+   yaw=Math.atan2(lookX-tx,tz-lookZ)
   }else yaw=0
   return true
  },
