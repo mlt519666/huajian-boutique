@@ -2047,5 +2047,5 @@ dialog.coachModalLock #panel summary:not(.practiceFocus):not(.coachAllow){opacit
 dialog.coachModalLock #panel .practiceFocus,
 dialog.coachModalLock #panel .coachAllow{position:relative;z-index:25;opacity:1!important;filter:none!important;pointer-events:auto!important}
 dialog.coachModalLock #panel .practiceFocus{box-shadow:0 0 0 5px rgba(255,186,72,.38),0 6px 20px rgba(18,32,26,.28)!important}
-dialog.coachModalLock #panel .hireCard.practiceFocus :is(b,span){color:#faf7f1!important}
-dialog.coachModalLock #panel .hireCard.practiceFocus small{color:#e7dfc8!important}
+dialog.coachModalLock #panel :is(.hireCard,.hireTile).practiceFocus :is(b,span,.hireCost){color:#faf7f1!important}
+dialog.coachModalLock #panel :is(.hireCard,.hireTile).practiceFocus small{color:#e7dfc8!important}
