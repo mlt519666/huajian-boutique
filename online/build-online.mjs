@@ -32,7 +32,7 @@ write('game.js', gameJs)
 // Bundle static client files + binary Blender GLB character models
 const staticNames = [
   'index.html', 'manual.html', 'vendor/first-floor.js', 'field.js', 'catalog.js', 'display.js', 'audio.js', 'app.js',
-  'tasks.js', 'scene.js', 'style.css', 'samples.js', 'glb.js', 'workshop.js',
+  'tasks.js', 'scene.js','store-batches.js','vendor/BufferGeometryUtils.js', 'style.css', 'samples.js', 'glb.js', 'workshop.js',
   'three.core.min.js', 'three.module.min.js'
 ]
 const assets = {}

@@ -18,7 +18,7 @@ window.compareCast=()=>{
  }
  const pair=()=>{
   R.shadowMap.needsUpdate=false
-  const a=capture(()=>renderStore(camera,false)),b=capture(()=>renderStore(camera))
+  const a=capture(()=>renderStore(camera,false,false)),b=capture(()=>renderStore(camera,true,false))
   let changed=0
   for(let i=0;i<a.bytes.length;i+=4)
    if([0,1,2].some(c=>Math.abs(a.bytes[i+c]-b.bytes[i+c])>8))changed++

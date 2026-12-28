@@ -1,3 +1,4 @@
+import {storeBatches} from './store-batches.js'
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
 import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
@@ -139,6 +140,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
  requestAnimationFrame(render)
  window.feedback?.('✨ 3D 画面已恢复')
 },false)
+const flatTints=new WeakSet()
 const eyeMat=new T.MeshStandardMaterial({color:'#2c1c14',roughness:.12,metalness:.15,envMapIntensity:1.6})
 const skinSet=new Set(['#ca906f','#e7b994','#ad7151','#e9b490','#dc9e78','#dfa881','#e5ad86','#f2c6a0'])
 const hairSet=new Set(['#382720','#1f1818','#674032','#291d18','#48342b','#302423'])
@@ -154,6 +156,7 @@ function mat(c){
    metalness:isGold?.84:isInk?.22:isHair?.02:0,
    envMapIntensity:isGold?1.15:isInk?.75:isHair?.36:isSkin?.34:.50
   }))
+  flatTints.add(mats.get(c))
  }
  return mats.get(c)
 }
@@ -513,7 +516,10 @@ function prepareCast(parent,allowCull){
   }
  }
 }
-function renderStore(view,castDetail=true){
+const drawInterior=storeBatches(R,scene,
+ mat=>flatTints.has(mat)?getTintBatchMat(mat):mat,
+ new Set([blur,charContactShadowMat,floorAOMat,lightPoolMat]))
+function renderStore(view,castDetail=true,interior=true){
  castStats.reducedMeshes=castStats.culledRigs=0
  if(!castDetail||edit||grip||work.active()||view!==camera)return renderRails(view)
  view.getWorldPosition(castEye)
@@ -524,7 +530,8 @@ function renderStore(view,castDetail=true){
   if(storefront.visible&&outer.visible)prepareCast(farStreet,allowCull)
   castStats.reducedMeshes=changedCast.length/2
   castStats.culledRigs=culledCast.length
-  renderRails(view)
+  if(interior)drawInterior(view)
+  else renderRails(view)
  }finally{
   for(let i=0;i<changedCast.length;i+=2)changedCast[i].geometry=changedCast[i+1]
   for(const rig of culledCast)rig.visible=true
