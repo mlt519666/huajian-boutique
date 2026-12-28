@@ -88,7 +88,7 @@ def main():
             page.screenshot(path=out / '01-step3-hud-lock.png')
 
             # 4. Step 5 (PC ordering modal): ONLY .orderBtn is bright; +/setQty10/tabs grayed & blocked
-            page.evaluate('coach.step = 5; coachSave(); openPage("电脑"); renderOnboardPopup()')
+            page.evaluate('floor3d.teleport(...dest("电脑")); coach.step = 5; coachSave(); openPage("电脑"); renderOnboardPopup()')
             page.wait_for_timeout(400)
             step5 = page.evaluate('''() => {
                 const ord = document.querySelector('#panel .orderBtn')
@@ -111,6 +111,20 @@ def main():
             assert step5['moreOpacity'] < 0.4 and step5['morePointer'] == 'none' and step5['qtyVal'] == '3', step5
             assert step5['hasSkipInline'], step5
             page.screenshot(path=out / '02-step5-pc-lock.png')
+
+            # A completed purchase closes and immediately reopens the same dialog.
+            page.click('#panel .orderBtn')
+            page.wait_for_function('d.cash===778 && modal.open && page==="电脑"',timeout=30000)
+            page.wait_for_selector('#turntable canvas.sampleReady',timeout=30000)
+            page.wait_for_timeout(2100)
+            page.locator('#turntable canvas').screenshot(path=out / '02b-reopened.png')
+            page.screenshot(path=out / '02c-order-confirmed.png')
+            from PIL import Image
+            with Image.open(out / '02b-reopened.png') as shot:
+                # Fabric must add dark pixels beyond the light beige backdrop.
+                dark=sum(1 for r,g,b in shot.convert('RGB').getdata() if max(r,g,b)<175 or r-g>65)
+                print('reopened product pixels',dark,flush=True)
+                assert dark>shot.width*shot.height*.015, 'empty product turntable'
 
             # 5. Step 12 (Staff modal): ONLY hireStaff:cashier bright; other hires grayed & blocked
             page.evaluate('coach.step = 12; coachSave(); openPage("staff"); renderOnboardPopup()')

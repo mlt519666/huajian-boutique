@@ -4602,7 +4602,9 @@ function objectAt(e){
 
 let releaseSample,showSample=false,dragged=false
 let previewRenderer,previewStage,previewEnv,spinView,previewEye,spinStart,turnOffset=0,previewLost=false
-function releasePreviewHost(){
+function releasePreviewHost(event){
+ // A purchase may reopen the dialog before its queued close event runs.
+ if(event.target.open&&previewRenderer?.domElement.isConnected)return
  releaseSample?.();releaseSample=null
  if(spinView)clear(spinView)
  if(overviewModel){clear(overviewModel);overviewModel=null}
@@ -4617,7 +4619,7 @@ function preview(id,host){
  previewRenderer.outputColorSpace=T.SRGBColorSpace
  previewRenderer.setPixelRatio(Math.min(devicePixelRatio,lowMemory?1:2))
  previewRenderer.setSize(560,490,false)
- previewRenderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();previewLost=true},false)
+ previewRenderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();previewLost=true;previewRenderer.domElement.classList.remove('sampleReady')},false)
  previewRenderer.domElement.addEventListener('webglcontextrestored',()=>{
   previewLost=false
   try{previewEnv?.dispose?.();previewEnv=makeStudioEnv(previewRenderer);previewStage.environment=previewEnv;if(overviewModel)overviewModel.environment=previewEnv}catch{}
@@ -4643,6 +4645,7 @@ function preview(id,host){
  previewRenderer.toneMappingExposure=showSample?.88:.86
  for(const o of previewStage.children)if(o.isMesh)o.visible=!showSample
  clear(spinView);turnOffset=0;spinStart=performance.now()
+ previewRenderer.domElement.classList.remove('sampleReady')
  host.append(previewRenderer.domElement)
  viewMap=id===-1
  previewRenderer.setSize(viewMap?740:560,viewMap?478:490,false)
@@ -4719,6 +4722,7 @@ function previewFrame(t){
  spinView.position.y=showSample?0:.044+sin(a*2.8)*.024
  spinView.scale.setScalar(showSample?1:1-.32*Math.exp(-a*7))
  previewRenderer.render(previewStage,previewEye)
+ if(showSample)previewRenderer.domElement.classList.toggle('sampleReady',previewRenderer.info.render.calls>0)
 }
 const spots=document.querySelector('#spots')
 function buildSpots(){

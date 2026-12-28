@@ -149,7 +149,20 @@ def test_browser_e2e_preview():
             page.click('[data-a="practice:finish"]')
             page.wait_for_selector('[data-a="laterTrial"]')
             page.screenshot(path=out / '02b-invitation.png')
-            page.click('[data-a="laterTrial"]')
+            assert page.evaluate("document.querySelector('#trialBanner img').naturalWidth>0 && trialEntry.hidden")
+            page.wait_for_selector('#trialEntry:visible',timeout=25000)
+            page.wait_for_timeout(550)
+            assert page.evaluate("trialBanner.hidden && opsDrawer.hidden && !watchingReward")
+            page.screenshot(path=out / '02d-entry.png')
+            page.set_viewport_size({'width':740,'height':360})
+            page.wait_for_timeout(450)
+            page.screenshot(path=out / '02e-small.png')
+            page.click('#trialEntry')
+            page.wait_for_selector('#panel .trialPhoto')
+            page.screenshot(path=out / '02f-details.png')
+            assert page.evaluate("document.querySelector('#panel [data-a=openAdFlagshipTrial]').getBoundingClientRect().bottom<=innerHeight")
+            page.click('#panel [data-a="exit"]')
+            page.set_viewport_size({'width':1180,'height':640})
             page.click('#opsBtn')
             page.click('#perkBtn')
             page.evaluate('document.querySelector("#panel [data-a=openAdFlagshipTrial]").click();document.querySelector("#pvAdCancel").click()')
@@ -174,7 +187,7 @@ def test_browser_e2e_preview():
             assert state_after['cash'] == round(880.0 + state_after['flagshipTrialDone']['bonus'], 1), state_after['cash']
             assert state_after['brandLevel'] == 1
             assert len(state_after['shop']['floorMeta']) == 1
-            assert not state_after['flagshipTrialEligible']
+            assert not state_after['flagshipTrialEligible'] and not page.locator('#trialEntry').is_visible()
             page.screenshot(path=out / '04-starter-with-bonus.png')
 
             # Step 4: Fresh visitor chooses NO-AD starter via 2-layer flow -> clean ¥880 starter shop

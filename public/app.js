@@ -686,7 +686,7 @@ function desk(){
   if(!s.suppliers.includes(pcSku))pcSku=s.suppliers[0]
   const i=pcSku,presets=nextDelivery?[3,6,9,12]:[1,3,6,10]
   return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · 选款采购工作台</b></div><span class="pursePill">'+icon('coin')+'¥ '+fmt(d.cash)+'</span></div>'+tabBar+
-  '<div class="orderSheet"><div class="pcModel"><div id="turntable"></div><div class="sampleTag"><b>'+names[i]+'</b><small>'+makers[i]+'</small></div>'+
+  '<div class="orderSheet"><div class="pcModel"><div id="turntable"><div class="sampleFallback">'+productIcon(i)+'</div></div><div class="sampleTag"><b>'+names[i]+'</b><small>'+makers[i]+'</small></div>'+
   '<div class="statBadges"><span>'+icon('shirt')+'<b>'+s.shelf[i]+'</b><small>在架</small></span><span>'+icon('box')+'<b>'+s.stock[i]+'</b><small>库存</small></span><span>'+icon('coin')+'<b>¥'+s.price[i]+'</b><small>售价</small></span></div></div>'+
   '<div class="pcCart"><div class="swatches10">'+names.map((v,j)=>{const ok=s.suppliers.includes(j);return '<button data-a="chooseSku'+j+'" class="'+(j===i?'picked':'')+(ok?'':' lockedTile')+'" title="'+v+'">'+productIcon(j)+(ok?'<span class="costTag">¥'+cost[j]+'</span>':'<span class="lockTag">'+lockIcon+'Lv.'+supplierLvls[j]+'</span>')+'</button>'}).join('')+'</div>'+
   '<div class="crateGrid">'+presets.map(n=>'<button type="button" class="crateBtn'+(n===3?' picked':'')+'" data-a="setQty'+n+'">'+crateSvg(n)+'<b>×'+n+'</b><small>¥'+fmt(n*orderUnit(i))+'</small></button>').join('')+'</div>'+
@@ -723,7 +723,7 @@ function desk(){
  const rackFx=(BD.FIXTURES_60||[]).find(f=>f.code===cur.rackId)
  const ndPrice=Math.round(cur.cost*ws.nextDayRate*10)/10
  return '<div class="desktop"><div class="pcTop"><div class="pcTitle"><i class="led"></i>'+icon('pc')+'<b>人靠衣装 · '+BD.DEPTS[pcDept].name+'（'+list.length+' 款）</b>'+(pcWsFilter?'<button type="button" class="miniClear" data-a="clearWs">筛选:'+pcWsFilter+' ×</button>':'')+'</div><span class="pursePill">'+icon('coin')+'¥ '+fmt(d.cash)+'</span></div>'+tabBar+
- '<div class="orderSheet"><div class="pcModel"><div id="turntable"></div><div class="sampleTag"><b>'+cur.code+' · '+cur.name+'</b><small>'+ws.id+' '+ws.name+' · '+cur.season+'/'+cur.scene+'</small>'+
+ '<div class="orderSheet"><div class="pcModel"><div id="turntable"><div class="sampleFallback">'+catIcon(cur)+'</div></div><div class="sampleTag"><b>'+cur.code+' · '+cur.name+'</b><small>'+ws.id+' '+ws.name+' · '+cur.season+'/'+cur.scene+'</small>'+
  '<div class="prdMetaPill">主放：'+(rackFx?rackFx.name:cur.rackId)+'（'+cur.capRule+'）</div></div>'+
  '<div class="statBadges"><span>'+icon('shirt')+'<b>'+shelfQty+'</b><small>在架</small></span><span>'+icon('box')+'<b>'+stockQty+'</b><small>待上架</small></span><span>'+icon('coin')+'<b>¥'+curPrice+'</b><small>售价</small></span></div></div>'+
  '<div class="pcCart"><div class="catalogScroll">'+list.map(it=>{
@@ -1351,9 +1351,7 @@ function dismissOnboard(openGuide=false,completed=false){
   const pid=d.pid
   sync({...jobContext(),action:'mark_guide_seen',completed,automatic:true}).then(ok=>{
    if(ok&&completed&&pid===d.pid&&d.guideCompleted&&trialReady()&&!modal.open&&!coach){
-    trialInvite=pid
-    renderTrialBanner()
-    setTimeout(hideTrialInvite,15000)
+    showTrialInvite()
    }
   })
  }
@@ -1745,16 +1743,43 @@ function trialReady(){
  return !window.singlePreview&&d?.flagshipTrialEligible&&adAvailable()&&!rewardWait('ad_flagship_trial')&&
   !s.ticket&&!s.cargo&&!floor3d.work.active()&&!watchingReward
 }
+let trialTimer
+function showTrialInvite(){
+ clearTimeout(trialTimer)
+ trialInvite=d.pid
+ renderTrialBanner()
+ trialTimer=setTimeout(hideTrialInvite,15000)
+}
+function syncTrialEntry(){
+ const entry=$('#trialEntry')
+ if(!entry)return
+ entry.hidden=!!(window.singlePreview||!s.setup||!d.flagshipTrialEligible||coach||trialInvite)
+ if(!entry.hidden)entry.querySelector('strong').textContent='最高 ¥'+d.flagshipTrialSpec.maxBonus
+}
 function hideTrialInvite(){
+ clearTimeout(trialTimer)
+ const tb=$('#trialBanner'),entry=$('#trialEntry')
+ const from=trialInvite&&tb?.getBoundingClientRect()
  trialInvite=null
  renderTrialBanner()
+ if(from&&entry&&!entry.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const to=entry.getBoundingClientRect()
+  const dx=from.left+from.width/2-to.left-to.width/2,dy=from.top+from.height/2-to.top-to.height/2
+  entry.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(1.35)'},{transform:'none'}],{duration:300,easing:'ease-out'})
+ }
+}
+function trialPitch(){
+ const sp=d.flagshipTrialSpec
+ return '<img class="trialPhoto" src="assets/flagship-day-v1.jpg" alt="旗舰店实景，鞋包展区与礼服陈列厅">'+
+  '<div class="trialCopy"><b>当一天旗舰店店长</b><span>5 层展厅 · 6 位员工 · ¥12,000 体验资金</span>'+
+  '<strong>带回原店 ¥'+sp.baseBonus+'–'+sp.maxBonus+' 补贴</strong>'+
+  '<small>保底 ¥'+sp.baseBonus+'，再加净营收的 '+Math.round(sp.revenueRate*100)+'%。原店暂停，随时可回。</small></div>'
 }
 function flagshipTrialOfferHtml(){
  if(window.singlePreview||!d?.flagshipTrialEligible||coach)return ''
- const sp=d.flagshipTrialSpec
- return '<div class="trialOfferCard"><div class="trialOfferHead"><b>高端旗舰店 · 体验 1 个营业日</b><span>每人一次</span></div>'+
-  '<small>看完一段广告后进入，原店暂停营业，随时可以回来。补贴为 ¥'+sp.baseBonus+' 加体验净营收的 '+Math.round(sp.revenueRate*100)+'%，最高 ¥'+sp.maxBonus+'。</small>'+
-  (adBtn('观看广告并体验','openAdFlagshipTrial','gold wide')||'<small>视频暂不可用，可以继续经营原店。</small>')+'</div>'
+ return '<div class="trialOfferCard"><div class="trialSpread">'+trialPitch()+'</div>'+
+  '<small>每人一次，体验资金、货品和员工仅限体验日使用。结束后恢复原店进度。</small>'+
+  (adBtn('看广告，体验一个营业日','openAdFlagshipTrial','gold wide')||'<small>视频暂不可用，可以继续经营原店。</small>')+'</div>'
 }
 
 function opening(){
@@ -2100,17 +2125,19 @@ function renderTrialBanner(){
  const tb=$('#trialBanner')
  if(!tb)return
  const tr=d?.flagshipTrial
+ syncTrialEntry()
  if(trialInvite&&trialInvite===d?.pid&&trialReady()&&!modal.open&&!coach){
   if(tb.dataset.sig!=='invite'){
    tb.hidden=false
    $('#storyGuide').hidden=true
    tb.dataset.sig='invite'
-   tb.innerHTML='<div class="tbInfo"><b>看广告体验一天高端旗舰店？</b><span>原店暂停，随时可回 · 店务 → 店铺福利</span></div>'+
-    '<button class="btnSoft" data-a="laterTrial">稍后</button><button class="gold" data-a="openAdFlagshipTrial">看广告体验</button>'
+   tb.innerHTML=trialPitch()+'<div class="trialActions"><button class="gold" data-a="openAdFlagshipTrial">看广告体验</button>'+
+    '<button class="btnSoft" data-a="laterTrial">稍后再看</button><small>入口保留在顶部「旗舰店」</small></div>'
   }
   return
  }
  trialInvite=null
+ syncTrialEntry()
  if(tr?.active){
   tb.hidden=false
   tb.classList.toggle('done',!!tr.closed)
@@ -2173,6 +2200,7 @@ function draw(){
      '<button type="button" class="hudSeg hudFloor" id="flBtn" data-a="floors" title="8层扩建与电扶梯"><span id="flTxt">1F</span><em id="brTxt"></em></button>'+
     '</div>'+
     '<div class="hudRight">'+
+     '<button type="button" class="h1Btn" id="trialEntry" hidden data-a="trialDetails" aria-label="旗舰店体验与补贴详情">'+icon('shop')+'<span>旗舰店</span><strong></strong></button>'+
      '<button type="button" class="h1Btn" id="recenterBtn" data-a="recenterView" title="一键回正水平视角（防眩晕）" aria-label="回正视角"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2"/></svg><span class="h1Lbl">回正</span></button>'+
      '<button type="button" class="h1Btn" id="warpBtn" data-a="toggleWarpMenu" aria-expanded="false" title="快捷瞬切店内工位" aria-label="快捷传送"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h7l-1 8 10-12h-7Z"/></svg><span class="h1Lbl">瞬切</span></button>'+
      '<button type="button" class="h1Btn" id="authBtn" data-a="account" title="账号与存档管理" aria-label="账号与存档"><span id="authTxt">登录</span></button>'+
@@ -2209,6 +2237,7 @@ function draw(){
      '<button type="button" id="audioBtn" data-a="audio">'+icon('music')+'<span>音乐与音效</span></button>'+
     '</div>'
   }
+  syncTrialEntry()
   $('#clkLed').classList.toggle('paused',spd===0)
   set('#clkTxt','<span class="dayLabel">第'+s.day+'天 </span><b>'+clockText(minute)+'</b>'+(spdBadge?' <span class="spdPill">'+spdBadge+'</span>':'')+((s.closed||s.peak||d.activeInvite||d.work)?' '+status:''))
   set('#satTxt','¥ '+fmt(d.cash)+(d.cash<0?' · 负债':d.shortage>=50&&!s.closed?' · 缺货 '+d.shortage+'%':''))
@@ -2664,6 +2693,9 @@ function openPage(a){
  }else if(a==='menuTour'){
  title='菜单与全功能导览'
  html=menuTourHtml()
+ }else if(a==='trialDetails'){
+  title='旗舰店体验邀请'
+  html=flagshipTrialOfferHtml()
  }else if(a==='perks'){
  title='店铺福利站'
  const consented=window.taptapBridge?.isPrivacyConsented?.()||false
@@ -3018,6 +3050,10 @@ document.onclick=e=>{
  if(a==='authTab:login'||a==='authTab:register'){authMode=a.slice(8);authMsg='';authErr=false;refreshAuthUi();return}
  if(a==='authSubmit:login'||a==='authSubmit:register'){submitAuth(a.slice(11));return}
  if(a==='authTapTap:login'||a==='authTapTap:bind'){submitTapTapLogin(a.endsWith(':bind')||!authUser);return}
+ if(a==='trialDetails'){
+  if(d.flagshipTrialEligible&&!coach)openPage('trialDetails')
+  return
+ }
  if(a==='laterTrial'){hideTrialInvite();return}
  if(a==='openAdFlagshipTrial'){
   hideTrialInvite()
