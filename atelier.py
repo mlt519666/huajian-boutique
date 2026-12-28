@@ -27,7 +27,7 @@ def service_layout(s):
 
 def point(s,action,i=0):
     end=10.5 if s.get('scale',0)>=2 else (7.5 if s['expanded'] else 4.5)
-    if action=='pickup':return [(-1.07,end-.94)]
+    if action=='pickup':return [(-4.85,-2.52)]
     if action=='整理':return [(2.12,-2.12)]
     if action in ('宣传','expand','return','poster'):return [(0,end-.25)]
     if action in ('design','reproduce'):return [(3.15,3.32)]
@@ -64,7 +64,7 @@ def near(s,p):
     a=p['action']
     x,z=p['pos']
     loc=point(s,a,p.get('i'))
-    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha','photo','serve_tea','service_desk') else 1.42
+    radius=3.6 if a=='推销' else 2.2 if a in ('poster','self_checkout','gacha','photo','serve_tea','service_desk') else 1.55 if a=='pickup' else 1.42
     require(any(math.hypot(x-X,z-Z)<=radius for X,Z in loc),'请走到对应工位再操作')
 
 def cargo(s,p,job):

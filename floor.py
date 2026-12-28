@@ -73,7 +73,7 @@ def validate(items,expanded=False,scale=0,require_display=True):
         w,h=(.4,.4) if k in SMALL_KINDS else (1,.4)
         if r%2:w,h=h,w
         if require_display and x+w>2.38 and z+h>2.1 and z-h<4.7:raise GameError('请保留原创设计台前的操作位置','E_LAYOUT_BLOCKED')
-        if require_display and abs(x+1.07)<w+.55 and abs(z-3.56-extra)<h+.5:raise GameError("请留出收货区",'E_LAYOUT_BLOCKED')
+        if require_display and abs(x+4.85)<w+.55 and abs(z+2.52)<h+.5:raise GameError("请留出收货区",'E_LAYOUT_BLOCKED')
         if abs(x)+w>5.1 or abs(x)-w<1 or z-h< -2.55 or z+h>4.6+extra:
             raise GameError('请避开主通道、墙面、电梯井和工作区','E_LAYOUT_BLOCKED')
         for X,Z,W,H in bounds:

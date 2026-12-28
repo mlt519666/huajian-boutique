@@ -293,7 +293,7 @@ function floorMap(){
  const actJob=d.activeInvite||d.work
  let nodes=s.closed?'':
   pin('裁剪','改衣','cut',12,22)+pin('收银','收银','cash',37,25)+pin('电脑','电脑','pc',57,17)+pin('service_desk','服务台','tea',71,22)+pin('整理','试衣'+(leftItems().length?'·'+leftItems().length:''),'shirt',86,21)+
-  pin('补货','收货','box',19,77)+pin('设计','设计','shirt',74,78)
+  pin('补货','后场收货','box',12,33)+pin('设计','设计','shirt',74,78)
  if(!s.closed&&!carrying()&&!actJob){
   nodes+=pin('联机','好友','people',26,15,'propPin')+pin('定价','价签','coin',67,36,'propPin')+
    pin('commissions','委托'+(readyCommissions()?'·'+readyCommissions():''),'gift',21,32,'propPin')+
@@ -1432,8 +1432,8 @@ function updateLesson(){
   3:['打开店铺地图','首单成交入账！货架少了库存，点右上角发光的地图键，再点「电脑」进货补仓。','map','#head [data-a="菜单"]'],
   4:['走近店务电脑','跟着距离提示走，到柜台旁点「店务电脑」或按 E。','pc','#service button'],
   5:['订首批补货','选已配架的首发款，核对 3 件金额后确认订货。会扣游戏金币。','pc','#service button'],
-  6:['到门口收货','前往门口，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
-  7:['扛起一箱货','走近门口，点收货台，再点对应款的「扛箱」。','cargo','#service button'],
+  6:['到后场收货','前往左后场收货台，等货到再点收货。若出现验收按钮，点它入库。','cargo','#service button'],
+  7:['扛起一箱货','走近后场收货台，点收货，再点对应款的「扛箱」。','cargo','#service button'],
   8:['补满同款货架','走到对应衣架，向上划一件，或点整箱上货。','cargo','#service button'],
   9:['看看补货结果','点左上角余额，核对在架数量和尺码。','finance','#head [data-a="经营"]'],
  }
@@ -1446,15 +1446,15 @@ function updateLesson(){
    3:'首单入账了！点右上角发光的地图，再点「电脑」订货补架。',
    4:'正前往柜台。到达后若未打开订货页，点「店务电脑」。',
    5:'点右侧「店务电脑」，核对数量和金额后再下单。',
-   6:'点「带我过去」到门口。货到了点右侧收货，再验收入库。',
-   7:'点右侧「门口领箱」，再点有库存的款式下方的「扛箱」。',
+   6:'点「带我过去」到后场。货到了点右侧收货，再验收入库。',
+   7:'点右侧「后场领箱」，再点有库存的款式下方的「扛箱」。',
    8:'点「带我过去」到衣架旁，上划挂一件，或点整箱上货。',
    9:'点顶部显示 ¥ 的余额键，看刚补好的款式和剩余尺码。',
   }
   if(touchHints[step])hint=touchHints[step]
  }
  const ready=route&&(step===8?floor3d.byRack(carrying().i):nearTask(step<6?'电脑':'补货')<.67)
- if(ready&&touch)hint=step===8?'已到货架，点右侧「整箱上货」。':step<6?'已到柜台，点右侧「店务电脑」选货。':step===6&&!order?.arrived?'已到门口，等货到后点「门口领箱」。':'点右侧「门口领箱」，再验收或扛箱。'
+ if(ready&&touch)hint=step===8?'已到货架，点右侧「整箱上货」。':step<6?'已到柜台，点右侧「店务电脑」选货。':step===6&&!order?.arrived?'已到后场，等货到后点「后场领箱」。':'点右侧「后场领箱」，再验收或扛箱。'
  if(route&&!modal.open&&step!==8){target=step<6?'电脑':'补货';taskHud()}
  if(modal.open){
   el.hidden=true
@@ -1462,7 +1462,7 @@ function updateLesson(){
   let focus=step<=4&&page==='菜单'?'.mapPin[data-a="电脑"]':step===5&&page==='电脑'?'.orderBtn':step===6&&page==='task'?'[data-a^="accept:"]':step===7&&page==='task'?'[data-a="crate'+stock+'"]':null
   if(page==='菜单'&&step<=4)hint='点地图上沿的「电脑」，按距离提示走到柜台订货补架。'
   else if(page==='电脑'&&step===5)hint='选「核心 6」中已有货架的款，核对数量和价格后确认订货。'
-  else if(step===6&&page==='电脑')hint='订单已提交。点 × 退出电脑，去门口收货。'
+  else if(step===6&&page==='电脑')hint='订单已提交。点 × 退出电脑，去后场收货。'
   else if(step===6&&page==='task')hint=order?.arrived?'点「验收并入库」。':'货还在途中，先等到货。'
   else if(step===7&&page==='task')hint='点「扛箱」，接下来去对应衣架。'
   else hint='点 × 回到卖场，继续「'+title+'」。'
@@ -2104,7 +2104,7 @@ function openPage(a){
     '<div class="cleanCard accent"><div class="row"><div class="row" style="gap:10px">'+productIcon(s.designs[skuId]?.kind??skuId,s.designs[skuId]?.color)+
     '<div><b>'+nm+'</b><small>在架 '+onShelf+' / '+cap+' 件 · 仓存 '+inWh+' 件 · 现价 ¥'+s.price[skuId]+'</small>'+sizeStockHtml(skuId)+'</div></div>'+
     '<div class="actRow">'+actionHtml+'</div></div></div>'+
-    '<div class="actRow">'+btn('调整本款价签','editRackLabel:'+skuId,'btnSoft')+btn('去门口收货区补货','补货','btnSoft')+btn('打开女装区拓展图鉴','openDeskDept:0','gold','pc')+'</div></div>'
+    '<div class="actRow">'+btn('调整本款价签','editRackLabel:'+skuId,'btnSoft')+btn('去后场收货区补货','补货','btnSoft')+btn('打开女装区拓展图鉴','openDeskDept:0','gold','pc')+'</div></div>'
   }else if(sh==='warehouse_rack'||sh==='garment_cart'){
    title=fx.name+' · 仓储库存'
    const baseRows=catalog().map(i=>'<div class="cleanCard"><div class="row"><div><b>'+lineName(i)+'</b><small>仓存 '+s.stock[i]+' 件 · 在架 '+s.shelf[i]+'/'+capacity(i)+'</small>'+sizeStockHtml(i)+'</div>'+(s.stock[i]>0?btn('门口扛箱','补货','green'):'<span class="locked">无仓存</span>')+'</div></div>').join('')

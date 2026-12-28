@@ -632,7 +632,7 @@ function layout(items,extra,s,requireDisplay=true){
  }
  const small=smallKinds.includes(k)
  let w=small||r%2?.4:1,h=small||!(r%2)?.4:1
- check(!requireDisplay||!(Math.abs(x+1.07)<w+.55&&Math.abs(z-3.56-extra)<h+.5),'请留出收货区','E_LAYOUT_BLOCKED')
+ check(!requireDisplay||!(Math.abs(x+4.85)<w+.55&&Math.abs(z+2.52)<h+.5),'请留出收货区','E_LAYOUT_BLOCKED')
  check(!requireDisplay||!(x+w>2.38&&z+h>2.1&&z-h<4.7),'请保留原创设计台前的操作位置','E_LAYOUT_BLOCKED')
  check(Math.abs(x)+w<=5.1&&Math.abs(x)-w>=1&&z-h>=-2.55&&z+h<=4.6+extra,'请避开主通道、墙面、电梯井和工位','E_LAYOUT_BLOCKED')
  check(!bounds.some(([X,Z,W,H])=>Math.abs(x-X)<w+W+.18&&Math.abs(z-Z)<h+H+.18),'家具间距不足','E_LAYOUT_BLOCKED')
@@ -669,7 +669,7 @@ function kioskAccess(s){
  })
  if(s.transit?.escalator)bounds.push([-4.25,3.75+extra,.54,.84])
  if(s.transit?.elevator)bounds.push([2.45,4.04+extra,.62,.49])
- if(s.orders.some(o=>o.arrived))bounds.push([-1.07,3.56+extra,.29,.27])
+ if(s.orders.some(o=>o.arrived))bounds.push([-4.85,-2.52,.29,.27])
  const reachable=reachableCells(bounds,extra,true)
  return (x,z,rot)=>{
   for(const turn of [0,1,3,2]){
@@ -1232,7 +1232,7 @@ function applyCommand(world,u,p,now,live,pose){
  const c=s.cargo
  if(c&&c.job===job)check(['return','unseal','补货','close'].includes(a),'请先完成搬运')
  const near=(x,z,r=1.42)=>Math.hypot(p.pos[0]-x,p.pos[1]-z)<=r
- if(a==='pickup'||a==='accept_delivery')check(near(-1.07,3.56+extra))
+ if(a==='pickup'||a==='accept_delivery')check(near(-4.85,-2.52,1.55))
  if(['return','expand','宣传'].includes(a))check(near(0,4.25+extra))
  if(a==='poster')check(near(0,4.25+extra,2.2))
  if(['收银','scan','pay','pack','cancel_order','buy','skip','price'].includes(a))check(near(.68,-2.5))

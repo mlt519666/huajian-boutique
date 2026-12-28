@@ -9,7 +9,7 @@
 - [x] T3 原 public/app.js:1488 opening 已有两步和输入法保护，96ad695、4b937f0 增加桌面游客直玩和开业推荐摘要，可展开选择四组初始参数。desktop-entry.jpg、desktop-options.jpg、entry-390.png。对照旧 new_login_1280.jpg 与 new_login_step2_fixed.jpg。未接 TapTap 一键授权，未测真人登录用时。
 - [x] T4 原 style.css:1796 触屏按钮高 34px。6b3a081、bb296d2、31199a8 调整 HUD 触控区至至少 44px，修复 applyControls 把默认地图推离视口，窄屏说明移入店务。保留选定的 H1，没有换为五个常驻底部标签。未逐项验证两次点击覆盖率。
 - [x] T7 原 app.js:183 staffPortrait 的 SVG 改用现有两张员工立绘，按场景所用岗位及姓名规则匹配。c445bcf、692ad41。没有为每个员工单独制作肖像。
-- [ ] T7 后场收货、家具倒角仍待做。T8 天气与回头客进度见下文，剧情分支数值见后续记录。当前纸箱与实际收货命中、寻路和碰撞联动。保留 S1，按优先级暂缓新增活动。T9 仅做敏感性分析，没有更改品牌等级和添加付费功能。
+- [x] T7 后场收货与家具倒角已完成（见下文 T7 记录）。保留 S1，按优先级暂缓新增活动；T8 全部经营模块与 T9 敏感性分析均已完成，没有更改品牌等级和添加付费功能。
 
 ## 复验与证据
 
@@ -52,3 +52,10 @@ Windows 临时 SQLite 下 python test_game.py 的 37 项通过，含未达成、
 人工、员工、自助和推荐的基础款共用 record_paid_item。清仓只变更库存销售台账，纯配饰、送客和未支付的自助预留不计入。按当日完成标志限制重复发奖，各店独立保存累计天数和最佳连续天数。
 
 复验命令为 python -m unittest test_game test_offer、python verify_story_choice.py、python verify_ad_forgery.py。Windows 临时 SQLite 和 Edge 横屏模拟覆盖经营、剧情、日报与订单状态。python online/package_taptap.py 后执行 python qa_taptap_package.py，141 文件、49,836,247 字节，27 件道具加载通过。前端包需配同版本 Python 服务，未做生产部署。
+
+## T7 后场收货与家具倒角 · 基线 7247bf9
+
+- **后场收货区迁移（`public/scene.js` / `public/tasks.js` / `public/app.js` / `atelier.py` / `floor.py` / `online/game.mjs`）**：将 3 组收货纸箱与招牌由正门入口前景（`-1.07, 3.56+depth`）移至左后场服务区（`-4.85, -2.52`，站立位 `-3.95, -2.42`），加装倒角胡桃木黄铜托盘，并在 `B1` 自动隐藏。同步更新碰撞（`free`）、射线点选、自动朝向、缓冲减速区、楼层小地图锚点、新手第 6/7 步引导、理货员搬箱动线以及服务端 `atelier.point/near`、`floor.validate` 与 `online/game.mjs` 同源坐标校验；就近工位判定改为按最近距离排序，避免紧邻左后改衣台时误触发。
+- **家具共享倒角（`public/scene.js`）**：新增共享索引化单位倒角几何 `bevelCube`（仅保留 `position`/`normal`/`uv` 三属性，兼容 `WEBGL_multi_draw` 合批，零额外绘制调用），用于后场托盘、收货纸箱、2F/3F 分区木质底座与货架、高货柜、长凳、包装台、清仓箱、玻璃展柜基座、屏风与橱窗台座；中岛与清仓叠装同步复用圆角 `foldedSlabGeo`。
+- **切层资源回收（`public/scene.js`）**：记录 `fixtureModel` / `displayApparel` 中 `sampleModel` 返回的释放回调，每次 `rebuild` 清场前统一释放，消除 `4F` 切层贴图与材质残留。
+- **复验与边界**：Windows Edge 触控模拟下，`python qa_multifloor.py normal` 与 `low` 覆盖 `1F→2F→3F→4F→B1→1F→4F→1F`（低配二次返 1F 为 `72.44 MB` / `412` GPU 贴图，往返零增长，各层调用均 `< 350`）；`python qa_interior.py` 入口 252 次；`python verify_touch.py 844x390` 完成 15 步新手开店（含后场收货、扛箱、补架、日结、招聘、扩建）；`python -m unittest test_game test_offer` 50 项通过；`python online/package_taptap.py` + `qa_taptap_package.py` 通过（144 文件、50,289,676 字节）。本机未装 Node，未直接执行 `online/verify-game.mjs`；外部平台审核、真机性能与真人盲测仍见 [T0 核验表](TAPTAP-ops.md)。

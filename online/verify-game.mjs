@@ -28,7 +28,7 @@ assert.equal(run('buy',order).orders.length,1)
 assert.equal(full().cash,778)
 assert.equal(run().stock[0],0)
 const incoming=run().orders[0].id
-const receipt={orderId:incoming,pos:[0,4.25]}
+const receipt={orderId:incoming,pos:[-3.95,-2.42]}
 assert.throws(()=>run('accept_delivery',receipt))
 now+=8
 assert.equal(run().stock[0],0)
@@ -48,7 +48,7 @@ assert.throws(()=>run('整理',{id:2,i:0,gesture:'sort'}))
 run('整理',{id:2,i:0,gesture:'sort',pos:[2.12,-2.12]})
 assert.throws(()=>run('整理',{id:2,i:0,gesture:'sort',pos:[2.12,-2.12]}))
 assert.throws(()=>run('pickup',{i:0}))
-const box=run('pickup',{i:0,pos:[0,4.25]}).cargo.id
+const box=run('pickup',{i:0,pos:[-3.95,-2.42]}).cargo.id
 const rack={i:0,pos:[-3,1.75],box,left:3}
 assert.equal(run('补货',{...rack,gesture:'swipe'}).shelf[0],4)
 assert.throws(()=>run('补货',{...rack,gesture:'bulk'}))
@@ -244,7 +244,7 @@ full('hire_staff',{role:'cashier',floor:1})
 full('hire_staff',{role:'stylist',floor:1})
 full('buy',{i:0,qty:14,pos:[.68,-2.5]})
 now+=10
-full('accept_delivery',{orderId:run().orders[0].id,pos:[0,4.25]})
+full('accept_delivery',{orderId:run().orders[0].id,pos:[-3.95,-2.42]})
 const closedRes=full('close',{})
 assert.equal(closedRes.shop.bill.staffWage,180)
 assert.ok(closedRes.cash<0)
@@ -347,7 +347,7 @@ assert.equal(firstDay.cashClose,320)
 assert.equal(firstDay.entries.reduce((sum,e)=>sum+Math.round(e.delta*10),8800),3200)
 run('open')
 assert.throws(()=>run('cancel_order',{...cancel,day:2,key:'late',orderId:partial.id}))
-const receivePartial={day:2,orderId:partial.id,pos:[0,4.25],key:'accept-partial',shipped:0,refund:999}
+const receivePartial={day:2,orderId:partial.id,pos:[-3.95,-2.42],key:'accept-partial',shipped:0,refund:999}
 for(let i=0;i<2;i++){
  world=JSON.parse(JSON.stringify(world))
  const v=full('accept_delivery',receivePartial)
@@ -473,7 +473,7 @@ act('host','revoke_invite_link',{token:lkSame.token})
 world.users.host.shops[0].stock[0]=3
 world.users.host.shops[0].ledgerIn[0]=6
 const invA=act('guestA',null).activeInvite
-act('guestA','pickup',{i:0,pos:[-1.07,3.56],job:invA.id})
+act('guestA','pickup',{i:0,pos:[-4.85,-2.52],job:invA.id})
 assert.equal(act('host',null).shop.cargo.left,3)
 act('host','kick_invite',{inviteId:invA.id})
 assert.equal(act('host',null).shop.cargo,null)

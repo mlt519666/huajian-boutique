@@ -117,6 +117,20 @@ scene.fog=new T.FogExp2(0xefe7da,.0075)
 const pi=Math.PI, sin=Math.sin,cos=Math.cos, clamp=T.MathUtils.clamp, V=T.Vector3
 const maxAniso=Math.min(lowMemory?2:16,R.capabilities.getMaxAnisotropy?.()||8)
 const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,8),rod=new T.CylinderGeometry(1,1,1,12)
+// Shared indexed 1x1x1 chamfered unit geometry (position/normal/uv only) so beveled furniture batches with WEBGL_multi_draw.
+const bevelCube=(()=>{
+ const e=.46,c=.04,s=new T.Shape()
+ s.moveTo(-e+c,-e);s.lineTo(e-c,-e);s.lineTo(e,-e+c);s.lineTo(e,e-c)
+ s.lineTo(e-c,e);s.lineTo(-e+c,e);s.lineTo(-e,e-c);s.lineTo(-e,-e+c);s.closePath()
+ const g=new T.ExtrudeGeometry(s,{depth:.92,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,curveSegments:1})
+ g.center();g.computeBoundingBox()
+ const sz=g.boundingBox.getSize(new T.Vector3())
+ g.scale(1/sz.x,1/sz.y,1/sz.z)
+ const idx=new Uint16Array(g.attributes.position.count)
+ for(let i=0;i<idx.length;i++)idx[i]=i
+ g.setIndex(new T.BufferAttribute(idx,1))
+ return g
+})()
 let studioEnv=pbrLib.envTex
 scene.environment=studioEnv
 scene.environmentIntensity=0.68
@@ -220,6 +234,7 @@ function mesh(p,g,c,x,y,z,w=1,h=1,d=1){
  const m=new T.Mesh(g,mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);p.add(m);return m
 }
 function box(p,c,x,y,z,w,h,d){return mesh(p,cube,c,x,y,z,w,h,d)}
+function bevelBox(p,c,x,y,z,w,h,d){return mesh(p,bevelCube,c,x,y,z,w,h,d)}
 function oval(p,c,x,y,z,w,h,d){return mesh(p,ball,c,x,y,z,w,h,d)}
 function cyl(p,c,x,y,z,w,h,d=w){return mesh(p,rod,c,x,y,z,w,h,d)}
 function link(p,c,a,b,r){
@@ -940,20 +955,22 @@ function garment(p,k,c,y=0,spec=null,worn=false,skipHanger=false){
 }
 function parcel(parent){
  let g=group(parent)
- box(g,'#b77a47',0,0,0,.69,.4,.48)
- box(g,'#e3b678',0,.2,0,.698,.016,.49)
+ bevelBox(g,'#b77a47',0,0,0,.69,.4,.48)
+ bevelBox(g,'#e3b678',0,.2,0,.698,.018,.49)
  box(g,'#97643a',0,.212,0,.694,.009,.051)
  for(let x of [-.23,.23])box(g,'#d8a365',x,0,0,.039,.434,.495)
  label(g,'人 靠 衣 装',0,.035,.243,.375,.11,'#ecd4aa','#523723')
  label(g,'人 靠 衣 装',0,.222,.11,.31,.088,'#efe3c9','#422d22').rotation.x=-pi/2
  return g
 }
-const storefront=group(scene),extension=group(scene),extension2=group(scene),extraCeiling=group(scene),extraCeiling2=group(scene)
+const BAY_X=-4.85,BAY_Z=-2.52,BAY_STAND_X=-3.95,BAY_STAND_Z=-2.42
+const storefront=group(scene),extension=group(scene),extension2=group(scene),extraCeiling=group(scene),extraCeiling2=group(scene),bayDock=group(scene,BAY_X,0,BAY_Z)
 const deliveries=[]
 let baySign
 let packing=''
 function receive(s){
  const fl=s.currentFloor??1
+ bayDock.visible=fl!==0
  if(fl===0){
   const key='B1'
   if(key===packing)return
@@ -1036,7 +1053,7 @@ function addBay(){
    // Wall-mounted sample shelves stay beyond the walkable envelope.
    box(wall,panelFinish,0,1.54,0,2.4,1.05,.08)
    for(const y of [1,1.57,2.09]){
-    box(wall,wood,0,y,.21,2.49,.045,.45)
+    bevelBox(wall,wood,0,y,.21,2.49,.045,.45)
     box(wall,lamp,0,y-.026,.38,2.39,.016,.024)
    }
    for(let j=-2;j<=2;j++){
@@ -1047,17 +1064,23 @@ function addBay(){
   batch(wing,true)
   shadows(wing)
  }
+ // Back-of-house receiving pallet plinth (beveled walnut & brushed brass) tucked neatly out of the entrance sightline.
+ shade(bayDock,0,0,1.08,1.22,.008)
+ bevelBox(bayDock,walnut,0,.042,0,.76,.084,.96)
+ bevelBox(bayDock,trimFinish,0,.086,0,.78,.014,.98)
+ for(const sz of [-.38,.38])bevelBox(bayDock,gold,0,.016,sz,.72,.032,.07)
+ batch(bayDock,true);shadows(bayDock)
  for(let i=0;i<3;i++){
- let p=parcel(storefront);p.position.set(-1.07,.218+i*.43,3.56);p.rotation.y=.95
+ let p=parcel(scene);p.position.set(BAY_X,.288+i*.43,BAY_Z);p.rotation.y=pi/2
  p.visible=false
  p.traverse(m=>m.userData.racked=true);deliveries.push(p)
  }
- baySign=label(storefront,'收 货 区',-1.07,1.46,3.56,.61,.16,sage)
- baySign.rotation.y=.95
+ baySign=label(scene,'后 场 收 货',BAY_X,1.54,BAY_Z,.66,.16,sage)
+ baySign.rotation.y=pi/2
 }
 
 
-const displayItems=[],inspectOnlyItems=[],priceTags=[],allPriceTags=[]
+const displayItems=[],inspectOnlyItems=[],priceTags=[],allPriceTags=[],decorDisposers=[]
 function rack(p,k,count,price,live=true){
  shade(p,0,0,2.85,1.38)
  if(propGLBs.rack){
@@ -1068,7 +1091,7 @@ function rack(p,k,count,price,live=true){
   for(const o of toStrip)o.removeFromParent()
   p.add(rk)
  }else{
-  box(p,wood,0,.085,0,2,.15,.79);box(p,gold,0,.17,0,1.96,.028,.76)
+  bevelBox(p,wood,0,.085,0,2,.15,.79);bevelBox(p,gold,0,.17,0,1.96,.028,.76)
   for(let a of [-.91,.91]){
   cyl(p,gold,a,.935,0,.026,1.56);oval(p,gold,a,1.73,0,.044,.044,.044)
   }
@@ -1197,9 +1220,9 @@ function frontWindows(){
   entryDoors.push(door)
   // Shallow projecting display cases fit outside the escalator and the lift.
   const v=group(storefront,side*3.706,0,5.11)
-  box(v,walnut,0,.295,0,1.22,.57,.39)
-  box(v,gold,0,.581,0,1.24,.032,.41)
-  box(v,cream,0,.622,0,1.2,.054,.376)
+  bevelBox(v,walnut,0,.295,0,1.22,.57,.39)
+  bevelBox(v,gold,0,.581,0,1.24,.032,.41)
+  bevelBox(v,cream,0,.622,0,1.2,.054,.376)
   box(v,sage,0,1.773,-.159,1.18,2.24,.035)
   for(const x of [-.595,.595]){
    box(v,gold,x,1.713,.191,.019,2.3,.026)
@@ -2638,13 +2661,14 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   if(count>0){const rm=[];isl.traverse(o=>{if(o.name&&o.name.toLowerCase().includes('fold'))rm.push(o)});for(const o of rm)o.removeFromParent()}
   g.add(isl)
  }else{
-  box(g,walnut,0,.43,0,1.94,.82,.78);box(g,gold,0,.85,0,1.98,.032,.82);box(g,cream,0,.88,0,1.92,.04,.76)
+  bevelBox(g,walnut,0,.43,0,1.94,.82,.78);bevelBox(g,gold,0,.85,0,1.98,.032,.82);bevelBox(g,cream,0,.88,0,1.92,.04,.76)
   for(let a of [-.22,.22])cyl(g,gold,a,1.29,0,.018,.82)
   link(g,gold,[-.24,1.65,0],[.24,1.65,0],.018)
  }
  for(let side of [-1,1])for(let n=0;n<Math.min(4,Math.floor((count-1+(side<0?1:0))/2));n++){
  const col=data?.shop?.designs?.[id]?.color||palettes[id%6][(n+(side>0?4:0))%8]
- box(g,col,side*.56,.885+n*.054,0,.42,.048,.34)
+ const slab=mesh(g,foldedSlabGeo,col,side*.56,.89+n*.05,0,.82,1,.88)
+ slab.rotation.y=(n%2?1:-1)*.04
  }
  if(id>=0){
  if(count>0){
@@ -2780,9 +2804,9 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   })
  }
  if(fx.id===49){
-  box(g,walnut,0,.06,0,.72,.12,.46)
+  bevelBox(g,walnut,0,.06,0,.72,.12,.46)
   cyl(g,gold,0,.49,0,.036,.78)
-  box(g,gold,0,1.26,0,.76,1.1,.068)
+  bevelBox(g,gold,0,1.26,0,.76,1.1,.068)
   box(g,panelFinish,0,1.26,.038,.695,1.035,.02)
   label(g,'本 季 精 选',0,1.634,.054,.59,.14,'#253a34')
   const sample=garment(g,3,'#ebae99',1.41,{sleeve:0,trim:2})
@@ -2790,8 +2814,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   box(g,gold,0,.846,.054,.51,.012,.012)
  }else if(fx.id===51){
   // Gift wrapping worktop, paper rolls, ribbon spools and a dispenser.
-  box(g,wood,0,.444,0,1.89,.88,.702)
-  box(g,cream,0,.924,0,1.97,.084,.758)
+  bevelBox(g,wood,0,.444,0,1.89,.88,.702)
+  bevelBox(g,cream,0,.924,0,1.97,.084,.758)
   for(const side of [-1,1]){
    box(g,panelFinish,.464*side,.462,.353,.897,.78,.023)
    box(g,gold,.135*side,.629,.383,.143,.026,.038)
@@ -2800,14 +2824,14 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   link(g,gold,[-.84,1.361,-.23],[.84,1.361,-.23],.019)
   for(let j=-3;j<=3;j++)cyl(g,linen[(j+3)%linen.length],j*.215,1.361,-.23,.093,.2).rotation.z=pi/2
   ribbonBox(g,-.56,.969,.013,2);ribbonBox(g,0,.969,.013,1)
-  box(g,ink,.612,1.029,.11,.318,.122,.195)
+  bevelBox(g,ink,.612,1.029,.11,.318,.122,.195)
   cyl(g,gold,.614,1.121,.105,.096,.068).rotation.x=pi/2
  }else if(fx.id===52){
-  box(g,c,0,.07,0,.81,.14,.62)
-  for(const side of [-1,1])box(g,c,.36*side,.89,0,.046,1.56,.54)
+  bevelBox(g,c,0,.07,0,.81,.14,.62)
+  for(const side of [-1,1])bevelBox(g,c,.36*side,.89,0,.046,1.56,.54)
   for(let j=0;j<3;j++){
    const y=.18+.527*j
-   box(g,wood,0,y,0,.78,.047,.58)
+   bevelBox(g,wood,0,y,0,.78,.047,.58)
    for(let n=-2;n<=2;n++){
     const z=.066*n
     box(g,n%2?cream:panelFinish,0,y+.188,z,.498,.332,.062)
@@ -2815,10 +2839,10 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    }
   }
  }else if(fx.id===58){
-  box(g,c,0,.97,0,1.86,1.92,.686)
+  bevelBox(g,c,0,.97,0,1.86,1.92,.686)
   box(g,ink,0,.974,.345,1.79,1.845,.019)
   for(const side of [-1,1]){
-   box(g,c,side*.45,.973,.363,.872,1.82,.024)
+   bevelBox(g,c,side*.45,.973,.363,.872,1.82,.024)
    box(g,steelMat,side*.121,.997,.393,.038,.264,.045)
    for(let n=0;n<4;n++)box(g,ink,side*.45,1.49+n*.067,.378,.476,.022,.009)
   }
@@ -2829,13 +2853,13 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    g.add(m)
    markGlbPickables(m,fx.name+' · 礼服成衣',[3,63,2,64,5,72])
   }else{
-   box(g,walnut,0,.08,0,1.9,.14,.74);box(g,c,0,.16,0,1.86,.03,.7)
+   bevelBox(g,walnut,0,.08,0,1.9,.14,.74);bevelBox(g,c,0,.16,0,1.86,.03,.7)
    for(const s of [-.86,.86])cyl(g,c,s,.96,0,.028,1.58)
    mesh(g,new T.TorusGeometry(.86,.028,12,36,pi),c,0,1.74,0)
    for(let n=0;n<4;n++){const m=group(g,-.54+n*.36,1.442,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);markPick(m,fx.name+' · 礼服成衣')}
   }
  }else if(sh==='double_rack'){
-  box(g,walnut,0,.07,0,1.92,.14,.78);box(g,gold,0,.15,0,1.88,.025,.74)
+  bevelBox(g,walnut,0,.07,0,1.92,.14,.78);bevelBox(g,gold,0,.15,0,1.88,.025,.74)
   for(const sz of [-.22,.22]){
    for(const sx of [-.86,.86])cyl(g,c,sx,.94,sz,.024,1.56)
    link(g,c,[-.86,1.7,sz],[.86,1.7,sz],.024)
@@ -2845,7 +2869,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   if(propGLBs.pants_rack){
    const m=clonePropGLB(propGLBs.pants_rack);m.scale.set(1.24,1.06,1.12);g.add(groundObject(m,0));markGlbPickables(m,fx.name+' · 精选裤装',[53,56,58,52,105,111])
   }else{
-   box(g,walnut,0,.07,0,1.88,.14,.72)
+   bevelBox(g,walnut,0,.07,0,1.88,.14,.72)
    for(const sx of [-.84,.84])cyl(g,c,sx,.62,0,.028,1.08)
    link(g,gold,[-.84,1.14,0],[.84,1.14,0],.028)
    for(let n=0;n<8;n++){
@@ -2857,7 +2881,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    }
   }
  }else if(sh==='kids_rack'){
-  box(g,cream,0,.06,0,1.78,.12,.68);box(g,c,0,.13,0,1.74,.03,.64)
+  bevelBox(g,cream,0,.06,0,1.78,.12,.68);bevelBox(g,c,0,.13,0,1.74,.03,.64)
   for(const sx of [-.78,.78])cyl(g,c,sx,.72,0,.026,1.18)
   link(g,c,[-.78,1.3,0],[.78,1.3,0],.026)
   for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.15,0);m.rotation.y=-.5;garment(m,n%4,['#f2b866','#e98c9a','#73b7d4','#88c498','#d59be0'][n]);m.scale.setScalar(.72);markPick(m,fx.name+' · 萌趣童装')}
@@ -2968,16 +2992,16 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    for(let n=0;n<5;n++){const m=group(g,-.56+n*.28,1.48,0);m.rotation.y=-.5;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.86);markPick(m,'🛒 理货挂车成衣')}
   }
  }else if(sh==='clearance_bin'){
-  box(g,walnut,0,.18,0,1.86,.36,.74);box(g,c,0,.58,0,1.9,.42,.78);box(g,gold,0,.81,0,1.92,.04,.8)
+  bevelBox(g,walnut,0,.18,0,1.86,.36,.74);bevelBox(g,c,0,.58,0,1.9,.42,.78);bevelBox(g,gold,0,.81,0,1.92,.04,.8)
   for(let n=0;n<9;n++){
    const fg=group(g,-.68+(n%3)*.68,.84+Math.floor(n/3)*.065,-.16+Math.floor(n/3)*.16)
    fg.rotation.y=(n%3-.5)*.22
-   box(fg,textile(palettes[n%6][n%8],n%2),0,0,0,.44,.07,.32)
+   mesh(fg,foldedSlabGeo,textile(palettes[n%6][n%8],n%2),0,0,0,.86,1.25,.84)
    markPick(fg,'🔥 特惠清仓单品')
   }
   label(g,'🔥 特惠清仓',0,.58,.4,.84,.22,'#a62c24','#ffe8a4')
  }else if(sh==='fire_ext'){
-  box(g,steelMat,0,.04,0,.44,.08,.44);box(g,steelMat,0,.54,-.18,.38,1.0,.05)
+  bevelBox(g,steelMat,0,.04,0,.44,.08,.44);box(g,steelMat,0,.54,-.18,.38,1.0,.05)
   cyl(g,'#c92a22',0,.36,.02,.1,.52);cyl(g,gold,0,.66,.02,.04,.1);link(g,ink,[.04,.64,.02],[.11,.36,.08],.014)
   label(g,'🧯 消防安全',0,.86,-.14,.34,.12,'#b5261e','#fff4d6')
  }else if(sh==='round_rack'){
@@ -2985,7 +3009,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   mesh(g,new T.TorusGeometry(.56,.024,12,40),c,0,1.68,0).rotation.x=pi/2
   for(let n=0;n<4;n++){const a=n*pi/2,m=group(g,.46*cos(a),1.52,.46*sin(a));m.rotation.y=-a;garment(m,(fx.id+n)%6,palettes[(fx.id+n)%6][n%8]);m.scale.setScalar(.85);markPick(m,fx.name+' · 旋转陈列衣')}
  }else if(sh==='glass_case'){
-  box(g,c,0,.48,0,.84,.96,.72);box(g,gold,0,.98,0,.86,.04,.74)
+  bevelBox(g,c,0,.48,0,.84,.96,.72);bevelBox(g,gold,0,.98,0,.86,.04,.74)
   const gl=new T.MeshStandardMaterial({color:'#e5f7fa',transparent:true,opacity:.28,roughness:.06,metalness:.14,envMapIntensity:1.8,depthWrite:false})
   box(g,gl,0,1.38,0,.8,.76,.68)
   for(const sx of [-.39,.39])for(const sz of [-.33,.33])cyl(g,gold,sx,1.38,sz,.014,.76)
@@ -2993,7 +3017,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   gg.userData.racked=true
   const gSku=[263,270,279,242][fx.id%4]
   const gIt=BD?.CATALOG_200?.[gSku]||{id:gSku,name:'💎 玻璃展柜珍品',color:c,dept:4}
-  sampleModel(gg,gIt,['necklace','ring','watch','bag'][fx.id%4])
+  const rel=sampleModel(gg,gIt,['necklace','ring','watch','bag'][fx.id%4])
+  if(live&&rel)decorDisposers.push(rel)
   gg.scale.setScalar(.22)
   if(live){
    gg.traverse(m=>{m.userData.racked=true})
@@ -3026,7 +3051,8 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    const tg=group(g,0,ty+.022,0)
    tg.userData.racked=true
    const skuId=towerSkus[l],catIt=BD?.CATALOG_200?.[skuId]||{id:skuId,name:towerLabels[l],color:'#c9b296',dept:3}
-   sampleModel(tg,catIt,['scarf','hat','bag'][l])
+   const rel=sampleModel(tg,catIt,['scarf','hat','bag'][l])
+   if(live&&rel)decorDisposers.push(rel)
    tg.scale.setScalar(.18)
    if(live){
     tg.traverse(m=>{m.userData.racked=true})
@@ -3034,7 +3060,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
    }
   }
  }else if(sh==='duo_mannequin'){
-  box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
+  bevelBox(g,walnut,0,.1,0,1.9,.2,.76);bevelBox(g,gold,0,.21,0,1.92,.03,.78)
   for(const s of [-.48,.48]){
    cyl(g,gold,s,.82,0,.03,1.06)
    form(g,'#e7d7bf',[[.07,1.04],[.16,1.12],[.13,1.25],[.17,1.44],[.15,1.53],[.05,1.59]],s,0,0,.68)
@@ -3064,11 +3090,11 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
   for(let n=0;n<6;n++)oval(g,c,.22*cos(n),1.15,.22*sin(n),.1,.1,.1)
  }else if(sh==='screen'){
   for(let n=-1;n<=1;n++){
-   box(g,c,n*.62,.96,Math.abs(n)*.08,.56,1.86,.06)
+   bevelBox(g,c,n*.62,.96,Math.abs(n)*.08,.56,1.86,.06)
    box(g,gold,n*.62,.96,Math.abs(n)*.08+.035,.48,1.72,.012)
   }
  }else if(sh==='carpet'){
-  box(g,c,0,.02,0,1.95,.035,.86);box(g,gold,0,.025,0,1.82,.038,.74)
+  bevelBox(g,c,0,.02,0,1.95,.035,.86);box(g,gold,0,.025,0,1.82,.038,.74)
  }else if(sh==='mannequin'){
   fixtureModel(g,7,fx.id%6,2,168,false)
  }else if(sh==='island'){
@@ -3084,7 +3110,7 @@ function fixtureModel(g,k,id,count,price,live=g.parent===decor){
  }else if(sh==='plant'){
   plant(g,0,0,1.15)
  }else if(sh==='bench'){
-  box(g,walnut,0,.19,0,1.9,.28,.68);box(g,c,0,.4,0,1.94,.18,.74)
+  bevelBox(g,walnut,0,.19,0,1.9,.28,.68);bevelBox(g,c,0,.4,0,1.94,.18,.74)
  }else{
   rack(g,fx.id%6,4,128,false)
  }
@@ -3293,7 +3319,7 @@ function storeDisplay(g,k,id,count,price){
   }
   priceTag(g,id,price,1.92,.03)
  }else if(sh==='duo_mannequin'){
-  box(g,walnut,0,.1,0,1.9,.2,.76);box(g,gold,0,.21,0,1.92,.03,.78)
+  bevelBox(g,walnut,0,.1,0,1.9,.2,.76);bevelBox(g,gold,0,.21,0,1.92,.03,.78)
   for(let n=0;n<2;n++){
    const s=n?-0.48:0.48
    cyl(g,gold,s,.82,0,.03,1.06)
@@ -3365,7 +3391,8 @@ function extendedRails(items,shop,floor){
    for(const sx of [-.48,.48])box(bay,trimFinish,sx,1.50,.06,.024,.10,.14)
    const piece=group(bay,0,1.615,.15)
    const hint=it.dept===4?'jewelry':/包/.test(it.name)?'bag':/帽/.test(it.name)?'hat':/巾|披肩/.test(it.name)?'scarf':/鞋|靴/.test(it.name)?'shoe':'bag'
-   sampleModel(piece,it,hint)
+   const rel=sampleModel(piece,it,hint)
+  if(rel)decorDisposers.push(rel)
    piece.scale.setScalar(it.dept===4?.24:.20)
    piece.traverse(o=>o.userData.racked=true)
    inspectOnlyItems.push({node:piece,k:-1,inspectSku:it.id,label:it.name})
@@ -3401,10 +3428,10 @@ function departmentDisplay(g,rail,zone){
  const kids=zone==='kids',paint=kids?'#70988a':'#283d4e'
  if(kids&&rail.shape==='grid_shelf'){
   shade(g,0,0,2.26,1.12)
-  box(g,paint,0,.83,-.32,1.88,1.58,.055)
-  for(const side of [-1,1])box(g,wood,.91*side,.82,0,.065,1.64,.72)
+  bevelBox(g,paint,0,.83,-.32,1.88,1.58,.055)
+  for(const side of [-1,1])bevelBox(g,wood,.91*side,.82,0,.065,1.64,.72)
   for(const y of [.16,.62,1.08,1.54]){
-   box(g,wood,0,y,0,1.86,.06,.71)
+   bevelBox(g,wood,0,y,0,1.86,.06,.71)
    box(g,trimFinish,0,y,.36,1.86,.013,.014)
   }
   rail.goods.forEach((it,i)=>{
@@ -3427,9 +3454,9 @@ function departmentDisplay(g,rail,zone){
  if(!['cabinet','pants_rack','kids_rack'].includes(rail.shape))return false
  const h=kids?1.32:1.73
  shade(g,0,0,2.25,1.12)
- box(g,wood,0,.085,0,1.93,.17,.77)
+ bevelBox(g,wood,0,.085,0,1.93,.17,.77)
  box(g,paint,0,.113,.382,1.9,.093,.021)
- box(g,trimFinish,0,.175,0,1.935,.015,.78)
+ bevelBox(g,trimFinish,0,.175,0,1.935,.015,.78)
  for(const side of [-1,1]){
   const x=side*.882
   cyl(g,paint,x,h/2+.08,0,.035,h-.1)
@@ -3438,13 +3465,13 @@ function departmentDisplay(g,rail,zone){
    oval(g,side<0?'#c97359':'#e4bb69',x,h+.046,0,.067,.067,.067)
    for(let i=0;i<10;i++)box(g,cream,x,.28+i*.09,.036,i%5?.018:.043,.005,.006)
   }else{
-   box(g,walnut,x,1,-.284,.065,1.72,.064)
+   bevelBox(g,walnut,x,1,-.284,.065,1.72,.064)
    link(g,trimFinish,[x,h,-.284],[x,h,.02],.017)
   }
  }
  link(g,gold,[-.89,h,0],[.89,h,0],.02)
  if(!kids){
-  box(g,paint,0,1.852,-.115,1.89,.106,.51)
+  bevelBox(g,paint,0,1.852,-.115,1.89,.106,.51)
   box(g,trimFinish,0,1.867,.143,1.88,.012,.012)
   box(g,lamp,0,1.792,.04,1.59,.015,.034)
  }
@@ -3461,6 +3488,7 @@ function rebuild(items,t){
  signature=key
  if(grip)putDown()
  markShadowsDirty()
+ while(decorDisposers.length)decorDisposers.pop()?.()
  extend(data.shop.expanded,data.shop.scale||0);clear(decor);mirrors.length=0;reflected=null;displayItems.length=inspectOnlyItems.length=priceTags.length=allPriceTags.length=decorProxLabels.length=0;backdrop(t);layout=activeItems;hit=[]
  const amounts=ShopDisplay.allocation(activeItems,data.shop.shelf)
  const rails=extendedRails(activeItems,data.shop,curFloor)
@@ -3484,15 +3512,15 @@ function rebuild(items,t){
  rack(g,id,amounts[i],data.shop.price[id])
  if(k===3){
  for(const side of [-1,1]){
- box(g,walnut,.96*side,1,0,.071,1.96,.79)
+ bevelBox(g,walnut,.96*side,1,0,.071,1.96,.79)
  box(g,gold,.96*side,1,.4,.022,1.96,.02)
  }
- box(g,wood,0,1.99,0,2.04,.093,.84)
+ bevelBox(g,wood,0,1.99,0,2.04,.093,.84)
  box(g,lamp,0,1.93,.27,1.87,.017,.034)
  }
  }else if(k===3){
- box(g,wood,0,.75,0,2,.085,.8)
- for(let side of [-1,1])box(g,walnut,side*.84,.36,0,.11,.73,.7)
+ bevelBox(g,wood,0,.75,0,2,.085,.8)
+ for(let side of [-1,1])bevelBox(g,walnut,side*.84,.36,0,.11,.73,.7)
  }else if(k===4){
   if(propGLBs.planter){shade(g,0,0,1.4,1.15);g.add(clonePropGLB(propGLBs.planter))}
   else plant(g,0,0)
@@ -3500,7 +3528,7 @@ function rebuild(items,t){
  else{
   shade(g,0,0,2.9,1.5)
   if(propGLBs.sofa)g.add(clonePropGLB(propGLBs.sofa))
-  else{box(g,walnut,0,.19,0,1.94,.3,.69);box(g,'#b5825c',0,.405,0,2,.17,.78)}
+  else{bevelBox(g,walnut,0,.19,0,1.94,.3,.69);bevelBox(g,'#b5825c',0,.405,0,2,.17,.78)}
  }
  let h=id>=0||k>=8?2:k==4?1.6:k==3?1.17:.5
  let w=small?.8:2
@@ -3526,7 +3554,7 @@ function free(x,z){
   return true
  }
  if(x>4.08&&z>1.94&&z<4.69)return false
- if(deliveries[0].visible&&Math.abs(x+1.07)<.53&&Math.abs(z-3.56-depth)<.51)return false
+ if(deliveries[0].visible&&Math.abs(x-BAY_X)<.56&&Math.abs(z-BAY_Z)<.52)return false
  // Zero-clipping solid walls for 3D Escalator side trusses & Glass Elevator rear/side shaft!
  const tr=data?.shop?.transit||{}
  if(tr.escalator){
@@ -4517,7 +4545,7 @@ function displayStore(){
  box(p,wood,5,.5,3.42,1,.9,2.23)
  box(p,sage,4.49,.52,3.42,.06,.75,2.16)
  box(p,cream,4.97,1.19,3.64,.44,.47,.85)
- for(const o of deliveries)if(o.visible)box(p,'#cd995d',o.position.x,o.position.y+.06,o.position.z+depth,.74,.41,.59).rotation.y=o.rotation.y
+ for(const o of deliveries)if(o.visible)box(p,'#cd995d',o.position.x,o.position.y+.06,o.position.z,.74,.41,.59).rotation.y=o.rotation.y
  const stock=ShopDisplay.allocation(layout,data.shop.shelf)
  for(const [index,a] of layout.entries()){
  const [kind,x,z,r]=a,g=group(p,x,.06,z);g.rotation.y=r*pi/2
@@ -4749,9 +4777,12 @@ function updateFocus(t,dt){
    const d=Math.hypot(player.x-x,player.z-z)
    if(d<r&&d<closest){station=name;closest=d}
   }
-  if(station)faceDesk(station)
-  else if(deliveries[0]?.visible&&Math.hypot(player.x+1.07,player.z-(3.56+depth))<1.35){
-   faceTarget('收货区',-1.07,.72,3.56+depth)
+  const bayDist=deliveries[0]?.visible?Math.hypot(player.x-BAY_STAND_X,player.z-BAY_STAND_Z):Infinity
+  if(bayDist<.95&&bayDist<=closest){
+   faceTarget('收货区',BAY_X,.78,BAY_Z)
+  }else if(station)faceDesk(station)
+  else if(deliveries[0]?.visible&&Math.hypot(player.x-BAY_X,player.z-BAY_Z)<1.48){
+   faceTarget('收货区',BAY_X,.78,BAY_Z)
   }else{
    const cargo=heldCargo()
    const stands=hit.filter(b=>b.k>=0&&(!cargo||b.k===cargo.i))
@@ -4774,7 +4805,7 @@ function updateFocus(t,dt){
 function brake(dx,dz){
  if(edit||grip)return false
  const places=heldCargo()?hit.filter(b=>b.k===heldCargo().i).map(b=>[b.x,b.z,1.08]):
- [[.05,-1.98,.28],[2.12,-2.12,.31],[.68,-1.96,.27],[-3.65,-2.03,.29],[3.15,3.32,.35],[-1.07,3.56+depth,deliveries[0].visible?1.08:0]]
+ [[.05,-1.98,.28],[2.12,-2.12,.31],[.68,-1.96,.27],[-3.65,-2.03,.29],[3.15,3.32,.35],[BAY_STAND_X,BAY_STAND_Z,deliveries[0].visible?1.05:0]]
  return places.some(([x,z,r])=>Math.hypot(player.x-x,player.z-z)>r&&Math.hypot(player.x+dx-x,player.z+dz-z)<=r)
 }
 
@@ -5128,7 +5159,7 @@ canvas.onpointerdown=e=>{
  let v=cast(e),i=hitItem()
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,i}
  if(!edit&&!work.active()&&!heldCargo()&&!data.shop.closed){
- if(Math.hypot(player.x+1.07,player.z-3.56-depth)<1.41){
+ if(Math.hypot(player.x-BAY_X,player.z-BAY_Z)<1.55){
  pointer.crate=deliveries.find(m=>m.visible&&ray.intersectObject(m,true).length)?.userData.sku
  }
  if(!sample&&!offering)pointer.garment=garmentAt()
@@ -6365,9 +6396,9 @@ function render(t){
   }
   if(!stObj.path.length){
    if(stObj.restockPhase==='to_bay'){
-    // Arrived at receiving bay: bend & lift real 3D kraft cargo crate!
+    // Arrived at back-of-house receiving bay: face the pallet & lift real 3D kraft cargo crate!
     stObj.restockPhase='pick_crate';stObj.restockTimer=1.0
-    stObj.aim=0;say(av,'搬起货箱准备补货')
+    stObj.aim=-pi/2;say(av,'搬起货箱准备补货')
    }else if(stObj.restockPhase==='pick_crate'){
     av.arms[0].rotation.x=-.75;av.elbows[0].rotation.x=-.35
     if(av.arms[1]){av.arms[1].rotation.x=-.75;av.elbows[1].rotation.x=-.35}
@@ -6488,13 +6519,13 @@ function render(t){
        reportDuty(stObj,'tidy');stObj.wait=3.0
       }else{
        const rk=!stObj.resident&&data.now>=(data.shop.staff.find(e=>e.id===stObj.id)?.serviceAt||0)&&pickRestockRack(stObj.stepCount)
-       const bayX=free(-1.05,3.85+depth)?-1.05:0,bayZ=free(-1.05,3.85+depth)?3.85+depth:3.4+depth
+       const bayX=free(BAY_STAND_X,BAY_STAND_Z)?BAY_STAND_X:-3.6,bayZ=free(BAY_STAND_X,BAY_STAND_Z)?BAY_STAND_Z:-2.35
        if(rk){
         stObj.restockRack=rk
         stObj.restockPhase='to_bay'
         stObj.path=route(p.x,p.z,bayX,bayZ)
-        stObj.aim=0
-        say(av,'去收货区搬货箱')
+        stObj.aim=-pi/2
+        say(av,'去后场收货区搬箱')
        }else{
         const [bx,bz,ba]=pickBrowseSpot(stObj.idx*7+stObj.stepCount)
         stObj.path=route(p.x,p.z,bx,bz);stObj.aim=ba;stObj.wait=4.5
@@ -6772,7 +6803,7 @@ const actions={
  lessonPoint(name,sku){
   const station=stationViews[name]
   const rack=name==='rack'&&hit.filter(a=>a.k===sku).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
-  const q=rack?new V(rack.x,1.52,rack.z):station?new V(...station.slice(3)):new V(-1.07,1,3.56+depth)
+  const q=rack?new V(rack.x,1.52,rack.z):station?new V(...station.slice(3)):new V(BAY_X,1.05,BAY_Z)
   const eye=camera.worldToLocal(q.clone())
   q.project(camera)
   const side=eye.z>=0||Math.abs(q.x)>1?(eye.x<0?'左侧 · ':'右侧 · '):''
