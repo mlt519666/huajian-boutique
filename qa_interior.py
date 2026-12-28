@@ -80,7 +80,7 @@ if __name__ == '__main__':
             page.wait_for_function('window.floor3d && window.fullShopReady && floor3d.perf().glbsLoaded>=27',timeout=150000)
             matched=page.evaluate('lodReady')
             print('Matched primitives',matched,flush=True)
-            assert matched==30
+            assert matched==35
             page.wait_for_timeout(3000)
             result=page.evaluate("compareInterior()")
             for key in ('entrance','shadow','rack','hidden'):

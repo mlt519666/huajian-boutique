@@ -251,6 +251,127 @@ const CAST_ROSTER = [
     quote: '“新到的货箱我都核对好楼层与款号了，绝不让任何一只货架空着等客人。”',
     unlockNote: '已解锁 · 门店核心理货员工',
   },
+  {
+    id: 'staff_stylist',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_stylist'],
+    model: './assets/characters/opt/staff_stylist_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.68,
+    accent: '#345878',
+    name: '顾清辞',
+    identity: '首席导购造型师 · 色彩与版型顾问',
+    ageRange: '25 – 32 岁',
+    powerStars: 5,
+    powerLabel: '明星导购骨干（全店预算加成）',
+    budgetRange: '专长：持衣推荐搭配 · 顾客消费预算 +2/级',
+    floors: '1F–3F 展区动线与试衣间导购位',
+    preferences: ['成套穿搭推介', '色彩显白诊断', '新品连带加购', 'VIP 私享选款'],
+    fabricPrefs: '工作服：挽袖白衬衫 + 深炭灰高腰直筒开叉短裙与黑短靴',
+    bodyBuild: '168 cm · 匀称修长职业身形，眼神敏锐利落',
+    outfitDesc: '暖亚麻金棕齐肩微卷发配琥珀金方圆框眼镜，挽袖白衬衫束细腰带搭深炭灰开叉包臀短裙与黑色粗跟短靴，自带高定沙龙买手审美气场。',
+    quote: '“客人迟疑的往往不是价格，而是不知道怎么搭。把主推款配上一只丝巾或短靴，成单率立刻翻倍。”',
+    unlockNote: '已解锁 · 招募「导购造型师」即可上岗巡店',
+  },
+  {
+    id: 'staff_barista',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_barista'],
+    model: './assets/characters/opt/staff_barista_lod0.glb',
+    walkClip: 'walk_male',
+    heightM: 1.79,
+    accent: '#4e7356',
+    name: '温知行',
+    identity: '法式茶歇咖啡师 · 贵宾礼遇主理',
+    ageRange: '27 – 34 岁',
+    powerStars: 5,
+    powerLabel: '体验留存骨干（维持全店满意度）',
+    budgetRange: '专长：香氛奉茶安抚 · 满意度与推荐率加成',
+    floors: '1F–3F 茶歇吧台与贵宾休憩区',
+    preferences: ['手冲冷萃与花果茶', '高峰排队情绪安抚', '贵宾试衣间奉饮', '沙龙氛围营造'],
+    fabricPrefs: '工作服：白衬衫 + 炭褐修身西装马甲与细黑领带',
+    bodyBuild: '179 cm · 挺拔温润绅士体格，举止斯文从容',
+    outfitDesc: '深棕偏分利落短发配银灰细圆框眼镜，白衬衫叠穿炭褐修身西装马甲、细黑领带与深灰西裤，标准欧式精品沙龙侍茶主理风度。',
+    quote: '“一杯温热玫瑰乌龙能让客人在店里多停留三分钟，而好衣裳正需要这三分钟去细看。”',
+    unlockNote: '已解锁 · 招募「茶歇咖啡师」即可上岗服务',
+  },
+  {
+    id: 'staff_promoter',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_promoter'],
+    model: './assets/characters/opt/staff_promoter_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.70,
+    accent: '#c44b78',
+    name: '苏星禾',
+    identity: '街区迎宾宣传员 · 橱窗风尚大使',
+    ageRange: '22 – 28 岁',
+    powerStars: 5,
+    powerLabel: '客流增长骨干（延长排队耐心）',
+    budgetRange: '专长：门口礼宾迎客 · 排队耐心 +3s/级',
+    floors: '1F 正门礼宾台 · 春日街橱窗外宣位',
+    preferences: ['街区新品揽客', '试衣间路线指引', '活动热潮宣发', '打卡合影氛围带动'],
+    fabricPrefs: '工作服：玫红复古波西米亚马甲 + 印花领结丝巾与星芒微喇长裤',
+    bodyBuild: '170 cm · 轻盈高挑活力身形，极具街头辨识度',
+    outfitDesc: '利落栗棕高盘丸子头配自然碎发，身着亮眼玫红无袖马甲、同色印花小方巾领结与星芒印花微喇长裤，站在春日街口回头率十足。',
+    quote: '“春日街来往的客人那么多，只要咱家橱窗够亮眼、招呼够热情，谁路过不想进来看看呢！”',
+    unlockNote: '已解锁 · 招募「迎宾宣传员」或开启街头宣传时现身',
+  },
+  {
+    id: 'staff_tailor',
+    group: 'staff',
+    groupLabel: '员工',
+    unlocked: true,
+    skinKeys: ['hero_staff_tailor'],
+    model: './assets/characters/opt/staff_tailor_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.66,
+    accent: '#7d3b4d',
+    name: '林婉柔',
+    identity: '高级定制裁缝师 · 精工改衣主裁',
+    ageRange: '46 – 56 岁',
+    powerStars: 5,
+    powerLabel: '工艺口碑骨干（改衣高定额外收益）',
+    budgetRange: '专长：精工改衣收腰 · 改衣奖励 +¥8/级',
+    floors: '1F 顾客改衣台 · 3F 高定打版工坊',
+    preferences: ['肩线收腰精修', '盘扣与暗缝锁边', '高定面料垂感校型', '售后无痕熨烫修边'],
+    fabricPrefs: '工作服：米白翻领挽袖衬衫 + 深橄榄褐前排扣过膝铅笔裙',
+    bodyBuild: '166 cm · 温婉沉静匠人体态，目光专注温和',
+    outfitDesc: '温润银灰中长微卷发配复古细黑圆框眼镜，米白翻领衬衫束进深橄榄褐高腰前排扣开叉过膝裙，配极简小白平底鞋，举手投足尽显老牌主裁底气。',
+    quote: '“成衣差半分就只是衣服，贴合肩背与腰线的那一寸，才是客人愿意一再回头的原因。”',
+    unlockNote: '已解锁 · 招募「高级裁缝师」即可驻守改衣台',
+  },
+  {
+    id: 'cust_mystery_vip',
+    group: 'woman',
+    groupLabel: '神秘贵宾',
+    unlocked: false,
+    dynamicUnlock: 'mystery',
+    skinKeys: ['cust_mystery_vip'],
+    model: './assets/characters/opt/cust_mystery_vip_lod0.glb',
+    walkClip: 'walk_female',
+    heightM: 1.71,
+    accent: '#2c2723',
+    name: '墨兰（神秘顾客）',
+    identity: '匿名高定鉴赏家 · 时装周暗访评审官',
+    ageRange: '未知（声音沉静克制）',
+    powerStars: 5,
+    powerLabel: '传说级暗访贵宾（每单 +¥45 鉴赏加价）',
+    budgetRange: '¥1,600 – ¥4,800 / 单（附带高定暗访加价）',
+    floors: '1F 旗舰主厅 · 2F 以上高定与珠宝专柜',
+    preferences: ['黑金刺绣高定款', '极简垂感大衣', '限量原创印花', '私人订制改衣', '无瑕面料做工'],
+    fabricPrefs: '重磅哑光真丝 · 金丝暗纹提花 · 精纺羊绒',
+    bodyBuild: '171 cm · 挺拔疏离气场，步履从容不迫',
+    outfitDesc: '一袭深炭黑金线刺绣连帽长袍，袖口点缀精致暗金纹样，以宽大黑色墨镜遮掩真容，低调却令整条春日街侧目。',
+    quote: '“不必打听我是谁。若这件成衣的针脚与光泽足够打动我，整季私定单与口碑专栏我都会留给你们。”',
+    unlockNote: '特殊解锁条件：店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章后自动现身并解锁 3D 精模',
+  },
   // Upcoming locked teaser personas (from docs/character_refs)
   {
     id: 'upcoming_senior_grandpa',
@@ -480,7 +601,21 @@ body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !
 `
 document.head.appendChild(styleEl)
 
-const unlockedTotal = CAST_ROSTER.filter((c) => c.unlocked).length
+function isEntryUnlocked(entry) {
+  if (!entry) return false
+  if (entry.dynamicUnlock === 'mystery') {
+    const live = window.floor3d?.castStatus?.()
+    if (typeof live?.mysteryUnlocked === 'boolean') return live.mysteryUnlocked
+    return !!window.__mysteryUnlocked
+  }
+  return !!entry.unlocked
+}
+
+function getUnlockedTotal() {
+  return CAST_ROSTER.filter((c) => isEntryUnlocked(c)).length
+}
+
+const unlockedTotal = getUnlockedTotal()
 const triggerBtn = document.createElement('button')
 triggerBtn.id = 'fleurCastBookBtn'
 triggerBtn.type = 'button'
@@ -725,7 +860,7 @@ function getLiveStatus() {
 }
 
 function isInStoreNow(entry, live) {
-  if (!entry.unlocked) return false
+  if (!isEntryUnlocked(entry)) return false
   const set = new Set(live.activeSkins || [])
   return entry.skinKeys.some((k) => set.has(k))
 }
@@ -737,7 +872,7 @@ function renderTabs() {
     man: CAST_ROSTER.filter((c) => c.group === 'man').length,
     kid: CAST_ROSTER.filter((c) => c.group === 'kid').length,
     staff: CAST_ROSTER.filter((c) => c.group === 'staff').length,
-    locked: CAST_ROSTER.filter((c) => !c.unlocked).length,
+    locked: CAST_ROSTER.filter((c) => !isEntryUnlocked(c)).length,
   }
   const defs = [
     ['all', `全部 ${counts.all}`],
@@ -745,8 +880,10 @@ function renderTabs() {
     ['man', `男客 ${counts.man}`],
     ['kid', `萌娃 ${counts.kid}`],
     ['staff', `员工 ${counts.staff}`],
-    ['locked', `预告 ${counts.locked}`],
+    ['locked', `待解锁 ${counts.locked}`],
   ]
+  const cntBadge = triggerBtn.querySelector('.fcb-count')
+  if (cntBadge) cntBadge.textContent = String(getUnlockedTotal())
   tabsEl.innerHTML = defs
     .map(([k, label]) => `<button type="button" data-g="${k}" class="${activeGroup === k ? 'on' : ''}">${label}</button>`)
     .join('')
@@ -762,7 +899,7 @@ function renderTabs() {
 function filteredCast() {
   const q = searchQuery.trim().toLowerCase()
   return CAST_ROSTER.filter((c) => {
-    if (activeGroup === 'locked' && c.unlocked) return false
+    if (activeGroup === 'locked' && isEntryUnlocked(c)) return false
     if (activeGroup !== 'all' && activeGroup !== 'locked' && c.group !== activeGroup) return false
     if (!q) return true
     const hay = `${c.name} ${c.identity} ${c.ageRange} ${c.powerLabel} ${c.preferences.join(' ')} ${c.outfitDesc}`.toLowerCase()
@@ -773,18 +910,19 @@ function filteredCast() {
 function renderList() {
   const live = getLiveStatus()
   const items = filteredCast()
-  const unlockedShown = items.filter((c) => c.unlocked).length
+  const unlockedShown = items.filter((c) => isEntryUnlocked(c)).length
   countEl.textContent = `当前筛选 ${items.length} 位 · 已解锁 ${unlockedShown} 位`
   listEl.innerHTML = items.map((c) => {
+    const unlocked = isEntryUnlocked(c)
     const inStore = isInStoreNow(c, live)
-    const badge = !c.unlocked
-      ? '<span class="fcb-badge lock">待解锁</span>'
+    const badge = !unlocked
+      ? `<span class="fcb-badge lock">${c.dynamicUnlock ? '剧情解锁' : '待解锁'}</span>`
       : inStore
         ? '<span class="fcb-badge live">正在店内</span>'
         : '<span class="fcb-badge">已解锁</span>'
     const stars = '★'.repeat(c.powerStars) + '☆'.repeat(5 - c.powerStars)
     return `
-      <button type="button" class="fcb-row ${c.id === activeCharId ? 'on' : ''} ${c.unlocked ? '' : 'locked'}" data-id="${c.id}">
+      <button type="button" class="fcb-row ${c.id === activeCharId ? 'on' : ''} ${unlocked ? '' : 'locked'}" data-id="${c.id}">
         <div class="fcb-row-top">
           <span class="fcb-dot" style="background:${c.accent}"></span>
           <span class="fcb-name">${c.name} · ${c.groupLabel}</span>
@@ -805,22 +943,23 @@ function renderList() {
 
 function renderCard(entry, stats = null) {
   const live = getLiveStatus()
+  const unlocked = isEntryUnlocked(entry)
   const inStore = isInStoreNow(entry, live)
   const stars = '★'.repeat(entry.powerStars) + '☆'.repeat(5 - entry.powerStars)
-  const stateLabel = !entry.unlocked
-    ? '<i class="statusDot muted"></i>待导入精模解锁'
+  const stateLabel = !unlocked
+    ? `<i class="statusDot muted"></i>${entry.dynamicUnlock ? '店铺升至 Lv.3 或剧情第 2 章解锁' : '待导入精模解锁'}`
     : inStore
       ? '<i class="statusDot"></i>已解锁 · 当前正在店内活动'
       : '<i class="statusDot gold"></i>已解锁 · 随时到店光临'
   const specTxt = stats
     ? `实景 3D 精模 · ${stats.tris.toLocaleString()} 三角面 · ${stats.boneCount} 根骨骼 · VRAM ~${stats.vramMB} MB`
-    : entry.unlocked
+    : unlocked
       ? '正在读取 3D 精模与骨骼数据…'
-      : '设定图已归档 · 待导入外部高精 GLB'
+      : (entry.dynamicUnlock ? '高精 3D 资产已就绪 · 达成店铺升级或剧情条件后解封检视' : '设定图已归档 · 待导入外部高精 GLB')
 
   cardEl.innerHTML = `
     <div class="fcb-kicker">
-      <span>${entry.groupLabel}档案 · ${entry.unlocked ? 'LIVE 3D' : 'COMING SOON'}</span>
+      <span>${entry.groupLabel}档案 · ${unlocked ? 'LIVE 3D' : (entry.dynamicUnlock ? 'MYSTERY LOCK' : 'COMING SOON')}</span>
       <span>${entry.heightM.toFixed(2)} m</span>
     </div>
     <h2 class="fcb-title">${entry.name}</h2>
@@ -935,7 +1074,7 @@ async function selectCharacter(id) {
   const seq = ++loadSeq
   clearCurrentModel()
 
-  if (!entry.unlocked || !entry.model) {
+  if (!isEntryUnlocked(entry) || !entry.model) {
     statusEl.innerHTML = `🔒 <strong>${entry.name}</strong><br/><span style="font-size:12px;opacity:.85">${entry.unlockNote}</span>`
     statusEl.classList.add('show')
     return
@@ -1061,6 +1200,11 @@ window.fleurCastBook = {
   close: closeCastBook,
   select: selectCharacter,
   getRoster: () => CAST_ROSTER,
+  isUnlocked: (id) => isEntryUnlocked(CAST_ROSTER.find((c) => c.id === id)),
+  refreshCount: () => {
+    const cntBadge = triggerBtn.querySelector('.fcb-count')
+    if (cntBadge) cntBadge.textContent = String(getUnlockedTotal())
+  },
   memory: () => renderer ? {
     ...renderer.info.memory,
     cachedModels: [...(pipe?.cache.keys() || [])].filter((u) => !u.includes('/animations/')).length,

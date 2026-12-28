@@ -23,7 +23,7 @@ const GLB_VER='34'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline({textureLimit:lowMemory?384:0})
-// Priority-ordered & deduplicated custom GLB roster (all 10 custom characters; share one GLB per character to cut public bandwidth by >50%)
+// Priority-ordered & deduplicated custom GLB roster (all 15 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
  ['cust_woman_base','user_custom_01_lod1.glb'],
  ['hero_staff_female','user_custom_04_lod1.glb'],
@@ -31,10 +31,15 @@ const SKINNED_SPECS=[
  ['hero_cust_qipao','user_custom_03_lod1.glb'],
  ['cust_man_base','user_custom_02_lod1.glb'],
  ['hero_staff_male','user_custom_05_lod1.glb'],
+ ['hero_staff_stylist','staff_stylist_lod1.glb'],
+ ['hero_staff_barista','staff_barista_lod1.glb'],
+ ['hero_staff_promoter','staff_promoter_lod1.glb'],
+ ['hero_staff_tailor','staff_tailor_lod1.glb'],
  ['cust_woman_qipao','cust_qipao_lady_lod1.glb'],
  ['cust_woman_mature','user_custom_06_lod1.glb'],
  ['cust_girl_base','kid_girl_lod1.glb'],
  ['cust_boy_base','kid_boy_lod1.glb'],
+ ['cust_mystery_vip','cust_mystery_vip_lod1.glb'],
  ['hero_staff_female_lod1','user_custom_04_lod1.glb'],
  ['hero_staff_male_lod1','user_custom_05_lod1.glb'],
  ['hero_cust_qipao_lod1','user_custom_03_lod1.glb'],
@@ -2069,7 +2074,15 @@ function backdrop(t){
  batch(structure)
 }
 
-const MALE_STAFF_NAMES=['陆景明','周屿白','程慕远','江砚辞']
+const MALE_STAFF_NAMES=['陆景明','周屿白','程慕远','江砚辞','温知行','苏景淮','周明礼']
+const STAFF_ROLE_SKIN={
+ cashier:'hero_staff_female',
+ merchandiser:'hero_staff_male',
+ stylist:'hero_staff_stylist',
+ barista:'hero_staff_barista',
+ promoter:'hero_staff_promoter',
+ tailor:'hero_staff_tailor',
+}
 const EXPR_UV={happy:[0,0],excited:[.5,0],curious:[0,.5],annoyed:[.5,.5]}
 function setExpression(av,expr){
  if(!av||!av.faceMat||!av.faceMat.map)return
@@ -2080,18 +2093,30 @@ function setExpression(av,expr){
  av.faceMat.map.offset.set(ox,oy)
 }
 const customerLooks=['cust_woman_qipao','hero_cust_qipao','cust_woman_mature','cust_woman_base','cust_man_base','cust_man_mature','cust_girl_base','cust_boy_base']
+function mysteryGuestUnlocked(s=data?.shop){
+ return !!(s&&((s.level||1)>=3||(s.stories||[]).includes(1)||(s.floors||1)>=2))
+}
 function customerProfile(id){
  const s=data?.shop
- return id===0&&s?.regular?.profile!=null?s.regular.profile:(id+(s?.day||1)-1)%8
+ if(id===0&&s?.regular?.profile!=null)return s.regular.profile
+ if(mysteryGuestUnlocked(s)&&Number.isInteger(id)&&id>=0&&id%5===2)return 10
+ return (id+(s?.day||1)-1)%8
 }
-function pickSkinnedKey(id,staff,demoType,isCrowd=false){
+function pickSkinnedKey(id,staff,demoType,isCrowd=false,staffRole=''){
  if(!staff&&!isCrowd&&Number.isInteger(id)&&id>=0){
-  const key=customerLooks[customerProfile(id)]
-  if(skinnedCharGLBs[key])return key
+  const prof=customerProfile(id)
+  if(prof===10){
+   if(skinnedCharGLBs.cust_mystery_vip)return 'cust_mystery_vip'
+   if(skinnedCharGLBs.hero_cust_qipao)return 'hero_cust_qipao'
+  }
+  const key=customerLooks[prof]
+  if(key&&skinnedCharGLBs[key])return key
  }
  const anyWoman=()=>skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_qipao?'cust_woman_qipao':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)))
  const anyMan=()=>skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.cust_man_mature?'cust_man_mature':null))
  if(staff){
+  const roleKey=staffRole&&STAFF_ROLE_SKIN[staffRole]
+  if(roleKey&&skinnedCharGLBs[roleKey])return roleKey
   if(isCrowd){
    if(demoType==='man')return skinnedCharGLBs.hero_staff_male_lod1?'hero_staff_male_lod1':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':anyMan())
    return skinnedCharGLBs.hero_staff_female_lod1?'hero_staff_female_lod1':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':anyWoman())
@@ -2169,14 +2194,16 @@ function makeBoutiqueBag(parent,x,y,z,scale=1){
 function buildSkinnedPerson(id,staff,demoType,skinKey){
  const tmpl=skinnedCharGLBs[skinKey]
  if(!tmpl)return null
- const isKid=demoType==='boy'||demoType==='girl',isMan=demoType==='man'||demoType==='boy'
+ const isKid=demoType==='boy'||demoType==='girl',isMan=skinKey==='hero_staff_barista'||skinKey==='hero_staff_male'||skinKey==='hero_staff_male_lod1'||demoType==='man'||demoType==='boy'
  const isHero=skinKey.startsWith('hero_')
  const isCrowd=skinKey.startsWith('crowd_')
  const tier=isHero?'hero':isCrowd?'crowd':'shopper'
- const isVipLook=skinKey==='hero_cust_qipao'||skinKey==='hero_cust_qipao_lod1'||skinKey==='crowd_woman_vip'
+ const isMysteryLook=skinKey==='cust_mystery_vip'
+ const isVipLook=isMysteryLook||skinKey==='hero_cust_qipao'||skinKey==='hero_cust_qipao_lod1'||skinKey==='crowd_woman_vip'
  const isMatureLook=skinKey.includes('mature')
  const isUnifiedAtlas=isKid||skinKey.includes('qipao')||skinKey.includes('teen')
- const targetHeightM=isKid?([1.18,1.24,1.28][Math.abs(id)%3]):isMan?(isMatureLook?([1.81,1.83,1.85][Math.abs(id)%3]):([1.77,1.80,1.82][Math.abs(id)%3])):isVipLook?([1.69,1.71,1.73][Math.abs(id)%3]):skinKey.includes('qipao')?([1.67,1.69,1.71][Math.abs(id)%3]):isMatureLook?([1.63,1.65,1.67][Math.abs(id)%3]):([1.60,1.62,1.64][Math.abs(id)%3])
+ const staffHeights={hero_staff_stylist:1.68,hero_staff_barista:1.79,hero_staff_promoter:1.70,hero_staff_tailor:1.66,hero_staff_female:1.67,hero_staff_male:1.80}
+ const targetHeightM=staffHeights[skinKey]||(isMysteryLook?1.71:isKid?([1.18,1.24,1.28][Math.abs(id)%3]):isMan?(isMatureLook?([1.81,1.83,1.85][Math.abs(id)%3]):([1.77,1.80,1.82][Math.abs(id)%3])):isVipLook?([1.69,1.71,1.73][Math.abs(id)%3]):skinKey.includes('qipao')?([1.67,1.69,1.71][Math.abs(id)%3]):isMatureLook?([1.63,1.65,1.67][Math.abs(id)%3]):([1.60,1.62,1.64][Math.abs(id)%3]))
  const root=group(scene)
  const rig=realCharPipe.buildRigInstance(tmpl,{tier,targetHeightM,materialPreset:'atelier_eb'})
  // Use masculine optical-mocap walk for male characters & feminine optical-mocap walk for female characters!
@@ -2229,11 +2256,11 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
   demoType,staffFlag:staff,skinKey,isGLB:true,isSkinned:true,animCtrl,carryBox:false,animState:'',step:0
  }
 }
-function buildGLBPerson(id,staff,demoType,isCrowd=false){
- const sk=pickSkinnedKey(id,staff,demoType,isCrowd)
+function buildGLBPerson(id,staff,demoType,isCrowd=false,staffRole=''){
+ const sk=pickSkinnedKey(id,staff,demoType,isCrowd,staffRole)
  if(sk){
   const skAv=buildSkinnedPerson(id,staff,demoType,sk)
-  if(skAv)return skAv
+  if(skAv){skAv.staffRole=staffRole;return skAv}
  }
  const tmpl=charGLBs[demoType]
  if(!tmpl)return null
@@ -2292,18 +2319,19 @@ function buildGLBPerson(id,staff,demoType,isCrowd=false){
  }
  return avObj
 }
-function person(id,staff,forcedType,isCrowd=false){
+function person(id,staff,forcedType,isCrowd=false,staffRole=''){
  let demoType=forcedType
  if(!demoType){
   if(staff){
    const sName=typeof staff==='string'?staff:''
-   demoType=MALE_STAFF_NAMES.some(n=>sName.includes(n))?'man':'woman'
+   demoType=(staffRole==='barista'||staffRole==='merchandiser'||MALE_STAFF_NAMES.some(n=>sName.includes(n)))?'man':'woman'
   }else{
-   // Real-life mall & boutique mix: women, men, boys & girls
-   demoType=['woman','woman','woman','woman','man','man','girl','boy'][customerProfile(Math.abs(id))]
+   // Real-life mall & boutique mix: women, men, boys & girls (+ mystery VIP woman)
+   const prof=customerProfile(Math.abs(id))
+   demoType=prof===10?'woman':(['woman','woman','woman','woman','man','man','girl','boy'][prof]||'woman')
   }
  }
- const glbAv=buildGLBPerson(id,staff,demoType,isCrowd)
+ const glbAv=buildGLBPerson(id,staff,demoType,isCrowd,staffRole)
  if(glbAv)return glbAv
  const root=group(scene),torso=group(root)
  const skin=['#ca906f','#e7b994','#ad7151','#e9b490','#d9a682'][id%5]
@@ -4132,7 +4160,7 @@ function dressGuest(w,k,s,id,age,phase){
 }
 
 
-let streetPromoter=person(7,true)
+let streetPromoter=person(7,true,'woman',false,'promoter')
 streetPromoter.root.visible=false
 const mega=group(streetPromoter.elbows[1],0,-.24,.08)
 cyl(mega,gold,0,0,0,.032,.11);cyl(mega,'#c4623e',0,.03,.1,.095,.19,.035).rotation.x=pi/2
@@ -4144,7 +4172,7 @@ const soundRings=[0,1,2].map(n=>{
 mega.visible=!streetPromoter.isSkinned
 const promoterSign=label(streetPromoter.root,'新品特惠 · 欢迎进店',0,2.08,0,.96,.19,'#18443a','#ffe7a8')
 
-let pitchStaff=person(5,'推销顾问')
+let pitchStaff=person(5,'推销顾问','woman',false,'stylist')
 pitchStaff.root.visible=false
 const pitchHold=group(pitchStaff.elbows[0],0,-.22,.22)
 let pitchLastSku=-1
@@ -6002,7 +6030,8 @@ function syncStaff(s){
  list.forEach((st,idx)=>{
   if(!staffAvatars.has(st.id)){
    const roleName=BD?.STAFF_ROLES?.find(r=>r.id===st.role)?.name||st.role
-   const av=person(20+idx+(fl*3),true,(st.role==='merchandiser'||MALE_STAFF_NAMES.includes(st.name))?'man':'woman')
+   const demoGender=(st.role==='merchandiser'||st.role==='barista'||(st.role==='cashier'&&MALE_STAFF_NAMES.includes(st.name)))?'man':'woman'
+   const av=person(20+idx+(fl*3),true,demoGender,false,st.role)
    const [hx,hz,ha]=staffHome(st.role,idx)
    av.root.position.set(hx,0,hz);av.root.rotation.y=ha
    const holdMount=group(av.elbows[0]||av.torso,.06,-.20,.22)
@@ -7088,6 +7117,7 @@ const actions={
    servedCount:data?.shop?.served??0,
    loadedKeys:Object.keys(skinnedCharGLBs),
    activeSkins:[...activeSkins],
+   mysteryUnlocked:mysteryGuestUnlocked(),
   }
  },
  fov:()=>camera.fov,zoom:()=>camera.zoom,
@@ -7114,7 +7144,7 @@ const actions={
   }
   for(const [wid,w] of walkers){
    if(!w.entered)continue
-   evalActor(w,{kind:'customer',id:String(wid),demoType:w.demoType,phase:w.routeKey||'浏览',isVip:w.skinKey==='hero_cust_qipao'},3.1)
+   evalActor(w,{kind:'customer',id:String(wid),demoType:w.demoType,phase:w.routeKey||'浏览',isVip:w.skinKey==='hero_cust_qipao'||w.skinKey==='cust_mystery_vip'},3.1)
   }
   return best
  },
@@ -7188,15 +7218,15 @@ if(entryPose){
  entryPose.pressed.forEach(code=>keys.add(code))
 }
 window.floor3d=actions
-function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false){
+function swapAvatarGLB(oldAv,id,staff,forcedType,isCrowd=false,staffRole=''){
  const dt=forcedType||oldAv?.demoType
- const wantSkinned=pickSkinnedKey(id,staff,dt,isCrowd)
+ const wantSkinned=pickSkinnedKey(id,staff,dt,isCrowd,staffRole)
  if(!oldAv)return oldAv
  if(oldAv.isSkinned&&(!wantSkinned||oldAv.skinKey===wantSkinned))return oldAv
  if(!wantSkinned&&(oldAv.isGLB||!charGLBs[dt]))return oldAv
  const parent=oldAv.root.parent||scene
  const pos=oldAv.root.position.clone(),rot=oldAv.root.rotation.clone(),vis=oldAv.root.visible,bagVis=!!oldAv.bag?.visible,prevExpr=oldAv.expr
- const next=person(id,staff,dt,isCrowd)
+ const next=person(id,staff,dt,isCrowd,staffRole)
  if(parent!==scene)parent.add(next.root)
  next.root.position.copy(pos);next.root.rotation.copy(rot);next.root.visible=vis
  if(next.bag)next.bag.visible=bagVis
@@ -7225,13 +7255,13 @@ function upgradeOneAvatar(){
   }
  }
  for(const stObj of staffAvatars.values()){
-  const want=pickSkinnedKey(20+stObj.idx,true,stObj.av.demoType)
+  const want=pickSkinnedKey(20+stObj.idx,true,stObj.av.demoType,false,stObj.role)
   if((!stObj.av.isSkinned&&(want||(!stObj.av.isGLB&&charGLBs[stObj.av.demoType])))||(stObj.av.isSkinned&&want&&stObj.av.skinKey!==want)){
    const sku=stObj.heldSku
    const crateVis=!!stObj.crateMount?.visible
    clearStaffGarment(stObj)
    stObj.crateMount?.removeFromParent()
-   stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,true,stObj.av.demoType)
+   stObj.av=swapAvatarGLB(stObj.av,20+stObj.idx,true,stObj.av.demoType,false,stObj.role)
    updateBadge(stObj,stObj.badgeSlot,stObj.badgeTitle)
    stObj.holdMount=group(stObj.av.elbows[0]||stObj.av.torso,.06,-.20,.22)
    stObj.crateMount=group(stObj.av.torso,0,1.08,.36)
@@ -7242,20 +7272,26 @@ function upgradeOneAvatar(){
    return true
   }
  }
- if(!streetPromoter.isSkinned&&(pickSkinnedKey(7,true,streetPromoter.demoType,true)||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType]))){
-  mega.removeFromParent();promoterSign.removeFromParent()
-  streetPromoter=swapAvatarGLB(streetPromoter,7,true,streetPromoter.demoType,true)
-  mega.visible=!streetPromoter.isSkinned
-  if(!streetPromoter.isSkinned)(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
-  streetPromoter.root.add(promoterSign)
-  return true
+ {
+  const wantProm=pickSkinnedKey(7,true,streetPromoter.demoType,false,'promoter')
+  if((!streetPromoter.isSkinned&&(wantProm||(!streetPromoter.isGLB&&charGLBs[streetPromoter.demoType])))||(streetPromoter.isSkinned&&wantProm&&streetPromoter.skinKey!==wantProm)){
+   mega.removeFromParent();promoterSign.removeFromParent()
+   streetPromoter=swapAvatarGLB(streetPromoter,7,true,streetPromoter.demoType,false,'promoter')
+   mega.visible=!streetPromoter.isSkinned
+   if(!streetPromoter.isSkinned)(streetPromoter.elbows[1]||streetPromoter.torso).add(mega)
+   streetPromoter.root.add(promoterSign)
+   return true
+  }
  }
- if(!pitchStaff.isSkinned&&(pickSkinnedKey(5,'推销顾问',pitchStaff.demoType,true)||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType]))){
-  pitchHold.removeFromParent();pitchSign.removeFromParent()
-  pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType,true)
-  ;(pitchStaff.elbows[0]||pitchStaff.torso).add(pitchHold)
-  pitchStaff.root.add(pitchSign)
-  return true
+ {
+  const wantPitch=pickSkinnedKey(5,'推销顾问',pitchStaff.demoType,false,'stylist')
+  if((!pitchStaff.isSkinned&&(wantPitch||(!pitchStaff.isGLB&&charGLBs[pitchStaff.demoType])))||(pitchStaff.isSkinned&&wantPitch&&pitchStaff.skinKey!==wantPitch)){
+   pitchHold.removeFromParent();pitchSign.removeFromParent()
+   pitchStaff=swapAvatarGLB(pitchStaff,5,'推销顾问',pitchStaff.demoType,false,'stylist')
+   ;(pitchStaff.elbows[0]||pitchStaff.torso).add(pitchHold)
+   pitchStaff.root.add(pitchSign)
+   return true
+  }
  }
  for(let i=0;i<streetWalkers.length;i++){
   const sw=streetWalkers[i],next=swapAvatarGLB(sw.av,30+i,null,sw.av.demoType,true)
@@ -7290,9 +7326,11 @@ function upgradeOneAvatar(){
  work.refreshAvatars?.()
  return false
 }
+let avatarUpgradeSkipped=0
 function drainAvatarQueue(prevFrameMs){
  if(!avatarUpgradePending)return
- if(prevFrameMs>110)return
+ if(prevFrameMs>110&&++avatarUpgradeSkipped<6)return
+ avatarUpgradeSkipped=0
  const t0=performance.now()
  const budget=prevFrameMs<28?8:4
  let done=0

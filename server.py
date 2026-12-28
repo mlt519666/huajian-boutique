@@ -244,7 +244,7 @@ def flagship_store(now):
             dict(id='st3',name='林婉柔',role='tailor',level=5,xp=20,floor=1),
             dict(id='st4',name='陆景明',role='merchandiser',level=6,xp=30,floor=1),
             dict(id='st5',name='苏星禾',role='promoter',level=5,xp=50,floor=1),
-            dict(id='st6',name='温知夏',role='barista',level=6,xp=70,floor=1),
+            dict(id='st6',name='温知行',role='barista',level=6,xp=70,floor=1),
         ],
         custodian='st1',
         commissions=[],
@@ -286,8 +286,12 @@ def weekly_style(now):
     sku=week%len(WEEKLY_STYLES)
     return dict(sku=sku,label=WEEKLY_STYLES[sku],bonus=12,next=WEEKLY_STYLES[(sku+1)%6])
 
+def mystery_guest_unlocked(s):
+    return bool(s and (s.get('level',1)>=3 or 1 in (s.get('stories') or []) or s.get('floors',1)>=2))
+
 def guest_profile(s,n):
     if n==0 and s.get('regular') and 'profile' in s['regular']:return s['regular']['profile']
+    if mystery_guest_unlocked(s) and n%5==2:return 10
     return (n+s['day']-1)%8
 
 def remember_sale(s,n,sku):
@@ -322,7 +326,10 @@ def visitor(s,now=None,n=None,shelf=None):
     weekly=weekly_style(now) if now is not None and s['day']>=2 else None
     kind=i if i<floor.BASE_COUNT else s['designs'][i]['kind']
     style_bonus=weekly['bonus'] if weekly and weekly['sku']==kind else 0
-    budget=round(budget+weather_bonus+trend_bonus+style_bonus,1)
+    prof=guest_profile(s,n)
+    mystery_guest=(prof==10)
+    mystery_bonus=45 if mystery_guest else 0
+    budget=round(budget+weather_bonus+trend_bonus+style_bonus+mystery_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -341,7 +348,7 @@ def visitor(s,now=None,n=None,shelf=None):
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
                 measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,trendBonus=trend_bonus,regularSku=regular['sku'] if regular else None,
                 sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(size,1)==0),
-                n=n,mood=mood,profile=guest_profile(s,n),styleBonus=style_bonus,
+                n=n,mood=mood,profile=prof,mysteryGuest=mystery_guest,mysteryBonus=mystery_bonus,styleBonus=style_bonus,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
 def sync_sizes(s):
@@ -1658,7 +1665,15 @@ def run(world,u,p,now):
         check(now>=s['floorMeta'][str(fl)].get('readyAt',0),'该楼层尚在施工中，完工后方可排班入职','E_IN_TRANSIT')
         debit(spec['hireCost'])
         used={st['name'] for st in s['staff']}
-        nm=next((n for n in catalog.STAFF_NAMES if n not in used),f'顾问{len(s["staff"])+1}')
+        role_names={
+            'cashier':['沈念安','沈书瑶','许知意'],
+            'merchandiser':['程慕远','陆景明','江砚辞'],
+            'stylist':['顾清辞','许青栀','叶知秋'],
+            'barista':['温知行','周屿白','苏景淮'],
+            'promoter':['苏星禾','唐糖','林星晚'],
+            'tailor':['林婉柔','叶清欢','许知意'],
+        }.get(role_id,[])
+        nm=next((n for n in role_names+list(catalog.STAFF_NAMES) if n not in used),f'顾问{len(s["staff"])+1}')
         lbl=s['floorMeta'][str(fl)]['label']
         s['staff'].append(dict(id='st_'+uuid.uuid4().hex[:6],name=nm,role=role_id,level=1,xp=0,floor=fl))
         s['last']=f'🎉 {nm}（{spec["name"]} · 日薪 ¥{spec["dailyWage"]}）已入职 {lbl}！'

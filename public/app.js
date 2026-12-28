@@ -225,14 +225,21 @@ const npcPortrait=(ch,castFile='')=>{
 const STAFF_ROLE_PORTRAITS={
  cashier:'cast_user_custom_04',
  merchandiser:'cast_user_custom_05',
- stylist:'cast_user_custom_03',
- tailor:'cast_user_custom_06',
- promoter:'cast_cust_qipao_lady',
- barista:'cast_user_custom_01',
+ stylist:'cast_staff_stylist',
+ tailor:'cast_staff_tailor',
+ promoter:'cast_staff_promoter',
+ barista:'cast_staff_barista',
+}
+const STAFF_ROLE_CAST_ID={
+ cashier:'user_custom_04',
+ merchandiser:'user_custom_05',
+ stylist:'staff_stylist',
+ tailor:'staff_tailor',
+ promoter:'staff_promoter',
+ barista:'staff_barista',
 }
 const staffPortrait=(roleId,cls='',name='')=>{
- const male=['陆景明','周屿白','程慕远','江砚辞'].includes(name)
- const file=male?'cast_user_custom_05':(STAFF_ROLE_PORTRAITS[roleId]||'cast_user_custom_04')
+ const file=STAFF_ROLE_PORTRAITS[roleId]||(['陆景明','周屿白','程慕远','江砚辞','温知行'].includes(name)?'cast_user_custom_05':'cast_user_custom_04')
  return '<img class="staffPortrait '+cls+'" alt="" src="/portraits/'+file+'.webp">'
 }
 const sizeStockHtml=i=>{
@@ -1853,8 +1860,14 @@ const streetCast=[
  ['kid_girl','糖糖','妈妈说演出那天要一起穿漂亮衣服！'],
  ['kid_boy','豆豆','爸爸答应带我出海，我来给他挑件礼物。'],
  ['user_custom_04','沈念安','我在收银台记下了客人的尺码，明天记得备货。'],
- ['user_custom_05','程慕远','把本周热款陈列在入口，路过的人看得见。']
+ ['user_custom_05','程慕远','把本周热款陈列在入口，路过的人看得见。'],
+ ['cust_mystery_vip','墨兰（神秘顾客）','不必打听我是谁。若这件成衣的剪裁与光泽能打动我，整季私定单我都留给你们。'],
+ ['staff_stylist','顾清辞','把主推款与丝巾配成一套，客人更容易一眼心动。'],
+ ['staff_barista','温知行','刚冲好冷萃与花果茶，客人在歇脚区多留三分钟，成交率就会上去。'],
+ ['staff_promoter','苏星禾','街角橱窗换上亮色主推款后，路过驻足的客流明显变多了！'],
+ ['staff_tailor','林婉柔','肩线收半分、袖口放一寸，客人穿上身的那一刻最见老店功夫。']
 ]
+const mysteryUnlockedLocal=shop=>!!(shop&&((shop.level||1)>=3||(shop.stories||[]).includes(1)||(shop.floors||1)>=2))
 window.checkoutProfile=i=>streetCast[i]?.slice(1)
 function castLink(i){
  const person=streetCast[i]
@@ -1889,11 +1902,15 @@ function streetJournal(){
  const c=d.checkin,w=d.weeklyStyle
  if(!c||!w)return ''
  const days=c.rewards.map((v,i)=>'<span class="'+(i<c.count?'signed':i===c.count&&!c.claimed?'today':'')+'">第'+(i+1)+'天<b>'+(i<c.count?'已领':'¥'+v)+'</b></span>').join('')
+ const mysteryOpen=mysteryUnlockedLocal(s)
+ const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 预算 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
+  '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」现已开始随机暗访本店，每单自带 +¥45 鉴赏加价。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可吸引她到店并解锁 3D 档案。')+'</small>'+
+  '<div class="row">'+castLink(10)+'</div></div>'
  return '<div class="cleanCard"><div class="row"><b>春日街 · 七日签到</b>'+(c.claimed?'<b>今日已领 · 明日 ¥'+c.rewards[c.count%7]+'</b>':btn('签到领 ¥'+c.rewards[c.count],'daily_checkin','gold'))+'</div><div class="stampRow">'+days+'</div><small>北京时间零点更新，漏签或满七天后从第一天开始。经营金直接到账。</small></div>'+
  '<div class="split2"><div class="splitCol">'+(dailyOrderHtml()||'<div class="cleanCard">明日开门收到第一封订单。开门后 3 分钟内成交，加送面料。</div>')+
  '<div class="cleanCard"><b>本周流行 · '+w.label+'</b><div class="row">'+productIcon(w.sku)+'<span>'+lineName(w.sku)+' · 在架 '+(s.shelf[w.sku]||0)+' 件</span>'+btn('查看库存','经营','btnSoft')+'</div><small>第 2 个营业日起，主选这款或同版原创时，预算增加 ¥'+w.bonus+'。每周一换款，下周是'+w.next+'。</small></div></div>'+
- '<div class="splitCol"><div class="cleanCard"><b>'+(g.regularSku!=null?'回头客':'下一位顾客')+' · '+streetCast[g.profile][1]+'</b><p>'+(s.dailyOrder?.profile===g.profile?'想买'+lineName(g.i)+' · '+g.size+' 码 · 预算 ¥'+g.budget:'“'+streetCast[g.profile][2]+'”')+'</p><div class="row">'+castLink(g.profile)+btn('查看 VIP 委托','commissions','green')+'</div></div>'+
- '<div class="cleanCard"><b>店员建议 · 程慕远</b><small>'+streetCast[9][2]+'</small>'+castLink(9)+'</div></div></div>'+orderBookHtml()
+ '<div class="splitCol"><div class="cleanCard"><b>'+(g.mysteryGuest?'神秘顾客暗访':g.regularSku!=null?'回头客':'下一位顾客')+' · '+(streetCast[g.profile]?.[1]||'新客')+'</b><p>'+(s.dailyOrder?.profile===g.profile?'想买'+lineName(g.i)+' · '+g.size+' 码 · 预算 ¥'+g.budget:'“'+(streetCast[g.profile]?.[2]||'')+'”')+'</p><div class="row">'+castLink(g.profile)+btn('查看 VIP 委托','commissions','green')+'</div></div>'+
+ mysteryCard+'<div class="cleanCard"><b>店员建议 · 程慕远</b><small>'+streetCast[9][2]+'</small>'+castLink(9)+'</div></div></div>'+orderBookHtml()
 }
 function manage(){
  const BD=window.BOUTIQUE_DATA
@@ -2204,6 +2221,8 @@ function renderTrialBanner(){
 
 let showcaseAuto=false,inviteJoinTried=false
 function draw(){
+ window.__mysteryUnlocked=mysteryUnlockedLocal(s)
+ window.fleurCastBook?.refreshCount?.()
  if(window.floor3d)floor3d.update(d)
  if(!s.setup&&!showcaseAuto&&(wantShowcase||wantStarter)){
   showcaseAuto=true;sync({...jobContext(),action:wantShowcase?'showcase':'starter'});return
@@ -2680,6 +2699,7 @@ function openPage(a){
   '<div class="staffFooter"><div class="floorChips">'+(fmList.length>1?fmList.map(m=>'<button type="button" class="'+((st.floor??1)===m.floor?'picked':'')+'" data-a="assignStaff:'+st.id+':'+m.floor+'">'+m.label+'</button>').join(''):'')+
   otherBranches.map(b=>'<button type="button" data-a="transferStaff:'+st.id+':'+b.idx+'">→'+(b.idx===0?'总店':'分店'+b.idx)+'</button>').join('')+'</div>'+
   '<div class="actRow">'+(st.level<10?btn('特训 ¥90','trainStaff:'+st.id,'gold'):'<span class="pillTag">满级</span>')+
+  btn('3D 档案','castId:'+(STAFF_ROLE_CAST_ID[st.role]||'user_custom_04'),'btnSoft')+
   ((st.floor??1)===curF?btn('看服务','observe:'+st.id,'green'):'')+btn('解雇','fireStaff:'+st.id,'btnDanger')+'</div></div></div>'
  }).join('')+'</div>':'<div class="cleanCard"><small>暂无在岗员工。在右侧招募对应岗位后，员工将在店内自动巡店服务并创造实际营收。</small></div>'
  const hireShort={
@@ -3033,7 +3053,12 @@ document.onclick=e=>{
  }
  if(a==='journal'){if(d.checkin)openPage('journal');return}
  if(a==='daily_checkin'){sync({...jobContext(),action:'daily_checkin'});return}
- if(a.startsWith('streetCast:')){
+ if(a.startsWith('castId:')){
+ const cid=a.slice(7)
+ if(!window.fleurCastBook)return toast('人物图鉴正在加载')
+ modal.close();window.fleurCastBook.open(cid);return
+}
+if(a.startsWith('streetCast:')){
   const cast=streetCast[+a.split(':')[1]]
   if(!window.fleurCastBook||!cast)return toast('人物图鉴正在加载')
   modal.close();window.fleurCastBook.open(cast[0]);return

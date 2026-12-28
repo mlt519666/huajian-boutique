@@ -103,7 +103,7 @@ if __name__ == '__main__':
             n for n in z.namelist()
             if n.endswith(('_lod0.glb','_lod1.glb')) or n.startswith('models/cat_') or n == 'models/prop_mannequin.glb'
         ]
-        assert len(names) == 30, len(names)
+        assert len(names) == 40, len(names)
         before = after = img_before = img_after = webp_total = 0
         for name in names:
             source, packed = (PUBLIC/name).read_bytes(), z.read(name)

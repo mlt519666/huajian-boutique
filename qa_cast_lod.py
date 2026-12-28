@@ -91,7 +91,7 @@ if __name__ == '__main__':
                 print('CAST_ORIGINAL_FALLBACK_OK')
                 browser.close()
                 sys.exit(0)
-            assert matched==30
+            assert matched==35
             page.wait_for_timeout(3000)
             result=page.evaluate("compareCast()")
             for key in ('entrance','street'):
