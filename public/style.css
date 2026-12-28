@@ -2018,3 +2018,34 @@ img.staffPortrait,img.staffPortrait.sm{object-fit:cover;object-position:center t
  .trialOfferCard small{font-size:11px;line-height:1.35}
  #trialBanner{top:calc(env(safe-area-inset-top) + 46px);padding:5px 10px}
 }
+
+/* Forced Tutorial Spotlight Lock & Gray-Out Guard */
+#coachBackdrop{position:fixed;inset:0;z-index:22;background:rgba(14,22,19,.44);backdrop-filter:grayscale(.45);pointer-events:none;transition:opacity .18s ease}
+#coachBackdrop[hidden]{display:none!important}
+#coachLine{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#coachLine .coachLineTxt{flex:1;min-width:0}
+#coachLine .coachSkipInline{flex:none;padding:4px 9px;border-radius:7px;border:1px solid rgba(255,244,210,.45);background:rgba(255,255,255,.12)!important;color:#fff4d2!important;font-size:11.5px;font-weight:600;cursor:pointer;pointer-events:auto!important;filter:none!important;opacity:1!important}
+#coachLine .coachSkipInline:hover{background:rgba(255,255,255,.22)!important}
+body.coachLock #head{z-index:30}
+body.coachLock #head button:not(.practiceFocus):not(.coachAllow),
+body.coachLock #pad:not(.practiceFocus):not(.coachAllow),
+body.coachLock #service button:not(.practiceFocus):not(.coachAllow),
+body.coachLock #tools,
+body.coachLock #nav,
+body.coachLock #opsDrawer{opacity:.28!important;filter:grayscale(.95)!important;pointer-events:none!important;cursor:not-allowed!important}
+body.coachLock #head button.practiceFocus,
+body.coachLock #pad.practiceFocus,
+body.coachLock #pad.coachAllow,
+body.coachLock #service button.practiceFocus,
+body.coachLock #service button.coachAllow{position:relative;z-index:45;opacity:1!important;filter:none!important;pointer-events:auto!important}
+body.coachLock #head button.practiceFocus,
+body.coachLock #service button.practiceFocus{box-shadow:0 0 0 4px rgba(255,186,72,.42),0 8px 24px rgba(14,26,22,.36)!important}
+dialog.coachModalLock #panel button:not(.practiceFocus):not(.coachAllow):not(.coachSkipInline),
+dialog.coachModalLock #panel input:not(.practiceFocus):not(.coachAllow),
+dialog.coachModalLock #panel select:not(.practiceFocus):not(.coachAllow),
+dialog.coachModalLock #panel summary:not(.practiceFocus):not(.coachAllow){opacity:.28!important;filter:grayscale(.95)!important;pointer-events:none!important;cursor:not-allowed!important}
+dialog.coachModalLock #panel .practiceFocus,
+dialog.coachModalLock #panel .coachAllow{position:relative;z-index:25;opacity:1!important;filter:none!important;pointer-events:auto!important}
+dialog.coachModalLock #panel .practiceFocus{box-shadow:0 0 0 5px rgba(255,186,72,.38),0 6px 20px rgba(18,32,26,.28)!important}
+dialog.coachModalLock #panel .hireCard.practiceFocus :is(b,span){color:#faf7f1!important}
+dialog.coachModalLock #panel .hireCard.practiceFocus small{color:#e7dfc8!important}

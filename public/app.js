@@ -766,6 +766,13 @@ function showPurchase(){
  $('#turntable').append(mark);setTimeout(()=>mark.remove(),1900)
 }
 window.prop=a=>{
+ if(isCoachGuardOn()){
+  const ok=(coach.step===4||coach.step===5)&&a==='电脑'
+  if(!ok){
+   if(coach?.fold){coach.fold=false;coachSave();renderOnboardPopup()}
+   return toast('新手引导中，请先按高亮提示操作（其他区域已锁定）')
+  }
+ }
  if(a==='高峰'){
  if(d.work||s.closed)return
  if(s.peak)return toast('高峰已开启')
@@ -1347,7 +1354,56 @@ function dismissOnboard(openGuide=false){
 
 let coach=null
 function tourKey(){return 'practice41:'+d.pid+':'+d.at}
-function clearPulse(){document.querySelectorAll('.practiceFocus').forEach(n=>n.classList.remove('practiceFocus'));$('#coachLine')?.remove()}
+const coachActive=()=>!!(coach&&s?.setup&&!activeJob()&&!editingControls&&!d?.flagshipTrial?.active)
+const isCoachGuardOn=()=>coachActive()&&!window.floor3d?.work?.active?.()&&!(modal.open&&['guide','帮助'].includes(page))
+function setCoachLine(tip){
+ if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"><span class="coachLineTxt"></span><button type="button" class="coachSkipInline" data-a="dismissOnboard">跳过教学</button></div>')
+ const txt=$('#coachLine .coachLineTxt')
+ if(txt&&txt.textContent!==tip)txt.textContent=tip
+}
+function isCoachElementAllowed(el){
+ if(!el)return true
+ if(el.dataset?.a==='dismissOnboard')return true
+ if(el.closest('#onboardPopup,#coachLine,#trialBanner,#previewAdDlg,#tapConsentGate,#rotateGate'))return true
+ if(el.id==='lessonPin'||el.closest('#lessonPin'))return true
+ if(el.classList.contains('practiceFocus')||el.classList.contains('coachAllow'))return true
+ if(el.closest('.practiceFocus,.coachAllow'))return true
+ return false
+}
+function coachSpendBlocked(p){
+ if(!coachActive()||!p?.action)return false
+ const act=p.action
+ if(act==='buy')return !(coach.step===5&&+(p.qty||0)<=3)
+ if(act==='hire_staff')return !(coach.step===12&&p.role==='cashier')
+ if(act==='expand_scale')return coach.step!==13
+ return ['buy_ext','fixture','buy_fixture_ext','supplier','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','design','reproduce','upgrade_speed','branch','build_floor','train_staff','service_desk','gacha','invite_friend','create_invite_link','expand'].includes(act)
+}
+function syncCoachLock(){
+ document.querySelectorAll('.coachAllow').forEach(n=>n.classList.remove('coachAllow'))
+ const locked=isCoachGuardOn()
+ document.body.classList.toggle('coachLock',locked)
+ modal.classList.toggle('coachModalLock',locked&&modal.open)
+ const uiOnly=locked&&!modal.open&&[3,9,10,11,12,13,14].includes(coach.step)
+ document.body.classList.toggle('coachUiOnly',uiOnly)
+ const bd=$('#coachBackdrop')
+ if(bd)bd.hidden=!uiOnly
+ if(!locked)return
+ if(opsDrawerOpen){
+  opsDrawerOpen=false
+  const dr=$('#opsDrawer'),ob=$('#opsBtn')
+  if(dr)dr.hidden=true;if(ob)ob.setAttribute('aria-expanded','false')
+ }
+ if(!modal.open){
+  const n=coach.step
+  if(n===2||(n>=4&&n<=8))$('#pad')?.classList.add('coachAllow')
+  const svcBtn=$('#service button')
+  if(svcBtn){
+   const allowSvc=(n===2&&nearTask('收银')<.75)||((n===4||n===5)&&nearTask('电脑')<.75)||((n===6||n===7)&&nearTask('补货')<.75)||(n===8&&carrying()&&floor3d.byRack(carrying().i))
+   if(allowSvc)svcBtn.classList.add('coachAllow')
+  }
+ }
+}
+function clearPulse(){document.querySelectorAll('.practiceFocus,.coachAllow').forEach(n=>n.classList.remove('practiceFocus','coachAllow'));$('#coachLine')?.remove()}
 function coachSave(){try{localStorage.setItem(tourKey(),JSON.stringify(coach))}catch{}}
 function startPractice(){
  if(!s?.setup||s.closed||activeJob()){toast('请先开门并结束协作，再开始练习');return}
@@ -1400,9 +1456,8 @@ function storeLesson(el){
   }
   if(step===14&&page==='floors')tip='扩建已生效。核对新面积，关闭面板完成教学。'
   const node=$('#panel [data-a="'+focus+'"]')
-  if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
-  if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
-  $('#coachLine').textContent=tip
+  if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus');node.scrollIntoView?.({block:'nearest'})}
+  setCoachLine(tip)
   return
  }
  if($('#coachLine')||el.dataset.step!==String(step))clearPulse()
@@ -1435,13 +1490,14 @@ function endCoach(){
  clearPulse()
  try{localStorage.removeItem(tourKey())}catch{}
  coach=null
+ syncCoachLock()
 }
 // Track local gestures independently from network polling.
 setInterval(()=>{
  if(touchPlay()&&coach&&coach.step<2&&!modal.open&&!document.hidden&&!editingControls)renderOnboardPopup()
 },150)
 function renderOnboardPopup(){
- try{return updateLesson()}finally{markLessonTarget()}
+ try{return updateLesson()}finally{markLessonTarget();syncCoachLock()}
 }
 function markLessonTarget(){
  const el=$('#onboardPopup'),pin=$('#lessonPin')
@@ -1493,7 +1549,7 @@ function updateLesson(){
  }
  let seen=false
  try{seen=localStorage.getItem('rk_guide_seen_'+d.pid)==='1'}catch{}
- const eligible=(!window.singlePreview||touchPlay())&&!editingControls&&s?.setup&&!s.closed&&!activeJob()&&!floor3d.work.active()&&
+ const eligible=(!window.singlePreview||touchPlay())&&!editingControls&&!d?.flagshipTrial?.active&&s?.setup&&!s.closed&&!activeJob()&&!floor3d.work.active()&&
  (coach||(!d.guideSeen&&!seen&&!onboardDismissed&&(authUser||userCompletedSetup||qs.get('v')==='40'||qs.has('guide'))))
  if(!eligible){el.hidden=true;clearPulse();return}
  if(!coach){if(modal.open)return;$('#storyGuide').hidden=true;coach={key,step:0,start:floor3d.pose().map(Number),soldBase:s.sold||0};coachSave()}
@@ -1529,8 +1585,7 @@ function updateLesson(){
    const tip=page==='经营'?'核对货架现货与顾客预算，点 × 返回收银台。':'点 × 回到卖场，继续「完成第一笔收银」。'
    const node=$('#panel [data-a="exit"]')
    if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
-   if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
-   $('#coachLine').textContent=tip
+   setCoachLine(tip)
    return
   }
   if($('#coachLine')||el.dataset.step!=='2')clearPulse()
@@ -1586,9 +1641,7 @@ function updateLesson(){
   else hint='点 × 回到卖场，继续「'+title+'」。'
   const node=focus&&$(focus)||$('#panel [data-a="exit"]')
   if(node&&!node.classList.contains('practiceFocus')){clearPulse();node.classList.add('practiceFocus')}
-  if(!$('#coachLine'))$('#panel').insertAdjacentHTML('afterbegin','<div id="coachLine"></div>')
-  const line=$('#coachLine')
-  if(line.textContent!==hint)line.textContent=hint
+  setCoachLine(hint)
   return
  }
  if($('#coachLine'))clearPulse()
@@ -2139,6 +2192,17 @@ function draw(){
 }
 window.rideFloor=fl=>{if(s&&(s.currentFloor??1)!==fl)sync({...jobContext(),action:'switch_floor',floor:fl})}
 window.station=(a,i)=>{
+ if(isCoachGuardOn()){
+  const n=coach.step
+  const ok=(n===2&&(a==='收银'||(a==='E'&&nearTask('收银')<.75)))
+   ||((n===4||n===5)&&(a==='电脑'||(a==='E'&&nearTask('电脑')<.75)))
+   ||((n===6||n===7)&&(a==='补货'||(a==='E'&&nearTask('补货')<.75)))
+   ||(n===8&&carrying()&&(a==='E'||a==='补货'))
+  if(!ok){
+   if(coach?.fold){coach.fold=false;coachSave();renderOnboardPopup()}
+   return toast('新手引导中，请先按高亮指引步骤操作')
+  }
+ }
  if(a==='E')return interact()
  if(a==='补货'&&carrying()&&carrying().i!==i)return toast('请找'+lineName(carrying().i)+'衣架')
  visit(a)
@@ -2204,7 +2268,8 @@ function openPage(a){
  title=d.work?'代班 · '+d.work.role:d.name+'　Lv.'+s.level+(d.at?' · 分店':'')
  html=floorMap()
  }else if(a==='电脑'){
- title='店务电脑';html=desk()
+  if(coach?.step===5&&coachActive()){pcDept=-1;nextDelivery=false}
+  title='店务电脑';html=desk()
  }else if(a==='商城'){
  title='货源与设施';html=market()
  }else if(a==='剧情'){
@@ -2662,6 +2727,10 @@ function openPage(a){
 window.offerCommand=fields=>sync({...jobContext(),action:'推销',...fields})
 window.dutyCommand=fields=>sync({...jobContext(),action:'staff_duty',...fields})
 async function sync(p,force=false){
+ if(coachSpendBlocked(p)){
+  toast('新手引导中已锁定无关消费，请按高亮指引完成当前步骤（或点「跳过教学」）')
+  return false
+ }
  if(busy){if(!p&&!force)return;await new Promise(resolve=>setTimeout(resolve,70));return sync(p,force)}
  busy=true
  try{
@@ -2871,6 +2940,25 @@ document.addEventListener('input',e=>{
   if(clr)clr.hidden=!el.value.length
  }
 })
+document.addEventListener('click',e=>{
+ if(!isCoachGuardOn())return
+ const el=e.target?.closest?.('button, a, input, select, summary, [data-a]')
+ if(!el||isCoachElementAllowed(el))return
+ e.preventDefault()
+ e.stopImmediatePropagation()
+ if(coach?.fold){coach.fold=false;coachSave();renderOnboardPopup()}
+ toast('新手引导中，请先点击高亮指引步骤（无关区域已置灰锁定）')
+},true)
+window.addEventListener('keydown',e=>{
+ if(!isCoachGuardOn())return
+ if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return
+ const k=e.key.toLowerCase()
+ if(['b','c','v','1','2','3','4','5','6','7','8','9'].includes(k)||(k==='m'&&coach.step!==3)){
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  toast('新手引导中已锁定快捷键，请按高亮指引操作')
+ }
+},true)
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&opsDrawerOpen){
   opsDrawerOpen=false
