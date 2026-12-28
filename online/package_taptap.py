@@ -3,6 +3,10 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 import json
 import re
+if __package__:
+    from .compact_glb import compact
+else:
+    from compact_glb import compact
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / 'public'
@@ -52,6 +56,8 @@ def build():
         path = (ROOT if name=='THREE-LICENSE.txt' else PUBLIC) / name
         assert path.resolve().is_relative_to(ROOT) and not path.is_symlink(), name
         data = path.read_bytes()
+        if name.endswith(('_lod1.glb','_lod0.glb')) or name.startswith('models/cat_'):
+            data = compact(data)
         if name in ('app.js','field.js'):
             for url in (b'/lessons/',b'/manual.html',b'/legal.html',b'/portraits/'):
                 data = data.replace(b"'"+url,b"'."+url).replace(b'"'+url,b'".'+url)
@@ -64,7 +70,8 @@ def build():
                 assert path.resolve().relative_to(PUBLIC).as_posix() in complete,(name,rel)
     OUTPUT.mkdir(exist_ok=True,parents=True)
     manifest = {}
-    for label, names in {**groups,'complete':complete}.items():
+    startup = complete - groups['catalog'] - groups['gallery']
+    for label, names in {**groups,'startup':startup,'complete':complete}.items():
         target = OUTPUT/f'{label}.zip'
         with ZipFile(target,'w') as z:
             for name in sorted(names):
@@ -73,6 +80,8 @@ def build():
             assert z.testzip() is None and set(z.namelist()) == names
         manifest[label] = dict(bytes=target.stat().st_size,files=sorted(names))
         print(target.name, len(names), target.stat().st_size)
+    if manifest['startup']['bytes'] >= 20_000_000:
+        raise ValueError('H5 startup budget exceeded')
     manifest['excluded'] = sorted(p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob('*')
                                   if p.is_file() and p.relative_to(PUBLIC).as_posix() not in complete)
     (OUTPUT/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')

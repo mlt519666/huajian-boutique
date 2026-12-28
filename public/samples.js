@@ -3,7 +3,7 @@
 import * as T from './three.module.min.js'
 import { loadGLB, clonePropGLB } from './glb.js'
 
-const GLB_VER = '28'
+const GLB_VER = '29'
 const CAT_KEYS = ['shirt', 'coat', 'dress', 'skirt', 'trousers', 'bag', 'shoe', 'accessories', 'jewelry']
 const catGLBs = {}
 let _pbrRef = null

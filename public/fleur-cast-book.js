@@ -911,7 +911,7 @@ async function selectCharacter(id) {
   statusEl.classList.add('show')
 
   try {
-    const url = new URL(entry.model + "?v=33", import.meta.url).href
+    const url = new URL(entry.model + "?v=34", import.meta.url).href
     const gltf = await pipe.loadRawGLB(url)
     if (seq !== loadSeq) return
     const rig = pipe.buildRigInstance(gltf, {

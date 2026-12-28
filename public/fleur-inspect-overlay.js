@@ -3,7 +3,7 @@
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
 import * as T from './three.module.min.js'
 import { initParisianPBR, loadGLB, applyCalibratedPropPBR } from './glb.js'
-import { sampleModel, setCatalogPBR, describeItemCraft } from './samples.js?v=m43r5'
+import { sampleModel, setCatalogPBR, describeItemCraft } from './samples.js?v=m43r6'
 import { makeCanvas, buildParisianStudioEnv } from './materials-pbr.js'
 
 const lowMemory = (navigator.deviceMemory || 8) <= 4 || (!navigator.deviceMemory && navigator.maxTouchPoints > 0 && (navigator.hardwareConcurrency || 8) <= 4)

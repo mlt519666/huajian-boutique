@@ -18,7 +18,10 @@ with ZipFile(bundle/'complete.zip') as z, tempfile.TemporaryDirectory() as tmp, 
         with ZipFile(bundle/f'{group}.zip') as part:
             assert all(z.read(key)==part.read(key) for key in part.namelist())
     public = Path(tmp)/'public'
-    z.extractall(public)
+    optional = set(record['catalog']['files'] + record['gallery']['files'])
+    with ZipFile(bundle/'startup.zip') as startup:
+        assert set(startup.namelist()) == set(z.namelist()) - optional
+        startup.extractall(public)
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
@@ -34,11 +37,38 @@ with ZipFile(bundle/'complete.zip') as z, tempfile.TemporaryDirectory() as tmp, 
         errors = []
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:errors.append((urlsplit(r.url).path,r.status)) if r.status>=400 else None)
-        page.goto(f'http://127.0.0.1:{port}/?showcase=1')
+        base = f'http://127.0.0.1:{port}/'
+        requests = []
+        page.on('request', lambda r: requests.append(urlsplit(r.url).path.lstrip('/')))
+        page.goto(base)
+        page.wait_for_function("typeof window.floor3d !== 'undefined'", timeout=90000)
+        page.wait_for_timeout(1500)
+        assert not (set(requests) & optional), set(requests) & optional
+        assert not errors, errors
+        print('LOGIN_STARTUP_ONLY_OK')
+        z.extractall(public, members=optional)
+        page.goto(base+'?showcase=1')
         page.wait_for_function('window.fullShopReady && floor3d.perf().glbsLoaded>=27 && floor3d.perf().castLod.available>=11',timeout=150000)
         page.wait_for_timeout(3300)
         print(page.evaluate("[performance.getEntriesByName('store-interactive')[0]?.startTime,floor3d.perf().glbsLoaded,floor3d.perf().castLod]"))
         assert not errors,errors
+        assert not set(requests).intersection(record['gallery']['files'])
+        decoded = page.evaluate('''async paths => {
+          const {loadGLB} = await import('./glb.js')
+          const {GLTFLoader} = await import('./vendor/GLTFLoader.js')
+          const loader = new GLTFLoader()
+          let total = 0
+          for (const path of paths) {
+            const root = path.startsWith('models/') ? await loadGLB(path) : (await loader.loadAsync(path)).scene
+            let count = 0
+            root.traverse(n => { if (n.isMesh && n.geometry.attributes.position.count) count++ })
+            if (!count) throw Error(path)
+            total += count
+          }
+          return total
+        }''',sorted(optional))
+        print('ON_DEMAND_MESHES', decoded)
+        assert not errors, errors
         browser.close()
         print('H5_ARCHIVE_SMOKE_OK')
     finally:

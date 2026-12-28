@@ -4,7 +4,7 @@ import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} fro
 import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js?v=m43r7'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
-import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
+import {sampleModel,setCatalogPBR} from './samples.js?v=m43r6'
 import {createWorkshop} from './workshop.js?v=m43r3'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
@@ -51,7 +51,7 @@ const SKINNED_SPECS=[
 const rawCharFileCache=new Map()
 const loadSharedCharGLB=fn=>{
  if(!rawCharFileCache.has(fn)){
-  rawCharFileCache.set(fn,realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v='+GLB_VER,import.meta.url).href))
+  rawCharFileCache.set(fn,realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v=34',import.meta.url).href))
  }
  return rawCharFileCache.get(fn)
 }
