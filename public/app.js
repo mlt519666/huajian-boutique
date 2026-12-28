@@ -271,7 +271,10 @@ const STORY_DILEMMAS=[
   b:{title:'标准旗舰全品类',sub:'男女童配饰珠宝一站式配齐',tag:'规模旗舰',reply:'林婉清：“全家庭都能在这里挑到合身衣裳，你的品牌已经站稳了。”'}}
 ]
 function storyChoiceKey(idx){return 'boutique.dilemma.v1.'+[invite,d?.at||0].join('.')+'.'+idx}
-function getStoryChoice(idx){try{return localStorage.getItem(storyChoiceKey(idx))||''}catch{return ''}}
+function getStoryChoice(idx){
+ if(s.storyChoices?.[idx])return s.storyChoices[idx]
+ try{const v=localStorage.getItem(storyChoiceKey(idx));return v==='a'||v==='b'?v:''}catch{return ''}
+}
 function setStoryChoice(idx,side){try{localStorage.setItem(storyChoiceKey(idx),side)}catch{}}
 function storyAvatarHtml(idx,cls='sgAvatar'){
  const c=STORY_CAST[idx%STORY_CAST.length]||STORY_CAST[0]
@@ -1627,10 +1630,12 @@ function manage(){
  const ledgerBox='<details class="ledgerDrawer"><summary><span>账房明细与库存核对</span><span class="pillTag">'+(aud.balanced?'账实平衡':'待核对')+'</span></summary><div class="ledgerBody">'+auditDetails(aud)+cashLog(s.books?.entries)+'</div></details>'
  const recBox=s.pendingRecovery?.length?'<div class="cleanCard"><b>旧档隔离清单 · '+s.pendingRecovery.length+' 项</b><small>已安全保留，不影响当前营业。</small></div>':''
  const sizeRescueBtn=adAvailable()&&!s.closed&&!s.ticket&&!d.activeInvite&&(g.sizeShortage||(s.shelf[g.i]||0)<=0)&&(d.adRestockSizeLeftToday??2)>0?adBtn('急救调货 '+(g.size||'M')+' 码（余 '+(d.adRestockSizeLeftToday??2)+'）','openAdRestockSize','gold'):''
+ const event=s.streetEvent
+ const trendLine=event?'<div class="cleanCard"><b>'+escHtml(event.title)+' · '+lineName(event.sku)+'</b><small>今天主选这款的顾客，预算多 ¥'+event.bonus+'。记得检查在架库存。</small></div>':''
  const weatherLine=g.weather?'<small>今日'+g.weather+' · 主选款适合'+g.season+'季时，顾客预算多 ¥4</small>':''
  const repeatLine=g.regularSku!=null&&(g.regularSku<BASE_COUNT||s.designs[g.regularSku])?'<small>回头客 · 昨天买了'+lineName(g.regularSku)+(g.i===g.regularSku?'，今天想再带一件。':'，今天想看看别款。')+'</small>':''
- const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn boutiqueGuest"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客 · '+lineName(g.i)+(g.size?'（'+g.size+' 码）':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+(g.weatherBonus?'（含天气 +¥'+g.weatherBonus+'）':'')+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div>'+repeatLine+'</div><div class="actRow">'+sizeRescueBtn+btn('送客','skip','btnSoft')+'</div></div></div>':''
- const leftCol='<div class="splitCol">'+hero+kpis+weatherLine+afterSalesCard()+guestCard+whLine+speedBox+ledgerBox+recBox+'</div>'
+ const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn boutiqueGuest"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客 · '+lineName(g.i)+(g.size?'（'+g.size+' 码）':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+(g.weatherBonus?'（含天气 +¥'+g.weatherBonus+'）':'')+(g.trendBonus?'（含热款 +¥'+g.trendBonus+'）':'')+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div>'+repeatLine+'</div><div class="actRow">'+sizeRescueBtn+btn('送客','skip','btnSoft')+'</div></div></div>':''
+ const leftCol='<div class="splitCol">'+hero+kpis+weatherLine+trendLine+afterSalesCard()+guestCard+whLine+speedBox+ledgerBox+recBox+'</div>'
  const rightItems=catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="cleanCard showcaseRackCard"><div class="row" style="align-items:center">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div style="flex:1;min-width:120px"><div class="row"><b>'+lineName(i)+'</b><span class="pillTag gold">¥'+s.price[i]+'</span></div><small>'+(i<BASE_COUNT?makers[i]:'原创高定')+' · 仓存 '+s.stock[i]+' 件</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+' / '+cap+'</span></div>'+sizeStockHtml(i)+'</div><div class="actRow">'+(s.stock[i]>0?btn('清仓','liquidateStock:'+i,'btnDanger'):'')+btn(cap?'调架':'配架','edit','btnSoft')+'</div></div></div>'}).join('')
  const rightCol='<div class="splitCol"><div class="secHead boutiqueSecHead"><b>陈列橱窗与尺码</b><span class="pillTag dark">可用 ¥'+fmt(d.cash)+'</span></div>'+rightItems+transit()+'</div>'
  return '<div class="split2">'+leftCol+rightCol+'</div>'
@@ -2038,9 +2043,11 @@ function openPage(a){
  '<div class="cards2 storyGridS1">'+storiesData.map((ch,idx)=>{
  const done=s.stories.includes(idx),ready=storyReadyLocal(idx),steps=ch.steps()
  const cast=STORY_CAST[idx%STORY_CAST.length],dil=STORY_DILEMMAS[idx],picked=getStoryChoice(idx)
- const dilBox=dil?'<div class="dilemmaBox"><div class="dilemmaHead"><b>本幕经营抉择</b>'+(picked?'<span class="pillTag gold">已选：'+escHtml(dil[picked].tag)+'</span>':'<span class="pillTag">2 选 1</span>')+'</div><p class="dilemmaPrompt">'+escHtml(dil.prompt)+'</p><div class="dilemmaBtns">'+
-  ['a','b'].map(side=>'<button type="button" class="dilemmaOpt'+(picked===side?' picked':'')+'" data-a="storyChoice:'+idx+':'+side+'"><b>'+escHtml(dil[side].title)+'</b><small>'+escHtml(dil[side].sub)+'</small></button>').join('')+
- '</div>'+(picked?'<div class="dilemmaReply">'+escHtml(dil[picked].reply)+'</div>':'')+'</div>':''
+ const locked=!!s.storyChoices?.[idx]
+ const confirmChoice=done&&picked&&!locked&&!d.work&&!d.activeInvite&&!window.singlePreview?btn('确认并领取 · 不可更改','confirmStory:'+idx+':'+picked,'gold'):''
+ const dilBox=dil?'<div class="dilemmaBox"><div class="dilemmaHead"><b>本幕经营抉择</b>'+(picked?'<span class="pillTag gold">'+(locked?'已确认：':'预选：')+escHtml(dil[picked].tag)+'</span>':'<span class="pillTag">2 选 1</span>')+'</div><p class="dilemmaPrompt">'+escHtml(dil.prompt)+'</p><div class="dilemmaBtns">'+
+  ['a','b'].map(side=>'<button type="button" class="dilemmaOpt'+(picked===side?' picked':'')+'" '+(locked?'disabled ':'')+'data-a="storyChoice:'+idx+':'+side+'"><b>'+escHtml(dil[side].title)+'</b><small>'+escHtml(dil[side].sub)+(window.singlePreview?'':side==='a'?' · VIP 积分 +25':' · 面料卷 +1')+'</small></button>').join('')+
+ '</div>'+(picked?'<div class="dilemmaReply">'+escHtml(dil[picked].reply)+'</div>':'')+confirmChoice+'</div>':''
  return '<div class="storyCard storyCardS1'+(done?' done':ready?' ready':'')+'"><div class="storyTop">'+storyAvatarHtml(idx,'storyPortraitS1')+'<div class="storyHeadMeta"><div class="row"><b>'+ch.title+'</b><span class="npcBadge">'+escHtml(cast.name)+'</span></div><small class="storyRole">'+escHtml(cast.role)+'</small><p class="quote">“'+ch.quote+'”</p></div></div>'+dilBox+'<div class="checks">'+
  steps.map(st=>'<button type="button" class="stepChip'+(st.ok?' ok':'')+'" data-a="guideStep:'+st.action+'">'+icon(st.icon)+'<span>'+st.text+'</span><em>'+(st.ok?'已达':'前往')+'</em></button>').join('')+
  '</div><div class="row storyFootS1"><small>奖励：'+ch.reward+'</small><div class="actRow"><button type="button" class="btnSoft" data-a="replayStory:'+idx+'">重温对白</button>'+(done?'<span class="pillTag">已达成</span>':ready?btn('领取奖励','claimStory'+idx,'gold'):'<span class="locked">进行中</span>')+'</div></div></div>'
@@ -2515,7 +2522,7 @@ async function sync(p,force=false){
   coach.step=3;coach.fold=false;coachSave()
  }
  d=data;s=d.shop;g=d.guest
- const stayOpen=['ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','restock_shelf','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_restock_size','ad_auto_tidy','ad_design_bonus','claim_offline','ad_offline_double']
+ const stayOpen=['story_choice','ambiance','clock','preview_floor','build_floor','skip_build','sign_wholesaler','buy_fabric','buy_clearance','unlock_catalog','buy_ext','stock_ext','restock_shelf','price_ext','buy_fixture_ext','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','upgrade_speed','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','sell_branch','friend_request','friend_accept','friend_reject','invite_friend','reject_invite','cancel_invite','create_invite_link','service_desk','unlock_case','resolve_after_sales','toggle_coop_decor','rate_coop','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_restock_size','ad_auto_tidy','ad_design_bonus','claim_offline','ad_offline_double']
  if((p&&!p.automatic&&!stayOpen.includes(p.action))||changed)modal.close()
  if(changed||p?.action==='switch'||p?.action==='branch'||p?.action==='sell_branch')target=''
  if(p?.action==='layout')floor3d.revert()
@@ -2574,9 +2581,14 @@ document.onclick=e=>{
   if(inp){inp.type=inp.type==='password'?'text':'password';inp.focus()}
   return
  }
+ if(a.startsWith('confirmStory:')){
+  const [,chapter,side]=a.split(':')
+  sync({...jobContext(),action:'story_choice',chapter:+chapter,side})
+  return
+ }
  if(a.startsWith('storyChoice:')){
   const [,idxStr,side]=a.split(':'),idx=+idxStr,dil=STORY_DILEMMAS[idx]
-  if(dil&&dil[side]){setStoryChoice(idx,side);openPage('剧情');toast('已记录本幕抉择：'+dil[side].tag)}
+  if(!s.storyChoices?.[idx]&&dil&&dil[side]){setStoryChoice(idx,side);openPage('剧情');toast('已预选，达成本章后可确认：'+dil[side].tag)}
   return
  }
  if(a.startsWith('replayStory:')){

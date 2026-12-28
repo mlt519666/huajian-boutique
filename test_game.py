@@ -66,6 +66,29 @@ class ShopTest(unittest.TestCase):
                 user['shops'][0].update(ledgerIn=[7]*6,ledgerSold=[0]*6)
             db.execute('update state set data=?',(json.dumps(data),))
 
+    def test_choice_and_daily_event(self):
+        with self.assertRaises(ValueError):command('A','story_choice',chapter=0,side='a')
+        shop=command('E','showcase')['shop']
+        with self.assertRaises(ValueError):command('E','story_choice',chapter=0,side='x')
+        a=command('E','story_choice',chapter=0,side='a')['shop']
+        self.assertEqual(a['vipPoints'],(shop.get('vipPoints',0)+25)%100)
+        with self.assertRaises(ValueError):command('E','story_choice',chapter=0,side='b')
+        b=command('E','story_choice',chapter=1,side='b')['shop']
+        self.assertEqual(b['fabricRolls'],shop['fabricRolls']+1)
+        command('E','close')
+        self.assertEqual(command('E','open')['shop']['storyChoices'],{'0':'a','1':'b'})
+        for day in (2,3):
+            command('A','close')
+            shop=command('A','open')['shop']
+            if day==2:self.assertNotIn('streetEvent',shop)
+        self.assertEqual(shop['streetEvent'],view()['shop']['streetEvent'])
+        event=shop['streetEvent']
+        guest=game.visitor(shop)
+        event['sku']=guest['i']
+        budget=game.visitor(shop)['budget']
+        del shop['streetEvent']
+        self.assertAlmostEqual(budget-game.visitor(shop)['budget'],event['bonus'])
+
     def test_regular_weather(self):
         first=view()['guest']
         self.assertFalse(first['weather'])

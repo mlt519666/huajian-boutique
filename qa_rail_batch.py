@@ -17,12 +17,20 @@ window.compareRails=()=>{
   return {bytes,calls:R.info.render.calls,image:canvas.toDataURL().split(',')[1]}
  }
  const pair=()=>{
-  const a=capture(()=>R.render(scene,camera)),b=capture(()=>renderStore(camera))
+  const a=capture(()=>R.render(scene,camera))
+  // Previous pass skipped all nested instance buffers and groups under three.
+  const active=railBatches
+  let prev
+  try{
+   railBatches=active.map(({parts,mesh})=>({mesh,parts:parts.filter(m=>!m.isInstancedMesh)})).filter(b=>b.parts.length>=3)
+   prev=capture(()=>renderStore(camera))
+  }finally{railBatches=active}
+  const b=capture(()=>renderStore(camera))
   let changed=0
   for(let i=0;i<a.bytes.length;i+=4){
    if([0,1,2].some(c=>Math.abs(a.bytes[i+c]-b.bytes[i+c])>8))changed++
   }
-  return {calls:[a.calls,b.calls],changed,pixels:w*h,images:[a.image,b.image]}
+  return {calls:[a.calls,b.calls],previous:prev.calls,changed,pixels:w*h,images:[a.image,b.image]}
  }
  const sample=displayItems.find(a=>a.node.visible&&railBatches.some(({parts})=>parts.some(m=>a.node.getObjectById(m.id))))
  if(!sample)throw Error('No batched garment')
@@ -70,7 +78,7 @@ if __name__ == '__main__':
                 data=result[key]
                 assert data['calls'][0]>=data['calls'][1], data
                 assert data['changed']/data['pixels']<.001,data
-            assert result['entrance']['calls'][0]>result['entrance']['calls'][1]
+            assert result['entrance']['previous']>result['entrance']['calls'][1]
             assert (out/'visible-after.png').read_bytes()!=(out/'hidden-after.png').read_bytes()
             assert not errors,errors
             browser.close()

@@ -270,7 +270,9 @@ def visitor(s,now=None,n=None,shelf=None):
     budget=round((base_val*seg['budgetMul'])+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b+min(24,floor_bud)+seg_bonus+case_bonus,1)
     weather,season=daily_weather(s['day'])
     weather_bonus=4 if season and season in item_meta.get('season','') else 0
-    budget=round(budget+weather_bonus,1)
+    event=s.get('streetEvent')
+    trend_bonus=event['bonus'] if event and event['sku']==i else 0
+    budget=round(budget+weather_bonus+trend_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -287,7 +289,7 @@ def visitor(s,now=None,n=None,shelf=None):
     reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
     if reserved:i=offer['i'];basket=[i]
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
-                measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,regularSku=regular['sku'] if regular else None,
+                measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,trendBonus=trend_bonus,regularSku=regular['sku'] if regular else None,
                 sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(size,1)==0),
                 n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
@@ -1044,7 +1046,7 @@ def run(world,u,p,now):
     s=place(fi) if fi else (place(w) if w else me['shops'][me['at']])
     check(p['day']==s['day'])
     if a in ('layout','skip','self_checkout'):check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
-    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','claim_offline','ad_offline_double','rate_coop','toggle_coop_decor'),'已打烊，请先开门')
+    check(not s['closed'] or a in ('hours','clock','ambiance','open','switch','branch','sell_branch','assign_custodian','transfer_stock','receive_transfer','cancel_transfer','clearance_liquidate','layout','story','story_choice','switch_floor','expand_scale','preview_floor','build_floor','skip_build','build_transit','hire_staff','train_staff','assign_staff','fire_staff','transfer_staff','unlock_catalog','buy_fixture_ext','place_floor','claim_commission','sign_wholesaler','buy_fabric','buy_clearance','ad_daily_bonus','claim_offline','ad_offline_double','rate_coop','toggle_coop_decor'),'已打烊，请先开门')
     g=visitor(s,now)
     i=g['i']
     active=[x for x in jobs if place(x) is s]
@@ -2084,6 +2086,19 @@ def run(world,u,p,now):
             prize=dict(tier=3,title='限定金蛋',desc='惊喜大奖 ¥80 · 满意度 +4',color='#f4c95d',at=now)
         s['lastGacha']=prize
         s['last']='扭蛋开出「'+prize['title']+'」· '+prize['desc']
+    elif a=='story_choice':
+        ch,side=p.get('chapter'),p.get('side')
+        check(not fi and not w and type(ch)==int and ch in range(7) and ch in s['stories'],'先达成本章再确认抉择')
+        check(side in ('a','b'),'请选择本章路线')
+        choices=s.setdefault('storyChoices',{})
+        check(str(ch) not in choices,'本章已经确认','E_DUPLICATE')
+        choices[str(ch)]=side
+        if side=='a':
+            add_vip_points(s,25)
+            s['last']='本章抉择已确认 · VIP 积分 +25'
+        else:
+            s['fabricRolls']=s.get('fabricRolls',0)+1
+            s['last']='本章抉择已确认 · 面料卷 +1'
     elif a=='story':
         ch=p.get('chapter')
         check(type(ch)==int and ch in range(7) and ch not in s['stories'],'剧情章节无效或已领取')
@@ -2113,7 +2128,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
@@ -2128,6 +2143,13 @@ def run(world,u,p,now):
                 rest_orders.append(eo)
         s['extOrders']=rest_orders
         s.update(day=nd,started=now,lastTick=now,clockElapsed=0.0,closed=False,wage=0)
+        # Draw once at opening, never during polling or checkout.
+        s.pop('streetEvent',None)
+        if nd>=3:
+            pool=sorted({floor.sku(row) for row in s['layout'] if 0<=floor.sku(row)<floor.BASE_COUNT})
+            if pool:
+                title,bonus=secrets.choice([('街拍同款',6),('周末穿搭专栏',4),('邻里团购询价',3)])
+                s['streetEvent']=dict(title=title,sku=secrets.choice(pool),bonus=bonus)
         if delivered:s['last']=f'新一天开始 · 批发商次日特惠货已到店上架（+{delivered} 件）'
     elif a=='assign_custodian':
         sid=p.get('staffId')

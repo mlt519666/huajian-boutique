@@ -427,16 +427,17 @@ function prepareRailInstances(){
  const sets=new Map()
  railBatches=[]
  for(const {node} of displayItems)node.traverse(m=>{
-  if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.morphTargetInfluences||
+  if(!m.isMesh||m.isSkinnedMesh||m.morphTargetInfluences||m.morphTexture||
      m.children.length||Array.isArray(m.material)||m.material.transparent||
      m.layers.mask!==1||m.renderOrder!==0)return
-  const key=[m.geometry.id,m.material.id,m.castShadow,m.receiveShadow].join('/')
+  const key=[m.geometry.id,m.material.id,m.castShadow,m.receiveShadow,!!m.instanceColor].join('/')
   if(!sets.has(key))sets.set(key,[])
   sets.get(key).push(m)
  })
  for(const parts of sets.values()){
   if(parts.length<3)continue
-  const first=parts[0],mesh=new T.InstancedMesh(first.geometry,first.material,parts.length)
+  const first=parts[0],capacity=parts.reduce((n,m)=>n+(m.instanceMatrix?.count??1),0)
+  const mesh=new T.InstancedMesh(first.geometry,first.material,capacity)
   mesh.visible=false
   mesh.castShadow=first.castShadow
   mesh.receiveShadow=first.receiveShadow
@@ -447,6 +448,7 @@ function prepareRailInstances(){
 }
 const railFrustum=new T.Frustum()
 const railInverse=new T.Matrix4(),railLocal=new T.Matrix4(),borrowed=[]
+const railPart=new T.Matrix4(),railColor=new T.Color()
 function renderStore(view){
  if(!railBatches.length||!decor.visible||grip||edit)return R.render(scene,view)
  decor.updateWorldMatrix(true,true)
@@ -463,12 +465,23 @@ function renderStore(view){
     if(p!==decor||m.frustumCulled&&!railFrustum.intersectsObject(m))continue
     railLocal.multiplyMatrices(railInverse,m.matrixWorld)
     if(railLocal.determinant()<=0)continue
-    mesh.setMatrixAt(mesh.count++,railLocal)
+    if(m.isInstancedMesh){
+     for(let i=0;i<m.count;i++){
+      m.getMatrixAt(i,railPart)
+      mesh.setMatrixAt(mesh.count,railPart.premultiply(railLocal))
+      if(m.instanceColor){
+       m.getColorAt(i,railColor)
+       mesh.setColorAt(mesh.count,railColor)
+      }
+      mesh.count++
+     }
+    }else mesh.setMatrixAt(mesh.count++,railLocal)
     borrowed.push(m)
     m.layers.mask=0
    }
    if(mesh.count){
     mesh.instanceMatrix.needsUpdate=true
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     mesh.computeBoundingSphere()
     mesh.visible=true
    }
