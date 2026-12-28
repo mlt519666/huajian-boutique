@@ -75,8 +75,8 @@ async function loadCast(file){
 }
 loadCast(files[0])
 // Load core 1F storefront props immediately; stagger secondary props slightly so starter character GLBs aren't starved on slower links
-const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin']
-const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','sofa','planter','shoe_rack','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
+const CORE_PROPS=['facade','counter','chandelier','rack','fitting_room','tailor_bench','mirror','mannequin','sofa','shoe_rack']
+const EXTRA_PROPS=['jewelry_case','kiosk','tea_bar','island','streetlamp','bench','photo_wall','gacha','planter','bag_rack','pants_rack','grid_shelf','garment_cart','warehouse_rack','escalator','elevator']
 const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,import.meta.url).href)
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))

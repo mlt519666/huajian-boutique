@@ -958,21 +958,7 @@ def run(world,u,p,now):
                     inventoryAudit=floor.inventory_audit(s),
                     shop=s,guest=visitor(s,now),work=visible(work) if work else None,own=visible(own) if own else None,
                     hall=[visible(x) for x in jobs if x['owner']!=u and not x['worker']],now=now)
-    if not p:
-        return view()
-    me['lastActiveAt']=now
-    a=p['action']
-    if a in AD_ACTIONS:
-        journal=verify_ad_receipt(a,p.get('receipt'),me,now)
-        reward_budget=authorize_ad(me,a,now)
-        cash_left=reward_budget['cashLeft']
-        ad_cash=0
-    w=mine()
-    fi=active_friend_invite(u)
-    if me.get('flagshipTrial') and a in ('showcase','starter','join_invite_link','accept_invite'):
-        check(False,'请先结束旗舰店体验','E_TRIAL_ONLY')
-    if a=='showcase':
-        check(not w and not fi,'协作服务期间不能切换店铺')
+    def init_showcase_state():
         b1=store();floor.init_store(b1,now)
         b1.update(setup=True,level=6,reviews=11,suppliers=[0,1,2,3,4,5],owned=[2,2,2,2,2,2,1,1,2,1,1],
                   shelf=[6,6,6,6,6,6],stock=[10,10,10,10,10,10],theme=2,lightMode=0,floors=2,transit=dict(escalator=True,elevator=False),
@@ -1002,6 +988,24 @@ def run(world,u,p,now):
             iid=uuid.uuid4().hex
             friend_invites.append(dict(id=iid,owner=partner,at=0,to=u,service='收银',wage=35,duration=300,
                                        status='pending',subsidy=platform_subsidy(iid),created=now,until=now+3600))
+    if not p:
+        if u.startswith('sc_') and not me['shops'][0].get('setup'):
+            init_showcase_state()
+        return view()
+    me['lastActiveAt']=now
+    a=p['action']
+    if a in AD_ACTIONS:
+        journal=verify_ad_receipt(a,p.get('receipt'),me,now)
+        reward_budget=authorize_ad(me,a,now)
+        cash_left=reward_budget['cashLeft']
+        ad_cash=0
+    w=mine()
+    fi=active_friend_invite(u)
+    if me.get('flagshipTrial') and a in ('showcase','starter','join_invite_link','accept_invite'):
+        check(False,'请先结束旗舰店体验','E_TRIAL_ONLY')
+    if a=='showcase':
+        check(not w and not fi,'协作服务期间不能切换店铺')
+        init_showcase_state()
         return view()
     if a=='starter':
         check(not w and not fi,'协作服务期间不能重置店铺')
@@ -3180,7 +3184,14 @@ class Handler(SimpleHTTPRequestHandler):
     def api(self,p):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         has_cookie='shop' in cookie
-        u=cookie['shop'].value if has_cookie else secrets.token_hex(24)
+        showcase_iso=self.headers.get('X-Showcase-Preview')=='1'
+        if showcase_iso:
+            seed=(cookie['shop'].value if has_cookie else self.headers.get('X-Boutique',''))[:24] or 'public'
+            u='sc_'+re.sub(r'[^0-9a-zA-Z_-]','',seed)
+            sess_tok=''
+        else:
+            u=cookie['shop'].value if has_cookie else secrets.token_hex(24)
+            sess_tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
         status=200
         try:
             q=parse_qs(urlsplit(self.path).query)
@@ -3189,7 +3200,7 @@ class Handler(SimpleHTTPRequestHandler):
                 coords=[float(q[k][0]) for k in ('x','z','yaw')]
                 check(all(abs(v)<=100 for v in coords))
                 pose=[q['room'][0],*coords]
-            body=request(u,p,pose,cookie['shop_sess'].value if 'shop_sess' in cookie else '',_as_json=True)
+            body=request(u,p,pose,sess_tok,_as_json=True)
         except PermissionError:
             return self._send_json({'error':'登录已失效，请重新登录'},401)
         except (KeyError,ValueError,TypeError,IndexError) as e:
@@ -3200,7 +3211,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status)
         if os.environ.get('SHOP_DIAGNOSTICS')=='1':
             self.send_header('X-Shop-Diagnostics','1')
-        if not has_cookie:
+        if not has_cookie and not showcase_iso:
             self._set_cookie(f'shop={u}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000')
         self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(body)))

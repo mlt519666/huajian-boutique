@@ -2284,6 +2284,7 @@ function draw(){
      '<button type="button" id="perkBtn" data-a="perks">'+icon('video')+'<span id="perkTxt">店铺福利</span></button>'+
      '<button type="button" class="narrowHelp" data-a="guide">玩法说明</button>'+
      '<button type="button" id="audioBtn" data-a="audio">'+icon('music')+'<span>音乐与音效</span></button>'+
+     '<button type="button" id="showcaseDrawerBtn" data-a="openShowcaseTab" hidden>'+icon('crown')+'<span>打开满配旗舰店（演示）</span></button>'+
     '</div>'
   }
   syncTrialEntry()
@@ -2300,6 +2301,7 @@ function draw(){
    set('#authTxt',authUser?escHtml(authUser.displayName.slice(0,6)):(window.singlePreview?'存档':'登录'))
   }
   $('#audioBtn')?.classList.toggle('lit',!!bgmOn)
+  if($('#showcaseDrawerBtn'))$('#showcaseDrawerBtn').hidden=!d?.previewSandbox||wantShowcase
   $('#showBtn')?.classList.toggle('lit',(s.showUntil||0)>d.now)
   const hasOff=!!(d.offlinePending?.amount>0)
   if($('#perkBtn')){
@@ -3288,14 +3290,14 @@ if(!invite&&['34','35','36','37','38','39','40'].includes(qs.get('v'))&&(wantSho
 if(!/^[0-9a-f]{32}$/.test(invite))invite=wantShowcase?'f1a90000000000000000000000000003':wantStarter?'57a00000000000000000000000000001':localStorage.getItem('fleur-demo')||crypto.getRandomValues(new Uint8Array(3)).reduce((s,n)=>s+n.toString(16).padStart(2,'0'),'').padEnd(32,'0')
 if(!wantShowcase&&!wantStarter)localStorage.setItem('fleur-demo',invite)
 if(online)history.replaceState(null,'',(wantShowcase?'?showcase=1':wantStarter?'?starter=1':'')+'#'+invite)
-const demoHeaders={'X-Boutique':invite}
+const demoHeaders=wantShowcase?{'X-Boutique':invite,'X-Showcase-Preview':'1'}:{'X-Boutique':invite}
 ;(async()=>{
  if(!window.singlePreview){
   if(wantFresh){
    try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}
    try{history.replaceState(null,'',location.pathname+(online&&invite?'#'+invite:''))}catch{}
   }
-  const u=await fetchAuthMe(true)
+  const u=wantShowcase?null:await fetchAuthMe(true)
   if(u&&online&&!wantInviteToken&&!wantShowcase&&!wantStarter&&/^[0-9a-f]{32}$/.test(u.room||'')){
    invite=u.room;demoHeaders['X-Boutique']=invite
    localStorage.setItem('fleur-demo',invite)
