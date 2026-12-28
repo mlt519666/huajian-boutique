@@ -1608,6 +1608,21 @@ const afterSalesCard=()=>{
  const desc=req.kind==='repair'?'反馈线头微松，申请免费熨烫修边':'试穿 '+req.size+' 码略紧，申请免费更换 '+req.swapTo+' 码'
  return '<div class="cleanCard warn"><div class="row"><b>售后接待 · '+req.guest+'（'+lineName(req.sku)+'）</b><span class="pillTag gold">'+(req.kind==='repair'?'修边':'换码')+'</span></div><small>'+desc+'</small><div class="actRow left">'+btn('免费换码 +¥15','afterSales:exchange','green')+btn('熨烫修边 +'+(s.staff?.some(e=>e.role==='tailor')?'¥20':'¥10'),'afterSales:repair','gold')+btn('无忧退货','afterSales:refund','btnSoft')+'</div></div>'
 }
+function dailyOrderHtml(){
+ const order=s.dailyOrder
+ if(!order||order.day!==s.day)return ''
+ const item=order.sku==null?'任意一件基础款或原创款':lineName(order.sku)+' × 1'
+ const status=order.done?'已完成 · VIP 积分 +'+order.points:s.closed?'已截止':'打烊前售出 · VIP 积分 +'+order.points
+ return '<div class="cleanCard dailyOrder'+(order.done?' accent':'')+'"><div class="row"><b>每日订单 · '+item+'</b><span class="pillTag">'+status+'</span></div><small>'+(order.done?'奖励已自动入账，可在剧情页查看店铺成就。':s.closed?'下个营业日会收到新订单。':'顾客付款后自动结算，清仓不计入。')+'</small></div>'
+}
+function orderBookHtml(){
+ if(window.singlePreview)return ''
+ const book=s.orderBook||{},total=book.total||0,best=book.best||0
+ const badges=[['初次履约',total,1,'累计'],['三日守约',best,3,'连续'],['街坊熟客',total,7,'累计']]
+ const earned=badges.filter(([,v,n])=>v>=n).length
+ return '<details class="ledgerDrawer orderBook"><summary><span>店铺成就 · 每日订单</span><span class="pillTag gold">'+earned+' / 3</span></summary><div class="ledgerBody"><small>第二个营业日起，在经营总览查看订单。每店每天一单。</small>'+
+ badges.map(([name,v,n,kind])=>'<div class="row"><b>'+name+'</b><span>'+kind+'完成 '+Math.min(v,n)+' / '+n+' 天 · '+(v>=n?'已获得':'进行中')+'</span></div>').join('')+'</div></details>'
+}
 function manage(){
  const BD=window.BOUTIQUE_DATA
  const prog=s.reviews%2
@@ -1635,7 +1650,7 @@ function manage(){
  const weatherLine=g.weather?'<small>今日'+g.weather+' · 主选款适合'+g.season+'季时，顾客预算多 ¥4</small>':''
  const repeatLine=g.regularSku!=null&&(g.regularSku<BASE_COUNT||s.designs[g.regularSku])?'<small>回头客 · 昨天买了'+lineName(g.regularSku)+(g.i===g.regularSku?'，今天想再带一件。':'，今天想看看别款。')+'</small>':''
  const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn boutiqueGuest"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客 · '+lineName(g.i)+(g.size?'（'+g.size+' 码）':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+(g.weatherBonus?'（含天气 +¥'+g.weatherBonus+'）':'')+(g.trendBonus?'（含热款 +¥'+g.trendBonus+'）':'')+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div>'+repeatLine+'</div><div class="actRow">'+sizeRescueBtn+btn('送客','skip','btnSoft')+'</div></div></div>':''
- const leftCol='<div class="splitCol">'+hero+kpis+weatherLine+trendLine+afterSalesCard()+guestCard+whLine+speedBox+ledgerBox+recBox+'</div>'
+ const leftCol='<div class="splitCol">'+hero+kpis+weatherLine+dailyOrderHtml()+trendLine+afterSalesCard()+guestCard+whLine+speedBox+ledgerBox+recBox+'</div>'
  const rightItems=catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="cleanCard showcaseRackCard"><div class="row" style="align-items:center">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div style="flex:1;min-width:120px"><div class="row"><b>'+lineName(i)+'</b><span class="pillTag gold">¥'+s.price[i]+'</span></div><small>'+(i<BASE_COUNT?makers[i]:'原创高定')+' · 仓存 '+s.stock[i]+' 件</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+' / '+cap+'</span></div>'+sizeStockHtml(i)+'</div><div class="actRow">'+(s.stock[i]>0?btn('清仓','liquidateStock:'+i,'btnDanger'):'')+btn(cap?'调架':'配架','edit','btnSoft')+'</div></div></div>'}).join('')
  const rightCol='<div class="splitCol"><div class="secHead boutiqueSecHead"><b>陈列橱窗与尺码</b><span class="pillTag dark">可用 ¥'+fmt(d.cash)+'</span></div>'+rightItems+transit()+'</div>'
  return '<div class="split2">'+leftCol+rightCol+'</div>'
@@ -2040,7 +2055,7 @@ function openPage(a){
  const cleared=s.stories.includes(6),cReady=readyCommissions()
  html='<div class="actRow left" style="margin-bottom:10px">'+btn('主线剧场 · 花间物语','剧情','gold')+btn('VIP 委托赏金'+(cReady?'（可领 '+cReady+'）':''),'commissions','btnSoft')+'</div>'+
  (cleared?'<div class="cleanCard accent"><b>全七章主线已完结，可随时重温各幕对白或继续自由经营</b></div>':'')+
- '<div class="cards2 storyGridS1">'+storiesData.map((ch,idx)=>{
+ orderBookHtml()+'<div class="cards2 storyGridS1">'+storiesData.map((ch,idx)=>{
  const done=s.stories.includes(idx),ready=storyReadyLocal(idx),steps=ch.steps()
  const cast=STORY_CAST[idx%STORY_CAST.length],dil=STORY_DILEMMAS[idx],picked=getStoryChoice(idx)
  const locked=!!s.storyChoices?.[idx]
@@ -2398,7 +2413,7 @@ function openPage(a){
  }else if(a=='日报'){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
  title=r?'第 '+r.day+' 天营业日报':'营业日报'
- const leftRec=(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
+ const leftRec=dailyOrderHtml()+(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
  (r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 20% 日结经营补贴（最高 ¥180，受当日现金额度限制）','openAdBonus','gold wide'):'')+
  (s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
  const rightRec='<div class="splitCol">'+reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div></div>'

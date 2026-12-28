@@ -328,6 +328,19 @@ def add_vip_points(s,pts):
         s['vipPoints']-=100
         s['vipCount']=s.get('vipCount',0)+1
 
+def record_paid_item(s,i):
+    """Count a paid core or original item in the same transaction as checkout."""
+    s['ledgerSold'][i]+=1
+    order=s.get('dailyOrder')
+    if not order or order['day']!=s['day'] or order['done'] or s['closed']:return
+    if order['sku'] is not None and i!=order['sku']:return
+    order['done']=True
+    add_vip_points(s,order['points'])
+    book=s.setdefault('orderBook',{})
+    streak=book.get('streak',0)+1 if book.get('last')==s['day']-1 else 1
+    book.update(total=book.get('total',0)+1,last=s['day'],streak=streak,
+                best=max(streak,book.get('best',0)))
+
 def maybe_spawn_after_sales(s,sku,size,price):
     if s.get('afterSales') or s.get('sold',0)<2 or s.get('sold',0)%3!=0:return
     swap={'S':'M','M':'L','L':'M'}.get(size,'M')
@@ -370,7 +383,7 @@ def release_offer(s,n,paid):
     if o['ext']:
         sold=s.setdefault('extSold',{})
         sold[str(i)]=sold.get(str(i),0)+1
-    else:s['ledgerSold'][i]+=1
+    else:record_paid_item(s,i)
     return o['price'],o['cost'],pair_bonus
 
 def offer_match(shape,item):
@@ -525,7 +538,7 @@ def finish_kiosks(account,s,now,closing=False):
         s['selfLanes'].remove(lane)
         v=round(sum(price for i,price in lane['lines']),1)
         expense=sum(COST[i] for i,_ in lane['lines'] if i<floor.BASE_COUNT)
-        for i,_ in lane['lines']:s['ledgerSold'][i]+=1
+        for i,_ in lane['lines']:record_paid_item(s,i)
         delta=(4 if s['peak'] else 2) if lane['mood']=='happy' else 1 if lane['mood']=='neutral' else -3
         s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
         remember_sale(s,lane['n'],lane['lines'][0][0])
@@ -1687,7 +1700,7 @@ def run(world,u,p,now):
             for j in sold_now:
                 consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
-                s['ledgerSold'][j]+=1
+                record_paid_item(s,j)
             sync_sizes(s)
             add_vip_points(s,25 if pair_bonus else 15)
             maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
@@ -1972,7 +1985,7 @@ def run(world,u,p,now):
             for j in sold_now:
                 consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
-                s['ledgerSold'][j]+=1
+                record_paid_item(s,j)
             sync_sizes(s)
             add_vip_points(s,25 if pair_bonus else 15)
             maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
@@ -2128,7 +2141,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','orderBook','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
@@ -2149,7 +2162,8 @@ def run(world,u,p,now):
             pool=sorted({floor.sku(row) for row in s['layout'] if 0<=floor.sku(row)<floor.BASE_COUNT})
             if pool:
                 title,bonus=secrets.choice([('街拍同款',6),('周末穿搭专栏',4),('邻里团购询价',3)])
-                s['streetEvent']=dict(title=title,sku=secrets.choice(pool),bonus=bonus)
+                s['streetEvent']=dict(title=title,sku=secrets.choice([i for i in pool if s['shelf'][i]>0 or s['stock'][i]>0] or pool),bonus=bonus)
+        s['dailyOrder']=dict(day=nd,sku=s.get('streetEvent',{}).get('sku'),done=False,points=10)
         if delivered:s['last']=f'新一天开始 · 批发商次日特惠货已到店上架（+{delivered} 件）'
     elif a=='assign_custodian':
         sid=p.get('staffId')

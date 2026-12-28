@@ -89,6 +89,44 @@ class ShopTest(unittest.TestCase):
         del shop['streetEvent']
         self.assertAlmostEqual(budget-game.visitor(shop)['budget'],event['bonus'])
 
+    def test_daily_order_checkout(self):
+        self.assertNotIn('dailyOrder',view()['shop'])
+        command('A','close')
+        s=command('A','open')['shop']
+        self.assertFalse(s['dailyOrder']['done'])
+        command('A','clearance_liquidate',i=0,qty=1)
+        self.assertFalse(view()['shop']['dailyOrder']['done'])
+        paid=act('A','收银')['shop']
+        self.assertTrue(paid['dailyOrder']['done'])
+        self.assertEqual(paid['vipPoints'],s.get('vipPoints',0)+25)
+        self.assertEqual(view()['shop']['orderBook']['total'],1)
+        self.assertTrue(command('A','close')['shop']['dailyOrder']['done'])
+        next_shop=command('A','open')['shop']
+        self.assertEqual(next_shop['dailyOrder']['sku'],next_shop['streetEvent']['sku'])
+        self.assertFalse(next_shop['dailyOrder']['done'])
+        self.assertEqual(next_shop['orderBook']['total'],1)
+        self.assertNotIn('orderBook',view('B')['shop'])
+
+    def test_order_automated_checkout(self):
+        command('E','showcase')
+        command('E','close')
+        command('E','open')
+        self.clock.return_value+=12
+        paid=command('E','staff_duty',kind='cashier',employee='st1',floor=1)['shop']
+        self.assertTrue(paid['dailyOrder']['done'])
+        self.assertEqual(paid['orderBook']['total'],1)
+
+    def test_order_streak(self):
+        shop=dict(ledgerSold=[0,0],closed=False,vipPoints=95)
+        for day in (2,3,4,6,7,9,11):
+            shop.update(day=day,dailyOrder=dict(day=day,sku=1,done=False,points=10))
+            game.record_paid_item(shop,0)
+            self.assertFalse(shop['dailyOrder']['done'])
+            game.record_paid_item(shop,1)
+            game.record_paid_item(shop,1)
+        self.assertEqual(shop['orderBook'],dict(total=7,last=11,streak=1,best=3))
+        self.assertEqual((shop['vipCount'],shop['vipPoints']),(1,65))
+
     def test_regular_weather(self):
         first=view()['guest']
         self.assertFalse(first['weather'])
@@ -452,6 +490,19 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(view('A')['shop']['pitchCount'],1)
         self.assertGreater(view('A')['shop']['pitchUntil'],10000)
         self.assertEqual(view('B')['earned'],20)
+
+    def test_daily_order_kiosk(self):
+        command('A','layout',items=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0],[8,3,-1.5,0]],theme=0,revision=0)
+        command('A','close')
+        command('A','open')
+        command('A','scan',gesture='barcode')
+        self.clock.return_value+=7
+        s=view()['shop']
+        self.assertFalse(s['dailyOrder']['done'])
+        self.clock.return_value=s['selfLanes'][0]['finishAt']
+        paid=view()['shop']
+        self.assertTrue(paid['dailyOrder']['done'])
+        self.assertEqual(paid['orderBook']['total'],1)
 
     def test_kiosk_bypasses_locked_ticket_and_closes_cleanly(self):
         items=[[0,-3,1,0],[1,3,1,0],[2,-3,-1.5,0],[8,3,-1.5,0]]

@@ -31,6 +31,15 @@ def run():
                 page.locator('[data-a="confirmStory:0:b"]').click()
                 page.wait_for_function("s.storyChoices?.[0]==='b'")
                 assert page.locator('[data-a="storyChoice:0:a"]').is_disabled()
+                page.locator('.orderBook summary').click()
+                assert '三日守约' in page.locator('.orderBook').inner_text()
+                for action in ('close','open'):
+                    assert page.evaluate("action=>sync({...jobContext(),action})",action)
+                page.evaluate('openPage("经营")')
+                assert '每日订单' in page.locator('.dailyOrder').inner_text()
+                assert page.evaluate("()=>sync({...jobContext(),action:'close'})")
+                page.evaluate('openPage("日报")')
+                assert '已截止' in page.locator('.dailyOrder').inner_text()
                 assert not errors,errors
                 page.close()
                 print(width,height,'choice OK')
