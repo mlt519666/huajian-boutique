@@ -132,8 +132,8 @@ def test_browser_e2e_preview():
 
             page.goto(f'http://127.0.0.1:{port}/')
             page.wait_for_selector('button[data-a="authTapTap:login"]', timeout=45000)
-            page.wait_for_selector('button[data-a="openAdFlagshipTrial"]', timeout=15000)
-            # Confirm old free showcase button is removed from opening modal
+            # Layer 1 is strictly authentication only (no ad card or showcase clutter)
+            assert page.locator('button[data-a="openAdFlagshipTrial"]').count() == 0
             assert page.locator('dialog button[data-a="showcase"]').count() == 0
             page.screenshot(path=out / '01-login-dual-choice.png')
 

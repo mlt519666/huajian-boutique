@@ -2922,6 +2922,8 @@ class Handler(SimpleHTTPRequestHandler):
             except sqlite3.Error:
                 ok=False
             return self._send_json({'ok':ok},200 if ok else 503)
+        if req_path=='/api/diagnostics':
+            return self._diagnostics_summary()
         if req_path=='/api':
             return self.api(None)
         if req_path=='/auth/me':
@@ -2975,7 +2977,35 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection=True
             return self._send_json({'ok':False},400)
         print('shop_event '+json.dumps(row,separators=(',',':')),flush=True)
+        try:
+            day_k=time.strftime('%Y-%m-%d',time.gmtime())
+            act_k=str(row.get('action') or '')
+            val_n=float(row.get('value') or 0)
+            with state_lock:
+                conn,_=_load_state_locked()
+                conn.execute(
+                    'INSERT INTO telemetry_daily(day,event,host,action,count,value_sum) VALUES(?,?,?,?,1,?) '
+                    'ON CONFLICT(day,event,host,action) DO UPDATE SET count=count+1, value_sum=value_sum+excluded.value_sum',
+                    (day_k, row['event'], row['host'], act_k, val_n)
+                )
+                conn.commit()
+        except Exception:
+            pass
         self._send_json({'ok':True},202)
+    def _diagnostics_summary(self):
+        if os.environ.get('SHOP_DIAGNOSTICS')!='1':
+            return self.send_error(404)
+        with state_lock:
+            conn,_=_load_state_locked()
+            rows=conn.execute('SELECT day,event,host,action,count,value_sum FROM telemetry_daily ORDER BY day DESC, event ASC LIMIT 200').fetchall()
+        out=[]
+        for day,ev,host,act,cnt,vsum in rows:
+            item=dict(day=day,event=ev,host=host,count=cnt)
+            if act:item['action']=act
+            if ev in ('fps_sample','first_order_done') and cnt>0:item['avg']=round(vsum/cnt,1)
+            elif vsum:item['valueSum']=round(vsum,1)
+            out.append(item)
+        return self._send_json({'ok':True,'diagnostics':True,'rows':out})
     def _preview_ad_receipt(self):
         """Opt-in preview-only HMAC receipt issuer when SHOP_PREVIEW_SANDBOX=1.
         Returns 404 in production. Exercises the exact same verify_ad_receipt path."""
@@ -3105,6 +3135,7 @@ def init():
         db.execute('create table if not exists accounts(username text primary key,salt text not null,passhash text not null,uid text not null,display_name text not null,created_at real not null)')
         db.execute('CREATE TABLE IF NOT EXISTS auth_requests(uid TEXT,mode TEXT,id TEXT,expires REAL,PRIMARY KEY(uid,mode,id))')
         db.execute('create table if not exists sessions(token text primary key,username text not null,uid text not null,created_at real not null)')
+        db.execute('CREATE TABLE IF NOT EXISTS telemetry_daily(day TEXT NOT NULL,event TEXT NOT NULL,host TEXT NOT NULL,action TEXT NOT NULL DEFAULT "",count INTEGER NOT NULL DEFAULT 0,value_sum REAL NOT NULL DEFAULT 0,PRIMARY KEY(day,event,host,action))')
         if not db.execute('select count(*) from state').fetchone()[0]:
             db.execute('insert into state values(?)',(json.dumps(dict(users={},jobs=[])),))
 if __name__=='__main__':

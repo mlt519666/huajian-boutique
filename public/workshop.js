@@ -4,7 +4,7 @@ export function createWorkshop(lib){
  const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
  const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
  let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
- const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices')
+ const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices'),assistBtn=document.querySelector('#assistWork')
  const requests=['这条裤子太长了，帮我收短 3 厘米吧。','腰围有些松，帮我收紧 2 厘米吧。','拉链卡住了，可以换条新的吗？','袖口磨破了，能帮我补一下吗？']
  const types=['改裤长','改腰围','换拉链','补破洞'],names=['桃花短衫','青黛半裙','杏色旗袍','云纱长裙','墨竹风衣','月白汉裳']
  const shadeColors=['#ad4839','#375875','#c9874d','#c999a8','#335147','#dbe4e6']
@@ -338,6 +338,7 @@ export function createWorkshop(lib){
  }
  function close(){
  terminal.hidden=true;paymentKey=null;table.children.forEach(o=>o.userData.dispose?.());serial++;reset();action='';busy=false;clear(table);document.body.classList.remove('working');hand.visible=false
+ if(assistBtn)assistBtn.hidden=true
  stand.visible=true;buyer.visible=gift.visible=machineTray.visible=false
  needle.position.y=studioNeedle.position.y=.19;sample.visible=true;options.replaceChildren()
  if(client)client.arms.forEach(a=>a.rotation.x=0)
@@ -365,6 +366,7 @@ export function createWorkshop(lib){
  function clearGrip(){
  if(moveJob?.restore)moveJob.restore()
  moveJob=second=drag=grab=null;laser.visible=false;aim.hidden=source.hidden=true
+ if(assistBtn)assistBtn.hidden=true
  canvas.style.cursor='';spin=0
  }
  function screen(v){
@@ -377,7 +379,18 @@ export function createWorkshop(lib){
  const saved=obj.position.clone(),angles=obj.rotation.clone()
  moveJob={obj,from,to,commit,opts,saved,angles}
  source.classList.remove('hidden');aim.classList.remove('hit')
+ if(assistBtn){
+  assistBtn.hidden=false
+  assistBtn.textContent=opts.scan?'辅助扫码':'辅助完成本步'
+ }
  canvas.style.cursor='grab'
+ }
+ if(assistBtn){
+  assistBtn.onclick=()=>{
+   if(busy||!moveJob)return
+   drag={id:0,moved:true,valid:true}
+   finishGrip(true)
+  }
  }
  const turn=document.createElement('div')
  turn.id='turnHint';div.append(turn)
@@ -402,7 +415,7 @@ export function createWorkshop(lib){
  source.hidden=true;mark(aim,j.to)
  if(j.opts.scan&&drag.valid){
  if(!drag.since)drag.since=t
- if(t-drag.since>320)finishGrip(true)
+ if(t-drag.since>240)finishGrip(true)
  }
  }
  }
@@ -422,7 +435,7 @@ export function createWorkshop(lib){
  point(e)
  const f=screen(j.from)
  const hit=ray.intersectObject(j.obj,true)[0]
- if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>31){const alt=pick(e);if(alt)invoke(alt);return}
+ if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>52){const alt=pick(e);if(alt)invoke(alt);return}
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,valid:false,moved:false}
  canvas.style.cursor='grabbing'
  }
@@ -452,7 +465,7 @@ export function createWorkshop(lib){
  beam.position.copy(origin).lerp(end,.5);beam.scale.y=origin.distanceTo(end)
  beam.quaternion.setFromUnitVectors(pos(0,1,0),dir)
  line.position.copy(end);line.position.y+=.005;line.rotation.y=spin
- valid=Math.abs(end.x-to.x)<.073&&Math.abs(end.z-to.z)<.058&&Math.abs(Math.cos(spin))>.73
+ valid=Math.abs(end.x-to.x)<.115&&Math.abs(end.z-to.z)<.092&&Math.abs(Math.cos(spin))>.68
  laser.visible=true;beamMat.color.set(valid?0x54ffa3:0xff3244)
  if(!valid)drag.since=0
  }else{
@@ -460,7 +473,7 @@ export function createWorkshop(lib){
  const delta=v.clone().sub(from)
  if(opts.onMove)opts.onMove(delta,t,j)
  else obj.position.copy(j.saved).add(delta).addScaledVector(pos(0,1,0),sin(t*pi)*.065)
- valid=v.distanceTo(to)<(opts.radius||.155)
+ valid=v.distanceTo(to)<(opts.radius||.215)
  }
  if(opts.check)valid=valid&&opts.check(t)
  drag.valid=valid

@@ -5,7 +5,7 @@ import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} fro
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
-import {createWorkshop} from './workshop.js'
+import {createWorkshop} from './workshop.js?v=m43r2'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
 const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)
@@ -6819,6 +6819,30 @@ const actions={
  stopAt={x,z};goal=route(player.x,player.z,x,z)
  },
  stop:stopMotion,
+ recenter(){
+  if(edit||work.active())return false
+  cancelFocus();stopMotion()
+  pitch=-.14
+  const dx=player.x,dz=player.z+2.6
+  yaw=Math.hypot(dx,dz)>.35?Math.atan2(dx,dz):0
+  return true
+ },
+ teleport(x,z,lookX=null,lookZ=null){
+  if(edit||work.active()||grip)return false
+  cancelFocus();stopMotion()
+  let tx=Number(x)||0,tz=Number(z)||0
+  if(!free(tx,tz)){
+   const tries=[[0,0],[0,.55],[0,-.55],[.55,0],[-.55,0],[.55,.55],[-.55,.55]]
+   const hitSpot=tries.find(([ox,oz])=>free(tx+ox,tz+oz))
+   if(hitSpot){tx+=hitSpot[0];tz+=hitSpot[1]}
+  }
+  player.set(tx,1.61,tz)
+  pitch=-.14
+  if(lookX!=null&&lookZ!=null&&Math.hypot(tx-lookX,tz-lookZ)>.15){
+   yaw=Math.atan2(tx-lookX,tz-lookZ)
+  }else yaw=0
+  return true
+ },
  lessonPoint(name,sku){
   const station=stationViews[name]
   const rack=name==='rack'&&hit.filter(a=>a.k===sku).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
