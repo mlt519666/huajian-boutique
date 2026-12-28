@@ -399,3 +399,7 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 ## Batch 5A · 发布模型与分卷验收
 
 见[构建和回归方法](docs/t5-package.md)与[经验库案例](https://github.com/mlt519666/engineering-playbook/blob/776c738/cases/h5-glb-startup.md)。公网预览 d8f6df0 验证首页、健康接口、四个更新脚本及三类模型各一份。原始模型保留在 public，预览部署使用构建后的 GLB。正式登录、广告回调和移动真机验收仍按[联调清单](docs/TAPTAP-ops.md)推进。
+
+## Batch 5B · 贴图压缩、显存管理与低端机稳定性
+
+见[构建和回归指标](docs/t5-package.md)。构建期在保留 `public/` 原始资产的同时对 30 个发布 GLB 的 86 张嵌入贴图执行 `EXT_texture_webp` 压缩（数据贴图无损、颜色贴图高画质 WebP），`complete.zip` 由 `43.64 MB` 降至 `33.76 MB`、`startup.zip` 降至 `12.22 MB`、`gallery.zip` 降至 `11.34 MB`；运行时在低配设备限制卖场/图鉴 `_lod1` 贴图尺寸、默认开启轻量图鉴（支持手动切换高清并在关闭时释放缓存）并修复 Three.js 跨上下文恢复遗留句柄释放导致的 `INVALID_OPERATION`（`1282`），1F 低配常驻显存由 `66.2 MiB` 降至 `51.59 MiB`、多楼层返 1F 由 `72.44 MB` 降至 `53.56 MB`，双轮上下文恢复零报错零警告。未替代 Android / iOS 真机帧率、温升与 TapTap 宿主实测。

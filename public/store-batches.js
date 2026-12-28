@@ -160,10 +160,10 @@ export function storeBatches(renderer,scene,tintFor,groundMaterials){
    }
   }
  }
- draw.reset=()=>{
-  for(const b of cache.values()){try{b.mesh?.dispose()}catch{}}
+ draw.reset=(dispose=true)=>{
+  if(dispose)for(const b of cache.values()){try{b.mesh?.dispose()}catch{}}
   cache.clear()
-  for(const group of fixed.values()){try{group.mesh?.geometry?.dispose()}catch{}}
+  if(dispose)for(const group of fixed.values()){try{group.mesh?.geometry?.dispose()}catch{}}
   fixed.clear()
  }
  return draw

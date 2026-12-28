@@ -1,7 +1,7 @@
 import {compressWeave} from './cloth-bc1.js'
-import {storeBatches} from './store-batches.js?v=m43r2'
-import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
-import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js?v=m43r7'
+import {storeBatches} from './store-batches.js?v=m43r3'
+import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR,guardRestoredContext} from './glb.js'
+import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js?v=m43r8'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r6'
@@ -19,10 +19,10 @@ setCatalogPBR(pbrLib)
 
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
 // + real studio optical motion capture clips (public/assets/animations/*.glb) + Plan E+B bisque porcelain preset!
-const GLB_VER='33'
+const GLB_VER='34'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
-const realCharPipe=new RealCharacterPipeline()
+const realCharPipe=new RealCharacterPipeline({textureLimit:lowMemory?384:0})
 // Priority-ordered & deduplicated custom GLB roster (all 10 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
  ['cust_woman_base','user_custom_01_lod1.glb'],
@@ -51,7 +51,7 @@ const SKINNED_SPECS=[
 const rawCharFileCache=new Map()
 const loadSharedCharGLB=fn=>{
  if(!rawCharFileCache.has(fn)){
-  rawCharFileCache.set(fn,realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v=34',import.meta.url).href))
+  rawCharFileCache.set(fn,realCharPipe.loadRawGLB(new URL('./assets/characters/opt/'+fn+'?v=35',import.meta.url).href))
  }
  return rawCharFileCache.get(fn)
 }
@@ -81,7 +81,7 @@ const loadPropByKey=k=>loadGLB(new URL('./models/prop_'+k+'.glb?v='+GLB_VER,impo
  .then(g=>{propGLBs[k]=g;upgradePropCB?.(k)})
  .catch(e=>console.warn('GLB boutique prop fallback:',k,e))
 CORE_PROPS.forEach(loadPropByKey)
-// Queue remaining cast with 3 workers + short main-thread yields; avatar swaps remain time-sliced per frame.
+// Queue remaining cast with 2 or 3 workers + short main-thread yields; avatar swaps remain time-sliced per frame.
 const shopReady=new Promise(resolve=>window.fullShopReady?resolve():addEventListener('shopready',resolve,{once:true}))
 const castLoaded=shopReady.then(async()=>{
  const q=files.slice(1)
@@ -91,7 +91,7 @@ const castLoaded=shopReady.then(async()=>{
    await new Promise(r=>setTimeout(r,20))
   }
  }
- await Promise.all([castWorker(),castWorker(),castWorker()])
+ await Promise.all(Array.from({length:lowMemory?2:3},castWorker))
 })
 // Do not queue every secondary fixture ahead of the visible cast on HTTP/1.1; yield between prop decodes to prevent stalls.
 async function loadSecondaryProps(){
@@ -144,7 +144,11 @@ canvas.addEventListener('webglcontextrestored',()=>{
  cancelAnimationFrame(renderFrame)
  contextLost=true
  try{
-  drawInterior?.reset?.()
+  // Drop lost-context GPU wrappers without invoking stale dispose handlers on the restored context.
+  guardRestoredContext(R)
+  drawInterior?.reset?.(false)
+  if(reflected){reflected.material=silver;reflected=null}
+  reflectionTarget=null;reflectionMaterial=null
   R.resetState()
   R.shadowMap.needsUpdate=true;lastReflection=-Infinity
   adaptSum=adaptFrames=0;frameTimes.length=0
@@ -4631,7 +4635,9 @@ function preview(id,host){
  previewRenderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();previewLost=true;previewRenderer.domElement.classList.remove('sampleReady')},false)
  previewRenderer.domElement.addEventListener('webglcontextrestored',()=>{
   previewLost=false
-  try{previewEnv?.dispose?.();previewEnv=makeStudioEnv(previewRenderer);previewStage.environment=previewEnv;if(overviewModel)overviewModel.environment=previewEnv}catch{}
+  guardRestoredContext(previewRenderer)
+  previewRenderer.resetState()
+  try{previewEnv=makeStudioEnv(previewRenderer);previewStage.environment=previewEnv;if(overviewModel)overviewModel.environment=previewEnv}catch{}
  },false)
  previewEye=new T.OrthographicCamera(-1.65,1.65,1.55,-1.34,.1,20)
  previewEye.position.set(0,2.72,6);previewEye.lookAt(0,.98,0)

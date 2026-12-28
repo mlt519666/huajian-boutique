@@ -4,9 +4,9 @@
 // Idle / Walk / Talk live animation switching + complete Customer Dossier (identity, age range,
 // purchasing power, shopping preferences, style aura, unlock status, and real 3D mesh specs).
 import * as T from './three.module.min.js'
-import { initParisianPBR } from './glb.js'
+import { initParisianPBR, guardRestoredContext } from './glb.js'
 import { buildParisianStudioEnv } from './materials-pbr.js'
-import { RealCharacterPipeline, RealCharacterController, disposeCharacterRig } from './char-asset-pipeline.js?v=m43r7'
+import { RealCharacterPipeline, RealCharacterController, disposeCharacterRig } from './char-asset-pipeline.js?v=m43r8'
 
 const lowMemory = (navigator.deviceMemory || 8) <= 4 || (!navigator.deviceMemory && navigator.maxTouchPoints > 0 && (navigator.hardwareConcurrency || 8) <= 4)
 
@@ -491,7 +491,8 @@ overlay.innerHTML = `
   <canvas id="fleurCastCanvas"></canvas>
   <div class="fcb-stage-status" id="fcbStageStatus">正在加载 3D 精模与真实步态…</div>
   <div class="fcb-topbar">
-    <div class="fcb-brand-pill">FLEUR · 客户与员工 360° 3D 人物图鉴（拖动旋转 · 滚轮缩放 · 实时步态检验）</div>
+    <div class="fcb-brand-pill">FLEUR · 360° 人物图鉴</div>
+    <button class="fcb-close" id="fcbQuality" type="button" style="margin-left:auto">切换高清</button>
     <button class="fcb-close" id="fcbCloseBtn" type="button">返回店铺 (ESC)</button>
   </div>
   <aside class="fcb-drawer">
@@ -530,6 +531,19 @@ let searchQuery = ''
 let activeAnim = 'idle'
 let autoSpin = true
 let loadSeq = 0
+let modelURL = null
+let lightweight = lowMemory
+const quality = overlay.querySelector('#fcbQuality')
+function updateQuality() {
+  quality.textContent = lightweight ? '切换高清' : '切换轻量'
+  quality.title = lightweight ? '当前为轻量模型，点击查看高清细节' : '当前为高清模型，点击节省显存'
+}
+updateQuality()
+quality.addEventListener('click', () => {
+  lightweight = !lightweight
+  updateQuality()
+  selectCharacter(activeCharId)
+})
 
 let yaw = 0.24
 let pitch = 0.06
@@ -588,7 +602,18 @@ async function initStage() {
   }, false)
   cv.addEventListener('webglcontextrestored', () => {
     contextLost = false
-    try { stageEnv?.dispose?.(); stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    guardRestoredContext(renderer)
+    renderer.resetState()
+    try { stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    scene.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton?.boneTexture) o.skeleton.boneTexture.needsUpdate = true
+      const ms = Array.isArray(o.material) ? o.material : [o.material]
+      for (const m of ms) {
+        if (!m) continue
+        for (const v of Object.values(m)) if (v?.isTexture) v.needsUpdate = true
+        m.needsUpdate = true
+      }
+    })
     if (isOpen) {
       lastTs = 0
       rafId = requestAnimationFrame(animate)
@@ -655,7 +680,7 @@ async function initStage() {
   charHolder = new T.Group()
   pivot.add(charHolder)
 
-  pipe = new RealCharacterPipeline()
+  pipe = new RealCharacterPipeline({ textureLimit: lowMemory ? 512 : 0 })
   await Promise.all([
     pipe.registerSharedMotionPack(new URL('./assets/animations/idle.glb?v=sym2', import.meta.url).href, { idle: '*' }),
     pipe.registerSharedMotionPack(new URL('./assets/animations/walk_female.glb?v=sym2', import.meta.url).href, { walk: '*', walk_female: '*' }),
@@ -888,9 +913,13 @@ function clearCurrentModel() {
   }
   activeRig = null
   activeCtrl = null
+  if (modelURL) pipe.releaseModel(modelURL)
+  modelURL = null
+  renderer?.renderLists.dispose()
 }
 
 async function selectCharacter(id) {
+  if (!isOpen) return
   const entry = CAST_ROSTER.find((c) => c.id === id) || CAST_ROSTER[0]
   activeCharId = entry.id
   renderList()
@@ -911,9 +940,11 @@ async function selectCharacter(id) {
   statusEl.classList.add('show')
 
   try {
-    const url = new URL(entry.model + "?v=34", import.meta.url).href
+    const file = lightweight ? entry.model.replace('_lod0.glb', '_lod1.glb') : entry.model
+    const url = new URL(file + "?v=35", import.meta.url).href
+    modelURL = url
     const gltf = await pipe.loadRawGLB(url)
-    if (seq !== loadSeq) return
+    if (!isOpen || seq !== loadSeq) return
     const rig = pipe.buildRigInstance(gltf, {
       tier: 'hero',
       targetHeightM: entry.heightM,
@@ -964,13 +995,14 @@ async function openCastBook(initialId = null) {
   overlay.classList.add('open')
   renderTabs()
   renderList()
-  await selectCharacter(initialId || activeCharId)
   rafId = requestAnimationFrame(animate)
+  await selectCharacter(initialId || activeCharId)
 }
 
 function closeCastBook() {
   if (!isOpen) return
   isOpen = false
+  ++loadSeq
   cancelAnimationFrame(rafId)
   clearCurrentModel()
   if (lowMemory && renderer) renderer.setSize(1, 1, false)
@@ -1024,4 +1056,9 @@ window.fleurCastBook = {
   close: closeCastBook,
   select: selectCharacter,
   getRoster: () => CAST_ROSTER,
+  memory: () => renderer ? {
+    ...renderer.info.memory,
+    cachedModels: [...(pipe?.cache.keys() || [])].filter((u) => !u.includes('/animations/')).length,
+    lightweight,
+  } : null,
 }

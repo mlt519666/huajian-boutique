@@ -56,7 +56,7 @@ def build():
         path = (ROOT if name=='THREE-LICENSE.txt' else PUBLIC) / name
         assert path.resolve().is_relative_to(ROOT) and not path.is_symlink(), name
         data = path.read_bytes()
-        if name.endswith(('_lod1.glb','_lod0.glb')) or name.startswith('models/cat_'):
+        if name.endswith(('_lod1.glb','_lod0.glb')) or name.startswith('models/cat_') or name == 'models/prop_mannequin.glb':
             data = compact(data)
         if name in ('app.js','field.js'):
             for url in (b'/lessons/',b'/manual.html',b'/legal.html',b'/portraits/'):

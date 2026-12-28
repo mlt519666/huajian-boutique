@@ -74,8 +74,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   browser=pw.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader'])
   page=browser.new_page(viewport={'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True)
   errors=[]
+  gl_warnings=[]
   page.on('pageerror',lambda e:(errors.append(str(e)),print(e,flush=True)))
-  page.on('console',lambda m:print(m.text[:200],flush=True) if m.type=='error' else None)
+  page.on('console',lambda m:(gl_warnings.append(m.text[:200]),print(m.text[:200],flush=True)) if 'INVALID_' in m.text else (print(m.text[:200],flush=True) if m.type=='error' else None))
   page.add_init_script("Object.defineProperty(navigator,'deviceMemory',{get:()=>"+('8' if mode=='normal' else '2')+"})")
   if mode=='fallback':
    page.add_init_script('''const p=WebGL2RenderingContext.prototype,old=p.getExtension
@@ -102,13 +103,17 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   print(mode,result,flush=True)
   (out/f'texture-{mode}.json').write_text(json.dumps(result))
   page.screenshot(path=out/f'texture-{mode}.jpg',scale='css')
-  assert not errors and not result['glError'],errors
+  assert not errors and not result['glError'] and not gl_warnings,(errors,gl_warnings)
   if mode!='baseline':
    assert page.evaluate('floor3d.perf().lowMemory')==(mode!='normal')
    assert bool(result['cloth']['compressed'])==page.evaluate('floor3d.perf().useBC1')
    assert result['shadow']==(1024 if mode=='normal' else 512)
    assert result['cloth']['bytes']+result['labels']['bytes']<90000000
   if mode=='low':
+   page.evaluate('''() => {
+    const {getRoster}=fleurCastBook
+    window.bookIds=getRoster().filter(c=>c.unlocked && c.model).map(c=>c.id)
+   }''')
    for cycle in (1, 2):
     page.evaluate('''()=>{window.loss=window.loss||gpuRenderer.getContext().getExtension("WEBGL_lose_context");loss.loseContext()}''')
     page.wait_for_function('gpuRenderer.getContext().isContextLost()')
@@ -118,14 +123,21 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     page.wait_for_timeout(300)
     restored=page.evaluate('textureProbe()')
     print(f'RESTORE_{cycle}',restored,flush=True)
-    assert restored['glError']==0 and restored['cloth']['uploaded'] and not errors,(cycle,restored['glError'],errors)
+    assert restored['glError']==0 and restored['cloth']['uploaded'] and not errors and not gl_warnings,(cycle,restored['glError'],errors,gl_warnings)
    # Exercise secondary overlays (Cast Book + Master Inspect) and verify low-memory shrink & zero errors
    page.evaluate('window.fleurCastBook?.open?.()')
    page.wait_for_function("document.querySelector('#fleurCastOverlay')?.classList.contains('open')",timeout=30000)
    page.wait_for_timeout(1500)
    cast_open=page.evaluate("(()=>{const c=document.getElementById('fleurCastCanvas');return [c.width,c.height]})()")
-   page.evaluate('window.fleurCastBook?.close?.()')
-   page.wait_for_timeout(300)
+   page.evaluate('fleurCastBook.select(bookIds[1])')
+   page.wait_for_function("!document.querySelector('#fcbStageStatus').classList.contains('show')")
+   cast_mem_light=page.evaluate('fleurCastBook.memory()')
+   page.click('#fcbQuality')
+   page.wait_for_function("!document.querySelector('#fcbStageStatus').classList.contains('show')")
+   cast_mem_hd=page.evaluate('fleurCastBook.memory()')
+   page.evaluate('()=>{fleurCastBook.select(bookIds[2]);fleurCastBook.close()}')
+   page.wait_for_timeout(800)
+   cast_mem_closed=page.evaluate('fleurCastBook.memory()')
    cast_closed=page.evaluate("(()=>{const c=document.getElementById('fleurCastCanvas');return [c.width,c.height]})()")
    page.evaluate("document.querySelector('#fleurMasterStationBtn')?.click()")
    page.wait_for_function("document.querySelector('#fleurInspectOverlay')?.classList.contains('open')",timeout=30000)
@@ -134,9 +146,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    page.evaluate("document.querySelector('#fiCloseBtn')?.click()")
    page.wait_for_timeout(300)
    insp_closed=page.evaluate("(()=>{const c=document.getElementById('fleurInspectCanvas');return [c.width,c.height]})()")
-   print('OVERLAYS',{'cast':[cast_open,cast_closed],'inspect':[insp_open,insp_closed]},flush=True)
+   print('OVERLAYS',{'cast':[cast_open,cast_closed],'castMem':{'light':cast_mem_light,'hd':cast_mem_hd,'closed':cast_mem_closed},'inspect':[insp_open,insp_closed]},flush=True)
    assert cast_open[0]>10 and cast_closed[0]<=2 and insp_open[0]>10 and insp_closed[0]<=2
-   assert not errors,errors
+   assert cast_mem_light['lightweight'] and not cast_mem_hd['lightweight']
+   assert cast_mem_closed['cachedModels']==0 and cast_mem_closed['geometries']<=3 and cast_mem_closed['textures']<cast_mem_hd['textures'],(cast_mem_light,cast_mem_hd,cast_mem_closed)
+   assert not errors and not gl_warnings,(errors,gl_warnings)
   browser.close()
  finally:
   proc.terminate()

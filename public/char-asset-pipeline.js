@@ -604,8 +604,44 @@ export function attachModularSocket(rig, socketSlot, propObject, localPos = [0, 
 /**
  * Main Real-Asset Character Loader & Retargeting Pipeline.
  */
+function collectResources(gltf) {
+  const textures = new Set(), materials = new Set(), geometries = new Set()
+  for (const scene of gltf.scenes || [gltf.scene]) scene.traverse(node => {
+    if (node.geometry) geometries.add(node.geometry)
+    if (!node.material) return
+    for (const m of Array.isArray(node.material) ? node.material : [node.material]) {
+      materials.add(m)
+      for (const value of Object.values(m)) if (value?.isTexture) textures.add(value)
+    }
+  })
+  return { textures, materials, geometries }
+}
+
+// Resize once before rig cloning. Keep the replacement source for WebGL restoration.
+function limitMaps(gltf, limit) {
+  const sources = new Set()
+  for (const tex of collectResources(gltf).textures) {
+    if (sources.has(tex.source) || tex.isCompressedTexture || tex.isDataTexture) continue
+    sources.add(tex.source)
+    const img = tex.image
+    if (!img || Math.max(img.width, img.height) <= limit) continue
+    const ratio = limit / Math.max(img.width, img.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(img.width * ratio))
+    canvas.height = Math.max(1, Math.round(img.height * ratio))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) continue
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    if (typeof img.close === 'function') img.close()
+    tex.image = canvas
+    tex.needsUpdate = true
+  }
+}
+
 export class RealCharacterPipeline {
   constructor(opts = {}) {
+    this.textureLimit = opts.textureLimit || 0
     this.loader = new GLTFLoader()
     if (opts.dracoLoader) this.loader.setDRACOLoader(opts.dracoLoader)
     if (opts.ktx2Loader) this.loader.setKTX2Loader(opts.ktx2Loader)
@@ -619,8 +655,24 @@ export class RealCharacterPipeline {
     const p = new Promise((resolve, reject) => {
       this.loader.load(url, resolve, undefined, reject)
     })
-    this.cache.set(url, p)
-    return p
+    const ready = p.then(gltf => {
+      if (this.textureLimit && url.includes('_lod1.glb')) limitMaps(gltf, this.textureLimit)
+      return gltf
+    })
+    this.cache.set(url, ready)
+    ready.catch(() => { if (this.cache.get(url) === ready) this.cache.delete(url) })
+    return ready
+  }
+
+  // Only for an isolated viewer after all clones of this asset have been detached.
+  releaseModel(url) {
+    const pending = this.cache.get(url)
+    if (!pending) return
+    this.cache.delete(url)
+    pending.then(gltf => {
+      const { textures, materials, geometries } = collectResources(gltf)
+      for (const item of [...textures, ...materials, ...geometries]) item.dispose()
+    }, () => {})
   }
 
   async loadRawFromFile(file) {

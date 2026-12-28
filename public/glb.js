@@ -4,6 +4,28 @@ import * as T from './three.module.min.js'
 import { buildParisianStudioEnv, createBoutiqueMaterials, createFabricLibrary, makeCanvas, toTex } from './materials-pbr.js'
 
 let _pbrLib = null
+// Guard against Three.js retaining pre-loss dispose listeners that try to delete dead handles in a restored WebGL context.
+export function guardRestoredContext(renderer) {
+  const gl = renderer?.getContext?.()
+  if (!gl || gl.__boutiqueDeleteGuarded) return
+  gl.__boutiqueDeleteGuarded = true
+  const pairs = [
+    ['deleteBuffer', 'isBuffer'],
+    ['deleteTexture', 'isTexture'],
+    ['deleteVertexArray', 'isVertexArray'],
+    ['deleteFramebuffer', 'isFramebuffer'],
+    ['deleteRenderbuffer', 'isRenderbuffer'],
+    ['deleteProgram', 'isProgram'],
+    ['deleteShader', 'isShader'],
+  ]
+  for (const [del, check] of pairs) {
+    if (typeof gl[del] !== 'function' || typeof gl[check] !== 'function') continue
+    const orig = gl[del].bind(gl)
+    const test = gl[check].bind(gl)
+    gl[del] = (obj) => { if (obj && test(obj)) orig(obj) }
+  }
+}
+
 export function initParisianPBR(renderer, opts = {}) {
   if (_pbrLib) return _pbrLib
   const aniso = Math.min(opts.lowMemory ? 2 : 8, renderer.capabilities.getMaxAnisotropy?.() || 4)
@@ -194,7 +216,8 @@ export async function loadGLB(url) {
   }))
 
   const textures = (json.textures || []).map((t) => {
-    const tex = images[t.source]
+    const src = t.extensions?.EXT_texture_webp?.source ?? t.source
+    const tex = images[src]
     if (tex) {
       tex.wrapS = T.RepeatWrapping
       tex.wrapT = T.RepeatWrapping

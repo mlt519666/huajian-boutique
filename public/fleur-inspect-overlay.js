@@ -2,7 +2,7 @@
 // Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
 import * as T from './three.module.min.js'
-import { initParisianPBR, loadGLB, applyCalibratedPropPBR } from './glb.js'
+import { initParisianPBR, loadGLB, applyCalibratedPropPBR, guardRestoredContext } from './glb.js'
 import { sampleModel, setCatalogPBR, describeItemCraft } from './samples.js?v=m43r6'
 import { makeCanvas, buildParisianStudioEnv } from './materials-pbr.js'
 
@@ -282,7 +282,17 @@ async function initStage() {
   }, false)
   cv.addEventListener('webglcontextrestored', () => {
     contextLost = false
-    try { stageEnv?.dispose?.(); stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    guardRestoredContext(renderer)
+    renderer.resetState()
+    try { stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    scene.traverse(o => {
+      const ms = Array.isArray(o.material) ? o.material : [o.material]
+      for (const m of ms) {
+        if (!m) continue
+        for (const v of Object.values(m)) if (v?.isTexture) v.needsUpdate = true
+        m.needsUpdate = true
+      }
+    })
     if (isOpen) {
       prevT = null
       rafId = requestAnimationFrame(loop)
@@ -545,6 +555,7 @@ function closeInspect() {
   cancelAnimationFrame(rafId)
   if (releaseCurrent) { releaseCurrent(); releaseCurrent = null }
   stageHolder?.clear()
+  renderer?.renderLists?.dispose?.()
   if (lowMemory && renderer) renderer.setSize(1, 1, false)
   overlay.classList.remove('open', 'master')
 }

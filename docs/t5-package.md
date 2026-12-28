@@ -1,5 +1,24 @@
 # T0 / T5 · H5 交付包与渲染验证
 
+## Batch 5B · 2026-12-28（贴图压缩、显存管理与低端机优化）
+
+基线 `463a9be`（5A 提交 `d8f6df0`）。在保留 `public/` 原始高精度模型与贴图的前提下，继续完成构建期 GLB 贴图 WebP 压缩、低配显存限幅、人物图鉴按需释放与 WebGL 上下文恢复根因修复。
+
+- **构建期 GLB 贴图压缩（`online/compact_glb.py` / `online/package_taptap.py` / `public/glb.js`）**：按材质槽位区分数据贴图（`normal/metallicRoughness/occlusion` 走无损 WebP）与颜色贴图（带透明通道 `q=86/alpha=95`，不透明 `q=84`），仅在体积严格缩小时替换为 `EXT_texture_webp`；`models/prop_mannequin.glb` 同步纳入压缩，共处理 30 个 GLB、转换 86 张贴图，嵌入贴图总字节由 `14,904,198` 降至 `6,584,438`（`-55.8%`），30 个 GLB 总计由 `63,982,216`（5A `58,008,096`）降至 `49,824,136` 字节。`public/glb.js` 同步兼容 `EXT_texture_webp` 贴图源解析。
+  - 产物包体：`complete.zip` `43,642,010 → 35,394,815` 字节（较 5A `-18.9%`，较 5A 前 `-26.7%`）；`startup.zip` `14,736,517 → 12,809,557` 字节（`-13.1%`）；`cast.zip` `10,830,960 → 8,975,474` 字节（`-17.1%`）；`gallery.zip` `18,207,917 → 11,887,682` 字节（`-34.7%`）；`catalog.zip` `10,697,620` 字节。
+- **显存管理与低端机降载（`public/char-asset-pipeline.js` / `public/fleur-cast-book.js` / `public/fleur-inspect-overlay.js` / `public/scene.js`）**：
+  - `RealCharacterPipeline` 新增 `limitMaps()`，低内存设备将卖场 `_lod1.glb` 贴图限幅 `384px`、图鉴轻量模式限幅 `512px`，并在缩放后立即 `ImageBitmap.close()` 释放解码位图；低配卖场角色后台队列并发降为 `2`。
+  - 人物图鉴在低配设备默认打开轻量 `_lod1.glb` 并提供顶部「切换高清 / 切换轻量」按钮；切换角色或关闭图鉴时通过 `releaseModel()` 与 `renderer.renderLists.dispose()` 彻底释放 GLB 几何、材质与贴图缓存，关闭后 `cachedModels` 归 `0`、贴图 `21 → 7`、几何 `8 → 3`、画布缩至 `1×1`。
+- **WebGL 上下文恢复 `INVALID_OPERATION` 根因修复（`public/glb.js` / `public/store-batches.js` / `public/scene.js` / `public/fleur-cast-book.js` / `public/fleur-inspect-overlay.js`）**：
+  - `storeBatches.reset(false)` 在 `webglcontextrestored` 中仅清空失效批次引用而不对死上下文句柄调用 `.dispose()`，并同步重置反射目标与各副渲染器环境贴图；新增 `guardRestoredContext(renderer)` 拦截 Three.js 遗留在旧对象上的 `dispose` 监听器对新上下文误发 `deleteBuffer/deleteTexture/deleteVertexArray`，彻底消除双轮上下文恢复期间的 `GL_INVALID_OPERATION`（`1282`）报错与控制台警告。
+- **同条件实测（Windows Edge 844×390 软渲染，模拟 `deviceMemory=2/8`）**：
+  - `python qa_compact_glb.py`：`GLB_OK 30 63982216 49824136 IMAGES 14904198 6584438 WEBP 86`（数据贴图逐像素无损，颜色贴图可见像素 RGB PSNR > 33.3 dB、Alpha PSNR > 58.7 dB）。
+  - `python qa_taptap_package.py`：`LOGIN_STARTUP_ONLY_OK`、`ON_DEMAND_MESHES 449`（双加载器解码含 WebP 贴图全通过）、`H5_ARCHIVE_SMOKE_OK`。
+  - `python qa_texture_budget.py low`：1F 常驻场景贴图显存由 `66.2 MiB` 降至 `51.59 MiB`（`54,095,848` 字节，`-22.1%`）；`RESTORE_1` / `RESTORE_2` 均 `glError=0` 且零 `INVALID_OPERATION` 警告（`gpuTextures: 463 → 464`）；`normal`（`103.69 MiB`）与 `fallback`（`53.78 MiB`，原 `68.4 MiB`）均零误差通过。
+  - `python qa_multifloor.py low`：`1F→2F→3F→4F→B1→1F→4F→1F` 全程 `glError=0`，各层调用 `74–278`（`< 500`），低配返 1F 稳态常驻显存由 `72.44 MB` 降至 `53.56 MB`（往返 `53.67 → 53.56 MB` 零泄漏）。
+  - `python qa_interior.py`（入口 `957 → 300` calls）、`python qa_cast_lod.py`（30 子网格匹配）、`python -m unittest test_game test_offer test_batch4`（57/57 OK）全绿。
+  - 验证边界：仍为 Windows Edge 软件渲染与模拟 `deviceMemory`，未替代 Android / iOS 真机帧率、温升、ETC2/ASTC 硬件贴图与 TapTap 宿主实测。
+
 ## Batch 5A · 2026-12-28
 
 基线 f47fc8e，构建需安装 NumPy，浏览器回归使用 Playwright 与 Edge。执行下列命令，构建和测试均在项目根目录运行。

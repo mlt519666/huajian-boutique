@@ -1,9 +1,13 @@
-"""Build-only GLB conversion for single-buffer, tightly packed boutique meshes."""
+"""Build-only GLB conversion for single-buffer, tightly packed boutique meshes and textures."""
 from collections import Counter
+import io
 import json
 import struct
 
 import numpy as np
+from PIL import Image
+
+DATA_SLOTS = {'normalTexture', 'metallicRoughnessTexture', 'occlusionTexture'}
 
 
 def unpack(data):
@@ -16,10 +20,49 @@ def unpack(data):
     return doc, data[28+size:]
 
 
-def compact(data):
+def image_roles(doc):
+    tex_to_img = {}
+    for ti, tex in enumerate(doc.get('textures', [])):
+        src = tex.get('extensions', {}).get('EXT_texture_webp', {}).get('source', tex.get('source'))
+        if src is not None:
+            tex_to_img[ti] = src
+    roles = {i: set() for i in range(len(doc.get('images', [])))}
+    for mat in doc.get('materials', []):
+        pbr = mat.get('pbrMetallicRoughness', {})
+        for slot in ('baseColorTexture', 'metallicRoughnessTexture'):
+            if slot in pbr:
+                ii = tex_to_img.get(pbr[slot]['index'])
+                if ii is not None:
+                    roles[ii].add(slot)
+        for slot in ('normalTexture', 'occlusionTexture', 'emissiveTexture'):
+            if slot in mat:
+                ii = tex_to_img.get(mat[slot]['index'])
+                if ii is not None:
+                    roles[ii].add(slot)
+    return roles
+
+
+def compress_image(raw, is_data):
+    im = Image.open(io.BytesIO(raw))
+    has_alpha = im.mode in ('RGBA', 'LA') and im.getextrema()[-1][0] < 255
+    buf = io.BytesIO()
+    if is_data:
+        im.save(buf, format='WEBP', lossless=True, quality=80, method=4)
+    elif has_alpha:
+        im.save(buf, format='WEBP', quality=86, alpha_quality=95, method=4)
+    else:
+        if im.mode != 'RGB':
+            im = im.convert('RGB')
+        im.save(buf, format='WEBP', quality=84, method=4)
+    cand = buf.getvalue()
+    return cand if len(cand) < len(raw) else None
+
+
+def compact(data, compress_textures=True):
     doc, blob = unpack(data)
     views, acc = doc['bufferViews'], doc['accessors']
     uses = Counter(a['bufferView'] for a in acc)
+    img_uses = Counter(img['bufferView'] for img in doc.get('images', []) if 'bufferView' in img)
     chunks = [blob[v.get('byteOffset', 0):v.get('byteOffset', 0)+v['byteLength']] for v in views]
     done = set()
     for mesh in doc['meshes']:
@@ -34,7 +77,7 @@ def compact(data):
                 a = acc[i]
                 j = a['bufferView']
                 v = views[j]
-                if uses[j] != 1 or a.get('byteOffset') or 'sparse' in a:
+                if uses[j] != 1 or img_uses[j] or a.get('byteOffset') or 'sparse' in a:
                     continue
                 n = {'NORMAL':3, 'TEXCOORD_0':2, 'WEIGHTS_0':4, 'indices':1}.get(key)
                 index = key == 'indices'
@@ -68,6 +111,32 @@ def compact(data):
                 if 'byteStride' in v:
                     v['byteStride'] = y.strides[0]
                 chunks[j] = y.tobytes()
+
+    webp_images = set()
+    if compress_textures and doc.get('images'):
+        roles = image_roles(doc)
+        for ii, img in enumerate(doc['images']):
+            if 'bufferView' not in img or img.get('mimeType') == 'image/webp':
+                continue
+            j = img['bufferView']
+            if uses[j] or img_uses[j] != 1:
+                continue
+            cand = compress_image(chunks[j], bool(roles[ii] & DATA_SLOTS))
+            if cand is not None:
+                chunks[j] = cand
+                img['mimeType'] = 'image/webp'
+                webp_images.add(ii)
+        if webp_images:
+            for tex in doc.get('textures', []):
+                src = tex.get('source')
+                if src in webp_images:
+                    tex.pop('source', None)
+                    tex.setdefault('extensions', {})['EXT_texture_webp'] = {'source': src}
+            for ext_field in ('extensionsUsed', 'extensionsRequired'):
+                exts = doc.setdefault(ext_field, [])
+                if 'EXT_texture_webp' not in exts:
+                    exts.append('EXT_texture_webp')
+
     out = bytearray()
     offsets = {}
     for v, chunk in zip(views, chunks):
