@@ -338,7 +338,8 @@ export function createWorkshop(lib){
  }
  function close(){
  terminal.hidden=true;paymentKey=null;table.children.forEach(o=>o.userData.dispose?.());serial++;reset();action='';busy=false;clear(table);document.body.classList.remove('working');hand.visible=false
- if(assistBtn)assistBtn.hidden=true
+ clearTimeout(assistTimer);assistTimer=0;assistMisses=0;assistUnlocked=false
+ if(assistBtn){assistBtn.hidden=true;assistBtn.classList.remove('fadeIn')}
  stand.visible=true;buyer.visible=gift.visible=machineTray.visible=false
  needle.position.y=studioNeedle.position.y=.19;sample.visible=true;options.replaceChildren()
  if(client)client.arms.forEach(a=>a.rotation.x=0)
@@ -359,14 +360,20 @@ export function createWorkshop(lib){
  const aim=document.createElement('div'),source=document.createElement('div')
  aim.className='dropRing';source.className='pickRing';div.append(aim,source)
  let moveJob=null,second=null,spin=0
+ let assistTimer=0,assistMisses=0,assistUnlocked=false
  const laser=group(root)
  const beamMat=new T.MeshBasicMaterial({color:0xff313e,transparent:true,opacity:.68,depthWrite:false})
  const beam=cyl(laser,beamMat,0,0,0,.003,1),line=box(laser,beamMat,0,0,0,.19,.007,.014)
  laser.visible=false
+ function showAssistNow(){
+  clearTimeout(assistTimer);assistTimer=0
+  if(moveJob&&assistBtn){assistBtn.hidden=false;assistBtn.classList.add('fadeIn')}
+ }
  function clearGrip(){
  if(moveJob?.restore)moveJob.restore()
  moveJob=second=drag=grab=null;laser.visible=false;aim.hidden=source.hidden=true
- if(assistBtn)assistBtn.hidden=true
+ clearTimeout(assistTimer);assistTimer=0;assistMisses=0
+ if(assistBtn){assistBtn.hidden=true;assistBtn.classList.remove('fadeIn')}
  canvas.style.cursor='';spin=0
  }
  function screen(v){
@@ -380,14 +387,22 @@ export function createWorkshop(lib){
  moveJob={obj,from,to,commit,opts,saved,angles}
  source.classList.remove('hidden');aim.classList.remove('hit')
  if(assistBtn){
-  assistBtn.hidden=false
+  clearTimeout(assistTimer);assistTimer=0;assistMisses=0
   assistBtn.textContent=opts.scan?'辅助扫码':'辅助完成本步'
+  if(assistUnlocked){
+   assistBtn.hidden=false
+  }else{
+   assistBtn.hidden=true
+   assistBtn.classList.remove('fadeIn')
+   assistTimer=setTimeout(showAssistNow,5200)
+  }
  }
  canvas.style.cursor='grab'
  }
  if(assistBtn){
   assistBtn.onclick=()=>{
    if(busy||!moveJob)return
+   assistUnlocked=true
    drag={id:0,moved:true,valid:true}
    finishGrip(true)
   }
@@ -499,7 +514,11 @@ export function createWorkshop(lib){
  j.opts.reset?.()
  aim.classList.remove('hit')
  canvas.style.cursor='grab'
- if(changed)notify(j.opts.scan?'让激光停在条码上，直到变绿':'对准光圈，变绿后松开')
+ if(changed){
+  assistMisses++
+  if(assistMisses>=2)showAssistNow()
+  notify(j.opts.scan?'让激光停在条码上，直到变绿':'对准光圈，变绿后松开')
+ }
  return
  }
  clearGrip();busy=true

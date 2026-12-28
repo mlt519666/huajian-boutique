@@ -2067,19 +2067,24 @@ def run(world,u,p,now):
         pending=[q for q in s.get('orders',[]) if not q.get('arrived')]
         ext_pend=list(s.get('extOrders',[]))
         check(len(pending)>0 or len(ext_pend)>0,'当前没有在途货单需要空运')
+        bonus_sku=None
         for q in pending:
             s['stock'][q['i']]+=q['qty']
             s['ledgerIn'][q['i']]+=q['qty']
+            if bonus_sku is None:bonus_sku=q['i']
             if q in s['orders']:s['orders'].remove(q)
+        if bonus_sku is not None:
+            s['stock'][bonus_sku]+=1
+            s['ledgerIn'][bonus_sku]+=1
         ext_qty=0
         for eo in ext_pend:
             s['extShelf'][str(eo['id'])]=s['extShelf'].get(str(eo['id']),0)+eo['qty']
             ext_qty+=eo['qty']
         s['extOrders']=[]
         msg_parts=[]
-        if pending:msg_parts.append(f'{len(pending)} 笔核心货单已入库')
+        if pending:msg_parts.append(f'{len(pending)} 笔核心货单已入库（赠 +1 件同款）')
         if ext_qty:msg_parts.append(f'{ext_qty} 件批发次日货已直达上架')
-        s['last']=f'✈️ 极速空运直达！{"，".join(msg_parts)}（今日 {me["adAirdropCountToday"]}/2）'
+        s['last']=f'极速空运直达！{"，".join(msg_parts)}（今日 {me["adAirdropCountToday"]}/2）'
     elif a=='ad_fabric':
         check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')

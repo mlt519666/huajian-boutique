@@ -145,7 +145,7 @@ def check_awards():
             assert t['gachaCount']==s['gachaCount']+1
             assert claim(state,a,NOW+1800)['shop']['lastGacha']['tier']==1
         if a=='ad_rush_promo':assert t['promoUntil']==NOW+45
-        if a=='ad_airdrop_orders':assert not t['orders'] and t['stock'][0]==s['stock'][0]+3
+        if a=='ad_airdrop_orders':assert not t['orders'] and t['stock'][0]==s['stock'][0]+4
         if a=='ad_fabric':assert t['fabricRolls']==s['fabricRolls']+2
         if a=='ad_staff_boost':assert t['staffBoostUntil']>=NOW+180
         if a=='ad_offline_double':assert not d['offlinePending']
