@@ -1182,7 +1182,7 @@ const rugFace=new T.MeshStandardMaterial({roughness:.94,map:texture(512,256,(c,w
  for(const edge of [12,18])c.strokeRect(edge,edge,w-edge*2,h-edge*2)
  c.fillStyle='#3a3128';c.textAlign='center';c.font='600 40px Georgia,"Songti SC",serif'
  c.fillText('F L E U R',256,126)
- c.font='17px Georgia';c.fillStyle='#78654d';c.fillText('SAINT-GERMAIN  ·  ATELIER',256,166)
+ c.font='17px Georgia';c.fillStyle='#78654d';c.fillText('CHUNRI ATELIER  ·  春日街高定馆',256,166)
 })})
 function aisle(p,z,length){
  for(const side of [-1,1]){
@@ -1938,9 +1938,9 @@ function backdrop(t){
   box(structure,fl===0?'#322c27':'#efeae1',0,1.9,-5,12,3.8,.14)
   box(structure,fl===0?'#403832':'#e6e0d4',0,1.9,-4.88,4.6,3.8,.15)
   for(let x of [-2.28,-2.12,2.12,2.28])box(structure,trimFinish,x,1.9,-4.785,.024,3.8,.032)
-  const subTitle=fl===1?'1F SAINT-GERMAIN · 巴黎左岸静奢馆':(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
+  const subTitle=fl===1?'1F 春日街 · 梧桐洋房高定馆':(flLabel+' · '+(zSpec?.name||'精品展厅')+(bpName?' · '+bpName:''))
   const titleColor=fl===0?'#e8d5b0':'#8b6d3f'
-  label(structure,fl===0?'F L E U R  ·  B1 ATELIER':'F L E U R  ·  人 靠 衣 装',0,2.52,-4.772,2.45,.42,'',titleColor)
+  label(structure,fl===0?'F L E U R  ·  B1 霓裳秀场':'F L E U R  ·  人 靠 衣 装',0,2.52,-4.772,2.45,.42,'',titleColor)
   label(structure,subTitle,0,2.08,-4.77,2.2,.20,'',fl===0?'#d9c7a3':'#6d5f4e')
   for(const side of [-1,1]){
    for(let k=0;k<5;k++)box(structure,trimFinish,side*(1.767+k*.073),1.884,-4.776,.026,2.844-k*.146,.044)

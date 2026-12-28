@@ -447,8 +447,7 @@ body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !
 
 #fleurCastOverlay {
   position: fixed; inset: 0; z-index: 62; display: none;
-  background: radial-gradient(circle at 48% 48%, rgba(62, 53, 44, 0.84), rgba(24, 20, 16, 0.95));
-  backdrop-filter: blur(14px);
+  background: linear-gradient(180deg, #efe7d9 0%, #e4d8c4 58%, #d2c2aa 100%);
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 #fleurCastOverlay.open { display: block; }
@@ -462,23 +461,23 @@ body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !
 }
 .fcb-topbar > * { pointer-events: auto; }
 .fcb-brand-pill {
-  background: rgba(246, 241, 232, 0.96); color: #2b241e;
-  border: 1px solid rgba(190, 158, 104, 0.70); border-radius: 999px;
-  padding: 8px 18px; font: 600 12.5px/1.2 "Georgia", "PingFang SC", "Microsoft YaHei", sans-serif;
-  letter-spacing: 0.04em; box-shadow: 0 6px 20px rgba(18, 14, 10, 0.24);
+  background: #faf6ee; color: #2b241e;
+  border: 1px solid rgba(180, 146, 94, 0.65); border-radius: 8px;
+  padding: 8px 16px; font: 600 12.5px/1.2 "Georgia", "Songti SC", "PingFang SC", "Microsoft YaHei", serif;
+  letter-spacing: 0.04em; box-shadow: 0 3px 10px rgba(32, 24, 16, 0.10);
 }
 .fcb-close {
-  background: #2b241e; color: #f6f0e4; border: 1px solid rgba(198, 164, 106, 0.72);
-  border-radius: 999px; padding: 9px 18px; cursor: pointer; font-weight: 600; font-size: 13px;
+  background: #2b241e; color: #f6f0e4; border: 1px solid rgba(198, 164, 106, 0.65);
+  border-radius: 8px; padding: 8px 16px; cursor: pointer; font-weight: 600; font-size: 13px;
 }
 .fcb-close:hover { background: #3b3128; }
 
 .fcb-drawer {
   position: absolute; left: 20px; top: 68px; bottom: 76px; width: 292px; z-index: 3;
   display: flex; flex-direction: column; gap: 9px; overscroll-behavior: contain;
-  background: rgba(246, 241, 232, 0.96); color: #2b241e;
-  border: 1px solid rgba(190, 158, 104, 0.65); border-radius: 16px;
-  padding: 13px; box-shadow: 0 16px 40px rgba(14, 10, 6, 0.34);
+  background: rgba(250, 246, 238, 0.96); color: #2b241e;
+  border: 1px solid rgba(180, 146, 94, 0.52); border-radius: 14px;
+  padding: 13px; box-shadow: 0 10px 28px rgba(32, 24, 16, 0.14);
 }
 .fcb-search {
   width: 100%; padding: 8px 11px; border-radius: 9px; font-size: 12.5px;
@@ -523,9 +522,9 @@ body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !
   position: absolute; right: 20px; top: 68px; bottom: 76px; z-index: 3;
   width: min(352px, calc(100vw - 36px)); overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin;
-  background: rgba(246, 241, 232, 0.96); color: #2b241e;
-  border: 1px solid rgba(190, 158, 104, 0.68); border-radius: 16px;
-  padding: 18px 18px 26px; box-shadow: 0 18px 46px rgba(14, 10, 6, 0.34);
+  background: rgba(250, 246, 238, 0.96); color: #2b241e;
+  border: 1px solid rgba(180, 146, 94, 0.52); border-radius: 14px;
+  padding: 18px 18px 26px; box-shadow: 0 10px 28px rgba(32, 24, 16, 0.14);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 92%, transparent 100%);
 }
@@ -1075,7 +1074,7 @@ async function selectCharacter(id) {
   clearCurrentModel()
 
   if (!isEntryUnlocked(entry) || !entry.model) {
-    statusEl.innerHTML = `🔒 <strong>${entry.name}</strong><br/><span style="font-size:12px;opacity:.85">${entry.unlockNote}</span>`
+    statusEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><strong>${entry.name}</strong><br/><span style="font-size:12px;opacity:.85">${entry.unlockNote}</span>`
     statusEl.classList.add('show')
     return
   }

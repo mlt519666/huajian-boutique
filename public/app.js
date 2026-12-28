@@ -104,7 +104,7 @@ async function requestRewarded(action,ok,fallback,extra={}){
   if(result?.rewarded)shopEvent('ad_complete',action)
   if(!result?.rewarded||!result.receipt||!adAvailable()||userId!==d.adSubject){
    shopEvent('ad_reject',action)
-   return toast(result?.cancelled?'已取消观看，不影响当前经营':result?.rewarded?'未取得有效凭证，奖励尚未发放':fallback)
+   return toast(result?.cancelled?'已取消观看，未扣减今日次数，不影响当前经营':result?.rewarded?'未取得有效凭证，未扣减次数，奖励暂未发放':fallback)
   }
   await sync({...context,action,...extra,receipt:result.receipt})
  }catch{
@@ -156,7 +156,7 @@ const fmt=x=>x.toLocaleString('zh-CN')
 const skuOf=a=>a[4]??(a[0]<3?a[0]:-1)
 const slotCap=window.ShopDisplay.capacity
 const capacity=i=>s.layout.reduce((sum,a)=>sum+(skuOf(a)===i?slotCap(a[0]):0),0)
-const lineName=i=>i<BASE_COUNT?names[i]:'★ '+s.designs[i].name
+const lineName=i=>i<BASE_COUNT?names[i]:'原创 · '+s.designs[i].name
 window.inks=['#fff0ca','#e1a83e','#9c302d','#145a4c','#242834']
 window.drawPrint=(ctx,ink,size)=>{
  if(!ink)return
@@ -179,7 +179,7 @@ window.editLabel=i=>{
  target='';floor3d.stop()
  frame=jobContext()
  const orig=i>=BASE_COUNT,unitCost=orig?30:cost[i],below=s.price[i]<unitCost
- workPanel(orig?'★ 原创吊牌':'商品吊牌','<div class="hangTagCard"><div class="tagEyelet"></div><div class="tagEditor">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div class="tagFields">'+(orig?'<label>款名<input maxlength="12" id="rename" value="'+s.designs[i].name+'"></label>':'<b>'+names[i]+'</b><small>'+makers[i]+' · 进价 ¥'+cost[i]+'</small>')+
+ workPanel(orig?'原创吊牌':'商品吊牌','<div class="hangTagCard"><div class="tagEyelet"></div><div class="tagEditor">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div class="tagFields">'+(orig?'<label>款名<input maxlength="12" id="rename" value="'+s.designs[i].name+'"></label>':'<b>'+names[i]+'</b><small>'+makers[i]+' · 进价 ¥'+cost[i]+'</small>')+
  '<div class="tagPriceRow"><button type="button" data-a="tagStep:-5">−5</button><button type="button" data-a="tagStep:-1">−1</button><label class="priceInput">¥<input type="number" step=".1" min="1" max="999" id="tagPrice" data-cost="'+unitCost+'" value="'+s.price[i]+'"></label><button type="button" data-a="tagStep:1">+1</button><button type="button" data-a="tagStep:5">+5</button></div><small id="costWarn" style="color:#b54233;font-weight:700">'+(below?'低于成本价（¥'+unitCost+'）· 本款将亏损利润':'')+'</small></div></div></div>'+btn('挂回吊牌','label'+i,'green wide','shirt'))
 }
 window.itemName=lineName
@@ -884,7 +884,7 @@ function deviceAction(a){
  if(el){
   el.value=Math.max(1,Math.min(999,Math.round((+el.value+delta)*10)/10))
   const cVal=+(el.dataset.cost||0),wEl=$('#costWarn')
-  if(wEl)wEl.textContent=+el.value<cVal?('⚠ 低于成本价（¥'+cVal+'）· 本款将亏损利润！'):''
+  if(wEl)wEl.textContent=+el.value<cVal?('低于成本价（¥'+cVal+'）· 本款将亏损利润'):''
  }
  return true
  }
@@ -1915,7 +1915,7 @@ function streetJournal(){
 function manage(){
  const BD=window.BOUTIQUE_DATA
  const prog=s.reviews%2
- const hero='<div class="boutiqueHero"><div class="heroTop"><div><span class="heroCrest">✧ 春日街精品档案</span><strong>'+escHtml(d.name)+'</strong></div><div class="heroBadges"><span class="pillTag gold">Lv.'+s.level+'</span><span class="pillTag">好评 '+s.reviews+'</span></div></div>'+
+ const hero='<div class="boutiqueHero"><div class="heroTop"><div><span class="heroCrest">春日街 · 梧桐洋房高定档案</span><strong>'+escHtml(d.name)+'</strong></div><div class="heroBadges"><span class="pillTag gold">Lv.'+s.level+'</span><span class="pillTag">好评 '+s.reviews+'</span></div></div>'+
   '<div class="heroBarRow"><span>顾客满意度 <b>'+s.satisfaction+'%</b></span><span>下级好评 '+prog+'/2</span></div><div class="xpBar"><i style="width:'+Math.max(8,s.satisfaction)+'%"></i></div></div>'
  const kpis='<div class="kpiStrip k4 boutiqueKpi">'+
   '<div class="kpiMini goldAccent"><b>¥'+fmt(s.sales)+'</b><small>今日营收</small></div>'+
@@ -2385,9 +2385,9 @@ function menuTourHtml(){
   '<div class="cleanCard accent"><b>全店菜单、快捷栏与 3D 检视功能速览</b><small>不知道某个功能藏在哪？点击下方任意卡片即可直接体验或带路直达，随时可在「店务 → 菜单与功能导览」或「玩法说明」中再次打开。</small></div>'+
   '<div class="secHead"><b>重点特色 · 3D 工艺检视与人物图鉴</b><small>支持 360° 自由旋转与多镜头赏析</small></div>'+
   '<div class="tourGrid tourHighlight">'+
-   card('快捷键 V · 左下角按钮','360° 单品工艺检视','走近任意货架或专柜时，画面左下角会自动亮起「🔍 检视 (V)」按钮（或直接轻点鞋包/配饰/珠宝），可 360° 近距离端详走线、纽扣与面料细节。','tourInspectRack','带我去货架正面体验','gold')+
+   card('快捷键 V · 左下角按钮','360° 单品工艺检视','走近任意货架或专柜时，画面左下角会自动亮起「检视 (V)」按钮（或直接轻点鞋包/配饰/珠宝），可 360° 近距离端详走线、纽扣与面料细节。','tourInspectRack','带我去货架正面体验','gold')+
    card('快捷键 B · 店务抽屉','360° 全店藏品检视总台','不用跑遍全店，一键浏览 280+ 款成衣、鞋履、箱包与高定珠宝的 3D 高清模型、材质参数与售价。','openMasterInspect','立即打开全店检视总台','gold')+
-   card('快捷键 C · 店务抽屉','3D 人物图鉴','查看 10 位已解锁实模顾客与员工的全身/近景镜头、服饰造型与角色档案。','openCastBook','立即打开 3D 人物图鉴','green')+
+   card('快捷键 C · 店务抽屉','3D 人物图鉴','查看 15 位实模顾客、员工与可解锁神秘贵宾的全身/近景镜头、服饰造型与角色档案。','openCastBook','立即打开 3D 人物图鉴','green')+
   '</div>'+
   '<div class="secHead"><b>顶部常驻栏（随时一键直达）</b><small>防迷路、防眩晕、快速切换</small></div>'+
   '<div class="tourGrid">'+
@@ -2436,11 +2436,11 @@ window.inspectFixture=(fk,skuId=-1)=>{
  }
  if(!fx)return
  const sh=fx.shape
- if(sh==='sofa'||sh==='bench')return toast('🛋 '+fx.name+' · 为顾客提供试衣休憩与额外排队耐心')
- if(sh==='table'||sh==='lamp'||sh==='fountain'||sh==='carpet')return toast('✨ '+fx.name+' · 提升门店豪华度与氛围评分')
- if(sh==='fire_ext')return toast('🧯 消防灭火器 · 巡检正常，保障全层经营安全')
- if(fx.id===51)return toast('🎁 丝带礼品包装台 · 高定与珠宝成交自动配赠精美礼盒')
- if(fx.id===58)return toast('🧹 店铺清洁工具柜 · 保持试衣间与通道洁净整洁')
+ if(sh==='sofa'||sh==='bench')return toast(fx.name+' · 为顾客提供试衣休憩与额外排队耐心')
+ if(sh==='table'||sh==='lamp'||sh==='fountain'||sh==='carpet')return toast(fx.name+' · 提升门店陈设质感与氛围评分')
+ if(sh==='fire_ext')return toast('消防灭火器 · 巡检正常，保障全层经营安全')
+ if(fx.id===51)return toast('丝带礼品包装台 · 高定与珠宝成交自动配赠礼盒')
+ if(fx.id===58)return toast('店铺清洁工具柜 · 保持试衣间与通道洁净整洁')
  if(fx.id===49)return openPage('fashion_show')
  inspectedFixture={fk,fx,skuId}
  openPage('fixture_detail')
@@ -2668,7 +2668,7 @@ function openPage(a){
   buildBox='<div class="cleanCard accent"><b>已建成 8 层满配旗舰大楼（B1 + 1F–7F）。</b></div>'
  }
  const transitRow=(!tr.escalator||!tr.elevator)?'<div class="actRow left" style="margin-top:6px">'+(tr.escalator?'':btn('安装观光扶梯 · ¥420','buildTransit:escalator','btnSoft'))+(tr.elevator?'':btn('安装全景电梯 · ¥680','buildTransit:elevator','gold'))+'</div>':''
- html='<div class="split2"><div class="splitCol"><div class="scaleBar"><div><span class="heroCrest">✧ 门店建筑规模</span><b>'+areas[Math.min(2,sc)]+' · '+fmList.length+'/8 层</b></div>'+
+ html='<div class="split2"><div class="splitCol"><div class="scaleBar"><div><span class="heroCrest">门店建筑规模</span><b>'+areas[Math.min(2,sc)]+' · '+fmList.length+'/8 层</b></div>'+
  (sc<2?btn(sc===0?'扩建至 156㎡ · ¥200（开业补贴）':'扩建至 220㎡ · ¥680','expandScale','gold'):'')+'</div>'+builtHtml+transitRow+'</div><div class="splitCol"><div class="secHead boutiqueSecHead"><b>扩建新楼层 · 风格画册</b><small>各层风格独一无二</small></div>'+buildBox+'</div></div>'
  }else if(a==='staff'){
  title='员工管理'
@@ -2792,27 +2792,29 @@ function openPage(a){
  const canTidy=leftItems().length>0||s.stock.some((n,k)=>n>0&&capacity(k)>s.shelf[k])
  const hasDesign=s.designs.length>BASE_COUNT
  const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready?'或看视频领额外收益':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.adOfflineLeftToday??2)>0?adBtn('加成领取 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
+ const dayOne=(s.day||1)<=1&&(s.level||1)<2
  const perks=[
-  {title:'队首缺码急救调货',desc:needSize?'队首顾客「'+lineName(g.i)+'（'+(g.size||'M')+' 码）」缺货，立即急救调货 +1 件直上货架促成成交':'当队首顾客因缺尺码/断货红标提醒时激活，紧急调货 1 件直上货架',left:(d.adRestockSizeLeftToday??2)+'/2',ok:!s.closed&&needSize&&(d.adRestockSizeLeftToday??2)>0,act:'openAdRestockSize',btn:'急救调货 +1 件'},
-  {title:'一键全店理货整理',desc:canTidy?'立即整理全部试衣间留件并将仓库存货自动补满货架（满意度 +4）':'当试衣间有留件或仓库有待上架存货时可用，省去逐件搬箱整理',left:(d.adAutoTidyLeftToday??2)+'/2',ok:!s.closed&&canTidy&&(d.adAutoTidyLeftToday??2)>0,act:'openAdAutoTidy',btn:'一键整理补架'},
-  {title:'原创高定增产 +3 件',desc:hasDesign?'为最新原创高定免费额外增产 +3 件入库，扩大独家毛利':'在右侧设计台创作首款原创服装后解锁，每次免费增产 +3 件',left:(d.adDesignBonusLeftToday??2)+'/2',ok:!s.closed&&hasDesign&&(d.adDesignBonusLeftToday??2)>0,act:hasDesign?'openAdDesignBonus':'设计',btn:hasDesign?'高定增产 +3 件':'去原创设计台',plain:!hasDesign},
-  {title:'时尚博主探店',desc:s.level>=2?'邀约 VIP 博主探店立得 ¥'+vipAmt+'（随店级及剩余额度变化）、好评 +1、满意度 +6 与 45 秒热潮':'店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收、好评与热潮',left:(d.adVipLeftToday??1)+'/1',ok:!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'邀约探店 +¥'+vipAmt},
-  {title:'免费高定面料补给',desc:hasFabricUnlock?'立即获得 2 卷高定面料（价值 ¥90），原创复产每卷额外增产 +4 件':'达 Lv.2、创作原创或签约面料商后解锁，每次领 2 卷高定面料',left:(d.adFabricLeftToday??2)+'/2',ok:!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??2)>0,act:'openAdFabric',btn:'领 2 卷面料'},
-  {title:'限时客流热潮',desc:'立刻开启 45 秒进店高峰，提升客流与成交节奏（预算 +12 · 满意 +5）',left:(d.adRushLeftToday??2)+'/2',ok:!s.closed&&(d.adRushLeftToday??2)>0,act:'openAdRush',btn:'开启热潮'},
-  {title:'免费幸运扭蛋',desc:hasGachaUnlock?'免 ¥25 直接抽取金币福袋、好评徽章或限定金蛋':'店铺达 Lv.3 或购入花间扭蛋机后解锁免费加抽',left:(d.adGachaLeftToday??2)+'/2',ok:!s.closed&&hasGachaUnlock&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,act:'openAdGacha',btn:'免费抽 1 次'},
-  {title:'极速空运直达',desc:hasTransit?'立即将全部在途货单与次日 9 折批发货直达店内（核心在途单额外再赠 +1 件同款）':'在电脑下单（含次日 9 折批发）后可用，跳过等待立即到货并附赠同款',left:(d.adAirdropLeftToday??2)+'/2',ok:!s.closed&&hasTransit&&(d.adAirdropLeftToday??2)>0,act:hasTransit?'openAdAirdrop':'电脑',btn:hasTransit?'立即空运到店':'去电脑订货',plain:!hasTransit},
-  {title:'员工特训晋升提速',desc:boostLeft>0?'全员双倍服务提速生效中（剩余 '+boostLeft+'s）':hasStaff?'为最低级在岗员工免费升 1 级，并开启全员 3 分钟双倍服务提速':'招募至少 1 名员工后可用，免费晋升 1 名员工并全员 3 分钟效率翻倍',left:(d.adStaffLeftToday??1)+'/1',ok:!s.closed&&hasStaff&&(d.adStaffLeftToday??1)>0,act:hasStaff?'openAdStaffBoost':'staff',btn:hasStaff?'特训晋升提速':'去招募员工',plain:!hasStaff},
-  {title:'施工加速完工',desc:buildingFl?'立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'扩建新楼层施工期间可用，跳过等待立即开放',left:(d.adSkipLeftToday??3)+'/3',ok:!!buildingFl&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'立即完工':'去扩建楼层',plain:!buildingFl},
-  {title:'离店托管收益加成',desc:offPend?'当前可领 ¥'+fmt(offPend.amount)+'，看视频加成到账 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)):'离开店铺 2 分钟以上归来自动结算托管收益，可免费领或加成领',left:(d.adOfflineLeftToday??2)+'/2',ok:!!offPend&&(d.adOfflineLeftToday??2)>0,act:'openAdOfflineDouble',btn:'加成领取'},
-  {title:'应急周转补贴',desc:'资金低于 ¥100 时领取最高 ¥85 应急资金，平稳渡过缺货期',left:(d.adReliefLeftToday??2)+'/2',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??2)>0,act:'openAdRelief',btn:'领周转补贴'},
-  {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 15% 补贴（最高 ¥110，受当日现金额度限制）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
+  {title:'队首缺码急救调货',tier:1,desc:needSize?'队首顾客「'+lineName(g.i)+'（'+(g.size||'M')+' 码）」缺货，看视频紧急调入 1 件直上货架（不替代长期备货）':'当队首顾客因缺尺码/断货红标提醒时激活，紧急调货 1 件直上货架',left:(d.adRestockSizeLeftToday??2)+'/2',ok:!s.closed&&needSize&&(d.adRestockSizeLeftToday??2)>0,act:'openAdRestockSize',btn:'看视频，紧急调入 1 件'},
+  {title:'极速空运直达',tier:1,desc:hasTransit?'看视频立即送达全部在途货单与次日 9 折批发货（核心在途单额外附赠 +1 件同款）':'在电脑下单（含次日 9 折批发）后可用，跳过配送等待并附赠同款',left:(d.adAirdropLeftToday??2)+'/2',ok:!s.closed&&hasTransit&&(d.adAirdropLeftToday??2)>0,act:hasTransit?'openAdAirdrop':'电脑',btn:hasTransit?'看视频，立即送达订单':'去电脑订货',plain:!hasTransit},
+  {title:'应急周转补贴',tier:1,desc:'资金低于 ¥100 时，看视频可获得最高 ¥85 应急周转金。不看视频也可通过售出在架库存、减少进货量或完成章节目标自然周转。',left:(d.adReliefLeftToday??2)+'/2',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??2)>0,act:'openAdRelief',btn:'看视频，领最高 ¥85 周转金'},
+  {title:'日结经营补贴',tier:1,desc:'每日打烊结算后，看视频额外获得当日营收 15% 补贴（最高 ¥110，受当日现金额度限制）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'看视频，领 15% 日结补贴'},
+  {title:'离店托管收益加成',tier:2,desc:offPend?'当前基础托管收益 ¥'+fmt(offPend.amount)+'，看视频可额外加成至 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)):'离开店铺 2 分钟以上归来自动结算基础收益，可免费领或看视频加成领',left:(d.adOfflineLeftToday??2)+'/2',ok:!!offPend&&(d.adOfflineLeftToday??2)>0,act:'openAdOfflineDouble',btn:'看视频，加成领取收益'},
+  {title:'一键全店理货整理',tier:2,desc:canTidy?'看视频立即整理全部试衣间留件并将仓库存货自动补满货架（满意度 +4）':'当试衣间有留件或仓库有待上架存货时可用，节省搬箱整理时间',left:(d.adAutoTidyLeftToday??2)+'/2',ok:!s.closed&&canTidy&&(d.adAutoTidyLeftToday??2)>0,act:'openAdAutoTidy',btn:'看视频，一键整理补架'},
+  {title:'限时客流热潮',tier:2,desc:'看视频开启 45 秒进店高峰，提升客流与成交节奏（预算 +12 · 满意 +5）',left:(d.adRushLeftToday??2)+'/2',ok:!s.closed&&(d.adRushLeftToday??2)>0,act:'openAdRush',btn:'看视频，开启 45s 热潮'},
+  {title:'时尚博主探店',tier:2,desc:s.level>=2?'看视频邀约 VIP 博主到店，获得 ¥'+vipAmt+'（随店级与当日额度变化）、好评 +1、满意度 +6 与 45 秒热潮':'店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收、好评与热潮',left:(d.adVipLeftToday??1)+'/1',ok:!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'看视频，邀约探店 +¥'+vipAmt},
+  {title:'高定面料补给',tier:2,desc:hasFabricUnlock?'看视频获得 2 卷高定面料（价值 ¥90），用于原创设计与复产增产':'达 Lv.2、创作原创或签约面料商后解锁，每次领 2 卷高定面料',left:(d.adFabricLeftToday??2)+'/2',ok:!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??2)>0,act:'openAdFabric',btn:'看视频，领 2 卷面料'},
+  {title:'原创高定增产 +3 件',tier:3,desc:hasDesign?'看视频为最新原创高定额外增产 +3 件入库，扩大独家毛利':'在右侧设计台创作首款原创服装后解锁，每次额外增产 +3 件',left:(d.adDesignBonusLeftToday??2)+'/2',ok:!s.closed&&hasDesign&&(d.adDesignBonusLeftToday??2)>0,act:hasDesign?'openAdDesignBonus':'设计',btn:hasDesign?'看视频，增产 +3 件':'去原创设计台',plain:!hasDesign},
+  {title:'员工特训晋升提速',tier:3,desc:boostLeft>0?'全员双倍服务提速生效中（剩余 '+boostLeft+'s）':hasStaff?'看视频为最低级在岗员工升 1 级，并开启全员 3 分钟双倍服务提速':'招募至少 1 名员工后可用，晋升 1 名员工并开启 3 分钟提速',left:(d.adStaffLeftToday??1)+'/1',ok:!s.closed&&hasStaff&&(d.adStaffLeftToday??1)>0,act:hasStaff?'openAdStaffBoost':'staff',btn:hasStaff?'看视频，特训晋升提速':'去招募员工',plain:!hasStaff},
+  {title:'幸运扭蛋加抽',tier:3,desc:hasGachaUnlock?'看视频免 ¥25 抽取 1 次（含金币、好评徽章或外观饰品，概率公示见扭蛋机）':'店铺达 Lv.3 或购入花间扭蛋机后解锁',left:(d.adGachaLeftToday??2)+'/2',ok:!s.closed&&hasGachaUnlock&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,act:'openAdGacha',btn:'看视频，加抽 1 次'},
+  {title:'施工加速完工',tier:3,desc:buildingFl?'看视频立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'扩建新楼层施工期间可用，跳过等待立即开放',left:(d.adSkipLeftToday??3)+'/3',ok:!!buildingFl&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'看视频，立即完工':'去扩建楼层',plain:!buildingFl}
  ]
- const readyPerks=perks.filter(p=>p.ok),lockedPerks=perks.filter(p=>!p.ok)
- const renderPerkCard=p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok&&ready?adBtn(p.btn,p.act,'gold wide'):p.ok?'<span class="locked">'+(consented?'本端暂无视频，可继续经营':'未开启视频，可继续经营')+'</span>':'<span class="locked">'+(s.closed?'开门后可用':'当前未触发条件或今日已领完')+'</span>')+'</div>'
- html='<div class="perkBanner"><div><b>店铺福利 · 自愿激励</b><small>不看视频也能完整体验全部玩法；激励视频仅在主动点击后播放，今日总次数剩 '+(d.adBudget?.globalLeft??0)+' 次，现金奖励剩 ¥'+fmt(d.adBudget?.cashLeft??0)+'，每日 08:00 重置（北京时间）。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
+ const readyPerks=perks.filter(p=>p.ok&&(!dayOne||p.tier===1))
+ const lockedPerks=perks.filter(p=>!readyPerks.includes(p))
+ const renderPerkCard=p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok&&ready?adBtn(p.btn,p.act,'gold wide'):p.ok?'<span class="locked">'+(consented?'本端暂无视频，可继续经营':'未开启视频，可继续经营')+'</span>':'<span class="locked">'+(s.closed?'开门后可用':'达成条件后自动开启')+'</span>')+'</div>'
+ html='<div class="perkBanner"><div><b>店铺福利 · 自愿激励</b><small>不看视频也能完整经营全部玩法；仅在主动点击后播放，中途退出或加载失败均不扣次数。今日总余 '+(d.adBudget?.globalLeft??0)+' 次 · 现金奖励余 ¥'+fmt(d.adBudget?.cashLeft??0)+' · 每日 08:00 重置（北京时间）。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
  flagshipTrialOfferHtml()+offBanner+
- (readyPerks.length?'<div class="perkGrid">'+readyPerks.map(renderPerkCard).join('')+'</div>':'<div class="cleanCard"><small>当前暂无即时可领福利，达成经营条件后会自动出现在此处。</small></div>')+
- (lockedPerks.length?'<details class="perkFold"><summary>查看其余 '+lockedPerks.length+' 项条件触发福利</summary><div class="perkGrid">'+lockedPerks.map(renderPerkCard).join('')+'</div></details>':'')+
+ (readyPerks.length?'<div class="perkGrid">'+readyPerks.map(renderPerkCard).join('')+'</div>':'<div class="cleanCard"><small>'+(dayOne?'开业首日专注接待首单与补货即可，打烊后可按需查看日结补贴。':'当前暂无即时触发福利，达成经营条件后会自动出现在此处。')+'</small></div>')+
+ (lockedPerks.length?'<details class="perkFold"><summary>'+(dayOne?'查看其余 '+lockedPerks.length+' 项进阶福利（第 2 天起或达成条件后常驻）':'查看其余 '+lockedPerks.length+' 项条件触发福利')+'</summary><div class="perkGrid">'+lockedPerks.map(renderPerkCard).join('')+'</div></details>':'')+
  '<div class="actRow left" style="margin-top:10px">'+btn(consented?'管理隐私与广告授权':'开启可选激励广告授权','account','btnSoft')+btn('隐私政策与用户协议','legal','btnSoft')+'</div>'
  }else if(a==='account'){
  title=authUser?'账号与云端存档':'登录 / 注册账号'
@@ -3161,7 +3163,7 @@ if(a.startsWith('streetCast:')){
   if(window.floor3d?.teleport?.(sp[0],sp[1],sp[2],sp[3])){
    target='';autoOpenTarget=''
    window.sfx?.play('click')
-   toast('⚡ 已瞬切至「'+place+'」')
+   toast('已瞬切至「'+place+'」')
   }
   return
  }
