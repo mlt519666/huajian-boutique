@@ -730,6 +730,7 @@ export function createWorkshop(lib){
  cue('正在'+types[(s.day+s.cut)%4]+' · 机缝中')
  let key=serial
  ;(async()=>{
+ window.sfx?.play('sew')
  await operateMachine(piece,Math.max(50,(r.ready-now())*1000+150))
  if(serial!==key)return
  await fly(piece,pos(-.23,.026,.2))
@@ -826,8 +827,8 @@ export function createWorkshop(lib){
  if(await submit('收银',{gesture:'bag',token:ticket.token,...proof})){
  window.sfx?.play('cash')
  if(key!==serial||action!=='收银')return
- if(typeof coach!=='undefined'&&coach?.step===3){cue('首单成交！点右上角「离开工位」后打开地图去电脑补货。');return}
- notify('本单完成 · 继续接待下一位（点「离开工位」退出收银）')
+ if(typeof coach!=='undefined'&&coach?.step===3){cue('首单成交！离开工位后可以自由探索，或去电脑补货。');return}
+ // The server receipt remains visible while the next customer approaches.
  await sleep(260)
  if(key===serial&&action==='收银')checkout()
  }

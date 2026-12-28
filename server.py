@@ -70,7 +70,7 @@ atexit.register(lambda: _close_cache_locked())
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DB=ROOT/'boutique-save.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
-COST = [34,46,60,72,86,105]
+COST = [34,51,60,69,76,88]
 BASE = [68,88,118,142,168,208]
 SUPPLIER_LVL = [2,2,3,2,3,4]
 SUPPLIER_COST = [90,90,180,120,160,220]
@@ -300,6 +300,23 @@ def remember_sale(s,n,sku):
     s['nextRegular']=dict(sku=sku,profile=guest_profile(s,n),segmentIndex=(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS),
                           size=['S','M','L'][(n+s['day'])%3])
 
+def offered_items(s,n):
+    offer=s.get('offers',{}).get(str(n))
+    return [offer['i']] if offer and not offer['ext'] else []
+
+def sale_detail(s,n,items,subtotal,pair=0,staff=0,display=0):
+    """Only realized amounts. Budget modifiers never enter the cash ledger."""
+    routes=s.get('storyChoices',{})
+    original=any(i>=floor.BASE_COUNT for i in items)
+    extras={'成套搭配':pair,'店员服务':staff,'陈列':display,
+            '神秘鉴赏':45 if guest_profile(s,n)==10 else 0,
+            '原创限量':6 if original and routes.get('2')=='a' else 0,
+            '秀场高定':4 if original and routes.get('5')=='a' else 0}
+    extras={k:v for k,v in extras.items() if v}
+    total=round(subtotal+sum(extras.values()),1)
+    s['saleDetail']=dict(day=s['day'],n=n,subtotal=subtotal,extras=extras,total=total)
+    return total
+
 def visitor(s,now=None,n=None,shelf=None):
     if n is None:n=floor.manual_queue(s)[0]
     if shelf is None:shelf=s['shelf']
@@ -329,7 +346,10 @@ def visitor(s,now=None,n=None,shelf=None):
     prof=guest_profile(s,n)
     mystery_guest=(prof==10)
     mystery_bonus=45 if mystery_guest else 0
-    budget=round(budget+weather_bonus+trend_bonus+style_bonus+mystery_bonus,1)
+    routes=s.get('storyChoices',{})
+    affinity=sum(3 for ch in ('0','3','4','6') if routes.get(ch)=='a')
+    if regular and routes.get('1')=='a':affinity+=8
+    budget=round(budget+weather_bonus+trend_bonus+style_bonus+mystery_bonus+affinity,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -388,6 +408,12 @@ def add_vip_points(s,pts):
 def record_paid_item(s,i):
     """Count a paid core or original item in the same transaction as checkout."""
     s['ledgerSold'][i]+=1
+    if i>=floor.BASE_COUNT:
+        tag=s.setdefault('designTags',{}).setdefault(str(i),dict(sales=0,likes=0))
+        tag['sales']+=1
+        happy=s['satisfaction']>=80
+        tag['likes']+=int(happy)
+        tag['comment']='肩线很服帖，走动时也自在。' if happy else '款式喜欢，下次想多试一个尺码。'
     order=s.get('dailyOrder')
     if not order or order['day']!=s['day'] or order['done'] or s['closed']:return
     if order['sku'] is not None and i!=order['sku']:return
@@ -604,8 +630,9 @@ def finish_kiosks(account,s,now,closing=False):
         s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
         remember_sale(s,lane['n'],lane['lines'][0][0])
         floor.depart(s,now,True,lane)
+        addons=offered_items(s,lane['n'])
         extra,fee,pair_bonus=release_offer(s,lane['n'],True)
-        v=round(v+extra+pair_bonus,1);expense+=fee
+        v=sale_detail(s,lane['n'],[i for i,_ in lane['lines']]+addons,round(v+extra,1),pair_bonus);expense+=fee
         for field in ('sales','totalSales','selfRevenue'):s[field]=round(s[field]+v,1)
         s['profit']=round(s['profit']+v-expense,1)
         s['selfUsed']+=1
@@ -800,6 +827,9 @@ def run(world,u,p,now):
         if t['closed']:return
         finish_kiosks(account,t,now,closing=True)
         try_on(t,now,True)
+        if not t.get('columnDay') and sum(t.get('ledgerSold',[])) and t['satisfaction']>=80 and (t['reviews'] or t['cut']):
+            t['columnDay']=t['day']
+            add_brand_reviews(account,1)
         for n in list(t.get('offers',{})):release_offer(t,n,False)
         for j in jobs[:]:
             if place(j) is t:finish(j,False)
@@ -1231,6 +1261,12 @@ def run(world,u,p,now):
         me.update(checkinDay=stamp['day'],checkinCount=stamp['count']+1,checkinTotal=stamp['total']+1,
                   cash=round(me['cash']+reward,1))
         room['last']=f'签到成功，经营金 +¥{reward}'
+        if stamp['count']==2:
+            room['fabricRolls']=room.get('fabricRolls',0)+1
+            room['last']+=' · 高定面料 +1'
+        if stamp['count']==6:
+            room['trainingPass']=room.get('trainingPass',0)+1
+            room['last']+=' · 免费特训券 +1'
         return view()
     if a=='mark_guide_seen':
         check(room['setup'] and not w and not fi,'请先回到自己的店铺')
@@ -1681,7 +1717,8 @@ def run(world,u,p,now):
         sid=p.get('id')
         st=next((x for x in s['staff'] if x['id']==sid),None)
         check(st and st['level']<10,'员工不存在或已达满级 Lv.10')
-        debit(90)
+        if s.get('trainingPass',0):s['trainingPass']-=1
+        else:debit(90)
         st['xp']+=45
         while st['xp']>=100 and st['level']<10:
             st['xp']-=100
@@ -1794,9 +1831,11 @@ def run(world,u,p,now):
         check(type(j)==int and floor.BASE_COUNT<=j<len(s['designs']) and p.get('gesture')=='sew')
         bonus_roll=4 if s.get('fabricRolls',0)>0 else 0
         if bonus_roll:s['fabricRolls']-=1
+        routes=s.get('storyChoices',{})
+        bonus_roll+=sum(1 for ch in ('2','5') if routes.get(ch)=='b')
         s['stock'][j]+=10+bonus_roll
         s['ledgerIn'][j]+=10+bonus_roll
-        s['last']=f'复产完成 · {10+bonus_roll} 件'+('（消耗1卷W12高定面料增产+4）' if bonus_roll else '')
+        s['last']=f'复产完成 · {10+bonus_roll} 件'+('（消耗1卷W12高定面料增产+4）' if bonus_roll>=4 else '')
     elif a=='design':
         atelier.save_design(s,p)
     elif a=='整理':
@@ -1912,6 +1951,7 @@ def run(world,u,p,now):
         else:
             available(a)
             v=atelier.checkout(s,g,p,job,now)
+            addons=offered_items(s,g['n'])
             _,fee,pair_bonus=release_offer(s,g['n'],True)
             sold_now=[] if g['reservedOnly'] else g['basket']
             if sold_now:remember_sale(s,g['n'],g['i'])
@@ -1923,7 +1963,9 @@ def run(world,u,p,now):
             add_vip_points(s,25 if pair_bonus else 15)
             maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
             unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
-            bonus=(15 if (any(x[0]==9 for x in s['layout']) and g['n']%3==2) else 0)+pair_bonus
+            display=15 if any(x[0]==9 for x in s['layout']) and g['n']%3==2 else 0
+            total=sale_detail(s,g['n'],sold_now+addons,v,pair_bonus,display=display)
+            bonus=round(total-v,1)
             s['sales']=round(s['sales']+v+bonus,1)
             s['totalSales']=round(s['totalSales']+v+bonus,1)
             s['profit']=round(s['profit']+v-unit+bonus,1)
@@ -1931,7 +1973,7 @@ def run(world,u,p,now):
             delta=(4 if s['peak'] else 2) if mood=='happy' else 1 if mood=='neutral' else -3
             s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
             users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']=round(users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']+v+bonus,1)
-            s['last']=f'成交 +{round(v+pair_bonus,1)} · 毛利 {round(v+pair_bonus-unit,1)}'+(f' · 成套搭配 +¥{pair_bonus}' if pair_bonus else '')+(f' · 额外 +{bonus-pair_bonus}' if bonus-pair_bonus else '')
+            s['last']=f'成交 +{total} · 毛利 {round(total-unit,1)}'+''.join(f' · {k} +¥{v}' for k,v in s['saleDetail']['extras'].items())
     elif role=='裁剪':
         atelier.near(s,p)
         if not atelier.repair(s,p,job,now):return view()
@@ -2211,9 +2253,10 @@ def run(world,u,p,now):
             check(g['ok'] and s['arrivals'][g['n']]+34<=now,'暂无等候替补结账的顾客')
             sold_now=[] if g['reservedOnly'] else g['basket']
             base_v=round(sum(s['price'][j] for j in sold_now),1)
+            addons=offered_items(s,g['n'])
             extra_v,fee,pair_bonus=release_offer(s,g['n'],True)
             lv_bonus=min(15.0,round((base_v+extra_v)*st['level']*0.03,1))
-            total_v=round(base_v+extra_v+pair_bonus+lv_bonus,1)
+            total_v=sale_detail(s,g['n'],sold_now+addons,round(base_v+extra_v,1),pair_bonus,lv_bonus)
             if sold_now:remember_sale(s,g['n'],g['i'])
             for j in sold_now:
                 consume_size(s,j,g['size'])
@@ -2374,7 +2417,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','designTags','columnDay','trainingPass','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
@@ -3037,6 +3080,8 @@ class Handler(SimpleHTTPRequestHandler):
         if req_path=='/auth/me':
             return self._auth_me()
         if re.fullmatch(r'/lessons/[a-z]+[.]webp',req_path):
+            return self._serve_static()
+        if re.fullmatch(r'/sfx/(?:hang|bag|scan|cash|sew)[.]wav',req_path):
             return self._serve_static()
         if re.fullmatch(r'/portraits/[a-z0-9_]+[.]webp',req_path):
             return self._serve_static()

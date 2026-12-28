@@ -42,6 +42,8 @@ def main():
             page.click('button[data-a="openStep:2"]')
             page.wait_for_selector('button[data-a="setup"]', timeout=10000)
             page.click('button[data-a="setup"]')
+            page.wait_for_function('coach?.quick && coach.step===2 && document.body.classList.contains("coachLock")',timeout=120000)
+            page.evaluate('startPractice()')
             page.wait_for_function('coach?.step === 0 && document.body.classList.contains("coachLock")', timeout=30000)
 
             # 1. Step 0: HUD buttons grayed out & blocked; forced JS click cannot open ops drawer or floors

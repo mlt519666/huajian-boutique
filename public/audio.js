@@ -1,6 +1,13 @@
 // Zero-dependency Web Audio synthesizer for gentle boutique BGM and tactile interaction SFX.
 window.sfx=(()=>{
  const Ctx=window.AudioContext||window.webkitAudioContext
+ const samples=new Map()
+ async function preloadSample(c,name){
+  try{
+   const response=await fetch('/sfx/'+name+'.wav?v=1')
+   if(response.ok)samples.set(name,await c.decodeAudioData(await response.arrayBuffer()))
+  }catch{} // Unsupported codec or offline. Keep the oscillator fallback.
+ }
  let ctx=null,master=null,bgmTimer=null,step=0,unlocked=false,showMode=false
  const cfg={bgm:true,sfx:true,vol:.45}
  try{Object.assign(cfg,JSON.parse(localStorage.getItem('fleur-audio-v1')||'{}'))}catch{}
@@ -12,6 +19,7 @@ window.sfx=(()=>{
    master=ctx.createGain()
    master.gain.value=cfg.vol
    master.connect(ctx.destination)
+   for(const name of ['hang','bag','scan','cash','sew'])preloadSample(ctx,name)
   }
   if(ctx.state==='suspended')ctx.resume().catch(()=>{})
   return ctx
@@ -106,6 +114,11 @@ window.sfx=(()=>{
  function play(name){
   if(!cfg.sfx||!unlocked)return
   try{
+   if(samples.has(name)){
+    const c=ensure(),src=c.createBufferSource()
+    src.buffer=samples.get(name);src.connect(master);src.start()
+    return
+   }
    if(name==='click')tone(620,.055,'triangle',.12,0,460)
    else if(name==='scan'){tone(1320,.07,'square',.09,0);tone(1760,.08,'sine',.11,.05)}
    else if(name==='cash'){tone(880,.11,'triangle',.16,0);tone(1174.66,.12,'triangle',.18,.08);tone(1567.98,.26,'sine',.18,.16)}

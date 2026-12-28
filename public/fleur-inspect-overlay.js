@@ -347,10 +347,13 @@ async function initStage() {
 function renderDetailCard(tgt) {
   const card = document.getElementById('fiDetailCard')
   const catItem = tgt.catalogItem || { id: tgt.sku >= 0 ? tgt.sku : 0, name: tgt.name, color: tgt.color || '#b89f86' }
+  const jewelry = catItem.dept === 4
+  const views = jewelry ? ['整体造型','链身细节','镶嵌特写','背面结构'] : ['全身轮廓','领口 / 五金细节','面料织纹特写','背面剪裁']
+  document.querySelectorAll('#fiViewDock button[data-cam]').forEach((button,i)=>{ button.textContent=views[i] })
   const craft = describeItemCraft(catItem, tgt.spec)
   const code = tgt.code || (tgt.sku >= 0 && tgt.sku < 6 ? `F0${tgt.sku + 1}` : tgt.sku >= 6 ? `AT-${tgt.sku}` : 'ATELIER')
-  const priceText = tgt.price ? `¥ ${tgt.price}` : '精品陈列展品'
-  const stockText = tgt.sku >= 0 ? `在架 ${tgt.onShelf ?? 0} 件 · 总库存 ${tgt.stock ?? 0} 件` : '货架精选陈列单品'
+  const priceText = tgt.heirloom ? '家藏' : tgt.price ? `¥ ${tgt.price}` : '精品陈列展品'
+  const stockText = tgt.heirloom ? '非卖品' : tgt.sku >= 0 ? `在架 ${tgt.onShelf ?? 0} 件 · 总库存 ${tgt.stock ?? 0} 件` : '货架精选陈列单品'
   const tags = tgt.tags && tgt.tags.length ? tgt.tags : ['巴黎左岸静奢', '实品精模', '360° 工艺检视']
   const colorHex = tgt.color || catItem.color || '#b89f86'
 
@@ -366,20 +369,20 @@ function renderDetailCard(tgt) {
     </div>
     <div class="fi-tags">${tags.map(t => `<span class="fi-tag">${t}</span>`).join('')}</div>
     <div class="fi-sec">
-      <div class="fi-sec-title">面料与材质 FABRIC</div>
+      <div class="fi-sec-title">${jewelry ? '金属与宝石 MATERIAL' : '面料与材质 FABRIC'}</div>
       <p class="fi-sec-body">${craft.fabric}</p>
-      <div class="fi-swatch-row">
+      <div class="fi-swatch-row" ${jewelry ? 'style="display:none"' : ''}>
         <span class="fi-swatch-dot" style="background:${colorHex};"></span>
         <span>低饱和主色 ${colorHex.toUpperCase()}${tgt.spec?.motif ? ' · 含原创手绘印花' : ''}</span>
       </div>
     </div>
     <div class="fi-sec">
-      <div class="fi-sec-title">剪裁与细节工艺 CRAFTSMANSHIP</div>
+      <div class="fi-sec-title">${jewelry ? '镶嵌与抛光' : '剪裁与细节工艺'} CRAFTSMANSHIP</div>
       <p class="fi-sec-body">${craft.craft}</p>
     </div>
     <div class="fi-sec">
       <div class="fi-sec-title">陈列与护理标签 CARE & DISPLAY</div>
-      <p class="fi-sec-body">${tgt.fixtureHint ? `推荐陈列：${tgt.fixtureHint} · ` : ''}建议冷水手洗或专业干洗，低温蒸汽熨烫保持垂坠褶皱。</p>
+      <p class="fi-sec-body">${tgt.fixtureHint ? `推荐陈列：${tgt.fixtureHint} · ` : ''}${jewelry ? '佩戴后用软布轻拭，收进独立绒袋，避免与其他首饰摩擦。' : '建议冷水手洗或专业干洗，低温蒸汽熨烫保持垂坠褶皱。'}</p>
     </div>
   `
 }
@@ -525,6 +528,17 @@ async function openSingleInspect(explicitTarget = null) {
 window.__fleurInspectItem = async (rawItem) => {
   const entry = window.__fleurStudioAPI?.buildInspectEntry?.(rawItem)
   if (entry) openSingleInspect(entry)
+}
+
+window.inspectHeirloom = () => {
+  const jewel = window.__fleurStudioAPI?.getAllCatalogItems?.().find(item => item.dept === 5)
+  if (jewel) {
+    // Preview a copy only. The catalogue and shop permissions stay unchanged.
+    const preview = openSingleInspect({...jewel,locked:false,heirloom:true,fixtureHint:'绒面颈架'})
+    document.getElementById('fiTopBanner').textContent = '外婆的传家珍宝 · 仅供鉴赏 · 拖动旋转'
+    return preview
+  }
+  return openMasterStation()
 }
 
 async function openMasterStation() {

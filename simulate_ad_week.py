@@ -2,7 +2,7 @@
 from server import BASE, COST, BALANCE, catalog, add_brand_reviews
 
 
-def model(advertising, days=7, verbose=False, cap=None, trial_bonus=0.0):
+def model(advertising, days=7, verbose=False, cap=None, trial_bonus=0.0, *, daily_only=False, trace=None):
     cap = float(BALANCE['adDailyCashCap'] if cap is None else cap)
     rw = BALANCE['adRewards']
     tiers = rw['vipTiers']
@@ -23,12 +23,14 @@ def model(advertising, days=7, verbose=False, cap=None, trial_bonus=0.0):
         hiring = cashier['hireCost'] if day == 3 else 0
         add_brand_reviews(account, 1)
         lv = account['brandLevel']
-        vip = (tiers[2] if lv >= 6 else tiers[1] if lv >= 4 else tiers[0] if lv >= 2 else 0) if advertising else 0
+        vip = (tiers[2] if lv >= 6 else tiers[1] if lv >= 4 else tiers[0] if lv >= 2 else 0) if advertising and not daily_only else 0
         vip = min(float(vip), cap)
         if vip and vip_rev:
             add_brand_reviews(account, vip_rev)
         bonus = min(bcap, max(bmin, (revenue + vip) * rate)) if advertising else 0.0
-        ads = min(cap, vip + bonus)
+        ads = round(min(cap, vip + bonus),1)
+        if trace is not None:
+            trace.append(cash-purchases-rent-wages-hiring)
         cash += revenue + ads - purchases - rent - wages - hiring
         sales += revenue
         ad_cash += ads
@@ -41,7 +43,19 @@ def model(advertising, days=7, verbose=False, cap=None, trial_bonus=0.0):
     print(f'\n累计日常广告现金占比 {daily_share:.1%}，分母为商品销售额加直接视频现金。\n')
 
 
+def check_week():
+    # One operating day per reward reset. Assume all bills and stock prepaid.
+    for label, ads, daily_only in [('零广告',False,False),('日结',True,True),('日结+探店',True,False)]:
+        trace=[]
+        cash,level,share,_=model(ads,daily_only=daily_only,trace=trace)
+        print(f'{label} D1–D7 预付后最低余额 {min(trace):.1f}，期末 {cash:.1f}，累计广告占比 {share:.2%}')
+        if len(trace)!=7 or min(trace)<0 or share>.20:
+            raise ValueError(label+' 未通过周模拟')
+
 if __name__ == '__main__':
+    import sys
+    if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8')
+    check_week()
     for advertising in (False, True):
         print('### 日结补贴与博主探店（Batch 2 收敛后）' if advertising else '### 全程不看广告')
         print('\n| 日 | 销售 | 补货 | 租金 | 工资 | 招聘 | 广告 | 现金 | 品牌等级 |')

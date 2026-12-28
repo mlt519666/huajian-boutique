@@ -89,6 +89,52 @@ class ShopTest(unittest.TestCase):
         del shop['streetEvent']
         self.assertAlmostEqual(budget-game.visitor(shop)['budget'],event['bonus'])
 
+    def test_phase_c_rewards(self):
+        for day in range(7):
+            if day:
+                command('A','close')
+                self.clock.return_value+=86400
+                command('A','open')
+            before=view()['shop'].get('fabricRolls',0)
+            result=command('A','daily_checkin')
+            self.assertEqual(result['shop'].get('fabricRolls',0),before+(day==2))
+            with self.assertRaises(ValueError):command('A','daily_checkin')
+        self.assertEqual(result['shop']['trainingPass'],1)
+        sid=command('A','hire_staff',role='cashier',floor=1)['shop']['staff'][0]['id']
+        command('A','close')
+        cash=command('A','open')['cash']
+        self.assertEqual(command('A','train_staff',id=sid)['cash'],cash)
+        self.assertEqual(command('A','train_staff',id=sid)['cash'],cash-90)
+
+    def test_phase_c_routes(self):
+        shop=view()['shop']
+        base=game.visitor(shop)['budget']
+        shop.update(storyChoices={str(i):'a' for i in range(7)},level=3)
+        self.assertEqual(game.visitor(shop)['budget'],base+12)
+        self.assertEqual(game.sale_detail(shop,2,[6],100,12,3,15),185)
+        self.assertEqual(sum(shop['saleDetail']['extras'].values()),85)
+        shop['storyChoices']={str(i):'b' for i in range(7)}
+        self.assertEqual(game.floor.arrival_interval(shop,7),6)
+        self.assertEqual(game.sale_detail(shop,0,[6],100),100)
+        shop['ledgerSold'].append(0)
+        game.record_paid_item(shop,6)
+        self.assertEqual(shop['designTags']['6']['likes'],1)
+
+    def test_phase_c_week_without_ads(self):
+        command('N','setup',i=0,x=-3,z=1,r=0,theme=0)
+        for day in range(1,8):
+            if day>1:command('N','open')
+            command('N','price',i=0,value=48)
+            act('N','收银')
+            if day==1:act('N','裁剪')
+            command('N','buy',i=0,qty=1)
+            self.clock.return_value+=9
+            command('N','restock_shelf',i=0,qty=1)
+            result=command('N','close')
+            self.assertEqual(result['shop']['columnDay'],1)
+            self.assertEqual(result['shop']['day'],day)
+            self.assertGreater(result['cash'],0)
+
     def test_daily_order_checkout(self):
         self.assertNotIn('dailyOrder',view()['shop'])
         command('A','close')
@@ -239,7 +285,8 @@ class ShopTest(unittest.TestCase):
             if trial['state'] in ('trying','returning','left'):quantities[trial['i']]+=1
         self.assertEqual(quantities,[2,2,2,3,3,3])
         self.assertEqual(result['shop']['sold'],1)
-        self.assertEqual(result['shop']['profit'],134)
+        self.assertEqual(result['shop']['profit'],274-34-51-60)
+        self.assertEqual(result['shop']['saleDetail']['total'],274)
 
     def test_pattern_label_and_reproduction(self):
         spec=dict(color='#226644',length=0,sleeve=1,trim=0,pattern=2,motif='01ffafee3300ab')

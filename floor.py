@@ -330,7 +330,7 @@ def migrate_store(s,now):
     s.setdefault('arrivals',[now+7*(k-n)-24 for k in range(n+4)])
     while len(s['arrivals'])<n+4:
         last_at=s['arrivals'][-1] if s['arrivals'] else now-24
-        s['arrivals'].append(max(now-24,last_at+6))
+        s['arrivals'].append(max(now-24,last_at+arrival_interval(s,6)))
     s.setdefault('peak',0)
     s.setdefault('depart',[])
 
@@ -356,6 +356,10 @@ def rush(s,now):
         s['arrivals'][k]=min(s['arrivals'][k],now+2*(k-s['sold']-s['lost']))
     s['last']='高峰开始 · 排队过久会降低满意度，顾客不会离开'
 
+def arrival_interval(s,seconds):
+    choices=s.get('storyChoices',{})
+    return seconds-.2*sum(1 for ch in ('0','1','3','4','6') if choices.get(ch)=='b')
+
 def manual_queue(s):
     absent=set(s['selfDone'])|{l['n'] for l in s['selfLanes']}
     start=s['sold']+s['lost']-len(s['selfDone'])
@@ -369,7 +373,7 @@ def queue_status(s,now):
 def depart(s,now,sold,lane=None):
     n=lane['n'] if lane else manual_queue(s)[0]
     if not s.get('offers',{}).get(str(n),{}).get('extra'):
-        s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else 7)))
+        s['arrivals'].append(max(now,s['arrivals'][-1]+(2 if s['peak'] else arrival_interval(s,7))))
     origin=[lane[k] for k in ('x','z','rot','tx','tz')] if lane else []
     s['depart']=[e for e in s['depart'] if e[1]>now-12]+[[n,now,sold,*origin]]
     s['sold' if sold else 'lost']+=1
