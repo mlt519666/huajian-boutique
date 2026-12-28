@@ -387,3 +387,11 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 ### 采购预览和旗舰店入口 · 7d7bc51
 
 完成教程后展示旗舰店实景与可带回的补贴，15 秒后缩至顶部「旗舰店」，可主动查看详情，体验结算后移除。用 `python verify_batch1_taptap_trial.py` 检查桌面与小屏。用 `python verify_coach_lock.py` 检查下单后衣物仍可见。[预览清理回归案例](https://github.com/mlt519666/engineering-playbook/blob/2b02770b15611c7e81823ef4ef2319123769eca9/cases/dialog-reopen-preview.md)
+
+### 第四批 · 春日街手账与旗舰店计时
+
+基线 9510711，功能提交 9ac9233。[实拍录屏、截图和复测方法](docs/batch4/README.md) · [到期恢复经验](https://github.com/mlt519666/engineering-playbook/blob/fa6434d715db49167eadc172efdb75c07b8c590e/cases/post-tutorial-trial.md)
+
+- 旗舰体验从服务端确认开始，现实时间 600 秒，提前打烊也会结束。暂停、刷新和离线不续时。离线到期时在下次请求自动恢复原店、发放一次补贴。
+- 店务中的七日签到按北京时间更新。次日起，每店的每日订单按营业时间计时，前 180 秒内完成有面料加奖。周一切换流行版型，匹配的基础款和同版原创款提高顾客预算。
+- 登录画面讲述接店前情，跳过阅读即可开店。日报预告熟客和尺码，手账与 VIP 委托可以打开相应人物的 3D 档案。
