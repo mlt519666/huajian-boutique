@@ -1,131 +1,135 @@
 # 《人靠衣装 · FLEUR》服装模拟经营小游戏项目交接与诊断文档
 
-> **文档基线**：Git 分支 `feat/realistic-3d-m43` · 提交 `e21dc33`（2026-12-28）  
+> **文档基线**：Git 分支 `feat/realistic-3d-m43` · 提交 `8fc0e04`（Batch 1–4 + 5A + 5B 已完成，2026-12-28）  
 > **在线公网预览（HTTP 测试机，仅用于体验，勿填真实密码）**：`http://8.163.63.117:85/`（旗舰满配：`/?showcase=1` · 新店开局：`/?starter=1`）  
-> **证据原则**：本文档所有结论均对应仓库内实际源码、配置表、自动化脚本输出与截图；未做真机压测或真人盲测的项明确标注 **“未知/待验证”**，不编造试玩体验；已脱敏，不含密钥、令牌或真实用户数据。
+> **证据原则**：本文档所有结论均对应仓库内实际源码、配置表、自动化脚本输出与截图/录屏；未做真机压测或真人盲测的项明确标注 **“未知/待验证”**，不编造试玩体验；已脱敏，不含密钥、令牌或真实用户数据。
 
 ---
 
-## P0-1 · 项目基本信息
+## 一、P0 必须提供的材料
+
+### P0-1 · 项目基本信息
 
 | 维度 | 当前事实与证据 |
 |---|---|
-| **引擎与技术栈** | 原生 **WebGL2 + Three.js r183**（`public/three.core.min.js` `const t="183"`，原生 ES Modules，无 React/Vue 构建框架）+ 轻量原生 WebGL 首屏（`public/vendor/first-floor.js`）+ 权威后端 **Python 3.11 HTTP + SQLite WAL**（`server.py`，2,870 行）；另保留一套旧 Cloudflare Workers / Durable Object JS 引擎（`online/game.mjs`，当前未用于联网广告验票） |
-| **目标平台** | **TapTap H5 小游戏（IAA 激励视频无内购模式）**，兼顾移动端横屏 WebView 与桌面浏览器；强横屏锁定（`public/index.html` CSS `@media(orientation:portrait)` + `#rotateGate`） |
-| **包体大小** | 由 `python online/package_taptap.py` 生成（证据：`docs/t5-package.md` 与 `.local/taptap/manifest.json`）：<br>• 完整前端包 `complete.zip`：**48.06 MB**（48,057,838 B，142 文件）<br>• 分卷构成：`core.zip` 407 KB（入口+首屏）、`floor.zip` 957 KB（高清逻辑+核心道具）、`fixtures.zip` 895 KB、`manual.zip` 1.40 MB、`catalog.zip` 12.29 MB、`cast.zip` 12.25 MB、`gallery.zip` 19.85 MB（运行时按需拉取单文件，不一次性下载整包） |
-| **已接入 SDK / 桥接** | • **TapTap 登录**：未接入（当前为自研 PBKDF2-SHA256 + HttpOnly Cookie 账号体系与游客模式）<br>• **广告 SDK**：已写适配桥 `window.taptapBridge` + `window.rewardedConstruction`（`public/app.js:17-68`）与隐私门禁，**未接入真实 TapTap 广告位与可信服务端回调**（默认关闭隐藏）<br>• **埋点/统计**：自研极简枚举事件上报 `shopEvent()` → `/api/events` & `/api/client_error`（`public/app.js:81-106`、`server.py:2725`），默认关闭（`SHOP_DIAGNOSTICS=1` 启用），未接入第三方统计 SDK |
-| **目标机型与最低配置** | 预期覆盖中低端 Android（2–4 GB RAM，代码按 `navigator.deviceMemory <= 4` 或触控 4 核以下自动进 `lowMemory` 档）及 iOS/PC 浏览器；**低端机 30 FPS 真机门槛为待验证目标，目前仅有桌面 Edge SwiftShader 模拟数据** |
+| **引擎与版本** | 原生 **WebGL2 + Three.js r183**（`public/three.core.min.js` `const t="183"`，原生 ES Modules，无 React/Vue 构建框架）+ 轻量原生 WebGL 首屏（`public/vendor/first-floor.js`）+ 权威后端 **Python 3.11 HTTP + SQLite WAL**（`server.py`，3,242 行）；另保留历史 Cloudflare Workers 引擎（`online/game.mjs`，当前不承接联网广告验票） |
+| **目标平台** | **TapTap H5 小游戏（IAA 激励视频无内购模式）**，兼顾移动端横屏 WebView 与桌面浏览器；强横屏锁定（`public/index.html` `@media(orientation:portrait)` + `#rotateGate`） |
+| **包体大小** | 由 `python online/package_taptap.py` 构建（证据：`.local/taptap/manifest.json`、`docs/t5-package.md`）：<br>• 完整前端包 `complete.zip`：**33.76 MB**（35,394,815 B，144 文件；构建期 30 个 GLB 几何量化 + 86 张贴图 `EXT_texture_webp` 压缩，较 5A 前 48.31 MB 下降 **26.7%**）<br>• 独立启动包 `startup.zip`：**12.22 MB**（12,809,557 B，124 文件；不含 `catalog` 与 `gallery`）<br>• 分卷构成：`core.zip` 0.63 MB（19 文件）、`floor.zip` 0.84 MB（29 文件）、`fixtures.zip` 0.85 MB（18 文件）、`manual.zip` 1.33 MB（42 文件）、`cast.zip` 8.56 MB（16 文件）、`catalog.zip` 10.20 MB（10 文件）、`gallery.zip` 11.34 MB（10 文件） |
+| **已接入 SDK / 桥接** | • **TapTap 登录**：已实现前端 `window.tap.login()` / OAuth 桥接与后端 `/auth/taptap` 验签、游客一键绑定与无密码账号注销（`server.py:2821`），**待填入正式 `Client ID / Secret` 并在真机宿主实测**<br>• **广告 SDK**：已写 `window.taptapBridge` + `createTapRewardedProvider()` 适配桥与隐私门禁（`public/app.js:17-105`），后端强制 HMAC-SHA256 验票与防重（`server.py:149`）；**待接真实 `adUnitId` 与平台服务端回调**（未配置密钥或非宿主时前端 100% 隐藏）<br>• **埋点 / 统计**：自研脱敏枚举上报 `shopEvent()` → `/api/events` & `/api/client_error` + SQLite `telemetry_daily` 日聚合表与 `GET /api/diagnostics`（`server.py:3032,3079`），默认关闭（公网预览已开 `SHOP_DIAGNOSTICS=1`），未接第三方商业统计 SDK |
+| **目标机型与最低配置** | 面向中低端 Android（2–4 GB RAM，代码按 `navigator.deviceMemory <= 4` 或触控 ≤4 核自动切 `lowMemory` 档）及 iOS / PC 浏览器；**低端机 30 FPS 真机门槛为待验证目标，目前仅有桌面 Edge SwiftShader 模拟数据** |
 
-### 当前模块完成度总表
+#### 当前模块完成度
 
-| 模块 | 状态 | 事实依据 |
+| 模块 | 完成度 | 事实依据 |
 |---|---|---|
-| 登录注册与云存档 | **可用（自有账号）/ 半成品（TapTap 一键登录未接）** | `server.py:2516-2630`、`public/app.js:1121`；已过并发/幂等/重启恢复测试，未接 TapTap 平台登录 |
-| 3D 店铺（1F–7F + B1 + 3 连锁） | **可用** | `public/scene.js`（7,291 行）、`public/store-batches.js`；45 件道具/品类 GLB + 10 套卖场角色，1F–4F/B1 切层零泄漏 |
-| 换装 / 人物建模 / 试衣间 | **可用（NPC 试穿 + 人物图鉴）/ 半成品（玩家自由给店长换装未做）** | NPC 支持取衣→进试衣间→试穿展示→留件整理（`scene.js`、`workshop.js:576`）；3D 人物图鉴支持 10 已解锁 + 2 预告 360° 检视（`fleur-cast-book.js`） |
-| 原创制作（设计台）与改衣台 | **可用** | `workshop.js:677`（4 种改衣工序）、`workshop.js:920`（5 色画笔手绘印花实时同步 3D 样衣 + 10 件成衣入库） |
-| 进货 / 补货 / 销售 / 结算 | **可用** | 电脑订货→后场收货→扛箱上架→第一人称扫码/找零/装袋→打烊日报五账守恒（`server.py`、`atelier.py`、`tasks.js`、`workshop.js`） |
-| 剧情 / 章节 / 分支抉择 | **可用（轻文字气泡+立绘+A/B 抉择）** | 7 章主线 + 7 组 A/B 抉择 + 6 项 VIP 委托 + 3 项成就称号（`app.js:198-274`、`server.py:570`）；无长 CG/配音 |
-| 激励广告变现 | **半成品（本地契约全绿，未接真实平台签发）** | 13 个激励位 + HMAC-SHA256 验票 + 全局/分项限次冷却 + 现金日帽（`config/balance.json`、`server.py:130`）；缺真实 TapTap 服务端回调 |
-| 数值与长线平衡 | **半成品（已完成 7/14/30 日敏感性试算，未做真人封测调优）** | `docs/ad-validation.md` 显示现行广告参数在第 7 天占总现金流 32.6% 且明显加速升级，存在通胀风险，待封测对比调优 |
+| 登录注册与云存档 | **可用（自有账号 + TapTap 桥接就绪）/ 待正式联调（真实 TapTap 宿主）** | `server.py:2618,2740,2821`、`public/app.js:1189,1786`；双层开局卡零溢出、幂等防重与游客绑定全通 |
+| 3D 店铺（1F–7F + B1 + 3 连锁） | **可用** | `public/scene.js`（7,548 行）、`public/store-batches.js`；28 道具 + 9 品类 + 10 卖场角色，1F–4F/B1 切层零泄漏 |
+| 换装 / 人物建模 / 试衣间 | **可用（NPC 试穿 + 10 位 3D 人物图鉴）/ 未做（玩家给店长自由换装）** | NPC 取衣→进试衣间→试穿展示→留件整理（`scene.js`、`workshop.js:589`）；`fleur-cast-book.js` 支持 360° 检视、低配轻量默认 + 手动切换高清 |
+| 原创制作与改衣台 | **可用** | `workshop.js:690`（4 道改衣工序）、`workshop.js:934`（5 色画笔手绘印花实时贴 3D 样衣 + 10 件成衣入库） |
+| 进货 / 补货 / 销售 / 结算 | **可用** | 电脑订货→左后场收货扛箱→衣架上架→第一人称激光扫码/找零/装袋→打烊日报五账守恒（`server.py`、`atelier.py`、`tasks.js`、`workshop.js`） |
+| 剧情 / 章节 / 轻留存 | **可用** | 接店前情 + 7 章主线 + 7 组 A/B 抉择 + 7 日签到 + 每日限时单 + 周流行版型 + 6 项 VIP 委托 + 18 项成就（`app.js:245-334`、`server.py:271,381,624`） |
+| 激励广告变现 | **半成品（14 个位本地契约与通胀收敛完成，缺真实平台回调）** | `config/balance.json`、`server.py:149,1016,2011-2166`；`verify_ad_forgery.py` 14 位全绿，待 TapTap 真实签发联调 |
+| 数值与长线平衡 | **可用（7/14/30 日模型已收敛）/ 待真人封测验证** | Batch 2 已将日常广告现金占比压至 19.2% / 17.6% / 16.9%、7 日 Lv.6（`simulate_ad_week.py`），待真人盲测校验 |
 
 ---
 
-## P0-2 · 目录结构与关键文件路径
+### P0-2 · 目录结构与关键文件路径
 
 ```text
 huajian-realistic-3d-m43/
-├── server.py                  # Python 权威服务端：账号认证、交易事务、库存五账、广告验票、埋点、静态 gzip/ETag
-├── atelier.py                 # 物理工位坐标校验、改衣、搬箱、扫码收银结算
-├── floor.py                   # 网格布局合法性校验、连通性寻路检查、货架容量与分配
-├── catalog.py                 # 280 SKU 目录、60 设施、7 客群、6 员工岗位、6 VIP 委托、楼层风格
+├── server.py                    # 权威服务端(3,242行)：认证/TapTap、五账结算、14广告位验票、签到/流行/限时单、埋点聚合
+├── atelier.py                   # 物理工位校验、改衣、搬箱、扫码收银结算
+├── floor.py                     # 网格布局合法性、寻路连通性、货架容量与尺码分配
+├── catalog.py                   # 280 SKU、60 设施、7 客群、6 员工岗位、6 VIP 委托、楼层风格
 ├── config/
-│   ├── balance.json           # 核心数值：初始资金、日租、13 广告位限次冷却、日现金帽、移速升级、货源/设施价格
-│   ├── suppliers.json         # 6 家基础工坊：起订箱规、次日9折、10%定金、8秒急送、日上限/限发
-│   ├── branches.json          # 3 间连锁分店门槛、资产共享规则、卖店折价
-│   └── floors_styles.json     # 8 层扩建模板与风格
+│   ├── balance.json             # 核心数值：初始资金、日租、14 广告位限次冷却、日现金帽、旗舰体验、移速与设施价
+│   ├── suppliers.json           # 6 基础工坊：起订箱规、次日9折、10%定金、8秒急送、日上限/限发
+│   ├── branches.json            # 3 间连锁分店门槛、资产共享与卖店折价
+│   └── floors_styles.json       # 8 层扩建蓝图与风格
 ├── public/
-│   ├── index.html             # 入口、横屏锁、版本化模块按需加载
-│   ├── vendor/first-floor.js  # 首秒轻量 WebGL 3D 进店，加载完成后无缝移交位姿给高清 scene.js
-│   ├── app.js                 # UI 状态机、账号登录、15 步新手引导、13 广告位桥接、剧情/经营/员工/楼层面板
-│   ├── tasks.js               # 工位目标点、距离判定、自动寻路、上下文交互按钮、扛箱/上货触发
-│   ├── scene.js               # Three.js 主渲染器、1F-7F/B1 建筑与货架、倒角家具、后场收货、NPC/员工 AI、显存与恢复
-│   ├── store-batches.js       # WEBGL_multi_draw（BatchedMesh）+ 无扩展 InstancedMesh/静态合并
-│   ├── cloth-bc1.js           # 低配织纹运行时 BC1 (DXT1) 压缩编码器
-│   ├── workshop.js            # 第一人称工位操作：扫码枪激光、装袋、改衣机缝、原创手绘印花、试衣整理
-│   ├── materials-pbr.js       # 巴黎左岸 PBR 材质库 + PMREM Studio 环境光（支持低配降半分辨率）
-│   ├── glb.js                 # 轻量 GLB 加载器与道具材质校准
-│   ├── samples.js             # 280 SKU → 142 独立 3D 精模映射与 15 种物理面料 PBR
-│   ├── char-asset-pipeline.js # 外部真实 GLB 人物加载、跨骨架动捕重定向、E+B 素瓷材质与 rig 释放
-│   ├── char-anim.js           # 角色行走/坐姿/抓举/避让与远景动画降频
-│   ├── vendor/SkeletonUtils.js# 蒙皮克隆（已按源 Skeleton 去重）
+│   ├── index.html               # 入口、横屏锁、版本化模块加载（scene?v=m43r32 / inspect?v=m43r8 / cast?v=m43r9）
+│   ├── vendor/first-floor.js    # 首秒轻量 WebGL 3D 进店，加载后无误差移交位姿给 scene.js
+│   ├── app.js                   # UI 状态机(3,451行)、双层开局、15 步强引导、14 广告桥、剧情/经营/员工/楼层/手账
+│   ├── tasks.js                 # 工位坐标、自动寻路、货架正面落位、上下文交互键
+│   ├── scene.js                 # Three.js 主渲染器(7,548行)、1F-7F/B1、倒角家具、后场收货、回正/瞬切、显存与恢复
+│   ├── store-batches.js         # WEBGL_multi_draw (BatchedMesh) + 无扩展静态合并 + reset(dispose) 上下文安全重置
+│   ├── cloth-bc1.js             # 低配织纹运行时 BC1 (DXT1) 压缩编码器
+│   ├── workshop.js              # 第一人称工位(1,165行)：激光扫码(52px触控容错+可选辅助)、装袋、改衣、原创手绘、试衣整理
+│   ├── materials-pbr.js         # 巴黎左岸 PBR 材质库 + PMREM Studio 环境光（低配降半分辨率）
+│   ├── glb.js                   # 轻量 GLB 加载器（支持 EXT_texture_webp）+ guardRestoredContext() 上下文删除守卫
+│   ├── samples.js               # 280 SKU → 142 独立 3D 精模映射与 15 种物理面料 PBR
+│   ├── char-asset-pipeline.js   # 真实 GLB 人物管线、低配贴图限幅(limitMaps+ImageBitmap.close)、releaseModel() 缓存释放
+│   ├── char-anim.js             # 行走/坐姿/抓举/避让与远景动画降频
+│   ├── vendor/SkeletonUtils.js  # 蒙皮克隆（按源 Skeleton 去重）
 │   ├── fleur-inspect-overlay.js # 单品 360° 工艺检视台（V）+ 全店 280+ 藏品检视总台（B）
-│   └── fleur-cast-book.js     # 3D 人物图鉴（C，12 位角色档案 + 动作切换）
-├── online/                    # TapTap 打包（package_taptap.py）、远景 LOD 生成（build_cast_lod.cjs）及历史 Workers 脚本
-├── deploy/                    # Linux Nginx/systemd/SQLite 在线备份/健康监控脚本
-└── docs/                      # 上架核验（TAPTAP-ops.md）、T5 渲染包体（t5-package.md）、广告验算（ad-validation.md）
+│   └── fleur-cast-book.js       # 3D 人物图鉴（C）：10 已解锁 + 2 预告、低配默认轻量 + 切换高清 + 关闭释放
+├── online/                      # package_taptap.py 分卷打包、compact_glb.py 几何+WebP压缩、build_cast_lod.cjs 远景索引
+├── deploy/                      # Linux Nginx/systemd/SQLite 在线备份/健康监控
+└── docs/                        # TAPTAP-ops.md、t5-package.md、ITERATION_PLAN_AND_LOG.md、batch4/ 实拍素材
 ```
 
-### 核心模块 → 文件 / 关键函数映射
+#### 模块 → 文件 / 函数映射
 
-| 模块 | 关键文件与行号 | 关键函数 / 符号 |
+| 模块 | 文件与行号 | 关键函数 / 符号 |
 |---|---|---|
-| 登录注册与会话 | `server.py:2409,2516-2630`<br>`public/app.js:1121,1559` | `reserve_auth()`、`_auth_register()` / `_auth_login()` / `_auth_me()`；前端 `submitAuth()`、`opening()` |
-| 广告封装与 13 广告位 | `public/app.js:17-68`<br>`server.py:130,1271,1812-1961`<br>`config/balance.json` | 前端 `adAvailable()`、`rewardWait()`、`adBtn()`、`requestRewarded()`；后端 `verify_ad_receipt()` + 13 个 `ad_*`/`skip_build` 分支 |
-| 数值配置与结算 | `config/balance.json`、`suppliers.json`、`branches.json`<br>`server.py:252-360,2292`、`atelier.py:1-171` | `visitor()`（预算/选款/尺码/天气/热款）、`record_paid_item()`、`atelier.checkout()`、`atelier.cargo()`、`atelier.repair()` |
-| 场景加载与渲染优化 | `public/vendor/first-floor.js`<br>`public/scene.js:546,615,651,956,3483,6075`<br>`public/store-batches.js`、`public/cloth-bc1.js` | `render()`、`renderStore()`、`rebuild()`、`textile()`、`pruneFloorVRAM()`、`compressWeave()` |
-| 换装 / 人物 / 试衣间 | `public/char-asset-pipeline.js`、`public/char-anim.js`<br>`public/vendor/SkeletonUtils.js`、`public/workshop.js:576` | `RealCharacterPipeline.buildRigInstance()`、`disposeCharacterRig()`、`cloneSkinnedHierarchy()`、`sortReturns()` |
-| 订单 / 制作 / 销售 | `public/workshop.js:677,713,920`<br>`public/tasks.js:5,32,86,165,205,215` | `checkout()`（拖衣→激光扫码→付款→装袋→递交）、`repair()`、`design()`、`dest()`、`atTask()`、`taskHud()` |
-| 剧情 / 章节 / 抉择 | `public/app.js:198-274`<br>`server.py:570` | `storiesData`（7 章）、`STORY_CAST`、`STORY_DILEMMAS`（7 组 A/B 抉择）、`story_ready()` |
-| 图鉴 / 仓库 / 成就 | `public/fleur-cast-book.js:13,588,908,917`<br>`public/fleur-inspect-overlay.js:259,390,500,520`<br>`public/app.js:2038` | `CAST_ROSTER`、`openSingleInspect()`、`openMasterStation()`、`openPage()`（经营/库存/成就/委托） |
+| 登录注册与 TapTap | `server.py:2618,2740,2821`<br>`public/app.js:1189,1786` | `reserve_auth()`、`_auth_register()`、`_auth_taptap()`；前端 `submitAuth()`、`opening()` |
+| 广告封装与 14 广告位 | `public/app.js:17-105`<br>`server.py:149,1016,1048,2011-2166`<br>`config/balance.json` | 前端 `adAvailable()`、`adBtn()`、`requestRewarded()`；后端 `verify_ad_receipt()`、`ad_flagship_trial` / `finish_flagship_trial` 及 13 个日常激励分支 |
+| 数值配置与结算 | `config/balance.json`、`suppliers.json`、`branches.json`<br>`server.py:169,271-360,381`、`atelier.py` | `brand_level_from_reviews()`、`checkin_status()`、`weekly_style()`、`visitor()`、`record_paid_item()`、`atelier.checkout()` |
+| 场景加载与渲染优化 | `public/vendor/first-floor.js`<br>`public/scene.js:570,639,675,3514,6250,7032,7040`<br>`public/store-batches.js`、`public/glb.js` | `renderStore()`、`pruneFloorVRAM()`、`textile()`、`rebuild()`、`render()`、`recenter()`、`teleport()`、`guardRestoredContext()` |
+| 换装 / 人物 / 试衣间 | `public/char-asset-pipeline.js`、`public/char-anim.js`<br>`public/vendor/SkeletonUtils.js`、`public/workshop.js:589` | `limitMaps()`、`releaseModel()`、`buildRigInstance()`、`disposeCharacterRig()`、`sortReturns()` |
+| 订单 / 制作 / 销售 | `public/workshop.js:690,726,934`<br>`public/tasks.js:5,32,165` | `repair()`、`checkout()`、`design()`、`dest()`、`atTask()`、`taskHud()` |
+| 剧情 / 章节 / 抉择 | `public/app.js:245-334`<br>`server.py:624` | `storiesData`（7 章）、`STORY_DILEMMAS`（7 组 A/B 抉择）、`story_ready()` |
+| 图鉴 / 仓库 / 成就 | `public/fleur-cast-book.js`、`public/fleur-inspect-overlay.js`<br>`public/app.js:2426` | `CAST_ROSTER`、`openSingleInspect()`、`openMasterStation()`、`openPage()` |
 
 ---
 
-## P0-3 · 核心循环流程图与文字说明
+### P0-3 · 核心循环流程图与文字说明
 
 ```mermaid
 flowchart TD
-    A["启动页面<br/>0.4–1.2s 轻量首屏可动"] --> B["登录/注册 或 游客直玩<br/>选初始方案并开业(¥880)"]
-    B --> C["首客入店挑选<br/>(默认 1 号架桃花短衫 ¥68)"]
-    C --> D["收银台第一人称结算<br/>拖衣→激光扫码→收款→装袋→递客"]
-    D --> E["店务电脑选款订货<br/>8秒急送(全价) 或 次日9折(10%定金)"]
-    E --> F["左后场收货台验收并扛箱<br/>(每箱最多3件)"]
-    F --> G["走向对应衣架补货<br/>上划单件 或 一键整箱上货"]
-    G --> H["改衣台/试衣整理/调价/宣传<br/>+ 原创手绘印花"]
-    H --> I["打烊打印营业日报<br/>五账核对 · 扣除租金/薪资"]
-    I --> J{"品牌升级与扩张<br/>每2条好评升1级"}
-    J --> K["雇佣6岗位员工 / 扩面积(156/220㎡)<br/>建8层楼 / 开3间连锁分店"]
-    K --> C
+    A["启动页面<br/>0.4–1.3s 轻量首屏可动"] --> B["第1层纯净登录卡<br/>账密 / TapTap / 游客(零滚动条)"]
+    B --> C["第2层接店前情与开局布置<br/>不看广告 ¥880 直接开店"]
+    C --> D["15步强引导：首客入店选购<br/>默认1号架桃花短衫 ¥68"]
+    D --> E["第一人称收银台结算<br/>拖衣→52px容错激光扫码→收款→装袋(含可选辅助)"]
+    E --> F["电脑订货(8秒急送/次日9折)<br/>左后场验收扛箱→对应衣架补货"]
+    F --> G["改衣 / 试衣整理 / 持衣推销 / 原创手绘"]
+    G --> H["打烊打印营业日报<br/>五账核对 · 预告熟客与尺码"]
+    H --> I{"教学结束限时邀请<br/>激励广告：10分钟满配旗舰店体验"}
+    I -->|自愿观看| I1["独立沙盒体验5层旗舰店<br/>结算带回 ¥120–¥350 创业补贴"]
+    I -->|跳过/零惩罚| J["日常经营循环：7日签到 / 每日限时单(180s)<br/>周流行版型 / 6员工 / 8层楼 / 3连锁"]
+    I1 --> J
+    J --> D
 ```
 
-### 从“打开游戏”到“完成第一单并升级一次”逐阶段拆解
+#### 从“打开游戏”到“完成第一单并升级一次”逐阶段拆解
 
 | 阶段 | 玩家决策 | 实测 / 估算耗时 | 潜在卡点 | 不看广告能否推进 / 广告加速幅度 |
 |---|---|---|---|---|
-| **1. 启动进店** | 选游客直玩或注册登录；展开可选 4 组初始参数（默认一键开业） | 本机 Edge 限速 5 Mbps/80ms：`qa_cold_start.py` **1.08–1.31s** 可动；H5 包 `store-interactive` **0.35–0.44s**；自动化引导首步检查约 **18–20s**（含等高清+截屏）；**真机弱网未知/待验证** | 横屏强制弹窗在竖屏打开需旋转；高清资产分批加载中可能出现换模过渡 | 无广告；零阻碍 |
-| **2. 第一单收银** | 是否调价（默认 ¥68，成本 ¥34）；在收银台拖动商品→对准条码绿光→确认收款→装袋→递给顾客 | 自动化触控首单完成约 **15–25s**（总引导至首日打烊 `verify_touch.py` 实测 **50.5s**） | 触屏下拖动商品到光圈 + 扫码枪对准条码对首次玩家有学习门槛（**未做真人盲测，首单真实耗时待验证**） | 不看广告完全可推进；收银过程禁止插播广告 |
-| **3. 补货闭环** | 电脑选款与件数（8 秒急送 vs 次日 9 折）；到左后场收货台验收扛箱→对应衣架上架 | 急送等待固定 **8s**，往返步行 + 搬箱约 **15–20s** | 急送等待期若不知道退回后场可能原地干等；货架无空位无法扛箱 | 不看广告完全可推进；`ad_airdrop_orders` 可秒到在途订单（省 8s 或跳过次日等待） |
-| **4. 首次升级（Lv.1 → Lv.2）** | 决定先攒好评（完成改衣 1 单 / 达第 1 章领取 +2 好评 / 自然成交累积），还是先雇员/扩店 | 规则：**每 2 条品牌好评升 1 级**（`server.py:644`）；完成第 1 章（开店+1单+1改衣/好评）即赠 **+2 好评 + ¥120**，首日可升至 Lv.2；无广告 7 日模型为第 2 天升 Lv.2 | 若忽略改衣台或未在剧情页领取第 1 章奖励，升级感知会延迟 | 不看广告完全可推进；`ad_vip_visit`（Lv.2 解锁）每次额外 +2 好评直接跳 1 级（**已识别为潜在通胀点**） |
+| **1. 启动与双层登录** | 第 1 层选 TapTap/账密/游客；第 2 层读或跳过接店前情并开店（¥880） | 本机 Edge 5 Mbps/80ms 禁缓存：`qa_cold_start.py` **1.08–1.31 s**；H5 启动包 `store-interactive` **0.44–1.65 s**；**真机弱网未知/待验证** | 横屏提示在竖屏需旋转；首次进入高清场景下载约 12.2 MB 启动包（按需加载） | 无广告；零阻碍 |
+| **2. 第一单收银** | 默认 ¥68 桃花短衫；收银台拖衣→条码绿光扫码→收款→装袋→递客（触屏不顺手可点「辅助完成本步/辅助扫码」） | 自动化触控首单约 **15–25 s**；`docs/batch4/first-sale.mp4` 剪去启动等待后约 **33 s**；**真人首单耗时未知/待验证** | 第一人称视角迷路或手势不习惯（已配 HUD「回正」与 6 工位「瞬切」及 52px 抓握容错，仍缺真人盲测验证） | 不看广告完全可推进；收银过程严禁广告 |
+| **3. 补货闭环** | 电脑订货（8 秒急送 vs 次日 9 折）→左后场收货台扛箱→自动转向衣架正面补货 | 急送等待 **8 s** + 往返搬箱约 **15–20 s** | 扛箱到架后若未及时上货可能卡库存（已实现自动寻路抵达后全角度平滑转向正对货架） | 不看广告完全可推进；`ad_airdrop_orders` 跳过等待直达入库 |
+| **4. 首次升级（Lv.1 → Lv.2）** | 完成第 1 章（开店 + 1 单 + 1 改衣/好评）领 **+2 好评 + ¥120**；或教学结束后自愿选择是否体验旗舰店带回补贴 | 规则：Lv.1–4 **每 2 好评升 1 级**，Lv.5 起 **每 3 好评升 1 级**（`server.py:169`）；首日完成第 1 章即升 Lv.2 | 忽略第 1 章领奖或改衣台会延后升级感 | 不看广告完全可推进；`ad_flagship_trial` 一次性带回 ¥120–¥350 创业金；`ad_vip_visit`（Lv.2 解锁）每次 +1 好评 + ¥90–¥160（7 日模拟下 Lv.4→Lv.6，已收敛防通胀） |
 
 ---
 
-## P0-4 · 数值配置表
+### P0-4 · 数值配置表
 
-> 数据源：`config/balance.json`、`config/suppliers.json`、`config/branches.json`、`catalog.py`、`server.py`、`public/app.js`。
+> 数据源：`config/balance.json`、`config/suppliers.json`、`config/branches.json`、`catalog.py`、`server.py`。
 
-### 4.1 货币与资源体系（无体力制、无付费钻石）
+#### 4.1 货币与资源体系（无体力、无付费钻石）
 
-| 资源 | 设计机制 | 数值与代码来源 |
+| 资源 | 规则与数值 | 代码 / 配置来源 |
 |---|---|---|
-| **金币（现金 `cash`）** | 唯一通用货币，3 店共享；**禁止负债消费**（现金 < 0 时锁定进货/扩建/雇佣等 8 类动作，见 `balance.json:negativeCashBlockedActions`） | 初始 **¥880**（`balance.json:startCash`）；首日免租，次日起每日固定租金 **¥80**（`dailyRent`）；改衣手工费 **¥55/单**（`tailorReward`）；员工招聘 **¥150–¥220**、日薪 **¥80–¥100**（`catalog.py:STAFF_ROLES`）；扩建 156㎡ **¥200**、220㎡ **¥680**；地上新楼层样本 **¥960**；分店1 **¥1,400**（Lv.3+累计¥600）、分店2 **¥2,200**（Lv.5+累计¥1,800） |
-| **体力（Energy）** | **无体力限制** | 本作无体力槽，采用“营业时段时钟 + 货架库存 + 现金流 + 员工精力/服务冷却”驱动节奏 |
-| **钻石 / 点券** | **无双币 / 无内购** | 面向 TapTap 无版号 IAA 小游戏，严禁充值与付费货币（`docs/TAPTAP_M42.md:14`） |
-| **声望 / 品牌等级（`brandLevel` / `reviews` / `vipPoints`）** | 品牌好评每 **2 条升 1 级**（跨分店共享）；顾客付款/售后/每日订单累积 **VIP 积分**，每满 **100 分** 转 1 位 VIP 会员 | 等级解锁基础工坊（Lv.2–4）、设施（Lv.1–3）、分店（Lv.3/5）、激励位（Lv.2 解锁探店与面料、Lv.3 解锁扭蛋）；VIP 积分与满意度影响客流与事件 |
-| **材料 / 高定面料卷（`fabricRolls`）** | 用于原创设计台复产与高定制作 | 采购：经营/库存页 **¥120 买 2 卷**；章节抉择 B 路线奖励 **1 卷**；广告位 `ad_fabric` 免费领 **2 卷**（每日限 2 次，Lv.2/原创后解锁）；原创单批产出 **10 件**（`originalBatchQty`），单件成本计 **¥30** |
+| **金币（现金 `cash`）** | 唯一通用货币，3 店共享；禁止负债消费（余额 `< 0` 锁定 `buy/buy_ext/branch/post/invite_friend/expand/expand_scale/build_floor` 共 8 类动作） | 初始 **¥880**（首日免租，前 3 天新手保护）；日常租金 **¥80/天**；改衣 **¥55/单**；员工招聘 **¥150–¥220**、日薪 **¥80–¥100**；扩建 156㎡ **¥200** / 220㎡ **¥680**；地上新楼层样本 **¥960**；分店1 **¥1,400**（Lv.3+累计¥600）、分店2 **¥2,200**（Lv.5+累计¥1,800） |
+| **体力（Energy）** | **无体力系统** | 依靠营业时段时钟、货架库存、现金周转与员工服务冷却驱动节奏 |
+| **钻石 / 点券** | **无付费货币 / 无内购** | 严格遵循 TapTap 无版号 IAA 小游戏合规红线 |
+| **声望 / 品牌等级** | **分段曲线**：Lv.1–4 每 **2 好评**升 1 级，Lv.5 起每 **3 好评**升 1 级（`server.py:169`）；付款/售后/每日订单累 **VIP 积分**，每 **100 分** 转 1 位 VIP 会员 | 解锁基础工坊（Lv.2–4）、设施（Lv.1–3）、分店（Lv.3/5）、激励位（Lv.2 解锁探店与面料、Lv.3 解锁扭蛋） |
+| **材料（高定面料卷 `fabricRolls`）** | 用于原创设计台复产（每批 **10 件**，单件成本计 ¥30） | 购买 **¥120 / 2 卷**；章节 B 路线 **+1 卷**；每日限时订单 180 秒内完成 **+1 卷**（`server.py:387`）；广告 `ad_fabric` **+2 卷**（每日限 2 次） |
+| **7 日签到与轻留存** | 按北京时间自然日跨店计数，第 1–7 天分别奖 **¥20 / ¥25 / ¥30 / ¥35 / ¥40 / ¥50 / ¥80**（`server.py:271`） | 另设每周一轮换流行版型（匹配基础款或同版原创款顾客预算 **+¥12**，`server.py:283`）、每日限时订单（+10 VIP 积分 + 180s 内 +1 卷面料）与 18 项店铺成就 |
 
-### 4.2 六大基础成衣与工坊数值表（`config/suppliers.json` + `public/app.js:108`）
+#### 4.2 六大基础成衣与工坊表（`config/suppliers.json` + `config/balance.json`）
 
-| SKU | 品名 | 进价 | 基准售价 | 默认毛利 | 所属工坊 | 解锁等级 | 签约费 | 日限购 | 单次限发 |
+| SKU | 品名 | 进价 | 基准售价 | 毛利 | 所属工坊 | 解锁等级 | 签约费 | 日限购 | 单次限发 |
 |---:|---|---:|---:|---:|---|---:|---:|---:|---:|
 | 0 | 桃花短衫 | ¥34 | ¥68 | ¥34 | 棉禅制衣 | Lv.2（开局自带） | ¥90 | 60 | 15 |
 | 1 | 青黛半裙 | ¥46 | ¥88 | ¥42 | 青黛织造 | Lv.2 | ¥90 | 60 | 18 |
@@ -134,192 +138,150 @@ flowchart TD
 | 4 | 墨竹风衣 | ¥86 | ¥168 | ¥82 | 竹影工坊 | Lv.3 | ¥160 | 60 | 27 |
 | 5 | 月白汉裳 | ¥105 | ¥208 | ¥103 | 兰亭霓裳 | Lv.4 | ¥220 | 60 | 30 |
 
-- 采购模式：8 秒急送（原价）或次日整箱（3 件/箱、**9 折**、下单扣 **10% 定金**，次日到货结清余款）。
-- 拓展目录：另有 274 款拓展 SKU（女装/男装/童装/饰包鞋/珠宝，共 280 款）与 15 家批发商，见 `catalog.py:CATALOG_200`。
+- 另含 274 款拓展 SKU（女/男/童/饰包鞋/珠宝，共 280 款）与 15 家批发商（`catalog.py:CATALOG_200`）；支持 8 秒急送（原价）或次日整箱（3 件/箱、9 折、10% 定金）。
 
-### 4.3 订单价值是否随店铺等级缩放？
+#### 4.3 订单价值是否随店铺等级缩放？
+- **不直接按 `level` 线性乘算**，而按 `server.py:299 visitor()` 结构化叠加：
+  `budget = baseVal × seg.budgetMul + 波动[-8..+16] + storeBoost + 模特台(+4) + 员工/茶歇 + min(24, 楼层风格) + 风格标签匹配(+8) + 珠宝开柜(+20) + 季节天气(+4) + 街区事件(+3/+4/+6) + 周流行版型(+12)`
+- **间接缩放**：升级解锁高单价品类、多层风格加成（封顶 +24）、高级设施与导购套装连带溢价（`+¥12`）；单客买 **1–3 件**。
 
-- **不直接按 `level` 线性乘算**，而是按 `server.py:252 visitor()` 的结构化公式动态叠加：
-  $$\text{budget} = \text{baseVal} \times \text{seg.budgetMul} + \text{波动}[-8..+16] + \text{storeBoost} + \text{模特台}(+4) + \text{员工/茶歇加成} + \min(24,\text{楼层风格加成}) + \text{风格标签匹配}(+8) + \text{珠宝开柜}(+20) + \text{季节天气}(+4) + \text{街区热款}(+3/+4/+6)$$
-- **间接缩放**：店铺升级解锁高单价品类（短衫 ¥68 → 汉裳 ¥208 → 高定珠宝）、多层风格加成（封顶 +24）、高级设施与员工搭配套装溢价（`+¥12`），从而拉高客单价；同客单件数随序号在 **1–3 件** 波动（`limit = 3 if n%6==4 else 2 if n%3==1 else 1`）。
-
-### 4.4 员工、设施与移速升级表（`config/balance.json` + `catalog.py`）
-
-| 员工岗位 | 招聘费 | 日薪 | 自主增收能力 |
-|---|---:|---:|---|
-| 迎宾宣传员 (`promoter`) | ¥150 | ¥80 | 礼宾接待、满意度与推荐加成 |
-| 陈列理货员 (`merchandiser`) | ¥160 | ¥80 | 整理试衣留件 + 3D 搬箱自动补架 |
-| 收银专员 (`cashier`) | ¥180 | ¥80 | 玩家空闲时自动替补收银 |
-| 茶歇咖啡师 (`barista`) | ¥190 | ¥90 | 奉茶安抚排队 + 25s 推荐成功率 +8% |
-| 导购造型师 (`stylist`) | ¥200 | ¥100 | 取衣走向顾客推介、连带套装 +¥12 |
-| 高级裁缝师 (`tailor`) | ¥220 | ¥100 | 空闲自动承接改衣小单创收 |
-
-- **店长移速升级**：Lv.1 `3.0 m/s`（¥0）→ Lv.2 `3.4`（¥280）→ Lv.3 `3.8`（¥560）→ Lv.4 `4.2`（¥980）→ Lv.5 `4.6`（¥1,580）。
-- **11 种核心设施价格**：绿植 ¥25、长凳 ¥55、黄铜衣架 ¥65、落地镜 ¥85、胡桃木货柜 ¥140、模特台 ¥150、中岛台 ¥165、扭蛋机 ¥190、花墙 ¥210、茶歇台 ¥230、自助收银机 ¥240（共 60 种设施见 `catalog.py:FIXTURES_60`）。
+#### 4.4 广告通胀收敛前后对照（`simulate_ad_week.py`）
+- **收敛后（Batch 2 现行配置 `config/balance.json`）**：跨店日常现金日帽 **¥160**（原 ¥350）；含新手旗舰体验补贴在内的 7 / 14 / 30 日模型中，日常广告现金占总现金流 **19.2% / 17.6% / 16.9%**（均 ≤20% 线），第 7 天店级由原 Lv.10 收敛至 **Lv.6**。
 
 ---
 
-## P0-5 · 广告点清单（全部 13 个位，仅激励视频）
+### P0-5 · 广告点清单（全部 14 个位，仅激励视频）
 
-- **全局硬约束**（`config/balance.json`）：
-  - **广告类型**：全部为 **激励视频（Rewarded Video）**；**零插屏、零 Banner、零原生**。
-  - **跨店全局日上限**：**14 次/天**（UTC 0 点重置）；**全局冷却**：**45 秒**；**所有现金类广告共享日上限**：**¥350/天**。
-  - **可跳过与标注**：玩家主动点击触发、播放静音、提前关闭零惩罚、所有按钮统一带 `视频图标 +「广告」` 徽标（`public/app.js:29 adBtn()`）；未同意隐私或非 TapTap 宿主 / 未配置服务端密钥时 **100% 隐藏**。
+- **全局硬约束**（`config/balance.json`）：仅 **激励视频（Rewarded Video）**，**零插屏、零 Banner、零原生**；跨店全局日上限 **14 次/天**（UTC 零点重置）；全局冷却 **45 秒**；日常现金类广告共享日帽 **¥160/天**；全部由玩家主动点击、播放静音、中途退出零惩罚、按钮统一带视频图标与「广告」标识（`public/app.js:73 adBtn()`），未授权隐私或非宿主/未配密钥时 **100% 隐藏**。
 
-| # | 广告位 Action | 触发条件（均需主动点击） | 奖励内容与数量 | 分项日限 | 分项冷却 | 后端/前端代码位置 |
+| # | 广告位 Action | 触发条件（均需主动点击） | 奖励内容与数量 | 分项日限 | 分项冷却 | 代码位置 |
 |---:|---|---|---|---:|---:|---|
-| 1 | `ad_daily_bonus` | 打烊后「营业日报」自然断点页 | 当日营收 20% 补贴（¥60–¥180，计入日现金帽） | 1 | 0s | `server.py:1819` / `app.js:16` |
-| 2 | `skip_build` | 楼层管理页存在扩层施工倒计时 | 跳过剩余施工等待，立即完工开放新层 | 3 | 600s | `server.py:1271` / `app.js:16` |
-| 3 | `ad_relief` | 经营总览中资金 `< ¥100` | 最高 ¥120 应急周转金（受日现金帽约束） | 2 | 1800s | `server.py:1812` / `app.js:16` |
-| 4 | `ad_offline_double` | 离店 ≥ 2 分钟归来领取托管收益时 | 保留基础收益，额外叠加不超过基础收益与剩余现金帽 | 2 | 600s | `server.py:1961` / `app.js:16` |
-| 5 | `ad_airdrop_orders` | 店务电脑存在在途急送或次日批发单 | 立即送达入库/上架 | 2 | 900s | `server.py:1860` / `app.js:16` |
-| 6 | `ad_restock_size` | 队首顾客缺 S/M/L 码或货架售罄红标 | 紧急调货 +1 件对应尺码直上货架 | 2 | 600s | `server.py:1909` / `app.js:1647` |
-| 7 | `ad_auto_tidy` | 试衣间有留件或仓库存在待上架存货 | 一键整理试衣间并仓存补满货架 + 满意度 +4 | 2 | 600s | `server.py:1923` / `app.js:16` |
-| 8 | `ad_rush_promo` | 经营总览 / 福利站营业时段内 | 免费开启 45s 热潮（顾客预算 +12、满意度 +5） | 2 | 900s | `server.py:1853` / `app.js:16` |
-| 9 | `ad_staff_boost` | 至少有 1 名在岗员工 | 最低级员工升 1 级（上限 Lv.10）+ 全员 3 分钟双倍提速 | 1 | 0s | `server.py:1898` / `app.js:16` |
-| 10 | `ad_vip_visit` | 店铺达 **Lv.2** 后解锁 | 按店级直入 ¥160/¥260/¥350（受日帽封顶）+ **好评 +2** + 35s 热潮 | 1 | 0s | `server.py:1885` / `app.js:16` |
-| 11 | `ad_fabric` | 达 **Lv.2** / 创作原创 / 签约面料商后 | 免费领取 2 卷高定面料 | 2 | 1200s | `server.py:1879` / `app.js:16` |
-| 12 | `ad_design_bonus` | 原创设计台完成首款原创后 | 原创高定额外增产 +3 件入库 | 2 | 1200s | `server.py:1948` / `app.js:16` |
-| 13 | `ad_gacha` | 达 **Lv.3** 或拥有扭蛋机 | 免 ¥25 抽扭蛋（金币/人气礼券，未出好评则下次保底好评） | 2 | 1800s | `server.py:1828` / `app.js:16` |
+| 1 | `ad_daily_bonus` | 打烊后「营业日报」自然断点页 | 当日营收 **15%** 补贴（保底 ¥35，上限 **¥110**，受日帽约束） | 1 | 0s | `server.py:2019` / `app.js:73` |
+| 2 | `skip_build` | 楼层管理页存在扩层施工倒计时 | 跳过等待立即完工开放新楼层 | 3 | 600s | `server.py` / `app.js:73` |
+| 3 | `ad_relief` | 经营总览中资金 `< ¥100` | 最高 **¥85** 应急周转金（受日帽约束） | 2 | 1800s | `server.py:2011` / `app.js:73` |
+| 4 | `ad_offline_double` | 离店 ≥ 2 分钟归来领托管收益 | 保留基础收益，额外叠加不超过基础收益与剩余日帽 | 2 | 600s | `server.py:2166` / `app.js:73` |
+| 5 | `ad_airdrop_orders` | 电脑存在在途核心单或次日批发单 | 立即送达入库/上架 | 2 | 900s | `server.py:2063` / `app.js:73` |
+| 6 | `ad_restock_size` | 队首顾客缺 S/M/L 码或货架售罄红标 | 紧急调货 +1 件对应尺码直上货架 | 2 | 600s | `server.py:2115` / `app.js:73` |
+| 7 | `ad_auto_tidy` | 试衣间有留件或仓库有待上架存货 | 一键整理试衣间并补满货架 + 满意度 +4 | 2 | 600s | `server.py:2131` / `app.js:73` |
+| 8 | `ad_rush_promo` | 经营总览 / 福利站营业时段内 | 免费开启 45s 热潮（预算 +12、满意度 +5） | 2 | 900s | `server.py:2056` / `app.js:73` |
+| 9 | `ad_staff_boost` | 至少有 1 名在岗员工 | 最低级员工升 1 级（上限 Lv.10）+ 全员 3 分钟双倍提速 | 1 | 0s | `server.py:2104` / `app.js:73` |
+| 10 | `ad_vip_visit` | 店铺达 **Lv.2** 后解锁 | 按店级直入 **¥90 / ¥130 / ¥160**（受日帽封顶）+ **好评 +1** + **45s** 热潮 | 1 | 0s | `server.py:2089` / `app.js:73` |
+| 11 | `ad_fabric` | 达 Lv.2 / 原创 / 签约面料商后 | 免费领取 2 卷高定面料 | 2 | 1200s | `server.py:2083` / `app.js:73` |
+| 12 | `ad_design_bonus` | 原创设计台完成首款原创后 | 原创高定额外增产 +3 件入库 | 2 | 1200s | `server.py:2155` / `app.js:73` |
+| 13 | `ad_gacha` | 达 Lv.3 或拥有扭蛋机 | 免 ¥25 抽扭蛋（¥55 / 好评+1 / 人气券 / ¥80，未出好评下次保底） | 2 | 1800s | `server.py:2031` / `app.js:73` |
+| 14 | `ad_flagship_trial` | 完成 15 步新手教学后限时邀请（跳过保留在福利站，终身限 1 次） | 独立沙盒体验 600s 满配 5 层旗舰店，到期/提前打烊恢复原店并结转创业补贴 `min(350, 120 + max(0, profit)×0.30)` | 1（终身） | 0s | `server.py:1016,1048` / `app.js:2166` |
 
 ---
 
-## P0-6 · 登录注册流程
+### P0-6 · 登录注册流程
 
 | 检查项 | 现状与证据 |
 |---|---|
-| **登录步骤与顺序** | 1. 入口默认弹出开店欢迎面板（`public/app.js:1559 opening()`），支持 **“游客直玩（1 步点开店）”** 或切换 **“注册 / 登录自有账号（用户名+密码）”**；<br>2. **TapTap 一键登录尚未接入**，无手机号短信登录；<br>3. 桌面端与触屏端均可在欢迎面板展开选择 4 组开业参数（默认折叠，不阻塞开店） |
-| **游客绑定提示** | 游客游玩期间点击右上角「登录」，注册/登录表单内置勾选框支持 **将当前游客进度一键绑定继承到新账号**（`server.py:2527`，已过 `verify_auth_guide.py` 跨浏览器恢复验证） |
-| **登录页视觉内容** | 背景直接渲染实时 3D 店铺（先轻量首屏再高清接续），前景叠加暖奶油/香槟金弹窗卡片（参考截图 `docs/screenshots/12-login-welcome.png`）；输入法合成期（IME）保护避免回车误提交 |
-| **登录后是否弹插屏** | **否**。全项目零插屏广告；新店开局后在左上角显示可收起/跳过的 15 步实操引导浮条（`#onboardPopup`，不锁死画面） |
-| **启动到进店耗时** | • Windows Edge 模拟 5 Mbps / 80ms 禁缓存：`qa_cold_start.py` **1.08–1.31s** 轻量 3D 可移动与查库存<br>• H5 压缩包本地解压：`qa_taptap_package.py` `store-interactive` **347–443 ms**<br>• **真机移动网络耗时：未知/待验证** |
+| **步骤与顺序** | 严格两层拆分（Batch 3 + 4，证据 `docs/ITERATION_PLAN_AND_LOG.md` LOG-011/013）：<br>1. **第 1 层纯净账号卡（零滚动条）**：顶部账号/密码输入框，底部归拢「账密登录 / TapTap 一键登录 / 以游客身份继续 →」（无手机号短信登录）；<br>2. **第 2 层接店前情与开局布置**：简短前情引言（可一键跳过）+ 默认直接 ¥880 开店（不展示旗舰体验广告冲突项，教学完成后才邀请） |
+| **游客绑定提示** | 游客期间点击顶部「登录」，注册/登录或 TapTap 一键登录均支持勾选将当前游客存档一键迁移绑定（`server.py:2740,2821`，已过 `verify_auth_guide.py` 与 `verify_batch1_taptap_trial.py`） |
+| **登录页视觉内容** | 背景实时渲染 3D 店铺（先轻量首屏后高清接续），前景叠加暖奶油/香槟金半透明卡片；含 IME 输入法合成保护防误提交 |
+| **登录后是否弹插屏** | **否**。全程零插屏；首日开局进入 15 步强引导（带非目标置灰保护防花光资金，保留内联「跳过教学」出口） |
+| **启动到进店耗时** | • Windows Edge 5 Mbps / 80ms 禁缓存：`qa_cold_start.py` **1.08–1.31 s** 轻量 3D 可动<br>• H5 独立启动包登录测试：`qa_taptap_package.py` `LOGIN_STARTUP_ONLY_OK`（不请求 `catalog`/`gallery`），`store-interactive` **0.44–1.65 s**<br>• **移动真机冷/热启动耗时：未知/待验证** |
 
 ---
 
-## P0-7 · 截图与录屏清单
+### P0-7 · 截图与录屏清单
 
-### 仓库内已有实机截图与录屏（可直接提供给评审方）
+#### 仓库内已有实机素材（均已归档）
 
-| 评审所需场景 | 现有文件路径 | 说明 |
+| 评审所需场景 | 文件路径 | 说明 |
 |---|---|---|
-| **登录页 / 开店欢迎页** | `docs/screenshots/12-login-welcome.png` | 开店欢迎与账号登录卡片 |
-| **店铺主界面（最新清障后 1F）** | `.local/t5/t7-entrance-clean.jpg`（最新）<br>`docs/screenshots/15-saint-germain-3d-lookdev.png` | 巴黎左岸 1F 实景；最新图已移除门口纸箱并完成合批/BC1 |
-| **后场收货区与倒角展架（最新）** | `.local/t5/t7-backhouse-bay.jpg`、`.local/t5/t7-floor2-bevel.jpg`、`.local/t5/t7-floor3-bevel.jpg` | 左后场收货托盘、2F 男装倒角展架、3F 童装倒角货架 |
-| **新手引导弹窗** | `docs/screenshots/13-onboard-popup.png` | 15 步店内实操引导 |
-| **电脑采购 / 订单页** | `docs/screenshots/08-computer.png`、`docs/screenshots/16-pc-catalog-hd-pbr.png` | 280 款品类 3D 转台与订货下单界面 |
-| **经营总览 / 库存 / 尺码 / 售后** | `docs/screenshots/03-manage.png` | S/M/L 尺码库存、售后接待、VIP 积点与五账核对 |
-| **全店检视台 / 3D 藏品图鉴** | `docs/screenshots/18-master-station-hanfu-core6.png`、`21-v4-zero-collision-apparel-acc.png`、`22-v4-zero-collision-jewelry.png` | 360° 单品工艺检视与全品类模型验收 |
-| **3D 人物图鉴 / 真实角色** | `docs/screenshots/23-real-glb-eb-porcelain-closeup.png`、`24-real-glb-optical-mocap-walk.png`、`25-live-store-real-glb-chars.png` | 方案 E+B 素瓷质感、动捕步态与店内实景 |
-| **剧情 / 员工 / 扩层 / 连锁 / 活动** | `docs/screenshots/11-story.png`、`02-staff.png`、`06-floors.png`、`05-branches.png`、`10-events.png` | 7 章剧情、6 岗位员工、8 层楼与主题活动 |
-| **30–60 秒首单录屏** | `.local/first-day.mp4`（**52.48 秒**，3.16 MB，无声音） | 横屏 844×390 Playwright 录屏：开店→首单扫码装袋→订货→补货→打烊（**注**：录于 T7 后场迁移前，建议用最新 `e21dc33` 跑 `python verify_touch.py 844x390 --record` 重录一份最新录屏） |
+| **登录 / 接店前情页** | `docs/batch4/01-front.png`、`docs/screenshots/12-login-welcome.png` | 最新接店前夜与双层开局入口 |
+| **店铺主界面（1F 实景）** | `docs/screenshots/15-saint-germain-3d-lookdev.png`、`.local/t5/texture-low.jpg` / `texture-normal.jpg` | 巴黎左岸 1F 实景；最新 5B 低配/常规同机位对照 |
+| **收银台首单操作页** | `docs/batch4/03-register.png` | 第一人称扫码结算界面 |
+| **打烊营业日报与次日备货** | `docs/batch4/09-report.png` | 日报五账核对 + 熟客/尺码预告 |
+| **每日限时订单 / 经营订单页** | `docs/batch4/10-rush.png`、`docs/screenshots/08-computer.png` | 限时加奖订单与 280 款电脑采购台 |
+| **广告触发按钮与体验倒计时** | `docs/batch4/11-ads.png`、`docs/batch4/12-trial.png` | 带「视频/广告」角标按钮与 600s 旗舰体验倒计时横幅 |
+| **3D 人物图鉴完整 UI** | `docs/batch4/08-cast.png`、`docs/screenshots/23-real-glb-eb-porcelain-closeup.png` | 含列表/档案/动作/画质切换的 3D 人物图鉴 |
+| **库存 / 售后 / 全店 360° 检视** | `docs/screenshots/03-manage.png`、`18-master-station-hanfu-core6.png`、`21-v4-zero-collision-apparel-acc.png`、`22-v4-zero-collision-jewelry.png` | S/M/L 尺码库存、售后接待与 280 款 360° 工艺检视 |
+| **剧情 / 员工 / 扩层 / 连锁 / 活动** | `docs/screenshots/11-story.png`、`02-staff.png`、`06-floors.png`、`05-branches.png`、`10-events.png` | 7 章剧情、6 岗位员工、8 层扩建与主题活动 |
+| **30–60 秒首单录屏** | `docs/batch4/first-sale.mp4`（约 **33 秒**，960×540，无声） | 最新 Batch 4 实拍：第一人称收银首单→日报→手账（说明见 `docs/batch4/README.md`） |
 
-### 仍缺 / 建议补拍的截图
-- **打烊营业日报结算页**（独立高清截图：目前仅在录屏中出现，无单独归档图）
-- **激励广告触发按钮/模拟播放弹窗**（需开启模拟宿主 `verify_ad_browser.py` 截出最新带「广告」角标的页面）
-- **试衣间整理工位 / 3D 人物图鉴打开态完整 UI 截图**（目前图鉴多为模型特写，缺含左侧人物列表+右侧档案卡的全屏图）
+#### 仍建议补充的截图
+- **试衣间留件整理第一人称工位独立特写图**（目前主要在动作/回归测试中验证，缺独立归档 PNG）
+- **移动真机实拍截图与真机录屏**（当前所有截图/录屏均来自 Windows Edge 无头软渲染）
 
 ---
 
-## P0-8 · 当前问题与数据
+### P0-8 · 当前问题与数据
 
-### 1. 当前最卡推进的三件事（按上线阻塞程度排序）
-1. **TapTap 平台真实接入与包体规则未实测**（`docs/TAPTAP-ops.md:9-13`）：尚未在 TapTap 开发者后台验证 `complete.zip`（48.06 MB）H5 上传上限、平台是否允许同源 API / 第三方 iframe Cookie，以及真实激励视频服务端可信回调（禁止仅凭前端 `isEnded` 发奖）。
-2. **真机（尤其千元低端 Android 与 iOS WebView）性能与长稳无实测数据**（`docs/t5-package.md:28`）：所有渲染、显存、BC1 与切层结果均来自 Windows Edge SwiftShader 模拟；移动 GPU 不支持 S3TC/BC1（需走 128px 未压缩回退或后续转 ETC2/ASTC/KTX2），真机 FPS、峰值内存、15 分钟温升及前后台切换尚未验证。
-3. **零真人盲测数据 & 激励广告数值通胀风险**（`docs/ad-validation.md`、`docs/TAPTAP-ops.md:14`）：尚未做 3–5 人无提示首次盲测，无法确认第一人称触屏扫码/装袋/后场补货是否卡手；同时 7/14/30 日敏感性试算显示现行「博主探店（+2 好评+高现金）+日结补贴」使广告现金占 30.5%–32.6% 且第 7 天店级从 Lv.4 飙到 Lv.10，需封测前收敛。
+#### 1. 当前最卡推进的三件事（按上线阻塞排序）
+1. **Batch 5C · 真机性能矩阵缺失**：所有渲染、显存、WebP 解码与上下文恢复数据均来自 Windows Edge SwiftShader 软渲染模拟；尚未在低/中/高端 Android 与 iOS WebView 实测冷热启动耗时、60 秒稳态 FPS、峰值内存、15 分钟温升、ETC2/ASTC 硬件贴图及真实后台切回。
+2. **Batch 5D · TapTap 正式外部配置与同源/HTTPS 联调未完成**：尚未获取正式 TapTap `Client ID / Secret`、真实 `adUnitId` 与平台服务端回调验签，尚未核验 TapTap 开发者后台对 `complete.zip`（33.76 MB）与 `startup.zip`（12.22 MB）的 H5 解析/包体上限及自有域名 HTTPS / ICP / iframe Cookie 策略（`docs/TAPTAP-ops.md`）。
+3. **Batch 5E · 零真人盲测与真实留存数据**：尚未做 3–5 人无提示首次盲测，无法实证第一人称触屏移动、货架持衣推销、激光扫码及第 1 天节奏在真实新手眼中的真实卡点与广告接受度。
 
-### 2. 试玩反馈
-- **首屏流失点 / 第一次卡住 / 第一次想退出 / 对广告的反应**：**未知 / 待验证**（尚未进行真人盲测，盲测记录表模板已建在 `docs/TAPTAP-ops.md:16`）。
+#### 2. 试玩反馈
+- **首屏流失点 / 第一次卡住 / 第一次想退出 / 对广告的反应**：**未知 / 待验证**（盲测记录表模板已建在 `docs/TAPTAP-ops.md:16`，待招募 3–5 人实测）。
 
-### 3. 已知日志与警告
-- **自动化测试中观察到的非阻塞警告**：`qa_first_play.py` 偶现 ANGLE/D3D 着色器编译警告 `THREE.WebGLProgram: warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision`（不影响渲染与 `glError=0`）。
-- **本机无 Node 环境**：`online/verify-game.mjs`（Workers JS 规则）本次未在本机直接运行，Python 权威服务 50 项单测与浏览器 E2E 均全绿。
-- **崩溃 / 真机加载失败日志**：**未知 / 待验证**（尚未上线公网真机流量）。
+#### 3. 崩溃 / 卡顿 / 已知日志
+- **已根除项（Batch 5B）**：此前双轮 `WEBGL_lose_context` 恢复后出现的 `GL_INVALID_OPERATION (1282)` 及 `delete / deleteVertexArray` 警告已通过 `storeBatches.reset(false)` + `guardRestoredContext()` 彻底消除，现 `qa_texture_budget.py low` 双轮恢复零报错零警告。
+- **已知非阻塞警告**：Windows ANGLE/D3D 偶现着色器编译信息 `THREE.WebGLProgram: warning X4122`（不影响渲染与 `glError=0`）。
+- **真机崩溃 / 弱网加载失败日志**：**未知 / 待验证**（尚无公网真实玩家流量）。
 
-### 4. 已有实测指标 vs 待验证指标
+#### 4. 已有实测指标 vs 待验证指标
 
-| 指标 | 状态 / 实测值 | 测量条件 |
+| 指标 | 状态 / 实测值 | 测量条件与证据 |
 |---|---|---|
-| 轻量首屏可交互 | **0.35–1.31 s** | Windows Edge 844×390（本地 ZIP 347 ms；5 Mbps/80ms 禁缓存 1.08–1.31 s） |
-| 1F 入口主视口 Draw Calls | **252 次**（多绘制）/ **437 次**（无扩展回退） | `qa_interior.py` Edge 模拟，27 道具 + 31 角色远景网格 |
-| 多楼层主视口 Draw Calls | 2F **108–123** / 3F **121** / 4F **104–125** / B1 **83–98** / 返 1F **198–212** | `qa_multifloor.py` Edge 模拟 |
-| 1F 全场景常驻贴图显存 | 常规 **101.3 MiB** / 低配 BC1 **66.2 MiB** / 无 S3TC 回退 **68.4 MiB**（基线 166.3 MiB） | `qa_texture_budget.py` Edge 模拟（全员 31 角色升级后） |
-| 多楼层往返显存泄漏 | 低配二次返 1F：`72.44 → 72.44 MB`、GPU 贴图 `412 → 412`、骨骼 `36 → 36`（**0 增长**） | `qa_multifloor.py low` |
-| 上下文丢失恢复与副渲染器 | `WEBGL_lose_context` 恢复 `glError=0`；图鉴/检视台关闭画布缩至 `1×1` | `qa_texture_budget.py low` |
-| 自动化首日闭环耗时 | 开店→首单→补货→打烊共 **50.5 s**（脚本操作） | `verify_touch.py 844x390` |
-| **登录完成率 / 10 分钟留存 / 真人首单耗时 / 广告主动触发率 / 真机帧率** | **未知 / 待验证** | 需真人封测与线上启用 `SHOP_DIAGNOSTICS=1` 后采集 |
+| H5 完整包 / 独立启动包 | **33.76 MB** / **12.22 MB**（30 GLB 47.52 MB，86 张 WebP 贴图 -55.8%） | `python online/package_taptap.py` & `qa_compact_glb.py` |
+| 轻量首屏可交互 | **1.08–1.31 s**（5 Mbps/80ms 禁缓存）；H5 启动包 **0.44–1.65 s** | `qa_cold_start.py` / `qa_taptap_package.py`（Edge 软渲染） |
+| 1F 入口主视口 Draw Calls | **300 次**（`WEBGL_multi_draw`）/ **437 次**（无扩展回退） | `qa_interior.py`（Edge 844×390） |
+| 多楼层切层 Draw Calls | 1F **190–278** / 2F **100** / 3F **113** / 4F **90–96** / B1 **74** | `qa_multifloor.py low`（全部 `< 500`） |
+| 1F 常驻场景贴图显存 | 常规 **103.69 MiB** / 低配 BC1 **51.59 MiB** / 无 S3TC 回退 **53.78 MiB** | `qa_texture_budget.py`（较基线 166.3 MiB 降 **69.0%**） |
+| 多楼层往返显存稳定性 | 低配返 1F：`53.67 → 53.56 MB`，GPU 贴图 `428 → 412`，`glError=0` | `qa_multifloor.py low`（零泄漏） |
+| 双轮上下文丢失恢复 + 图鉴释放 | `RESTORE_1`/`RESTORE_2` `glError=0`、零 `INVALID_OPERATION`；图鉴关闭 `cachedModels: 1→0`、贴图 `21→7`、几何 `8→3` | `qa_texture_budget.py low` |
+| 核心业务单测与广告防重 | **57/57** 单元测试 + **14/14** 广告防重契约全绿 | `test_game` / `test_offer` / `test_batch4` / `verify_ad_forgery.py` |
+| **登录完成率 / 10 分钟留存 / 真人首单时间 / 广告主动触发率 / 真机帧率** | **未知 / 待验证** | 待真机与公网 `GET /api/diagnostics` 真人样本采集 |
 
 ---
 
-## P1 · 补充材料（用于细化策划与研发评审）
+## 二、P1 补充材料
 
-### P1-1 · 剧情章节表（7 章主线 + 7 组 A/B 轻抉择）
+### P1-1 · 剧情章节表（接店前情 + 7 章主线 + 7 组 A/B 抉择）
 
-> **呈现方式**：顶部轻提示条 + NPC 半身立绘头像 + 对话气泡 + 剧情页 A/B 抉择卡片（无长 CG、不阻塞操作；达成后由店主确认一次 A/B 路线，**A 路线奖 25 VIP 积分、B 路线奖 1 卷高定面料**，按店随存档保存，见 `public/app.js:198-274`、`docs/stock-tutorial-review.md`）。
+- **呈现方式**：开局接店前情卡片（可跳过）+ 顶部 NPC 轻提示气泡 + 剧情页 A/B 抉择（A 路线奖 25 VIP 积分、B 路线奖 1 卷高定面料，无长 CG 不阻塞操作，见 `public/app.js:245-334`）。
 
-| 章 | 标题 | 引导 NPC | 解锁/达成条件 | 章节奖励 | A / B 轻抉择冲突（示例） |
+| 章 | 标题 | 引导 NPC | 达成条件 | 章节奖励 | A / B 轻抉择 |
 |---:|---|---|---|---|---|
-| 1 | 初绽春日街 | 苏掌柜 | 完成开店 + 收银 1 笔 + 改衣 1 单或 1 次好评 | ¥120 · 好评+2 · 满意+5 | A 坚持精品标价 vs B 邻里礼遇快出首单 |
-| 2 | 橱窗风尚 | 林婉清 | Lv.2 + 签约 2 家工坊 + 挂海报或宣传 | ¥200 · 好评+2 · 满意+8 | A 加急接下 VIP 改衣 vs B 推荐现货保排队 |
-| 3 | 霓裳工坊 | 程慕远 | 原创设计 1 款 + 持衣推销或摆设施 | ¥320 · 好评+2 · 满意+5 | A 限量重工真丝 vs B 精梳棉百搭走量 |
-| 4 | 盛名满街 | 顾清韵 | Lv.3 + 满意度 ≥ 85% + 摆自助机/扭蛋/花墙/茶歇 | ¥480 · 好评+2 · 满意+5 | A 午后清场专场拍摄 vs B 实景营业入镜 |
-| 5 | 百年衣阁 | 苏掌柜 | Lv.4 + 扩建或开分店 + 累计营收 ¥1,200 | ¥888 · 好评+2 · 满意100% | A 先扩 156㎡ 华堂 vs B 先培优核心班底 |
-| 6 | 立体华厦 | 程慕远 | 扩建 ≥ 2 层 + 办 1 场主题活动/走秀 + 1 项 VIP 委托 | ¥680 · 好评+2 · 满意+6 | A 新中式非遗雅集秀 vs B 法式通勤胶囊秀 |
-| 7 | 连锁盛世 | 林婉清 | 开设 1 间分店 + 2 项 VIP 委托 + 累计营收 ¥6,000 | ¥1,288 · 好评+2 · 满意100% | A 一城一格买手馆 vs B 标准旗舰全品类 |
+| 1 | 初绽春日街 | 苏掌柜 | 开店 + 收银 1 笔 + 改衣 1 单或 1 好评 | ¥120 · 好评+2 · 满意+5 | A 精品标价 vs B 邻里礼遇 |
+| 2 | 橱窗风尚 | 林婉清 | Lv.2 + 签约 2 工坊 + 海报或宣传 | ¥200 · 好评+2 · 满意+8 | A 加急 VIP 改衣 vs B 现货保排队 |
+| 3 | 霓裳工坊 | 程慕远 | 原创 1 款 + 持衣推销或摆设施 | ¥320 · 好评+2 · 满意+5 | A 限量重工真丝 vs B 精梳棉走量 |
+| 4 | 盛名满街 | 顾清韵 | Lv.3 + 满意度≥85% + 摆特色设施 | ¥480 · 好评+2 · 满意+5 | A 午后专场拍摄 vs B 实景营业入镜 |
+| 5 | 百年衣阁 | 苏掌柜 | Lv.4 + 扩建/分店 + 累计营收 ¥1,200 | ¥888 · 好评+2 · 满意100% | A 先扩 156㎡ 华堂 vs B 先培优班底 |
+| 6 | 立体华厦 | 程慕远 | 扩建 ≥2 层 + 办 1 场活动 + 1 项 VIP 委托 | ¥680 · 好评+2 · 满意+6 | A 新中式非遗雅集秀 vs B 法式胶囊秀 |
+| 7 | 连锁盛世 | 林婉清 | 开 1 分店 + 2 项 VIP 委托 + 营收 ¥6,000 | ¥1,288 · 好评+2 · 满意100% | A 一城一格买手馆 vs B 标准旗舰全品类 |
 
-> **诊断观察（对照“轻叙事钩子”设计）**：目前第 1 章尚无明确“倒计时/债务/时装周”外部危机压迫感（开局 ¥880 较宽松），且尚未设立**毒舌导师或竞争对手设计师**角色制造中后期轻冲突，A/B 抉择的固定奖励（25 VIP 积分 vs 1 卷面料）与选项文案中的“高定溢价 vs 走量周转”尚未形成强数值差异化。
+### P1-2 · 顾客偏好表（服务端 7 客群 + 10 位 3D 人物档案回流）
 
-### P1-2 · 顾客偏好表（服务端 7 客群 + 3D 图鉴 13 人）
+- **服务端 7 客群**（`catalog.py:CUSTOMER_SEGMENTS`）：`value` 性价比（`1.00×`）、`commute` 通勤（`1.02×`）、`family` 亲子（`1.04×`）、`resort` 度假（`1.08×`）、`trend` 潮流（`1.10×`）、`formal` 礼服（`1.22×`）、`guofeng` 新中式/结婚（`1.26×`）；命中风格标签 **+¥8**，含 S/M/L 尺码需求与次日熟客复购（日报预告次日熟客与尺码）。
+- **3D 人物图鉴（10 已解锁 + 2 预告，`public/fleur-cast-book.js`）**：女客 4（林婉清/沈微澜/顾清韵/林知夏）、男客 2（陈子谦/陆远舟）、萌娃 2（糖糖/豆豆）、核心员工 2（沈念安/程慕远）、待解锁 2（周老先生/克莱尔）；Batch 4 已将人物档案与手账、VIP 委托、熟客偏好台词打通，可直接跳转 3D 档案。
 
-**A. 服务端消费客群（`catalog.py:CUSTOMER_SEGMENTS`，直接参与 `visitor()` 预算公式）**
-
-| 客群 ID | 名称 | 预算倍率 | 偏好风格标签（命中 +¥8） |
-|---|---|---:|---|
-| `value` | 性价比 | `1.00×` | 日常、休闲、百搭 |
-| `commute` | 通勤 | `1.02×` | 通勤、商务、日常 |
-| `family` | 亲子 | `1.04×` | 亲子、校园、居家、运动 |
-| `resort` | 度假 | `1.08×` | 度假、拍照、春夏、约会 |
-| `trend` | 潮流 | `1.10×` | 街头、潮流、年轻、法式 |
-| `formal` | 礼服 | `1.22×` | 宴会、礼服、轻奢、约会 |
-| `guofeng` | 新中式/结婚 | `1.26×` | 新中式、国风、婚礼、节日 |
-
-- **紧急度/排队耐心**：排队过久不会直接流失，但表情变怒并扣减满意度；顾客带有 S/M/L 尺码偏好（缺码触发红标与急救调货位）及**次日回头客复购机制**（记录当日首笔合规新客成交，次日首客沿用客群、尺码并优先复购同款，未绑定具体 3D 人物模型）。
-
-**B. 3D 人物图鉴档案（`public/fleur-cast-book.js:CAST_ROSTER`，共 12 位：10 已解锁 + 2 待解锁预告）**
-- **女客（4 位）**：林婉清（28–36 岁，新中式高定，5★）、沈微澜（26–33 岁，法式买手，5★）、顾清韵（52–62 岁，银发主编，5★）、林知夏（19–24 岁，插画系学生，3★）
-- **男客（2 位）**：陈子谦（24–31 岁，轻潮设计师，4★）、陆远舟（38–48 岁，酒店投资人，5★）
-- **亲子萌娃（2 位）**：糖糖（6–8 岁，小淑女，4★）、豆豆（6–8 岁，小绅士，4★）
-- **核心员工（2 位）**：沈念安（收银主管）、程慕远（陈列理货师）
-- **待解锁预告（2 位）**：周老先生（65–75 岁，5★）、克莱尔（27–35 岁，左岸画师，4★）
-
-### P1-3 · 时尚趋势 / 天气 / 每日订单 / 活动配置
-- **每日天气**（`server.py:242`）：第 2 天起按 `晴热(夏) → 小雨转凉(秋) → 暖春(春)` 循环；命中商品季节标签给顾客预算 **+¥4**（纯经营规则，无 3D 雨雪特效）。
-- **街区随机事件**（`docs/stock-tutorial-review.md`）：第 3 天起每日开门随机选 1 款在架基础款 + 事件（街拍 **+¥6** / 穿搭专栏 **+¥4** / 邻里询价 **+¥3**），与天气叠加，刷新不重抽。
-- **每日特选订单与成就**（`server.py:331`）：次日开门生成 1 单，顾客付款成交自动奖 **+10 VIP 积分**；累计完成解锁“首单 / 连续三天 / 累计七天”3 个纪念称号（不额外发钱）。
-- **6 项 VIP 委托**（`catalog.py:COMMISSIONS`）：奖励 ¥220–¥450 + 满意度 +4~+8。
-- **5 大主题活动**：B1 霓裳 T 台走秀（含 3D 走秀动画）、新品发布会、名人星光接待、主题促销、联机快闪。
+### P1-3 · 时尚趋势 / 随机事件 / 每日限时单
+- **每日天气**（第 2 天起）：`晴热(夏) → 小雨转凉(秋) → 暖春(春)` 循环，命中季节标签 **+¥4**（`server.py:266`）。
+- **街区随机事件**（第 3 天起）：每日选 1 款在架基础款，街拍 **+¥6** / 穿搭专栏 **+¥4** / 邻里询价 **+¥3**。
+- **每周流行版型**（周一切换，第 2 天起生效）：6 款基础版型轮换，匹配基础款或同版原创款预算 **+¥12**（`server.py:283`）。
+- **每日限时订单**（次日起）：按营业时钟计时，成交奖 **+10 VIP 积分**，开店前 **180 秒**内完成额外奖 **+1 卷高定面料**（`server.py:387`）。
+- **6 项 VIP 委托 + 5 大主题活动**：委托奖 ¥220–¥450 + 满意度 +4~+8；活动含 B1 3D 走秀、新品发布、星光接待、主题促销、联机快闪。
 
 ### P1-4 · 3D 资产清单与数量
-- **道具与品类 GLB**（`public/models/*.glb`）：**45 个**（含 31 件店装/建筑/交互道具 + 9 套 v4 品类合集覆盖 142 套独立廓形 + 手部/衣架/扫码枪/样衣）。
-- **人物 GLB**（`public/assets/characters/opt/*.glb`）：**26 个**（含 10 位卖场 `lod1` 角色、图鉴 `lod0` 高模及备用模型）+ 1 份共享远景索引 `cast_lod2.bin`（617 KB，覆盖 30 个活跃子网格）。
-- **光学动捕动画**（`public/assets/animations/*.glb`）：**6 套**（idle / walk_female / walk_male / talk / browse 等，已做镜像对称步态修复）。
-- **剧情立绘**（`public/assets/portraits/`）：**4 张** WebP 半身像。
+- **店装与交互道具 GLB**：`public/models/prop_*.glb` 共 **28 个** + 辅助道具（无线扫码枪、手持模型、胡桃木衣架、基础样衣）。
+- **全品类商品 GLB**：`public/models/cat_*.glb` 共 **9 套**（覆盖 280 SKU / 142 独立廓形 + 15 种物理面料 PBR）。
+- **人物 GLB**：发版打包 10 套卖场 `_lod1.glb` + 10 套图鉴 `_lod0.glb`（`public/assets/characters/opt/` 保留源模型）+ 共享远景索引 `cast_lod2.bin`（覆盖 30 活跃子网格）。
+- **光学动捕动画 & 立绘**：`public/assets/animations/*.glb` **6 套**；剧情立绘 **4 张** WebP；图解手册 **42 张** WebP。
 
 ### P1-5 · UI 状态机
-- **顶层互斥视图**：
-  1. `轻量首屏 (#earlyStore)` → 高清就绪后平滑卸载移交相机位姿；
-  2. `3D 漫游态`（默认，显示顶部状态栏、左上引导/剧情、左下摇杆、右下上下文工位键）；
-  3. `第一人称工位态 (body.working)`（收银/改衣/设计/试衣整理，锁相机对准台面，开启指针抓取/激光射线）；
-  4. `装修编辑态 (body.editing)`（点击/拖拽/旋转货架、分配 SKU、换主题，退出时乐观版本号提交）；
-  5. `业务面板模态框 (dialog[open])`（地图/电脑/经营/员工/楼层/分店/剧情/日报/联机/商城，共用 `openPage()`，`previewRenderer` 关闭时释放样本并在低配缩至 `1×1`）；
-  6. `全屏 3D 检视层`（`#fleurInspectOverlay` 单品/总台 与 `#fleurCastOverlay` 人物图鉴，打开时暂停主场景渲染循环，关闭时释放模型与画布）。
-- **多楼层切换**：调用 `switch_floor` → 释放 `decorDisposers` 临时 `sampleModel` 资源 → `clear(decor)` + `pruneFloorVRAM()` → 按楼层重建货架/地毯/后场托盘/电梯/楼层员工与客群。
+- **顶层互斥状态**：`轻量首屏 (#earlyStore)` → `3D 漫游态` ↔ `第一人称工位态 (body.working)` / `装修编辑态 (body.editing)` / `业务模态框 (dialog[open])` / `全屏 3D 检视层 (#fleurInspectOverlay / #fleurCastOverlay)`。
+- **关键生命周期**：打开 3D 检视层或图鉴时暂停主场景渲染；关闭图鉴、检视台或采购预览弹窗时释放临时模型与 `renderLists`，并在低配设备将副画布缩至 `1×1`；切店/旗舰体验结束时统一退出装修态防错绘旧陈列。
 
 ### P1-6 · 性能分析摘要
-- **绘制调用**：1F 入口从 975 → **252**（`WEBGL_multi_draw` `BatchedMesh`）/ **437**（无扩展回退）；2F–4F/B1 均在 **83–125** 之间。
-- **LOD 与剔除**：角色 >7.5m 切共享顶点远景索引 `cast_lod2.bin`（<6.5m 恢复）、视锥外非阴影帧整体剔除、远景动画 15 Hz 降频；街景在室内背对橱窗或楼上整体隐藏。
-- **显存与低配保护**：普通织纹低配 128px + BC1 压缩（无 S3TC 自动回退 128px）、标牌按物理宽度分级、PBR 程序贴图低配降半、蒙皮按源 `Skeleton` 去重（183 → 31）、清场释放骨骼与克隆材质、主/副渲染器全接入 `webglcontextlost/restored`。
-- **已知短板**：GLB 静态模型尚未做 Draco/Meshopt/KTX2 压缩（`complete.zip` 48.06 MB 中 `gallery.zip` 占 19.85 MB、`cast.zip` 12.25 MB、`catalog.zip` 12.29 MB）；移动真机帧率与温升待测。
+- **合批与剔除**：`store-batches.js` 在支持 `WEBGL_multi_draw` 时用 `BatchedMesh` 将 1F 入口调用压至 **300**（无扩展静态合并回退 **437**）；角色 >7.5m 切 `cast_lod2.bin`（<6.5m 恢复）、视锥外剔除、远景动画 15 Hz 降频；背对橱窗或楼上自动隐藏街景。
+- **压缩与显存**：构建期 30 个 GLB 几何属性量化 + 86 张贴图 `EXT_texture_webp`；运行时低配普通织纹 128px + BC1（无 S3TC 回退 128px）、PBR 贴图降半、卖场 `_lod1` 贴图限幅 `384px` + 及时释放 `ImageBitmap`、蒙皮按源 `Skeleton` 去重、跨上下文恢复零报错。
+- **待验项**：Android/iOS 真机帧率、峰值内存、15 分钟温升及移动 GPU（ETC2/ASTC）实测均标为 **待验证**。
 
 ### P1-7 · TapTap 上架材料准备情况（`docs/TAPTAP-ops.md`、`docs/TAPTAP_M42.md`）
-- **已完成（本地）**：无内购设计、13 激励位隐私门禁与 HMAC-SHA256 验票契约、单机/同源 H5 压缩包构建与启动冒烟、Nginx/systemd/SQLite 在线备份与恢复脚本、极简枚举诊断日志、商店简介草案。
-- **待外部完成**：开发者主体认证与游戏 ID、小游戏前置备案、软著与第三方资产商用授权台账、自有域名/HTTPS/ICP 备案、TapTap 后台包体与同源/iframe 核验、真实广告位服务端回调联调、Android/iOS/PC 真机验收、3–5 人盲测与审核物料截图/视频导出。
+- **本地已备齐**：无内购与 14 激励位隐私门禁/验票契约、独立启动/完整 H5 静态包、Nginx/systemd/SQLite 在线备份与健康监控脚本、脱敏诊断埋点与聚合接口、商店简介草案及 Batch 4 实拍截图/33 秒首单录屏。
+- **待外部条件补齐**：开发者主体与游戏 ID、前置备案/软著与资产授权台账、自有域名 HTTPS/ICP、TapTap 后台包体与同源/iframe 核验、真实 `Client ID/Secret` 与激励广告回调联调、Android/iOS/PC 真机验收及 3–5 人盲测记录。
