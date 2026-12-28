@@ -23,9 +23,9 @@ window.compareRails=()=>{
   let prev
   try{
    railBatches=active.map(({parts,mesh})=>({mesh,parts:parts.filter(m=>!m.isInstancedMesh)})).filter(b=>b.parts.length>=3)
-   prev=capture(()=>renderStore(camera))
+   prev=capture(()=>renderStore(camera,false))
   }finally{railBatches=active}
-  const b=capture(()=>renderStore(camera))
+  const b=capture(()=>renderStore(camera,false))
   let changed=0
   for(let i=0;i<a.bytes.length;i+=4){
    if([0,1,2].some(c=>Math.abs(a.bytes[i+c]-b.bytes[i+c])>8))changed++

@@ -2687,6 +2687,8 @@ class Handler(SimpleHTTPRequestHandler):
         )
     def do_HEAD(self):
         req_path=urlsplit(self.path).path
+        if req_path=='/assets/characters/opt/cast_lod2.bin':
+            return self._serve_static(head_only=True)
         if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
             return self._serve_static(head_only=True)
         return self.send_error(404)
@@ -2708,6 +2710,8 @@ class Handler(SimpleHTTPRequestHandler):
         if re.fullmatch(r'/portraits/[a-z0-9_]+[.]webp',req_path):
             return self._serve_static()
         if re.fullmatch(r'/models/chars/[a-z0-9_]+[.](?:glb|json)',req_path):
+            return self._serve_static()
+        if req_path=='/assets/characters/opt/cast_lod2.bin':
             return self._serve_static()
         if '..' not in req_path and re.fullmatch(r'/assets/[A-Za-z0-9_/-]+[.](?:glb|gltf|json|webp|png|jpg|ktx2)',req_path):
             return self._serve_static()

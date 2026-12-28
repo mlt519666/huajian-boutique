@@ -373,3 +373,5 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 [嵌套实例同帧对照](docs/t5-package.md) · [脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/nested-instances.md)
 
 [每日订单与店铺成就](docs/stock-tutorial-review.md) · [结算与统计案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/paid-item-goals.md)
+
+[人物远景实测与重建](docs/t5-package.md) · [脱敏经验](https://github.com/mlt519666/engineering-playbook/blob/main/cases/index-only-lod.md)

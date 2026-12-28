@@ -449,7 +449,89 @@ function prepareRailInstances(){
 const railFrustum=new T.Frustum()
 const railInverse=new T.Matrix4(),railLocal=new T.Matrix4(),borrowed=[]
 const railPart=new T.Matrix4(),railColor=new T.Color()
-function renderStore(view){
+// Keep the original rig, weights, materials and texture coordinates. Only the
+// main view borrows a shorter index buffer. The gallery and picking stay full.
+const castRoots=new WeakMap(),farGeometry=new WeakMap()
+const castSphere=new T.Sphere(new V(),1.85),castEye=new V(),castClip=new T.Frustum(),castVP=new T.Matrix4()
+const changedCast=[],culledCast=[]
+function readFarIndices(buffer){
+ const data=new DataView(buffer),indices=new Map()
+ for(let at=0;at<data.byteLength;){
+  const key=data.getUint32(at,true),size=data.getUint32(at+4,true),count=data.getUint32(at+8,true)
+  at+=12
+  if(!count||count%3||count>=size)throw Error('Invalid LOD count')
+  indices.set(key+'/'+size,new Uint16Array(buffer,at,count))
+  at+=count*2
+ }
+ return indices
+}
+const castStats={available:0,reducedMeshes:0,culledRigs:0}
+const farReady=castLoaded.then(async()=>{
+ const response=await fetch(new URL('./assets/characters/opt/cast_lod2.bin?v=1',import.meta.url),{priority:'low'})
+ if(!response.ok)throw Error(response.status)
+ const indices=readFarIndices(await response.arrayBuffer())
+ let matched=0
+ for(const model of new Set(Object.values(skinnedCharGLBs))){
+  model.scene.traverse(m=>{
+   const g=m.geometry
+   if(!m.isMesh||!g.index||g.index.count<2400||g.groups.length||farGeometry.has(g))return
+   let key=g.attributes.position.count
+   for(const i of g.index.array)key=Math.imul(key^i,16777619)
+   const reduced=indices.get((key>>>0)+'/'+g.index.count)
+   if(!reduced||reduced.some(i=>i>=g.attributes.position.count))return
+   const far=new T.BufferGeometry()
+   far.attributes=g.attributes
+   far.morphAttributes=g.morphAttributes
+   far.morphTargetsRelative=g.morphTargetsRelative
+   far.setIndex(new T.BufferAttribute(reduced,1))
+   farGeometry.set(g,far)
+   matched++
+  })
+ }
+ castStats.available=matched
+ return matched
+}).catch(e=>{console.warn('Using original cast geometry',e);return 0})
+function prepareCast(parent,allowCull){
+ if(!parent.visible)return
+ for(const root of parent.children){
+  const entry=castRoots.get(root)
+  if(!entry||!root.visible||!entry.rig.visible)continue
+  root.getWorldPosition(castSphere.center)
+  castSphere.center.y+=1
+  if(allowCull&&!castClip.intersectsSphere(castSphere)){
+   culledCast.push(entry.rig)
+   entry.rig.visible=false
+   continue
+  }
+  // Separate thresholds prevent oscillation as a customer walks past a rack.
+  entry.far=castSphere.center.distanceToSquared(castEye)>(entry.far?42.25:56.25)
+  if(entry.far)for(const mesh of entry.meshes){
+   const far=farGeometry.get(mesh.geometry)
+   if(!far)continue
+   changedCast.push(mesh,mesh.geometry)
+   mesh.geometry=far
+  }
+ }
+}
+function renderStore(view,castDetail=true){
+ castStats.reducedMeshes=castStats.culledRigs=0
+ if(!castDetail||edit||grip||work.active()||view!==camera)return renderRails(view)
+ view.getWorldPosition(castEye)
+ castClip.setFromProjectionMatrix(castVP.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
+ const allowCull=!R.shadowMap.needsUpdate
+ try{
+  prepareCast(scene,allowCull)
+  if(storefront.visible&&outer.visible)prepareCast(farStreet,allowCull)
+  castStats.reducedMeshes=changedCast.length/2
+  castStats.culledRigs=culledCast.length
+  renderRails(view)
+ }finally{
+  for(let i=0;i<changedCast.length;i+=2)changedCast[i].geometry=changedCast[i+1]
+  for(const rig of culledCast)rig.visible=true
+  changedCast.length=culledCast.length=0
+ }
+}
+function renderRails(view){
  if(!railBatches.length||!decor.visible||grip||edit)return R.render(scene,view)
  decor.updateWorldMatrix(true,true)
  view.updateWorldMatrix(true,false)
@@ -2049,6 +2131,9 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
   root.add(moodSprite)
  }
  const animCtrl=new SkinnedAvatarController(rig,{tier})
+ const meshes=[]
+ rig.root.traverse(o=>{if(o.isMesh)meshes.push(o)})
+ castRoots.set(root,{rig:rig.root,meshes,far:false})
  return {
   root,shadow:cs,glbRoot:rig.root,rigBones:rig.bones,faceMat:null,expr:'happy',lids:[],moodSprite,
   legs:[],arms:[armL,armR],body:torso,bag,head,torso,knees:[],elbows:[elbowL,elbowR],sleeves:[],skirt:null,
@@ -3543,7 +3628,8 @@ function avatar(w,dist,dt,angle){
  const spd=dt>.001?dist/dt:0
  const moving=spd>.14
  if(w.animCtrl){
-  const dx=player.x-w.root.position.x,dz=player.z-w.root.position.z
+  const origin=w.root.parent===scene?w.root.position:w.root.getWorldPosition(_bonePos)
+  const dx=player.x-origin.x,dz=player.z-origin.z
   w.animCtrl.update(dt,{moving,carryBox:!!w.carryBox,state:w.animState||'',speed:spd,distSq:dx*dx+dz*dz,playerPos:player,charRoot:w.root})
   const y=w.root.rotation.y;w.root.rotation.y+=Math.atan2(sin(angle-y),cos(angle-y))*Math.min(1,dt*8.5)
   // Keep kraft shopping bag hanging plumb-vertical right below the animated right hand bone!
@@ -6741,6 +6827,7 @@ const actions={
    p95Ms:Number(p95.toFixed(1)),
    calls:R.info.render.calls,
    triangles:R.info.render.triangles,
+   castLod:{...castStats},
    geometries:R.info.memory.geometries,
    textures:R.info.memory.textures,
    labelCache:labels.size,

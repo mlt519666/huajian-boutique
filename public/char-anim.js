@@ -79,14 +79,12 @@ export class SkinnedAvatarController {
   update(dt, opts = {}) {
     if (!this.mixer) return
     const distSq = opts.distSq ?? 0
-    // Throttle distant crowd animation (>10.5m) to ~15Hz to protect mobile FPS
-    if (distSq > 110 && this.tier === 'crowd') {
-      this.accDt += dt
-      if (this.accDt < 0.066) return
-      dt = this.accDt
-      this.accDt = 0
-    }
-    const stepDt = Math.min(dt, 0.06)
+    // Keep elapsed animation time when skipping mixer evaluations. Clamp
+    // each input frame before accumulation, otherwise a 15 Hz step loses time.
+    this.accDt += Math.min(dt, 0.1)
+    if (this.tier === 'crowd' && distSq > 110 && this.accDt < 1/15 - 1e-8) return
+    const stepDt = this.accDt
+    this.accDt = 0
     this.elapsed += stepDt
 
     const { moving = false, carryBox = false, state = '', speed = 1.0, playerPos = null, charRoot = null } = opts

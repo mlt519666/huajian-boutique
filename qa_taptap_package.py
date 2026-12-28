@@ -35,9 +35,9 @@ with ZipFile(bundle/'complete.zip') as z, tempfile.TemporaryDirectory() as tmp, 
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:errors.append((urlsplit(r.url).path,r.status)) if r.status>=400 else None)
         page.goto(f'http://127.0.0.1:{port}/?showcase=1')
-        page.wait_for_function('window.fullShopReady && floor3d.perf().glbsLoaded>=27',timeout=150000)
+        page.wait_for_function('window.fullShopReady && floor3d.perf().glbsLoaded>=27 && floor3d.perf().castLod.available>=11',timeout=150000)
         page.wait_for_timeout(3300)
-        print(page.evaluate("[performance.getEntriesByName('store-interactive')[0]?.startTime,floor3d.perf().glbsLoaded]"))
+        print(page.evaluate("[performance.getEntriesByName('store-interactive')[0]?.startTime,floor3d.perf().glbsLoaded,floor3d.perf().castLod]"))
         assert not errors,errors
         browser.close()
         print('H5_ARCHIVE_SMOKE_OK')

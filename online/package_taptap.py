@@ -35,7 +35,7 @@ def make_groups():
         'catalog': {'models/cat_'+k+'.glb' for k in re.findall(r"'(\w+)'", re.search(
             r'const CAT_KEYS = \[(.*?)\]', (PUBLIC/'samples.js').read_text(encoding='utf-8'))[1])}
             | {'models/garment_blouse_linen.glb'},
-        'cast': models | motions,
+        'cast': models | motions | {'assets/characters/opt/cast_lod2.bin'},
         'gallery': gallery,
         'manual': {p.relative_to(PUBLIC).as_posix() for p in (PUBLIC/'lessons').glob('*.webp')},
     }
