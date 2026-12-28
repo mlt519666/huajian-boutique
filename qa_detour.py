@@ -1,5 +1,5 @@
 """Automated regression check for:
-1) Priority loading of all 11 custom GLB characters (including pruned user_custom_07_lod1.glb & cust_teen_girl_lod1.glb)
+1) Priority loading of all 10 custom GLB characters (including pruned user_custom_07_lod1.glb & cust_qipao_lady_lod1.glb)
 2) Dynamic weighted-A* detouring when the player blocks a store aisle (no head-on deadlock / zero overlap)
 3) Spotless close-up checkout counter (no legacy service_desk / staff brown blocks) & artisanal FLEUR carried bags
 """
@@ -25,11 +25,11 @@ with tempfile.TemporaryDirectory() as t, sync_playwright() as pw:
         p.goto("http://127.0.0.1:18781/?showcase=1", wait_until="domcontentloaded", timeout=30000)
         p.wait_for_function("window.floor3d && s.setup && !modal.open", timeout=30000)
 
-        # Wait until all 11 unique custom character skin keys (including cust_woman_teen & pruned cust_man_mature) load
+        # Wait until all 10 unique custom character skin keys load
         p.wait_for_function(
             """() => {
                 const k = floor3d.castStatus().loadedKeys || [];
-                return k.includes('cust_woman_base') && k.includes('cust_woman_teen') && k.includes('cust_man_mature') && k.includes('hero_staff_female');
+                return k.includes('cust_woman_base') && k.includes('cust_woman_qipao') && k.includes('cust_man_mature') && k.includes('hero_staff_female');
             }""",
             timeout=30000,
         )

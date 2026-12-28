@@ -6,7 +6,7 @@
 import * as T from './three.module.min.js'
 import { initParisianPBR } from './glb.js'
 import { buildParisianStudioEnv } from './materials-pbr.js'
-import { RealCharacterPipeline, RealCharacterController, disposeCharacterRig } from './char-asset-pipeline.js'
+import { RealCharacterPipeline, RealCharacterController, disposeCharacterRig } from './char-asset-pipeline.js?v=m43r7'
 
 const lowMemory = (navigator.deviceMemory || 8) <= 4 || (!navigator.deviceMemory && navigator.maxTouchPoints > 0 && (navigator.hardwareConcurrency || 8) <= 4)
 
@@ -33,30 +33,6 @@ const CAST_ROSTER = [
     bodyBuild: '169 cm · 纤细高挑修长体态，仪态从容端庄',
     outfitDesc: '乌黑低盘发配温和沉静神态，身着桃香槟色真丝暗纹改良旗袍与优雅裸色鞋履，步态轻盈克制。',
     quote: '“衣料在自然光里的光泽与剪裁余量最见功底，遇上合眼缘的真丝款式，我总会多留几件。”',
-    unlockNote: '已解锁 · 开业首日即可到店光临',
-  },
-  {
-    id: 'cust_teen_girl',
-    group: 'woman',
-    groupLabel: '女客',
-    unlocked: true,
-    skinKeys: ['cust_woman_teen', 'crowd_woman_teen'],
-    model: './assets/characters/opt/cust_teen_girl_lod0.glb',
-    walkClip: 'walk_female',
-    heightM: 1.63,
-    accent: '#4d6b8a',
-    name: '许嘉宁',
-    identity: '学院风青春少女 · 时尚穿搭博主',
-    ageRange: '18 – 22 岁',
-    powerStars: 4,
-    powerLabel: '高频复购与社交种草客群',
-    budgetRange: '¥260 – ¥920 / 单',
-    floors: '1F 旗舰厅 · 2F 潮流穿搭区',
-    preferences: ['百褶半裙', '学院风针织开衫', '简约帆布包', '轻便乐福鞋', '春季主打款'],
-    fabricPrefs: '精梳纯棉 · 轻薄斜纹呢 · 柔和莫兰迪色系',
-    bodyBuild: '163 cm · 清爽灵动青春体态，脚步轻快',
-    outfitDesc: '清新深棕齐肩发配自然笑意，身着学院风针织叠穿衬衫与百褶裙，充满活力。',
-    quote: '“这条半裙和店里的春季上衣配一套太出片了，我要多试两身发小红书！”',
     unlockNote: '已解锁 · 开业首日即可到店光临',
   },
   {

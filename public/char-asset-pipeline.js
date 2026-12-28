@@ -93,9 +93,53 @@ export function retargetClipToSkeleton(sourceClip, targetRoot, opts = {}) {
   }
   targetRoot.updateMatrixWorld(true)
 
-  // Short custom rigs use the same track names but have different shoulder clearance.
+  // Measure silhouette width at hip & lower-hem bands so arm abduction and long-coat stride
+  // automatically clear flared skirts, blazers, and trench coats without clipping.
   const outfit = targetRoot.getObjectByName('kid_mesh')?.material?.name || ''
-  const fitted = /^(kid_(girl|boy)|cust_(qipao_lady|teen_girl))_(atlas|outfit)$/.test(outfit)
+  const fitted = /^(kid_(girl|boy)|cust_qipao_lady)_(atlas|outfit)$/.test(outfit)
+  const clipName = (opts.name || sourceClip.name || '').toLowerCase()
+  const isWalkF = clipName === 'walk' || clipName === 'walk_female'
+  const isIdle = clipName === 'idle' || clipName === 'browse'
+  let hipW = 0, hemW = 0
+  if (!opts.hasSkinnedBindPose && (isWalkF || isIdle)) {
+    const box = new T.Box3().setFromObject(targetRoot)
+    const H = box.max.y - box.min.y
+    if (H > 0.2) {
+      const p = new T.Vector3()
+      targetRoot.traverse((o) => {
+        if (!o.isMesh || !o.geometry?.attributes?.position) return
+        const pos = o.geometry.attributes.position
+        const step = Math.max(1, Math.floor(pos.count / 1200))
+        for (let i = 0; i < pos.count; i += step) {
+          p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
+          const yn = (p.y - box.min.y) / H
+          const ax = Math.abs(p.x) / H
+          if (ax >= 0.24) continue
+          if (yn > 0.38 && yn < 0.54 && ax > hipW) hipW = ax
+          if (yn > 0.16 && yn < 0.34 && ax > hemW) hemW = ax
+        }
+      })
+    }
+  }
+  const longCoat = !fitted && hemW > 0.112
+  const wideHip = !fitted && hipW > 0.114
+  const armClear = (() => {
+    if (opts.hasSkinnedBindPose || (!isWalkF && !isIdle)) return 0
+    if (fitted) {
+      if (outfit.startsWith('kid_girl')) return isIdle ? 0.24 : 0.28
+      if (outfit.startsWith('kid_boy')) return 0.17
+      return isIdle ? 0.11 : 0.17
+    }
+    if (longCoat) return isIdle ? 0.18 : 0.17
+    if (wideHip) return isIdle ? 0.13 : 0.13
+    return isWalkF ? 0.10 : 0.06
+  })()
+  const foreArmRelax = (() => {
+    if (opts.hasSkinnedBindPose || fitted || (!isWalkF && !isIdle)) return 0
+    if (longCoat) return isIdle ? 0.12 : 0.28
+    if (wideHip) return isIdle ? 0.10 : 0.26
+    return isWalkF ? 0.24 : 0
+  })()
   const retargetedTracks = []
   const keepHipPosition = opts.keepHipPosition ?? false
   const qSrcParentW = new T.Quaternion()
@@ -162,16 +206,24 @@ export function retargetClipToSkeleton(sourceClip, targetRoot, opts = {}) {
         }
       }
     }
-    if ((fitted || opts.upright) && prop === 'quaternion' && !opts.hasSkinnedBindPose) {
-      const arm = fitted && /^(Left|Right)Arm$/.test(targetBone.name)
-      const pitch = (fitted ? { Spine: -0.15, Spine1: -0.09, Neck: 0.15 }
-                              : { Spine: -0.12, Spine1: -0.05, Neck: 0.11 })[targetBone.name]
-      if (arm || pitch) {
-        const correction = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pitch || 0)
+    if (prop === 'quaternion' && !opts.hasSkinnedBindPose) {
+      const isArm = /^(Left|Right)Arm$/.test(targetBone.name)
+      const isForeArm = /^(Left|Right)ForeArm$/.test(targetBone.name)
+      const isUpLeg = /^(Left|Right)UpLeg$/.test(targetBone.name)
+      const isLeg = /^(Left|Right)Leg$/.test(targetBone.name)
+      const pitch = (fitted || opts.upright)
+        ? (fitted ? { Spine: -0.15, Spine1: -0.09, Neck: 0.15 }
+                  : { Spine: -0.12, Spine1: -0.05, Neck: 0.11 })[targetBone.name]
+        : 0
+      const legDamp = (longCoat && isWalkF) ? (isUpLeg ? 0.42 : (isLeg ? 0.48 : 0)) : 0
+      const clearAmt = isArm ? armClear : (isForeArm ? foreArmRelax : 0)
+      if (clearAmt || legDamp || pitch) {
+        const correction = pitch ? new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pitch) : null
         for (let i = 0; i < cloned.values.length; i += 4) {
           qKey.fromArray(cloned.values, i)
-          if (arm) qKey.slerp(targetBone.quaternion, outfit.startsWith('kid') ? 0.17 : 0.09)
-          else qKey.premultiply(correction)
+          if (clearAmt) qKey.slerp(targetBone.quaternion, clearAmt)
+          else if (legDamp) qKey.slerp(targetBone.quaternion, legDamp)
+          else if (correction) qKey.premultiply(correction)
           qKey.normalize().toArray(cloned.values, i)
         }
       }

@@ -1,7 +1,7 @@
 import {compressWeave} from './cloth-bc1.js'
 import {storeBatches} from './store-batches.js'
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
-import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js'
+import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js?v=m43r7'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
@@ -23,11 +23,10 @@ const GLB_VER='33'
 const charGLBs={},skinnedCharGLBs={},propGLBs={}
 let upgradeReadyCB=null,upgradePropCB=null
 const realCharPipe=new RealCharacterPipeline()
-// Priority-ordered & deduplicated custom GLB roster (all 11 custom characters; share one GLB per character to cut public bandwidth by >50%)
+// Priority-ordered & deduplicated custom GLB roster (all 10 custom characters; share one GLB per character to cut public bandwidth by >50%)
 const SKINNED_SPECS=[
  ['cust_woman_base','user_custom_01_lod1.glb'],
  ['hero_staff_female','user_custom_04_lod1.glb'],
- ['cust_woman_teen','cust_teen_girl_lod1.glb'],
  ['cust_man_mature','user_custom_07_lod1.glb'],
  ['hero_cust_qipao','user_custom_03_lod1.glb'],
  ['cust_man_base','user_custom_02_lod1.glb'],
@@ -43,7 +42,6 @@ const SKINNED_SPECS=[
  ['crowd_woman_vip','user_custom_03_lod1.glb'],
  ['crowd_woman_mature','user_custom_06_lod1.glb'],
  ['crowd_woman_qipao','cust_qipao_lady_lod1.glb'],
- ['crowd_woman_teen','cust_teen_girl_lod1.glb'],
  ['crowd_man','user_custom_02_lod1.glb'],
  ['crowd_girl','kid_girl_lod1.glb'],
  ['crowd_boy','kid_boy_lod1.glb'],
@@ -2073,19 +2071,17 @@ function pickSkinnedKey(id,staff,demoType,isCrowd=false){
    if(Math.abs(id)%2===1&&skinnedCharGLBs.crowd_man_mature)return 'crowd_man_mature'
    return skinnedCharGLBs.crowd_man?'crowd_man':anyMan()
   }
-  const wMod=Math.abs(id)%5
+  const wMod=Math.abs(id)%4
   if(wMod===0&&skinnedCharGLBs.crowd_woman_vip)return 'crowd_woman_vip'
   if(wMod===2&&skinnedCharGLBs.crowd_woman_mature)return 'crowd_woman_mature'
   if(wMod===3&&skinnedCharGLBs.crowd_woman_qipao)return 'crowd_woman_qipao'
-  if(wMod===4&&skinnedCharGLBs.crowd_woman_teen)return 'crowd_woman_teen'
   return skinnedCharGLBs.crowd_woman?'crowd_woman':anyWoman()
  }
  if(demoType==='woman'){
-  const wMod=Math.abs(id)%5
+  const wMod=Math.abs(id)%4
   if(wMod===0&&skinnedCharGLBs.hero_cust_qipao)return 'hero_cust_qipao'
   if(wMod===2&&skinnedCharGLBs.cust_woman_mature)return 'cust_woman_mature'
   if(wMod===3&&skinnedCharGLBs.cust_woman_qipao)return 'cust_woman_qipao'
-  if(wMod===4&&skinnedCharGLBs.cust_woman_teen)return 'cust_woman_teen'
   return anyWoman()
  }
  if(demoType==='man'){
