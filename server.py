@@ -267,10 +267,33 @@ def daily_weather(day):
     if day<=1:return ('','')
     return [('晴热','夏'),('小雨转凉','秋'),('暖春','春')][(day-2)%3]
 
+# Real calendar rewards are account-wide. Shop rush orders use the business clock.
+CHECKIN_CASH=(20,25,30,35,40,50,80)
+WEEKLY_STYLES=('桃粉 · 短衫','青黛 · 半裙','杏色 · 旗袍','云白 · 长裙','墨色 · 风衣','月白 · 汉裳')
+
+def calendar_day(now):
+    return int((now+8*3600)//86400)
+
+def checkin_status(me,now):
+    day=calendar_day(now)
+    last=me.get('checkinDay',-2)
+    count=me.get('checkinCount',0)
+    if day>last+1 or (last<day and count==7):count=0
+    return dict(day=day,count=count,claimed=day<=last,rewards=CHECKIN_CASH,total=me.get('checkinTotal',0))
+
+def weekly_style(now):
+    week=(calendar_day(now)+3)//7
+    sku=week%len(WEEKLY_STYLES)
+    return dict(sku=sku,label=WEEKLY_STYLES[sku],bonus=12,next=WEEKLY_STYLES[(sku+1)%6])
+
+def guest_profile(s,n):
+    if n==0 and s.get('regular') and 'profile' in s['regular']:return s['regular']['profile']
+    return (n+s['day']-1)%8
+
 def remember_sale(s,n,sku):
     if s.get('nextRegular'):return
     if n==0 and s.get('regular'):return
-    s['nextRegular']=dict(sku=sku,segmentIndex=(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS),
+    s['nextRegular']=dict(sku=sku,profile=guest_profile(s,n),segmentIndex=(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS),
                           size=['S','M','L'][(n+s['day'])%3])
 
 def visitor(s,now=None,n=None,shelf=None):
@@ -296,7 +319,10 @@ def visitor(s,now=None,n=None,shelf=None):
     weather_bonus=4 if season and season in item_meta.get('season','') else 0
     event=s.get('streetEvent')
     trend_bonus=event['bonus'] if event and event['sku']==i else 0
-    budget=round(budget+weather_bonus+trend_bonus,1)
+    weekly=weekly_style(now) if now is not None and s['day']>=2 else None
+    kind=i if i<floor.BASE_COUNT else s['designs'][i]['kind']
+    style_bonus=weekly['bonus'] if weekly and weekly['sku']==kind else 0
+    budget=round(budget+weather_bonus+trend_bonus+style_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -315,7 +341,7 @@ def visitor(s,now=None,n=None,shelf=None):
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
                 measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,trendBonus=trend_bonus,regularSku=regular['sku'] if regular else None,
                 sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(size,1)==0),
-                n=n,mood=mood,
+                n=n,mood=mood,profile=guest_profile(s,n),styleBonus=style_bonus,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
 def sync_sizes(s):
@@ -359,6 +385,10 @@ def record_paid_item(s,i):
     if not order or order['day']!=s['day'] or order['done'] or s['closed']:return
     if order['sku'] is not None and i!=order['sku']:return
     order['done']=True
+    if s.get('clockElapsed',0)<order.get('rushUntil',0):
+        order['rushDone']=True
+        s['fabricRolls']=s.get('fabricRolls',0)+1
+        s['rushWins']=s.get('rushWins',0)+1
     add_vip_points(s,order['points'])
     book=s.setdefault('orderBook',{})
     streak=book.get('streak',0)+1 if book.get('last')==s['day']-1 else 1
@@ -686,6 +716,16 @@ def run(world,u,p,now):
     me=ensure_user(users, u)
     for uid in list(users.keys()):
         ensure_user(users, uid)
+    active_trial=me.get('flagshipTrial')
+    expired=False
+    if active_trial and active_trial.get('active'):
+        deadline=active_trial.setdefault('expiresAt',active_trial['startedAt']+BALANCE['flagshipTrial']['durationSeconds'])
+        expired=now>=deadline or me['shops'][0]['closed']
+        if expired:
+            # Discard the triggering command instead of applying it to the restored shop.
+            p=dict(action='finish_flagship_trial')
+    elif p and p.get('trialStartedAt') is not None:
+        check(False,'体验已结束，请在原店重新操作','E_TRIAL_ENDED')
     def active_friend_invite(uid=u):
         return next((x for x in friend_invites if x['to']==uid and x['status']=='active'),None)
     def current():
@@ -790,7 +830,7 @@ def run(world,u,p,now):
                     t['orders'].remove(q)
                     t['last']='新货已送到收货区'
             # Ch6.3 PRD: ONLY advance business clock of the store currently being operated/visited!
-            if t is active_room:
+            if t is active_room and not expired:
                 if t.get('ticket') and now>t['ticket']['expires']:
                     t['ticket']=None
                 if not t['closed']:finish_kiosks(account,t,now)
@@ -834,6 +874,8 @@ def run(world,u,p,now):
                 and not any(x['owner']==u and x['status'] in ('pending','active') for x in friend_invites))
 
     def view():
+        if me.get('flagshipTrial') and me['shops'][0]['closed']:
+            return run(world,u,None,now)
         fi=active_friend_invite(u)
         work=mine()
         own=next((x for x in jobs if x['owner']==u and x['at']==me['at']),None)
@@ -874,7 +916,7 @@ def run(world,u,p,now):
         if isinstance(trial,dict) and trial.get('active'):
             trial_view=dict(
                 active=True,
-                returning=bool(trial.get('saved')),
+                expiresAt=trial['expiresAt'],returning=bool(trial.get('saved')),
                 startedAt=trial.get('startedAt',now),
                 starterCash=trial.get('starterCash',BALANCE['startCash']),
                 baseBonus=trial.get('baseBonus',BALANCE['flagshipTrial']['baseBonus']),
@@ -888,7 +930,8 @@ def run(world,u,p,now):
             )
         return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),
                     previewSandbox=preview_sandbox_enabled(),taptapLoginAvailable=taptap_login_available(),
-                    flagshipTrial=trial_view,flagshipTrialDone=me.get('flagshipTrialDone'),
+                    checkin=checkin_status(me,now) if s['setup'] and not (trial_view or fi or work) else None,
+                    weeklyStyle=weekly_style(now),flagshipTrial=trial_view,flagshipTrialDone=me.get('flagshipTrialDone'),
                     flagshipTrialEligible=trial_eligible(),guideCompleted=bool(me.get("guideCompleted")),flagshipTrialSpec=BALANCE['flagshipTrial'],
                     cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
@@ -984,10 +1027,10 @@ def run(world,u,p,now):
         trial_shop.update(
             day=1,closed=False,sales=0,profit=0,sold=0,lost=0,wage=0,
             isFlagshipTrial=True,started=now,lastTick=now,clockElapsed=0.0,
-            last=f'✨ 旗舰店 1 日体验开启！今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将作为补贴带回原店'
+            last=f'✨ 旗舰店限时体验开启，到时或打烊自动回店。今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将作为补贴带回原店'
         )
         me['flagshipTrial']=dict(
-            active=True,startedAt=now,starterCash=float(me.get('cash',BALANCE['startCash'])),
+            active=True,startedAt=now,expiresAt=now+spec['durationSeconds'],starterCash=float(me.get('cash',BALANCE['startCash'])),
             saved=saved,
             baseBonus=spec['baseBonus'],revenueRate=spec['revenueRate'],maxBonus=spec['maxBonus'],
         )
@@ -1009,7 +1052,7 @@ def run(world,u,p,now):
         ts_shop=me['shops'][0]
         bonus=trial_bonus_calc(trial,ts_shop)
         me['flagshipTrialDone']=dict(
-            bonus=bonus,trialSales=round(float(ts_shop.get('sales',0)),1),
+            automatic=expired,bonus=bonus,trialSales=round(float(ts_shop.get('sales',0)),1),
             trialProfit=round(max(0.0,float(ts_shop.get('profit',0))),1),
             trialSold=int(ts_shop.get('sold',0)),finishedAt=now,
         )
@@ -1168,6 +1211,15 @@ def run(world,u,p,now):
         inv=next((x for x in friend_invites if x['id']==iid and x['to']==u and x['status']=='active'),None)
         check(inv,'未找到正在进行的服务')
         finish_invite(inv, False)
+        return view()
+    if a=='daily_checkin':
+        check(not w and not fi and room['setup'] and not me.get('flagshipTrial'),'请在自己的店铺签到')
+        stamp=checkin_status(me,now)
+        check(not stamp['claimed'],'今日已经签到','E_CLAIMED')
+        reward=CHECKIN_CASH[stamp['count']]
+        me.update(checkinDay=stamp['day'],checkinCount=stamp['count']+1,checkinTotal=stamp['total']+1,
+                  cash=round(me['cash']+reward,1))
+        room['last']=f'签到成功，经营金 +¥{reward}'
         return view()
     if a=='mark_guide_seen':
         check(room['setup'] and not w and not fi,'请先回到自己的店铺')
@@ -2298,7 +2350,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','orderBook','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
@@ -2318,9 +2370,9 @@ def run(world,u,p,now):
         if nd>=3:
             pool=sorted({floor.sku(row) for row in s['layout'] if 0<=floor.sku(row)<floor.BASE_COUNT})
             if pool:
-                title,bonus=secrets.choice([('街拍同款',6),('周末穿搭专栏',4),('邻里团购询价',3)])
+                title,bonus=secrets.choice([('街拍同款',6),('周末穿搭专栏',4),('邻里团购询价',3),('穿搭博主探店',10),('隔壁店限时促销',-3)])
                 s['streetEvent']=dict(title=title,sku=secrets.choice([i for i in pool if s['shelf'][i]>0 or s['stock'][i]>0] or pool),bonus=bonus)
-        s['dailyOrder']=dict(day=nd,sku=s.get('streetEvent',{}).get('sku'),done=False,points=10)
+        s['dailyOrder']=dict(day=nd,sku=s.get('streetEvent',{}).get('sku'),done=False,points=10,rushUntil=min(180,floor.duration(s)),profile=guest_profile(s,0))
         if delivered:s['last']=f'新一天开始 · 批发商次日特惠货已到店上架（+{delivered} 件）'
     elif a=='assign_custodian':
         sid=p.get('staffId')

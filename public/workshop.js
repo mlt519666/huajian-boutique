@@ -740,6 +740,7 @@ export function createWorkshop(lib){
  cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
  }
  stand.visible=false;buyer.visible=true
+ const customer=window.checkoutProfile?.(g.profile)
  const pieces=g.basket.map((id,n)=>{
  const o=folded(table,-.625,.136+n*.111,-.232,s.designs[id]?.kind??id,s.designs[id]);barcode(o);return o
  })
@@ -755,7 +756,7 @@ export function createWorkshop(lib){
  function next(slot){
  const id=g.basket[slot],item=pieces[slot],progress=(slot+1)+' / '+pieces.length+'　'+window.itemName(id)
  const total=ticket?'　已扫 ¥'+ticket.value:''
- carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),progress+' · 按住商品拖到柜台光圈'+total,async()=>{
+ carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),(slot===0&&customer?customer[0]+' · '+customer[1]+'  ':'')+progress+' · 拖到柜台光圈'+total,async()=>{
  item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
  const tag=pos(-.233,.148,.24)
  carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码，停到变绿'+total,async()=>{

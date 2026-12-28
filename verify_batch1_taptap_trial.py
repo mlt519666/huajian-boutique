@@ -177,7 +177,9 @@ def test_browser_e2e_preview():
             assert '旗舰店' in banner_txt and '120' in banner_txt, banner_txt
             page.screenshot(path=out / '03-flagship-trial-live.png')
 
-            # Step 3: Finish trial -> carryover bonus into clean 1F starter shop
+            assert page.evaluate('d.flagshipTrial.expiresAt - d.flagshipTrial.startedAt === 600')
+            assert page.locator('#trialLeft').is_visible()
+            # Step 3: Finish the active trial manually and restore the shop.
             page.click('#trialBanner button[data-a="finishFlagshipTrial"]')
             page.wait_for_function('document.querySelector("#trialBanner").hidden === true', timeout=15000)
             page.wait_for_timeout(1200)
@@ -194,6 +196,7 @@ def test_browser_e2e_preview():
             ctx2 = browser.new_context(viewport={'width': 1180, 'height': 640})
             p2 = ctx2.new_page()
             p2.on('pageerror', lambda e: errors.append(str(e)))
+            p2.add_init_script("window.syncFailures=[];const log=console.error;console.error=(...xs)=>{for(const x of xs)if(x instanceof Error)syncFailures.push(x.stack);log(...xs)}")
             p2.goto(f'http://127.0.0.1:{port}/')
             p2.wait_for_selector('button[data-a="openStep:2"]', timeout=45000)
             p2.click('button[data-a="openStep:2"]')
@@ -207,6 +210,26 @@ def test_browser_e2e_preview():
             p2.click('[data-a="dismissOnboard"]')
             p2.wait_for_function('d.guideSeen && !d.guideCompleted')
             assert not p2.locator('#trialBanner:visible').count()
+            # In this disposable test database only, advance the deadline during renovation.
+            p2.click('#trialEntry')
+            p2.click('#panel [data-a="openAdFlagshipTrial"]')
+            p2.wait_for_selector('#trialLeft',timeout=60000)
+            p2.evaluate("floor3d.edit()")
+            p2.wait_for_selector('body.editing',state='attached')
+            import sqlite3
+            from contextlib import closing
+            with closing(sqlite3.connect(tmp+'/preview.db')) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                world=json.loads(db.execute('SELECT data FROM state').fetchone()[0])
+                trial=next(u['flagshipTrial'] for u in world['users'].values() if u.get('flagshipTrial'))
+                trial['expiresAt']=time.time()+3
+                db.execute('UPDATE state SET data=?',(json.dumps(world),))
+            p2.wait_for_function("d.flagshipTrialDone?.automatic && !document.body.classList.contains('editing')",timeout=40000)
+            assert p2.evaluate('!d.flagshipTrial && d.cash===880+d.flagshipTrialDone.bonus && !s.isFlagshipTrial')
+            assert not p2.evaluate('syncFailures'),p2.evaluate('syncFailures')
+            p2.wait_for_function("trialBanner.hidden && !document.body.classList.contains('editing')")
+            p2.wait_for_timeout(1500)
+            p2.screenshot(path=out/'05-auto-return.png')
             assert not errors, errors
             ctx.close()
             ctx2.close()

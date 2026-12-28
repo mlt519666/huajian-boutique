@@ -5,7 +5,7 @@ import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} fro
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
-import {createWorkshop} from './workshop.js?v=m43r2'
+import {createWorkshop} from './workshop.js?v=m43r3'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
 const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)
@@ -2075,7 +2075,16 @@ function setExpression(av,expr){
  const [ox,oy]=EXPR_UV[key]
  av.faceMat.map.offset.set(ox,oy)
 }
+const customerLooks=['cust_woman_qipao','hero_cust_qipao','cust_woman_mature','cust_woman_base','cust_man_base','cust_man_mature','cust_girl_base','cust_boy_base']
+function customerProfile(id){
+ const s=data?.shop
+ return id===0&&s?.regular?.profile!=null?s.regular.profile:(id+(s?.day||1)-1)%8
+}
 function pickSkinnedKey(id,staff,demoType,isCrowd=false){
+ if(!staff&&!isCrowd&&Number.isInteger(id)&&id>=0){
+  const key=customerLooks[customerProfile(id)]
+  if(skinnedCharGLBs[key])return key
+ }
  const anyWoman=()=>skinnedCharGLBs.cust_woman_base?'cust_woman_base':(skinnedCharGLBs.hero_cust_qipao?'hero_cust_qipao':(skinnedCharGLBs.cust_woman_qipao?'cust_woman_qipao':(skinnedCharGLBs.hero_staff_female?'hero_staff_female':null)))
  const anyMan=()=>skinnedCharGLBs.cust_man_base?'cust_man_base':(skinnedCharGLBs.hero_staff_male?'hero_staff_male':(skinnedCharGLBs.cust_man_mature?'cust_man_mature':null))
  if(staff){
@@ -2287,7 +2296,7 @@ function person(id,staff,forcedType,isCrowd=false){
    demoType=MALE_STAFF_NAMES.some(n=>sName.includes(n))?'man':'woman'
   }else{
    // Real-life mall & boutique mix: women, men, boys & girls
-   demoType=['woman','man','woman','boy','man','girl','woman','man'][Math.abs(id)%8]
+   demoType=['woman','woman','woman','woman','man','man','girl','boy'][customerProfile(Math.abs(id))]
   }
  }
  const glbAv=buildGLBPerson(id,staff,demoType,isCrowd)
@@ -6989,7 +6998,7 @@ const actions={
  },
  canTellStory(){return !watching&&!sample&&!offering&&!edit&&!ride&&!grip&&!work.active()&&(data?.shop?.currentFloor??1)===1},
  update(d){
- if(data&&(data.room!=d.room||data.shop.day!=d.shop.day||data.at!==d.at)){
+ if(data&&(data.room!=d.room||data.shop.day!=d.shop.day||data.at!==d.at||!!data.flagshipTrial?.active!==!!d.flagshipTrial?.active)){
  watchEmployee(null);dropSample();clearPitchGuide()
  stopMotion()
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)

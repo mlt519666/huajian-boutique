@@ -28,7 +28,7 @@ def make_groups():
     motions = set(re.findall(r'assets/animations/\w+\.glb', scene+cast))
     gallery = set(re.findall(r'assets/characters/opt/\w+\.glb', cast))
     groups = {
-        'core': set(CORE) | {'THREE-LICENSE.txt','assets/flagship-day-v1.jpg'} |
+        'core': set(CORE) | {'THREE-LICENSE.txt','assets/flagship-day-v1.jpg','assets/storefront_m43r6.jpg'} |
                 {p.relative_to(PUBLIC).as_posix() for p in (PUBLIC/'portraits').glob('*.webp')},
         'floor': set(SCENE) | props,
         'fixtures': later,

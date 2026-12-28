@@ -2154,3 +2154,53 @@ dialog.coachModalLock #panel :is(.hireCard,.hireTile).practiceFocus small{color:
  #panel[data-view="trialDetails"] .trialPhoto{height:clamp(94px,30dvh,138px)}
  #panel[data-view="trialDetails"] .trialOfferCard{gap:5px;padding:7px 10px}
 }
+
+dialog.authNarrow:has(.openingScene){width:min(880px,96vw)!important;padding:16px!important;border-radius:12px!important}
+.openingScene{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;align-items:center}
+.prologue{display:flex;flex-direction:column;align-self:stretch;overflow:hidden;border-radius:7px;background:#163f37;color:#fff5dc;animation:openLetter .42s ease-out}
+@keyframes openLetter{from{opacity:.3;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.prologue{animation:none}}
+.shopWindow{flex:1;min-height:126px;background:center 42%/cover url('assets/storefront_m43r6.jpg')}
+.letter{padding:14px 18px;text-align:left}
+.letter h3{margin:6px 0;font:600 21px/1.35 "Songti SC",SimSun,serif;color:#fff4d7}
+.letter p,.letter blockquote{margin:6px 0;font-size:13px;line-height:1.65;color:#fffaf0}
+.letter small{color:#f3ce87;font-size:11px}
+#head #journalBtn[hidden]{display:none!important}
+#trialBanner.urgent{background:#fff1d8;border-color:#b85e27}
+#trialBanner.urgent b{color:#a53c1d}
+.stampRow,.badgeWall{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:8px 0}
+.stampRow span,.badgeWall>div{display:grid;gap:4px;padding:9px 3px;text-align:center;background:#eee7da;border:1px solid #e2d8c7;border-radius:5px;font-size:12px}
+.stampRow .today{background:#ffe2a7;border-color:#bb8236}
+.stampRow .signed,.badgeWall .earned{background:#19493c;color:#fff3d6}
+.badgeWall{grid-template-columns:repeat(3,1fr)}
+.badgeWall .earned small{color:#f5cf8a}
+@media(max-height:520px){
+ dialog.authNarrow:has(.openingScene){padding:9px 13px!important}
+ .openingScene{gap:14px}
+ .letter{padding:8px 12px}
+ .letter h3{font-size:17px}
+ .letter p,.letter blockquote{font-size:12px;line-height:1.4}
+ .shopWindow{min-height:80px}
+}
+@media(max-width:700px){
+ .openingScene{grid-template-columns:36% 1fr;gap:10px}
+ .letter p,.letter small:last-child{display:none}
+ .letter h3{font-size:15px}
+ .stampRow span{font-size:10px}
+}
+@media(max-width:500px){
+ .openingScene{grid-template-columns:1fr}
+ .shopWindow{min-height:76px}
+ .letter{padding:6px 12px}
+ .letter blockquote{font-size:12px}
+}
+
+.stampRow .signed b,.badgeWall .earned b{color:#fff6d8}
+#trialLeft{font-variant-numeric:tabular-nums}
+#panel[data-view="journal"]>.cleanCard{margin-bottom:10px}
+#panel[data-view="journal"] .orderBook{margin-top:10px}
+
+#panel[data-view="日报"] .splitCol{grid-template-columns:minmax(0,1fr)}
+#panel[data-view="日报"] .receipt{width:auto;min-width:0;max-width:100%;box-sizing:border-box;margin-top:0}
+#panel[data-view="日报"] .adBtn{min-width:0;white-space:normal}
+#panel[data-view="日报"] .cleanCard p{line-height:1.6}
