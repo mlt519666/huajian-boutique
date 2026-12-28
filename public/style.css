@@ -2062,3 +2062,51 @@ dialog.coachModalLock #panel :is(.hireCard,.hireTile).practiceFocus small{color:
 #assistWork{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 114px);z-index:42;padding:8px 13px;border-radius:9px;border:1px solid #c9a45f;background:#fff8e6f0;color:#1a4b3f;font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(20,24,20,.18);cursor:pointer;pointer-events:auto}
 #assistWork[hidden]{display:none!important}
 #assistWork:hover{background:#1a4b3f;color:#fff7e2;border-color:#1a4b3f}
+
+/* Guided Pitch Card (Stage 1/2), Drag-to-Sample Drop Zone, Guided Empty States & Menu Feature Tour */
+#pitchGuide{position:fixed;top:calc(env(safe-area-inset-top) + 56px);left:50%;transform:translateX(-50%);z-index:26;width:min(420px,92vw);padding:11px 13px;border-radius:14px;border:1.5px solid #d4b06b;background:#fffdf6f5;color:#1b3c33;box-shadow:0 12px 30px rgba(16,28,24,.24);display:grid;gap:8px;pointer-events:auto;backdrop-filter:blur(8px)}
+#pitchGuide[hidden]{display:none!important}
+.pgTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pgTop b{font-size:14px;color:#17473b}
+.pgTop button{min-height:28px;padding:3px 9px;border-radius:7px;border:1px solid #d7c7a7;background:#f5eedf;color:#4a3f31;font-size:12px;cursor:pointer}
+.pgTrack{height:4px;border-radius:999px;background:#ece3cf;overflow:hidden}
+.pgTrack i{display:block;height:100%;background:linear-gradient(90deg,#1d6a56,#d6a147);transition:width .25s ease}
+.pgGesture{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pgSwipeBadge,.pgTapBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.pgSwipeBadge{background:#18493d;color:#ffeab5}
+.pgSwipeBadge i{display:inline-block;font-style:normal;animation:pgSwipeAnim 1.3s ease-in-out infinite}
+.pgTapBadge{background:#f4e6c7;color:#3d2f1e;border:1px solid #d8bc82}
+.pgOr{font-size:11.5px;color:#6c5c46}
+@keyframes pgSwipeAnim{0%,100%{transform:translateY(-2px)}55%{transform:translateY(4px)}}
+.pgHint{margin:0;font-size:12.5px;line-height:1.45;color:#2b473e}
+.pgActions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.pgActions button{min-height:36px;padding:6px 12px;border-radius:9px;border:1px solid #d7c49e;background:#f7f0e0;color:#1d4238;font-size:12.5px;font-weight:700;cursor:pointer}
+.pgActions .pgPrimary{background:linear-gradient(135deg,#e8be66,#d39b38);color:#17342b;border-color:#c68c28}
+.pgActions .pgPrimary:hover{filter:brightness(1.04)}
+#gripDropZone{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:27;width:min(420px,88vw);padding:12px 16px;border-radius:14px;border:2px dashed #e6bf72;background:rgba(19,52,44,.9);color:#fff3d4;text-align:center;font-size:13px;font-weight:700;pointer-events:none;box-shadow:0 10px 26px rgba(12,24,20,.28);transition:all .16s ease}
+#gripDropZone[hidden]{display:none!important}
+#gripDropZone.ready{border-style:solid;border-color:#ffdf8b;background:rgba(214,155,48,.96);color:#17352c;transform:translateX(-50%) scale(1.03)}
+#offerPanel{flex-wrap:wrap;justify-content:space-between;max-width:min(520px,94vw);padding:8px 11px;gap:8px}
+#offerPanel .offerMeta{display:grid;gap:2px;min-width:140px}
+#offerPanel .offerStep{font-size:11px;color:#f5d58e;letter-spacing:.4px}
+#offerPanel #offerTitle{max-width:none;font-size:13.5px;font-weight:700;color:#fff9ec}
+#offerPanel #offerHint{font-size:11.5px;color:#cfe2da;line-height:1.35}
+#offerPanel .offerBtns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#offerPanel .offerSeekBtn{background:#236655;color:#fff5dc;border:1px solid #88c5b155}
+#offerPanel .offerSeekBtn:hover{background:#2b7965}
+.guidedEmpty{display:grid;justify-items:center;gap:8px;padding:18px 16px;background:linear-gradient(180deg,#fffdf6,#f6eddc);border-radius:14px;border:1.5px dashed #cfa863;text-align:center;margin:10px 0}
+.guidedEmpty svg{width:34px;height:34px;color:#8a6a3e}
+.guidedEmpty b{font-size:15px;color:#174237}
+.guidedEmpty p{margin:0;max-width:460px;font-size:13px;line-height:1.5;color:#524433}
+.guidedEmpty .actRow{justify-content:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.menuTourWrap{display:grid;gap:10px}
+.tourGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.tourCard{display:grid;gap:6px;align-content:start;padding:11px 12px;border-radius:13px;border:1.5px solid #e1d0b0;background:#fffdf8}
+.tourHighlight .tourCard{background:linear-gradient(180deg,#fffcf2,#fbf0d4);border-color:#d8ac55}
+.tourTop{display:grid;gap:3px}
+.tourBadge{display:inline-block;width:max-content;padding:2px 7px;border-radius:999px;background:#18493d;color:#ffeab8;font-size:11px;font-weight:700}
+.tourCard b{font-size:14px;color:#153e34}
+.tourCard small{font-size:12.2px;line-height:1.45;color:#524433}
+.tourCard button{margin-top:auto;width:100%}
+@media(max-width:740px){.tourGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.tourGrid{grid-template-columns:1fr}}

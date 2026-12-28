@@ -38,7 +38,7 @@ function atTask(a){
   toast('提示：'+reason)
   return openPage('经营')
  }
- if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账')
+ if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账 · 可先补货、去「持衣推销」招揽或摇高峰铃迎客')
  if(a==='扩建'&&(s.expanded||d.cash<200))return toast(s.expanded?'已完成扩建':'扩建需要 200 金币（开业补贴价）')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')
  if(a==='补货'){
@@ -47,7 +47,7 @@ function atTask(a){
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
  return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'
  }).join('')
- return workPanel('后场收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="emptyDock">'+icon('box')+'<p>后场收货区暂时没有纸箱</p></div>')+transit()+(!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
+ return workPanel('后场收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="guidedEmpty">'+icon('box')+'<b>后场收货区暂时没有纸箱</b><p>在店务电脑下单后，8 秒即时货会送达此处；也可点右上角「瞬切」快速返回卖场。</p><div class="actRow">'+(!d.work?btn('带我去店务电脑订货','进货','gold','pc'):'')+btn('返回卖场','exit','btnSoft')+'</div></div>')+transit()+(rows&&!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
  if(['poster','推销','self_checkout','serve_tea','service_desk'].includes(a))return openPage(a)

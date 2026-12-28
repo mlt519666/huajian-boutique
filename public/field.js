@@ -5,6 +5,7 @@ const groups=['入门与存档','进货与成交','店务与创作','扩建与�
 const data=`0|login|开第一家店|33,48|切到新用户注册，填写账号和密码，昵称可选。|选短衫或半裙，再选墙色、货架位置和朝向。|点绿色开门迎客，从 ¥880 且首日免租开始；先完成首单收银再补货。
 0|walk|移动与看向柜台|11,77>11,66|电脑按 W 前进、S 后退、A D 横移。手机把左下轮盘往目标方向推。|在空白处按住拖动转头，双指捏合或滚轮调视野。看不见柜台就先原地转身。|靠近后点互动键或按 E。距离数字越小，离工位越近。
 0|map|用地图找工位|51,29|点右上角地图。上沿是改衣、收银、电脑和试衣间，下沿是收货区与设计台。|点电脑，关图后按距离提示走向柜台。站定再点店务电脑。|手里有箱子时优先补架或退箱，空手后再选其他工位。
+0|inspect|菜单、360°检视与图鉴|52,42|顶部栏有「回正」与「瞬切」防眩晕防迷路；右上角「店务」抽屉汇总员工、活动、分店与图鉴。|走近货架时左下角会出现「🔍 检视 (V)」，可直接 360° 细看面料、走线与纽扣细节。|按 B 或在店务抽屉打开「360° 全店检视总台」赏析 280+ 款商品，按 C 打开「3D 人物图鉴」。
 0|controls|轮盘和按钮布局|15,72>23,60|从地图进入轮盘设置。拖动轮盘、地图键和互动键，避开拇指遮挡。|用滑杆改变直径，点完成，再走几步检查手感。|布局只存在当前浏览器。遮住操作键时用重置恢复。
 0|sound|音乐与音效|50,53|在店铺菜单进入音乐与音效，分别开关背景音乐和操作音。|先点一次游戏画面让浏览器允许播放。切到后台会暂停声音。|关掉音乐仍可保留扫码和收款提示音。
 0|story|跟随剧情拿奖励|32,45|点剧情，找到第一张还没达成的章节卡。|点未打勾的任务标签，对照目标去相应工位。绿色勾表示完成。|条件全齐后回到同一章领取奖励，再查看下一章。
@@ -75,12 +76,12 @@ styles.textContent=`
 @media(prefers-reduced-motion:reduce){.fPin{animation:none;top:var(--y);left:var(--x)}}
 `
 document.head.append(styles)
-const src=k=>base+k+'.webp'
+const src=k=>base+(k==='inspect'?'layout':k)+'.webp'
 const render=()=>{
  const [g,key,title,xy,...steps]=data[index]
  const [a,b=a]=xy.split('>'),[x,y]=a.split(','),[u,v]=b.split(',')
  const game=!!document.querySelector('#world')
- return '<section class="field">'+(game&&s?.setup?'<button class="selected" style="width:100%" data-field="store">回店实操 · 收银 / 打烊 / 招聘 / 扩建</button>':'')+'<div class="fTabs">'+groups.map((name,i)=>'<button class="'+(g==i?'selected':'')+'" data-a="guideTab:'+i+'" data-group-id="'+i+'">'+name+'</button>').join('')+
+ return '<section class="field">'+(game&&s?.setup?'<div class="fBar" style="margin-top:0"><button class="selected" style="flex:1" data-field="store">回店实操 · 收银 / 打烊 / 招聘 / 扩建</button><button style="flex:1" data-a="menuTour">🧭 菜单按钮与 360° 检视导览</button></div>':'')+'<div class="fTabs">'+groups.map((name,i)=>'<button class="'+(g==i?'selected':'')+'" data-a="guideTab:'+i+'" data-group-id="'+i+'">'+name+'</button>').join('')+
  '</div><div class="fBar"><button data-field="prev">上一页</button><select aria-label="选择图解章节" id="fSelect">'+data.map((r,i)=>'<option value="'+i+'" '+(index===i?'selected':'')+'>'+(i+1)+' · '+r[2]+'</option>').join('')+'</select><button data-field="next">下一页</button></div>'+
  '<div class="fBody"><div><button class="fImage '+(paused?'fStill':'')+'" data-field="zoom" aria-label="放大截图"><img src="'+src(key)+'" alt="'+title+'实机截图"><i class="fPin" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"></i></button>'+
  '<div class="fBar"><button data-field="pause">'+(paused?'播放指示':'暂停指示')+'</button><button data-field="zoom">放大图解</button>'+(game?'<a href="/manual.html#'+key+'" target="_blank" rel="noopener">独立阅读 ↗</a>':'<a href="/#">进入游戏</a>')+'</div></div>'+

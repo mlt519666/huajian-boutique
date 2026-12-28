@@ -4806,6 +4806,8 @@ function updateFocus(t,dt){
     if(d<1.85&&d<rackDist){rack=b;rackDist=d}
    }
    if(rack)faceTarget('摊位',rack.x,1.24,rack.z,true)
+  }else if(pitchGuide?.rack&&Math.hypot(player.x-pitchGuide.rack.x,player.z-pitchGuide.rack.z)<2.1){
+   faceTarget('推销',pitchGuide.rack.x,1.24,pitchGuide.rack.z,true)
   }else if(bayDist<.95&&bayDist<=closest){
    faceTarget('收货区',BAY_X,.78,BAY_Z,explicit)
   }else if(station)faceDesk(station,explicit)
@@ -4874,13 +4876,92 @@ const hands=[-1,1].map(side=>{
  return h
 })
 // A display copy stays in hand across shelf rebuilds. Only an accepted offer reserves stock.
-let sample=null,offering=false,handoff=null
+let sample=null,offering=false,handoff=null,pitchGuide=null,pitchSeek=null
 const offerPanel=document.createElement('div')
 offerPanel.id='offerPanel';offerPanel.hidden=true
-offerPanel.innerHTML='<span></span><button type="button">递给顾客</button><button type="button">放回</button>'
+offerPanel.innerHTML='<div class="offerMeta"><b class="offerStep">2 / 2 · 持衣推销</b><span id="offerTitle"></span><small id="offerHint">走近在逛顾客，点击顾客或点下方按钮递出</small></div><div class="offerBtns"><button type="button">递给顾客</button><button type="button" class="offerSeekBtn">带我找顾客</button><button type="button">放回</button></div>'
 document.querySelector('.play').append(offerPanel)
-const [offerButton,returnButton]=offerPanel.querySelectorAll('button')
+const [offerButton,findShopperButton,returnButton]=offerPanel.querySelectorAll('button')
+const offerTitleEl=offerPanel.querySelector('#offerTitle')
+const offerHintEl=offerPanel.querySelector('#offerHint')
+const pitchGuideEl=document.createElement('aside')
+pitchGuideEl.id='pitchGuide';pitchGuideEl.hidden=true
+pitchGuideEl.setAttribute('aria-label','持衣推销操作指引')
+pitchGuideEl.innerHTML='<div class="pgTop"><b>1 / 2 · 持衣推销取样</b><button type="button" data-pg="cancel">取消</button></div>'+
+ '<div class="pgTrack"><i style="width:50%"></i></div>'+
+ '<div class="pgGesture"><span class="pgSwipeBadge"><i>⬇</i> 按住衣服向下划拉</span><span class="pgOr">或</span><span class="pgTapBadge">👆 轻点衣服</span></div>'+
+ '<p class="pgHint" id="pgHint"></p>'+
+ '<div class="pgActions"><button type="button" data-pg="aim">正对货架</button><button type="button" class="pgPrimary" data-pg="grab">快捷取一件</button></div>'
+document.querySelector('.play').append(pitchGuideEl)
+const pgHintEl=pitchGuideEl.querySelector('#pgHint')
+const gripDropEl=document.createElement('div')
+gripDropEl.id='gripDropZone';gripDropEl.hidden=true
+gripDropEl.innerHTML='<span>⬇ 继续按住往下拖到这里松手，拿取样衣去推销</span>'
+document.querySelector('.play').append(gripDropEl)
+function clearPitchGuide(){
+ pitchGuide=null;pitchSeek=null
+ pitchGuideEl.hidden=true
+}
+function rackFrontSpot(a){
+ if(!a)return [0,1.2]
+ const vertical=a.w<a.d
+ let best=null
+ for(const dist of [1.08,.92,.78]){
+  for(const side of [1,-1]){
+   const x=a.x+(vertical?side*dist:0),z=a.z+(vertical?0:side*dist)
+   if(!free(x,z))continue
+   const path=route(player.x,player.z,x,z),last=path.at(-1)||player
+   if(Math.hypot(last.x-x,last.z-z)<.24){
+    const score=Math.hypot(x,z-.5)*.22+path.length*.12
+    if(!best||score<best[2])best=[x,z,score]
+   }
+  }
+  if(best)break
+ }
+ return best?best.slice(0,2):actions.rackPlace(a.k)
+}
+function findRackPiece(sku,rack){
+ const inRack=rack?displayItems.find(a=>a.k===sku&&!a.claim&&a.node.visible&&a.slot===rack.i):null
+ if(inRack)return inRack
+ const freeAny=displayItems.find(a=>a.k===sku&&!a.claim&&a.node.visible)
+ if(freeAny)return freeAny
+ const visInRack=rack?displayItems.find(a=>a.k===sku&&a.node.visible&&a.slot===rack.i):null
+ return visInRack||displayItems.find(a=>a.k===sku&&a.node.visible)||displayItems.find(a=>a.k===sku)||null
+}
+function guideToNearestShopper(){
+ const list=offerCandidates()
+ if(!list.length){window.feedback('店内暂无在逛顾客，请稍候新客人进店');return false}
+ list.sort((a,b)=>a.av.root.position.distanceTo(player)-b.av.root.position.distanceTo(player))
+ const target=list[0],p=target.av.root.position
+ const dx=player.x-p.x,dz=player.z-p.z,len=Math.max(.01,Math.hypot(dx,dz))
+ let sx=p.x+(dx/len)*1.25,sz=p.z+(dz/len)*1.25
+ if(!free(sx,sz)){
+  const tries=[[0,1.2],[0,-1.2],[1.2,0],[-1.2,0],[.9,.9],[-.9,.9],[.9,-.9],[-.9,-.9]]
+  const ok=tries.find(([ox,oz])=>free(p.x+ox,p.z+oz))
+  if(ok){sx=p.x+ok[0];sz=p.z+ok[1]}else{sx=p.x;sz=p.z}
+ }
+ pitchSeek={target,at:performance.now()}
+ actions.goto(sx,sz)
+ window.feedback('正在带您走向附近顾客…')
+ return true
+}
+pitchGuideEl.onclick=e=>{
+ const act=e.target.closest('button')?.dataset.pg
+ if(!act)return
+ if(act==='cancel'){clearPitchGuide();stopMotion();return}
+ if(act==='aim'&&pitchGuide?.rack){
+  faceTarget('推销',pitchGuide.rack.x,1.24,pitchGuide.rack.z,true)
+  window.feedback('已将视角对准货架正面')
+  return
+ }
+ if(act==='grab'&&pitchGuide){
+  const piece=findRackPiece(pitchGuide.sku,pitchGuide.rack)
+  if(!piece){clearPitchGuide();window.feedback('该货架暂无现货，请先补货上架');return}
+  takeSample(piece,true)
+ }
+}
 offerButton.onclick=()=>sendOffer(nearbyShopper())
+findShopperButton.onclick=()=>guideToNearestShopper()
 returnButton.onclick=()=>{if(!offering)dropSample()}
 function sampleInfo(a){
  const s=data.shop,fixture=hit[a.slot],ext=a.k<0
@@ -4897,13 +4978,13 @@ function disposeSample(m){
 }
 function dropSample(){
  disposeSample(sample?.model)
- sample=null;offerPanel.hidden=true
+ sample=null;pitchSeek=null;offerPanel.hidden=true
 }
 function sampleContext(){
  return [data.room,data.at,data.shop.day,data.shop.currentFloor,data.activeInvite?.id,data.work?.id].join('/')
 }
-async function takeSample(a){
- if(sample||offering||!a||heldCargo()||a.claim||!displayItems.includes(a))return
+async function takeSample(a,allowClaimed=false){
+ if(sample||offering||!a||heldCargo()||(!allowClaimed&&a.claim)||!displayItems.includes(a))return
  const info=sampleInfo(a)
  if(!info){window.feedback('这件是陈列样品，暂无对应现货');return}
  const ctx=sampleContext(),model=group(camera),copy=a.node.clone(true)
@@ -4916,11 +4997,12 @@ async function takeSample(a){
  try{
   const result=await window.offerCommand({...info,mode:'sample'})
   if(!result?.token||ctx!==sampleContext()||data.shop.closed){disposeSample(model);return}
+  clearPitchGuide()
   sample={...info,token:result.token,model,scale,ctx,piece:a.piece,started:performance.now()}
-  offerPanel.firstChild.textContent=info.name
+  offerTitleEl.textContent=info.name
   offerPanel.hidden=false
   window.sfx?.play('pickup')
-  window.feedback('用轮盘走近顾客，点顾客递出商品')
+  window.feedback('已拿取「'+info.name+'」！走近在逛顾客点对方，或点「带我找顾客」递出')
  }finally{offering=false}
 }
 function offerCandidates(){
@@ -4978,7 +5060,50 @@ async function sendOffer(target){
   window.feedback('顾客接过了'+current.name+' · ¥'+result.price+' 待结账')
  }finally{offering=false}
 }
+function updatePitchGuide(t){
+ const showDrop=!!(grip&&sampleInfo(grip.a)&&!edit&&!work.active())
+ gripDropEl.hidden=!showDrop
+ if(showDrop){
+  const ready=grip.y>innerHeight*.64
+  gripDropEl.classList.toggle('ready',ready)
+  const info=sampleInfo(grip.a)
+  gripDropEl.firstChild.textContent=ready?'✓ 松手！立即拿起「'+(info?.name||'样衣')+'」去推销':'⬇ 按住往下拖到这里松手，拿取样衣去推销（往上松手放回）'
+ }
+ if(pitchGuide){
+  if(sample||edit||work.active()||heldCargo()||data?.shop?.closed||(data?.shop?.currentFloor??1)!==1||!(data?.shop?.shelf?.[pitchGuide.sku]>0)){
+   clearPitchGuide()
+  }else{
+   const {rack,spot,name}=pitchGuide
+   const dist=Math.hypot(player.x-spot[0],player.z-spot[1])
+   if(!pitchGuide.arrived&&(dist<.14||!goal.length)){
+    pitchGuide.arrived=true
+    stopMotion()
+    faceTarget('推销',rack.x,1.24,rack.z,true)
+    pitchGuide.aimed=true
+   }
+   pitchGuideEl.hidden=!!document.querySelector('dialog[open]')
+   pitchGuideEl.classList.toggle('arrived',!!pitchGuide.arrived)
+   const msg=pitchGuide.arrived
+    ?'已正对「'+name+'」货架正面！按住衣服向下拖到屏幕下方，或轻点衣服拿样；也可点「快捷取一件」。'
+    :'正在自动走向「'+name+'」货架正面并调整视角（约 '+dist.toFixed(1)+'m）…'
+   if(pgHintEl.textContent!==msg)pgHintEl.textContent=msg
+  }
+ }
+ if(pitchSeek&&sample){
+  const av=pitchSeek.target?.av
+  if(!av?.root?.visible||t-pitchSeek.at>12000){pitchSeek=null}
+  else{
+   const p=av.root.position
+   if(!goal.length||Math.hypot(player.x-p.x,player.z-p.z)<1.8){
+    stopMotion()
+    faceTarget('顾客',p.x,1.32,p.z,true)
+    pitchSeek=null
+   }
+  }
+ }
+}
 function updateOffer(t){
+ updatePitchGuide(t)
  if(handoff){
   const {model,av,start,origin,scale}=handoff,u=clamp((t-start)/520,0,1)
   if(!av.root.visible||!av.root.parent||t-start>(av.cart?.offered?1150:4700)||edit||work.active()){
@@ -5005,8 +5130,12 @@ function updateOffer(t){
  model.visible=true;model.position.set(x,-.159+.008*sin(t*.005)-.2*(1-u),-.51)
  model.rotation.set(-.1,-.38,.03*sin(t*.004))
  hand.position.set(x+.016,sample.ext?-.187:-.231,-.407);hand.rotation.x=-.68
- offerButton.disabled=offering||!nearbyShopper()
+ const near=nearbyShopper(),cands=offerCandidates()
+ offerButton.disabled=offering||!near
+ findShopperButton.disabled=offering||!cands.length
  returnButton.disabled=offering
+ const hint=near?'顾客就在眼前！点「递给顾客」或直接轻点顾客':cands.length?'用轮盘走近在逛顾客，或点「带我找顾客」自动带路':'店内暂无在逛顾客，可稍候新客人或放回样衣'
+ if(offerHintEl.textContent!==hint)offerHintEl.textContent=hint
 }
 
 let grip=null,twist=null
@@ -6796,16 +6925,68 @@ function exitEdit(){
 const actions={
  watchEmployee,
  takeFromRack(i){
-  const nearby=displayItems.find(a=>a.k===i&&!a.claim&&a.node.visible&&a.node.getWorldPosition(new V()).distanceTo(player)<=2.4)
-  if(nearby)return takeSample(nearby)
-  const rack=hit.find(a=>a.k===i)
-  if(rack)faceTarget('推销',rack.x,1.25,rack.z,true)
-  window.feedback('请走近该款货架，点衣服拿取')
+  if(sample){window.feedback('手里已捧着「'+sample.name+'」，请先递给顾客或放回');return}
+  const racks=hit.filter(a=>a.k===i).sort((a,b)=>{
+   const da=(b.displayedCount>0?1:0)-(a.displayedCount>0?1:0)
+   return da||Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z)
+  })
+  const rack=racks[0]
+  if(!rack){window.feedback('当前楼层未摆放该款货架，请先到装修布局配架');return}
+  const spot=rackFrontSpot(rack)
+  const name=window.itemName(i)
+  pitchGuide={sku:i,name,rack,spot,arrived:false,aimed:false}
+  const dist=Math.hypot(player.x-spot[0],player.z-spot[1])
+  if(dist<.42){
+   pitchGuide.arrived=true
+   stopMotion()
+   faceTarget('推销',rack.x,1.24,rack.z,true)
+   pitchGuide.aimed=true
+   window.feedback('已正对「'+name+'」货架！按住衣服向下划拉，或轻点衣服拿样')
+  }else{
+   actions.goto(spot[0],spot[1])
+   window.feedback('正在自动走向「'+name+'」货架正面…')
+  }
+  updatePitchGuide(performance.now())
+ },
+ guideToInspectRack(){
+  const stocked=hit.filter(a=>a.k>=0&&a.displayedCount>0).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))
+  const rack=stocked[0]||hit.find(a=>a.k>=0)
+  if(!rack){window.feedback('当前楼层暂无货架，可先按 B 打开全店 360° 检视总台');return false}
+  const spot=rackFrontSpot(rack)
+  actions.goto(spot[0],spot[1])
+  const dist=Math.hypot(player.x-spot[0],player.z-spot[1])
+  if(dist<.45){stopMotion();faceTarget('摊位',rack.x,1.24,rack.z,true)}
+  window.feedback('已带您前往货架正面 · 走近后点左下角「🔍 检视 (V)」即可 360° 端详细节')
+  return true
+ },
+ pitchState(){
+  const r=pitchGuide?.rack||null
+  let dot=null
+  if(r){
+   const dx=r.x-player.x,dz=r.z-player.z,len=Math.hypot(dx,dz)||1
+   dot=Number(((sin(yaw)*dx+(-cos(yaw))*dz)/len).toFixed(4))
+  }
+  return {
+   guideActive:!!pitchGuide,
+   arrived:!!pitchGuide?.arrived,
+   focusing:!!focusMove,
+   sku:pitchGuide?.sku??null,
+   rack:r?[r.x,r.z,r.w,r.d]:null,
+   spot:pitchGuide?.spot||null,
+   goalLen:goal.length,
+   stopAt:stopAt?[stopAt.x,stopAt.z]:null,
+   player:[Number(player.x.toFixed(3)),Number(player.z.toFixed(3))],
+   dot,
+   hasSample:!!sample,
+   sampleName:sample?.name||null,
+   offerOpen:!offerPanel.hidden,
+   guideOpen:!pitchGuideEl.hidden
+  }
  },
  canTellStory(){return !watching&&!sample&&!offering&&!edit&&!ride&&!grip&&!work.active()&&(data?.shop?.currentFloor??1)===1},
  update(d){
  if(data&&(data.room!=d.room||data.shop.day!=d.shop.day||data.at!==d.at)){
- watchEmployee(null);dropSample()
+ watchEmployee(null);dropSample();clearPitchGuide()
  stopMotion()
  for(let w of [...walkers.values(),...peers.values()])scene.remove(w.root)
  walkers.clear();peers.clear();edit=false;sel=-1;document.body.classList.remove('editing')
