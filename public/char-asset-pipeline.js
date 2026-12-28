@@ -290,6 +290,7 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
       if (role === 'lash_or_ao' || role === 'accessory') {
         const keep = src.clone()
         keep.envMapIntensity = 0.55
+        keep.userData.__ownedMat = true
         converted.set(src, keep)
         return keep
       }
@@ -437,6 +438,7 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
           }
         }
       }
+      if (out !== src) out.userData.__ownedMat = true
       converted.set(src, out)
       return out
     }
@@ -449,6 +451,24 @@ export function applyCharacterMaterialPreset(root, preset = 'atelier_eb', tier =
 /** Backwards-compatible alias defaulting to Plan E+B Atelier Sculptural preset. */
 export function upgradePhotorealMaterials(root, tier = 'hero', preset = 'atelier_eb') {
   applyCharacterMaterialPreset(root, preset, tier)
+}
+
+/** Dispose per-instance skeletons (GPU boneTextures) and owned cloned materials without touching shared GLB geometries or textures. */
+export function disposeCharacterRig(root) {
+  if (!root) return
+  const skeletons = new Set()
+  const ownedMats = new Set()
+  root.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton) skeletons.add(o.skeleton)
+    if (o.isMesh && o.material) {
+      const ms = Array.isArray(o.material) ? o.material : [o.material]
+      for (const m of ms) {
+        if (m?.userData?.__ownedMat) ownedMats.add(m)
+      }
+    }
+  })
+  for (const s of skeletons) s.dispose()
+  for (const m of ownedMats) m.dispose()
 }
 
 /**

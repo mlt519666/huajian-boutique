@@ -6,9 +6,14 @@ import * as T from './three.module.min.js';
  * - Rich warm satin walnut, luminous honey-oak herringbone parquet, airy cream plaster, brushed brass
  * - Zero murky/dark third-party albedo washout!
  */
-export function makeCanvas(w, h, fn) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  fn(c.getContext('2d'), w, h); return c;
+export function makeCanvas(w, h, fn, scale = 1) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * scale));
+  c.height = Math.max(1, Math.round(h * scale));
+  const ctx = c.getContext('2d');
+  if (scale !== 1) ctx.scale(scale, scale);
+  fn(ctx, w, h);
+  return c;
 }
 
 export function toTex(c, isColor = true, rep = [1, 1], maxAniso = 8) {
@@ -56,6 +61,12 @@ export function buildParisianStudioEnv(renderer) {
   addP('#1d453d', 0.95, 10.0, 5.0, [0, 2.2, -6.2], [0, 0, 0]);
   addP('#9c6f46', 0.95, 14.0, 14.0, [0, -2.5, 0], [-Math.PI / 2, 0, 0]);
   const rt = pmrem.fromScene(es, 0.032);
+  es.traverse(o => {
+    if (o.isMesh) {
+      o.geometry?.dispose?.();
+      o.material?.dispose?.();
+    }
+  });
   pmrem.dispose();
   return rt.texture;
 }
@@ -84,8 +95,9 @@ export function createPseudoSSSSkinMaterial() {
   return mat;
 }
 
-export function createFabricLibrary(renderer) {
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+export function createFabricLibrary(renderer, opts = {}) {
+  const low = !!opts.lowMemory;
+  const aniso = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
 
   // Crisp calibrated woven linen normal map (high micro-contrast, zero muddy washout!)
   const linenNorm = heightToNormal(makeCanvas(128, 128, (c, W, H) => {
@@ -239,44 +251,13 @@ export function createFabricLibrary(renderer) {
     compositeTex.needsUpdate = true;
   }
 
-  // Style A: Serene Honed Limestone & Carrara Slabs with Whisper-Thin Champagne-Brass Hairline Grout!
-  const marbleTileAlbedo = toTex(makeCanvas(512, 512, (c, W, H) => {
-    c.fillStyle = '#f2ece2'; c.fillRect(0, 0, W, H);
-    const tones = ['#f4efe6', '#efe9de', '#f1ebe0', '#f3ede4'];
-    for (let r = 0; r < 2; r++) for (let col = 0; col < 2; col++) {
-      c.fillStyle = tones[r * 2 + col];
-      c.fillRect(col * 256, r * 256, 256, 256);
-    }
-    for (let i = 0; i < 28; i++) {
-      c.strokeStyle = i % 3 ? 'rgba(164,154,142,0.16)' : 'rgba(198,180,150,0.14)';
-      c.lineWidth = 0.8 + (i % 4) * 0.6;
-      c.beginPath();
-      let x = (i * 53) % W, y = 0;
-      c.moveTo(x, y);
-      for (let s = 0; s < 12; s++) {
-        x += (((i * 19 + s * 31) % 41) - 18) * 1.4;
-        y += H / 12;
-        c.lineTo(x, y);
-      }
-      c.stroke();
-    }
-    c.strokeStyle = 'rgba(198,168,116,0.58)'; c.lineWidth = 2.0;
-    c.strokeRect(1, 1, W - 2, H - 2);
-    c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
-  }), true, [4, 4], aniso);
-
-  const marbleTileNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
-    c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, W, H);
-    c.strokeStyle = '#404040'; c.lineWidth = 3.0;
-    c.strokeRect(1.5, 1.5, W - 3, H - 3);
-    c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
-  }), 1.4, [4, 4], aniso);
-
   return { FABRICS, garmentMat, setFabric, syncDecal, getActiveKey: () => activeKey, linenNorm };
 }
 
-export function createBoutiqueMaterials(renderer) {
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+export function createBoutiqueMaterials(renderer, opts = {}) {
+  const low = !!opts.lowMemory;
+  const aniso = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+  const texScale = low ? 0.5 : 1;
 
   // Style A Museum-Grade 1024px Tactile French White-Oak Herringbone Parquet (Albedo + Dual-Layer Normal + PBR RoughnessMap!)
   const hbAlbedo = toTex(makeCanvas(1024, 1024, (c, W, H) => {
@@ -334,7 +315,7 @@ export function createBoutiqueMaterials(renderer) {
       pathPlank();
       c.strokeStyle = 'rgba(88,72,54,0.34)'; c.lineWidth = 2.0; c.stroke();
     }
-  }), true, [5, 5], aniso);
+  }, texScale), true, [5, 5], aniso);
 
   const hbNorm = heightToNormal(makeCanvas(512, 512, (c, W, H) => {
     c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, W, H);
@@ -358,7 +339,7 @@ export function createBoutiqueMaterials(renderer) {
       pathPlank();
       c.strokeStyle = '#303030'; c.lineWidth = 2.6; c.stroke();
     }
-  }), 1.45, [5, 5], aniso);
+  }, texScale), 1.45, [5, 5], aniso);
 
   // Dedicated PBR RoughnessMap for Parquet: satin hand-oiled oak planks (0.38..0.52) vs matte V-grooves & wood pores (0.82)!
   const hbRough = toTex(makeCanvas(512, 512, (c, W, H) => {
@@ -385,7 +366,7 @@ export function createBoutiqueMaterials(renderer) {
       pathPlank();
       c.strokeStyle = '#d4d4d4'; c.lineWidth = 2.6; c.stroke();
     }
-  }), false, [5, 5], aniso);
+  }, texScale), false, [5, 5], aniso);
 
   // Style A: Soft Warm Light-Walnut Satin (harmonizes cleanly with pale white-oak & limestone walls!)
   const walnutAlbedo = toTex(makeCanvas(512, 512, (c, W, H) => {
@@ -398,7 +379,7 @@ export function createBoutiqueMaterials(renderer) {
       c.fillStyle = i % 3 ? 'rgba(64,40,22,0.11)' : 'rgba(228,196,158,0.08)';
       c.fillRect(Math.random()*W, Math.random()*H, 40+Math.random()*120, 1.2);
     }
-  }), true, [1.6, 1.6], aniso);
+  }, texScale), true, [1.6, 1.6], aniso);
 
   const walnutNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
     c.fillStyle = '#808080'; c.fillRect(0, 0, W, H);
@@ -427,7 +408,7 @@ export function createBoutiqueMaterials(renderer) {
       while (y < H) { x += (Math.random()-0.45)*44; y += 22+Math.random()*26; c.lineTo(x,y); }
       c.stroke();
     }
-  }), true, [1.2, 1.2], aniso);
+  }, texScale), true, [1.2, 1.2], aniso);
 
   const aoTex = toTex(makeCanvas(256, 256, (c, W, H) => {
     c.clearRect(0, 0, W, H);
@@ -587,7 +568,7 @@ export function createBoutiqueMaterials(renderer) {
     c.strokeStyle = 'rgba(198,168,116,0.58)'; c.lineWidth = 2.0;
     c.strokeRect(1, 1, W - 2, H - 2);
     c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
-  }), true, [4, 4], aniso);
+  }, texScale), true, [4, 4], aniso);
 
   const marbleTileNorm = heightToNormal(makeCanvas(256, 256, (c, W, H) => {
     c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, W, H);
@@ -612,7 +593,7 @@ export function createBoutiqueMaterials(renderer) {
       c.fillStyle = j % 2 ? 'rgba(155,142,124,0.032)' : 'rgba(255,252,246,0.04)';
       c.fillRect(Math.random() * W, Math.random() * H, 3 + Math.random() * 14, 1.4);
     }
-  }), true, [1.5, 1.5], aniso);
+  }, texScale), true, [1.5, 1.5], aniso);
 
   // Honed Travertine Stone Albedo (for cross-base boutique coffee table!)
   const travertineAlbedo = toTex(makeCanvas(512, 512, (c, W, H) => {
@@ -626,7 +607,7 @@ export function createBoutiqueMaterials(renderer) {
       c.fillStyle = i % 3 ? 'rgba(162,146,124,0.14)' : 'rgba(255,250,242,0.16)';
       c.fillRect(Math.random() * W, Math.random() * H, 14 + Math.random() * 68, 1.5 + Math.random() * 2.5);
     }
-  }), true, [1.4, 1.4], aniso);
+  }, texScale), true, [1.4, 1.4], aniso);
 
   return {
     floor: new T.MeshStandardMaterial({ map: hbAlbedo, normalMap: hbNorm, normalScale: new T.Vector2(0.82, 0.82), roughnessMap: hbRough, roughness: 1.0, metalness: 0.03, envMapIntensity: 0.76 }),

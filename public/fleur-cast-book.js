@@ -5,7 +5,10 @@
 // purchasing power, shopping preferences, style aura, unlock status, and real 3D mesh specs).
 import * as T from './three.module.min.js'
 import { initParisianPBR } from './glb.js'
-import { RealCharacterPipeline, RealCharacterController } from './char-asset-pipeline.js'
+import { buildParisianStudioEnv } from './materials-pbr.js'
+import { RealCharacterPipeline, RealCharacterController, disposeCharacterRig } from './char-asset-pipeline.js'
+
+const lowMemory = (navigator.deviceMemory || 8) <= 4 || (!navigator.deviceMemory && navigator.maxTouchPoints > 0 && (navigator.hardwareConcurrency || 8) <= 4)
 
 const CAST_ROSTER = [
   {
@@ -539,9 +542,10 @@ document.body.appendChild(overlay)
 
 let initialized = false
 let isOpen = false
+let contextLost = false
 let rafId = 0
 let lastTs = 0
-let renderer, scene, camera, pbr, pivot, charHolder, pipe, pedestal
+let renderer, scene, camera, pbr, stageEnv, pivot, charHolder, pipe, pedestal
 let activeRig = null
 let activeCtrl = null
 let activeCharId = CAST_ROSTER[0].id
@@ -585,8 +589,8 @@ async function initStage() {
   if (initialized) return
   initialized = true
   const cv = document.getElementById('fleurCastCanvas')
-  renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.85))
+  renderer = new T.WebGLRenderer({ canvas: cv, antialias: !lowMemory, alpha: true, powerPreference: lowMemory ? 'default' : 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowMemory ? 1.15 : 1.85))
   renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -594,18 +598,33 @@ async function initStage() {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
 
-  pbr = initParisianPBR(renderer)
+  pbr = initParisianPBR(renderer, { lowMemory })
+  stageEnv = buildParisianStudioEnv(renderer)
   scene = new T.Scene()
-  scene.environment = pbr.envTex
+  scene.environment = stageEnv
   scene.environmentIntensity = 0.68
   camera = new T.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 30)
+
+  cv.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    contextLost = true
+    cancelAnimationFrame(rafId)
+  }, false)
+  cv.addEventListener('webglcontextrestored', () => {
+    contextLost = false
+    try { stageEnv?.dispose?.(); stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    if (isOpen) {
+      lastTs = 0
+      rafId = requestAnimationFrame(animate)
+    }
+  }, false)
 
   // Unified Parisian Boutique 3-Point Sunlit Studio Lighting (identical warmth & contrast to 1F store!)
   scene.add(new T.HemisphereLight(0xfffbf4, 0x9c8e7a, 0.72))
   const key = new T.DirectionalLight(0xfff5e6, 1.95)
   key.position.set(-2.6, 4.4, 3.6)
   key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.mapSize.set(lowMemory ? 512 : 1024, lowMemory ? 512 : 1024)
   Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -1.6, near: 0.5, far: 14 })
   key.shadow.bias = -0.00025
   key.shadow.normalBias = 0.018
@@ -889,6 +908,7 @@ function updateSpinBtn() {
 function clearCurrentModel() {
   if (activeRig?.root) {
     charHolder.remove(activeRig.root)
+    disposeCharacterRig(activeRig.root)
   }
   activeRig = null
   activeCtrl = null
@@ -942,7 +962,7 @@ async function selectCharacter(id) {
 }
 
 function animate(ts) {
-  if (!isOpen) return
+  if (!isOpen || contextLost) return
   rafId = requestAnimationFrame(animate)
   const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016
   lastTs = ts
@@ -976,6 +996,8 @@ function closeCastBook() {
   if (!isOpen) return
   isOpen = false
   cancelAnimationFrame(rafId)
+  clearCurrentModel()
+  if (lowMemory && renderer) renderer.setSize(1, 1, false)
   overlay.classList.remove('open')
 }
 

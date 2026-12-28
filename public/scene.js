@@ -1,17 +1,20 @@
+import {compressWeave} from './cloth-bc1.js'
 import {storeBatches} from './store-batches.js'
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
-import {RealCharacterPipeline,classifyCharacterMaterial} from './char-asset-pipeline.js'
+import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r5'
 import {createWorkshop} from './workshop.js'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
-const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)
+const canvas=document.querySelector('#world'), R=new T.WebGLRenderer({canvas,antialias:!lowMemory,powerPreference:lowMemory?'default':'high-performance'})
+const useBC1=lowMemory&&R.extensions.has('WEBGL_compressed_texture_s3tc')&&R.extensions.has('WEBGL_compressed_texture_s3tc_srgb')
 R.toneMapping=T.ACESFilmicToneMapping
 R.toneMappingExposure=0.98
 R.outputColorSpace=T.SRGBColorSpace
-const pbrLib=initParisianPBR(R)
+const pbrLib=initParisianPBR(R,{lowMemory})
 setCatalogPBR(pbrLib)
 
 // Non-blocking progressive preload of REAL external artist-authored GLB characters (Avaturn / AvatarSDK / RPM)
@@ -112,21 +115,24 @@ const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.035,65), ray=new
 scene.background=new T.Color(0xe5ddd0)
 scene.fog=new T.FogExp2(0xefe7da,.0075)
 const pi=Math.PI, sin=Math.sin,cos=Math.cos, clamp=T.MathUtils.clamp, V=T.Vector3
-const maxAniso=Math.min(16,R.capabilities.getMaxAnisotropy?.()||8)
+const maxAniso=Math.min(lowMemory?2:16,R.capabilities.getMaxAnisotropy?.()||8)
 const mats=new Map(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,8),rod=new T.CylinderGeometry(1,1,1,12)
 let studioEnv=pbrLib.envTex
 scene.environment=studioEnv
 scene.environmentIntensity=0.68
 const sceneBootAt=performance.now()
-let contextLost=false,contextRestores=0
+let contextLost=false,contextRestores=0,renderFrame=0
 const frameTimes=[]
 canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault();contextLost=true
+ e.preventDefault();contextLost=true;cancelAnimationFrame(renderFrame)
  window.feedback?.('⏳ 正在恢复 3D 画面…')
 },false)
 canvas.addEventListener('webglcontextrestored',()=>{
  contextLost=false;contextRestores++
- try{studioEnv?.dispose?.();studioEnv=makeStudioEnv(R);scene.environment=studioEnv}catch{}
+ cancelAnimationFrame(renderFrame)
+ R.shadowMap.needsUpdate=true;lastReflection=-Infinity
+ adaptSum=adaptFrames=0;frameTimes.length=0
+ try{studioEnv?.dispose?.();studioEnv=makeStudioEnv(R);scene.environment=pbrLib.envTex=studioEnv}catch{}
  scene.traverse(o=>{
   const ms=Array.isArray(o.material)?o.material:[o.material]
   for(const m of ms){
@@ -137,7 +143,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
   }
  })
  last=performance.now()
- requestAnimationFrame(render)
+ renderFrame=requestAnimationFrame(render)
  window.feedback?.('✨ 3D 画面已恢复')
 },false)
 const flatTints=new WeakSet()
@@ -240,13 +246,14 @@ function label(p,text,x,y,z,w,h,bg='',fg='#6d583a',family='Georgia'){
  }
  let id=[text,w,h,effBg,effFg].join()
  if(!labels.has(id)){
- let map=texture(1024,Math.max(64,Math.round(1024*h/w)),(ctx,W,H)=>{
+ const width=Math.min(lowMemory?512:1024,Math.max(lowMemory?192:320,Math.ceil(w*(lowMemory?320:512)/32)*32))
+ let map=texture(width,Math.max(48,Math.min(1024,Math.round(width*h/w))),(ctx,W,H)=>{
  ctx.clearRect(0,0,W,H)
  if(effBg){
   const r=Math.min(H*.18,W*.05)
   ctx.beginPath();ctx.roundRect(4,4,W-8,H-8,r)
   ctx.fillStyle=effBg;ctx.fill()
-  ctx.strokeStyle='#c5a46b';ctx.lineWidth=Math.max(3,H*.028)
+  ctx.strokeStyle='#c5a46b';ctx.lineWidth=Math.max(1,H*.028)
   ctx.beginPath();ctx.roundRect(ctx.lineWidth,ctx.lineWidth,W-ctx.lineWidth*2,H-ctx.lineWidth*2,Math.max(2,r-2));ctx.stroke()
  }
  ctx.shadowColor=effBg?'rgba(0,0,0,0)':'rgba(40,30,18,.18)';ctx.shadowBlur=H*.05;ctx.shadowOffsetY=H*.02
@@ -296,7 +303,9 @@ const lightPoolMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,bl
 })})
 function shade(p,x,z,w,d,y=.012){mesh(p,plane,blur,x,y,z,w,d).rotation.x=-pi/2}
 function grain(isWood){
- const map=texture(1024,1024,(c,W,H)=>{
+ const size=lowMemory?512:1024
+ const map=texture(size,size,(c,W,H)=>{
+  if(size!==1024){c.scale(size/1024,size/1024);W=H=1024}
   if(isWood){
    c.fillStyle='#bd885c';c.fillRect(0,0,W,H)
    // Layered organic French oak wood fibers & subtle plank joints
@@ -340,7 +349,7 @@ function grain(isWood){
  map.wrapS=map.wrapT=T.RepeatWrapping
  return map
 }
-const woodMap=grain(true),tiles=grain(false);tiles.repeat.set(5,5)
+const woodMap=grain(true)
 const wood=new T.MeshStandardMaterial({map:woodMap,bumpMap:woodMap,bumpScale:.015,roughness:.48,metalness:.03,envMapIntensity:.68})
 const stone=new T.MeshStandardMaterial({map:pbrLib.MAT.calMaps.hbAlbedo,normalMap:pbrLib.MAT.calMaps.hbNorm,normalScale:new T.Vector2(0.82,0.82),roughnessMap:pbrLib.MAT.calMaps.hbRough,color:'#f4f0e8',roughness:1.0,metalness:.03,envMapIntensity:.76})
 const lamp=new T.MeshStandardMaterial({color:0xfff9ee,emissive:0xffebc2,emissiveIntensity:1.05,roughness:.24})
@@ -369,7 +378,7 @@ function applyLightMode(m=0){
  R.shadowMap.needsUpdate=true
 }
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true
-sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
+sun.castShadow=true;sun.shadow.mapSize.setScalar(lowMemory?512:1024)
 Object.assign(sun.shadow.camera,{left:-12.5,right:12.5,bottom:-12.5,top:12.5,near:.5,far:32})
 sun.shadow.normalBias=.024;sun.shadow.bias=-.00022;sun.shadow.radius=2.2
 let shadowFrameTick=0
@@ -582,7 +591,11 @@ function renderRails(view){
   for(const {mesh} of railBatches)mesh.visible=false
  }
 }
-function clear(p){p.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.material?.name==='Mat_Face'){o.material.map?.dispose?.();o.material.dispose?.()}});p.clear()}
+function clear(p){
+ disposeCharacterRig(p)
+ p.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.material?.name==='Mat_Face'){o.material.map?.dispose?.();o.material.dispose?.()}})
+ p.clear()
+}
 // Per-floor GPU VRAM hygiene: prune unreferenced floor-local label/cloth CanvasTextures on floor rebuilds!
 function pruneFloorVRAM(){
  const liveMats=new Set()
@@ -591,18 +604,18 @@ function pruneFloorVRAM(){
   if(Array.isArray(o.material))o.material.forEach(m=>liveMats.add(m))
   else liveMats.add(o.material)
  })
- if(labels.size>96){
+ if(labels.size>(lowMemory?60:96)){
   for(const [k,m] of labels){
    if(liveMats.has(m))continue
    m.map?.dispose?.();m.dispose();labels.delete(k)
-   if(labels.size<=72)break
+   if(labels.size<=(lowMemory?44:72))break
   }
  }
- if(clothMaps.size>36){
+ if(clothMaps.size>(lowMemory?24:36)){
   for(const [k,m] of clothMaps){
    if(liveMats.has(m))continue
    m.map?.dispose?.();m.dispose();clothMaps.delete(k)
-   if(clothMaps.size<=28)break
+   if(clothMaps.size<=(lowMemory?16:28))break
   }
  }
 }
@@ -623,22 +636,23 @@ const clothMaps=new Map(),drapes=new Map()
 function textile(color,pattern=0,motif=''){
  let id=color+':'+pattern+':'+motif
  if(clothMaps.has(id))return clothMaps.get(id)
- const res=motif?1024:512
- const map=texture(res,res,(c,w,h)=>{
- c.scale(res/512,res/512);w=h=512
+ // Weave repeats on the UV grid. A custom print must retain its complete layout.
+ const res=motif?(lowMemory?512:1024):(lowMemory?128:192)
+ let map=texture(res,res,(c,w,h)=>{
+ if(motif){c.scale(res/512,res/512);w=h=512}
  c.fillStyle=color;c.fillRect(0,0,w,h)
  // Fine silk/linen twill micro-weave
- for(let x=0;x<512;x+=3){
+ for(let x=0;x<w;x+=3){
  c.fillStyle='rgba(255,255,255,.042)';c.fillRect(x,0,1,h)
  c.fillStyle='rgba(30,14,8,.048)';c.fillRect(0,x,w,1)
  }
  c.strokeStyle='rgba(255,255,255,.028)';c.lineWidth=1
- for(let d=-512;d<512;d+=10){c.beginPath();c.moveTo(d,0);c.lineTo(d+512,512);c.stroke()}
+ for(let d=-w;d<w;d+=10){c.beginPath();c.moveTo(d,0);c.lineTo(d+w,h);c.stroke()}
  c.fillStyle='#fff2d980'
- for(let i=0;i<512;i+=32){
+ for(let i=0;i<w;i+=32){
  if(pattern===1||pattern===2){c.fillRect(i,0,pattern===1?3:2,h);if(pattern===1)c.fillRect(i+6,0,1,h)}
  if(pattern===2){c.fillRect(0,i,w,3);c.fillStyle='#201a2433';c.fillRect(0,i+8,w,7);c.fillRect(i+9,0,5,h);c.fillStyle='#fff2d980'}
- if(pattern===3)for(let z=16;z<512;z+=32){
+ if(pattern===3)for(let z=16;z<h;z+=32){
   const cx=i+(z%64===16?8:24)
   for(let pet=0;pet<5;pet++){const pa=pet*pi*.4;c.beginPath();c.arc(cx+cos(pa)*4.2,z+sin(pa)*4.2,2.2,0,pi*2);c.fill()}
   c.fillStyle='#f7d88b99';c.beginPath();c.arc(cx,z,2,0,pi*2);c.fill();c.fillStyle='#fff2d980'
@@ -647,11 +661,19 @@ function textile(color,pattern=0,motif=''){
  })
  if(motif){
  const ctx=map.image.getContext('2d')
- ctx.setTransform(1,0,0,1,0,0)
+ ctx.setTransform(res/1024,0,0,res/1024,0,0)
  for(let i=0;i<4;i++)for(let j=0;j<3;j++){
  ctx.save();ctx.translate(i*256+15,j*341+55)
  window.drawPrint(ctx,motif,226);ctx.restore()
  }
+ }
+ if(!motif){
+  if(useBC1){
+   const compressed=compressWeave(map.image)
+   if(compressed){map.dispose();map=compressed}
+  }
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.repeat.set(512/res,512/res)
  }
  let m=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.007,side:T.DoubleSide,roughness:.66,metalness:.03,envMapIntensity:.75})
  clothMaps.set(id,m)
@@ -659,7 +681,7 @@ function textile(color,pattern=0,motif=''){
  const live=new Set()
  scene.traverse(o=>{if(o.material)live.add(o.material)})
  for(const [key,old] of clothMaps){
- if(old===m||live.has(old)||old.map.image.width<1024)continue
+ if(old===m||live.has(old)||old.map.image.width<512)continue
  old.map.dispose();old.dispose();clothMaps.delete(key)
  if(clothMaps.size<=36)break
  }
@@ -1283,10 +1305,10 @@ function reflectShop(view,now){
  if(reflected&&reflected!==selected)reflected.material=silver
  if(!selected){reflected=null;return}
  const changed=selected!==reflected
- const interval=walkingInput?650:380
+ const interval=lowMemory?(walkingInput?900:600):(walkingInput?650:380)
  if(!changed&&now-lastReflection<interval)return
  lastReflection=now
- if(!reflectionTarget)reflectionTarget=new T.WebGLRenderTarget(144,360)
+ if(!reflectionTarget)reflectionTarget=new T.WebGLRenderTarget(lowMemory?96:144,lowMemory?240:360)
  const m=selected
  m.worldToLocal(eye.copy(at))
  reflectionEye.position.copy(m.localToWorld(_mirrorCamPos.set(eye.x,eye.y,-eye.z)))
@@ -1540,14 +1562,18 @@ function room(){
  curtains.push(halves)
  }
  // Zone-coordinated woven oval rug grounding the fitting-room lounge area across 1F~7F
- const makeFittingRugTex=(base,weave,outerRing,innerRing)=>texture(256,256,(c,w,h)=>{
-  c.fillStyle=base;c.fillRect(0,0,w,h)
-  c.strokeStyle=weave;c.lineWidth=2
-  for(let y=0;y<h;y+=6){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
-  for(let x=0;x<w;x+=8){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
-  c.strokeStyle=outerRing;c.lineWidth=10;c.beginPath();c.arc(w/2,h/2,w*.43,0,pi*2);c.stroke()
-  c.strokeStyle=innerRing;c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,w*.39,0,pi*2);c.stroke()
- })
+ const makeFittingRugTex=(base,weave,outerRing,innerRing)=>{
+  const sz=lowMemory?128:256
+  return texture(sz,sz,(c,w,h)=>{
+   if(sz!==256){c.scale(sz/256,sz/256);w=h=256}
+   c.fillStyle=base;c.fillRect(0,0,w,h)
+   c.strokeStyle=weave;c.lineWidth=2
+   for(let y=0;y<h;y+=6){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+   for(let x=0;x<w;x+=8){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
+   c.strokeStyle=outerRing;c.lineWidth=10;c.beginPath();c.arc(w/2,h/2,w*.43,0,pi*2);c.stroke()
+   c.strokeStyle=innerRing;c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,w*.39,0,pi*2);c.stroke()
+  })
+ }
  const fittingRugMaps={
   women:makeFittingRugTex('#ebe0cd','rgba(168,148,118,.18)','#6d7f74','#c7a66d'),
   men:makeFittingRugTex('#dbd5ca','rgba(64,76,90,.18)','#2c3e4f','#b69159'),
@@ -2111,7 +2137,9 @@ function buildSkinnedPerson(id,staff,demoType,skinKey){
    const applyTint=m=>{
     if(!m)return m
     if(classifyCharacterMaterial(m.name||'',o.name||'',m)==='fabric'){
-     const c=m.clone(); c.color.multiply(tint); return c
+     const c=m.clone(); c.color.multiply(tint); c.userData.__ownedMat=true
+     if(m.userData?.__ownedMat)m.dispose()
+     return c
     }
     return m
    }
@@ -4409,8 +4437,8 @@ let dprScale=1,baseDpr=1,adaptFrames=0,adaptSum=0,lastW=1,lastH=1
 function resize(){
  const W=Math.max(1,Math.round(visualViewport?.width||innerWidth)),H=Math.max(1,Math.round(visualViewport?.height||innerHeight))
  lastW=W;lastH=H
- baseDpr=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1650000/(W*H)))
- R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(W,H,false)
+ baseDpr=Math.min(devicePixelRatio||1,lowMemory?1.15:1.5,Math.sqrt((lowMemory?800000:1650000)/(W*H)))
+ R.setPixelRatio(baseDpr*dprScale);R.setSize(W,H,false)
  camera.aspect=W/H;camera.fov=baseFov();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,120));visualViewport?.addEventListener('resize',resize)
@@ -4527,15 +4555,27 @@ function objectAt(e){
 }
 
 let releaseSample,showSample=false,dragged=false
-let previewRenderer,previewStage,previewEnv,spinView,previewEye,spinStart,turnOffset=0
+let previewRenderer,previewStage,previewEnv,spinView,previewEye,spinStart,turnOffset=0,previewLost=false
+function releasePreviewHost(){
+ releaseSample?.();releaseSample=null
+ if(spinView)clear(spinView)
+ if(overviewModel){clear(overviewModel);overviewModel=null}
+ if(lowMemory&&previewRenderer)previewRenderer.setSize(1,1,false)
+}
+document.querySelector('dialog')?.addEventListener('close',releasePreviewHost)
 function preview(id,host){
  if(!previewRenderer){
- previewRenderer=new T.WebGLRenderer({antialias:true,alpha:true})
+ previewRenderer=new T.WebGLRenderer({antialias:!lowMemory,alpha:true,powerPreference:lowMemory?'default':'high-performance'})
  previewRenderer.toneMapping=T.ACESFilmicToneMapping
  previewRenderer.toneMappingExposure=1.0
  previewRenderer.outputColorSpace=T.SRGBColorSpace
- previewRenderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ previewRenderer.setPixelRatio(Math.min(devicePixelRatio,lowMemory?1:2))
  previewRenderer.setSize(560,490,false)
+ previewRenderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();previewLost=true},false)
+ previewRenderer.domElement.addEventListener('webglcontextrestored',()=>{
+  previewLost=false
+  try{previewEnv?.dispose?.();previewEnv=makeStudioEnv(previewRenderer);previewStage.environment=previewEnv;if(overviewModel)overviewModel.environment=previewEnv}catch{}
+ },false)
  previewEye=new T.OrthographicCamera(-1.65,1.65,1.55,-1.34,.1,20)
  previewEye.position.set(0,2.72,6);previewEye.lookAt(0,.98,0)
  previewStage=new T.Scene()
@@ -4621,8 +4661,9 @@ function preview(id,host){
  host.onpointermove=e=>{if(host.hasPointerCapture(e.pointerId)){turnOffset+=(e.clientX-x)*.022;x=e.clientX}}
 }
 function previewFrame(t){
- if(!previewRenderer?.domElement.isConnected||!document.querySelector('dialog[open]'))return
+ if(previewLost||!previewRenderer?.domElement.isConnected||!document.querySelector('dialog[open]'))return
  if(viewMap){
+ if(!overviewModel)displayStore()
  const dot=overviewModel.getObjectByName('you')
  if(dot)dot.position.y=.24+sin(t*.004)*.08
  previewRenderer.render(overviewModel,overviewEye);return
@@ -6010,10 +6051,10 @@ function render(t){
    const avg=adaptSum/adaptFrames;adaptSum=0;adaptFrames=0
    if(avg>44&&dprScale>.72){
     dprScale=Math.max(.7,+(dprScale-.12).toFixed(2))
-    R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(lastW,lastH,false)
+    R.setPixelRatio(baseDpr*dprScale);R.setSize(lastW,lastH,false)
    }else if(avg<22&&dprScale<1){
     dprScale=Math.min(1,+(dprScale+.08).toFixed(2))
-    R.setPixelRatio(Math.max(.7,baseDpr*dprScale));R.setSize(lastW,lastH,false)
+    R.setPixelRatio(baseDpr*dprScale);R.setSize(lastW,lastH,false)
    }
   }
  }
@@ -6681,13 +6722,13 @@ function render(t){
  if(!_cachedInspect)_cachedInspect=document.querySelector('#fleurInspectOverlay')
  if(!_cachedCast)_cachedCast=document.querySelector('#fleurCastOverlay')
  if(!(_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open'))){
-  if((++shadowFrameTick&3)===0)R.shadowMap.needsUpdate=true
+  if(++shadowFrameTick%(lowMemory?8:4)===0)R.shadowMap.needsUpdate=true
   reflectShop(view,t);renderStore(view)
  }
  camera.visible=true
- requestAnimationFrame(render)
+ renderFrame=requestAnimationFrame(render)
 }
-requestAnimationFrame(render)
+renderFrame=requestAnimationFrame(render)
 function exitEdit(){
  edit=false;sel=-1;document.body.classList.remove('editing')
  rebuild(data.shop.layout,data.shop.theme)
@@ -6837,6 +6878,7 @@ const actions={
    castLod:{...castStats},
    geometries:R.info.memory.geometries,
    textures:R.info.memory.textures,
+   lowMemory,useBC1,
    labelCache:labels.size,
    clothCache:clothMaps.size,
    bootMs:Math.round(performance.now()-sceneBootAt),

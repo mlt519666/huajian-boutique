@@ -18,15 +18,20 @@ export function cloneSkinnedHierarchy(source) {
     cloneLookup.set(sourceNode, clonedNode)
   })
 
+  const skeletonMap = new Map()
   clone.traverse((node) => {
     if (!node.isSkinnedMesh) return
     const clonedMesh = node
     const sourceMesh = sourceLookup.get(node)
-    const sourceBones = sourceMesh.skeleton.bones
-    clonedMesh.skeleton = sourceMesh.skeleton.clone()
+    let clonedSkeleton = skeletonMap.get(sourceMesh.skeleton)
+    if (!clonedSkeleton) {
+      const sourceBones = sourceMesh.skeleton.bones
+      clonedSkeleton = sourceMesh.skeleton.clone()
+      clonedSkeleton.bones = sourceBones.map((bone) => cloneLookup.get(bone))
+      skeletonMap.set(sourceMesh.skeleton, clonedSkeleton)
+    }
     clonedMesh.bindMatrix.copy(sourceMesh.bindMatrix)
-    clonedMesh.skeleton.bones = sourceBones.map((bone) => cloneLookup.get(bone))
-    clonedMesh.bind(clonedMesh.skeleton, clonedMesh.bindMatrix)
+    clonedMesh.bind(clonedSkeleton, clonedMesh.bindMatrix)
   })
 
   return clone

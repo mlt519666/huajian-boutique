@@ -4,10 +4,11 @@ import * as T from './three.module.min.js'
 import { buildParisianStudioEnv, createBoutiqueMaterials, createFabricLibrary, makeCanvas, toTex } from './materials-pbr.js'
 
 let _pbrLib = null
-export function initParisianPBR(renderer) {
+export function initParisianPBR(renderer, opts = {}) {
   if (_pbrLib) return _pbrLib
-  const MAT = createBoutiqueMaterials(renderer)
-  const FAB = createFabricLibrary(renderer)
+  const aniso = Math.min(opts.lowMemory ? 2 : 8, renderer.capabilities.getMaxAnisotropy?.() || 4)
+  const MAT = createBoutiqueMaterials(renderer, opts)
+  const FAB = createFabricLibrary(renderer, opts)
   const MAT_EXTRA = {
     crystalGlass: new T.MeshPhysicalMaterial({
       color: '#eef7fa', roughness: 0.05, metalness: 0.08,
@@ -30,7 +31,7 @@ export function initParisianPBR(renderer) {
           c.strokeStyle = r % 16 ? 'rgba(130,98,62,0.28)' : 'rgba(246,232,202,0.32)'
           c.lineWidth = 2.4; c.beginPath(); c.arc(W / 2, H / 2, r * 0.5, 0, Math.PI * 2); c.stroke()
         }
-      }), true, [1, 1]),
+      }, opts.lowMemory ? 0.5 : 1), true, [1, 1], aniso),
       roughness: 0.92, envMapIntensity: 0.35
     }),
     leaf: new T.MeshStandardMaterial({ color: '#4c6d52', roughness: 0.68, side: T.DoubleSide, envMapIntensity: 0.5 }),

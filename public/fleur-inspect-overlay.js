@@ -4,7 +4,9 @@
 import * as T from './three.module.min.js'
 import { initParisianPBR, loadGLB, applyCalibratedPropPBR } from './glb.js'
 import { sampleModel, setCatalogPBR, describeItemCraft } from './samples.js?v=m43r5'
-import { makeCanvas } from './materials-pbr.js'
+import { makeCanvas, buildParisianStudioEnv } from './materials-pbr.js'
+
+const lowMemory = (navigator.deviceMemory || 8) <= 4 || (!navigator.deviceMemory && navigator.maxTouchPoints > 0 && (navigator.hardwareConcurrency || 8) <= 4)
 
 const styleEl = document.createElement('style')
 styleEl.textContent = `
@@ -208,8 +210,8 @@ overlay.innerHTML = `
 `
 document.body.appendChild(overlay)
 
-let initialized = false, isOpen = false, isMasterMode = false, rafId = 0
-let renderer, scene, camera, pbr, pivot, stageHolder
+let initialized = false, isOpen = false, isMasterMode = false, contextLost = false, rafId = 0
+let renderer, scene, camera, pbr, stageEnv, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
@@ -258,20 +260,34 @@ async function initStage() {
   if (initialized) return
   initialized = true
   const cv = document.getElementById('fleurInspectCanvas')
-  renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.85))
+  renderer = new T.WebGLRenderer({ canvas: cv, antialias: !lowMemory, alpha: true, powerPreference: lowMemory ? 'default' : 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowMemory ? 1.15 : 1.85))
   renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.96
-  pbr = initParisianPBR(renderer)
+  pbr = initParisianPBR(renderer, { lowMemory })
   setCatalogPBR(pbr)
-
+  stageEnv = buildParisianStudioEnv(renderer)
 
   scene = new T.Scene()
-  scene.environment = pbr.envTex
+  scene.environment = stageEnv
   scene.environmentIntensity = 0.86
   camera = new T.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.02, 24)
+
+  cv.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
+    contextLost = true
+    cancelAnimationFrame(rafId)
+  }, false)
+  cv.addEventListener('webglcontextrestored', () => {
+    contextLost = false
+    try { stageEnv?.dispose?.(); stageEnv = buildParisianStudioEnv(renderer); scene.environment = stageEnv } catch {}
+    if (isOpen) {
+      prevT = null
+      rafId = requestAnimationFrame(loop)
+    }
+  }, false)
 
   // Bag-Level Specular & Micro-Relief 3-Point Atelier Lighting!
   scene.add(new T.HemisphereLight(0xfffaf0, 0x7c6c5a, 0.74))
@@ -464,7 +480,7 @@ function renderMasterDrawer() {
 
 let prevT = null
 function loop(now) {
-  if (!isOpen) return
+  if (!isOpen || contextLost) return
   rafId = requestAnimationFrame(loop)
   if (prevT === null) prevT = now
   const dt = Math.max(0.001, Math.min(0.05, (now - prevT) / 1000))
@@ -527,6 +543,9 @@ async function openMasterStation() {
 function closeInspect() {
   isOpen = false
   cancelAnimationFrame(rafId)
+  if (releaseCurrent) { releaseCurrent(); releaseCurrent = null }
+  stageHolder?.clear()
+  if (lowMemory && renderer) renderer.setSize(1, 1, false)
   overlay.classList.remove('open', 'master')
 }
 

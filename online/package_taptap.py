@@ -9,7 +9,7 @@ PUBLIC = ROOT / 'public'
 OUTPUT = ROOT / '.local/taptap'
 CORE = """index.html manual.html legal.html manifest.json style.css vendor/first-floor.js
 app.js catalog.js display.js audio.js field.js tasks.js""".split()
-SCENE = """scene.js store-batches.js glb.js workshop.js samples.js three.core.min.js three.module.min.js
+SCENE = """scene.js store-batches.js cloth-bc1.js glb.js workshop.js samples.js three.core.min.js three.module.min.js
 fleur-cast-book.js fleur-inspect-overlay.js char-anim.js char-asset-pipeline.js materials-pbr.js
 vendor/BufferGeometryUtils.js vendor/GLTFLoader.js vendor/SkeletonUtils.js""".split()
 
