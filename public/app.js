@@ -14,9 +14,54 @@ cash:'M4 9h16l2 12H2ZM7 9V3h10v6M6 17h12M7 13h1m4 0h1',
 video:'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM10 9l5 3-5 3Z'}
 const icon=k=>k?'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>':''
 const btn=(t,a,c='',k='',style='')=>'<button style="'+style+'" class="'+c+'" data-a="'+a+'">'+icon(k)+t+'</button>'
-const rewardAction={'openAdRelief': 'ad_relief', 'openAdBonus': 'ad_daily_bonus', 'openAdGacha': 'ad_gacha', 'openAdRush': 'ad_rush_promo', 'openAdAirdrop': 'ad_airdrop_orders', 'openAdFabric': 'ad_fabric', 'openAdVip': 'ad_vip_visit', 'openAdStaffBoost': 'ad_staff_boost', 'openAdOfflineDouble': 'ad_offline_double', 'openAdRestockSize': 'ad_restock_size', 'openAdAutoTidy': 'ad_auto_tidy', 'openAdDesignBonus': 'ad_design_bonus', 'openAdSkip': 'skip_build'}
+const rewardAction={'openAdRelief': 'ad_relief', 'openAdBonus': 'ad_daily_bonus', 'openAdGacha': 'ad_gacha', 'openAdRush': 'ad_rush_promo', 'openAdAirdrop': 'ad_airdrop_orders', 'openAdFabric': 'ad_fabric', 'openAdVip': 'ad_vip_visit', 'openAdStaffBoost': 'ad_staff_boost', 'openAdOfflineDouble': 'ad_offline_double', 'openAdRestockSize': 'ad_restock_size', 'openAdAutoTidy': 'ad_auto_tidy', 'openAdDesignBonus': 'ad_design_bonus', 'openAdSkip': 'skip_build', 'openAdFlagshipTrial': 'ad_flagship_trial'}
+function adPreviewReady(){
+ return !!(d?.adConfigured&&d?.previewSandbox&&!window.taptapBridge?.isTapHost?.()&&!window.singlePreview)
+}
 function adAvailable(){
+ if(adPreviewReady())return true
  return !!(d?.adConfigured&&window.taptapBridge?.isTapHost?.()&&window.taptapBridge.isPrivacyConsented()&&window.rewardedConstruction?.available?.())
+}
+function runPreviewAdModal(action,title='激励视频体验预览'){
+ return new Promise(resolve=>{
+  let dlg=document.getElementById('previewAdDlg')
+  if(!dlg){
+   dlg=document.createElement('dialog')
+   dlg.id='previewAdDlg'
+   dlg.setAttribute('aria-label','激励视频预览演示')
+   document.body.append(dlg)
+  }
+  let left=3,done=false,iv=null
+  const finish=(res)=>{if(done)return;done=true;clearInterval(iv);if(dlg.open)dlg.close();resolve(res)}
+  dlg.innerHTML='<div class="pvAdBox"><div class="pvAdHead"><span class="adTag">'+icon('video')+'广告 · 预览联调</span><b id="pvAdSec">3s</b></div>'+
+   '<h4>'+escHtml(title)+'</h4>'+
+   '<p>正在模拟 TapTap 激励视频完整播放（3 秒后将向服务端申请真实 HMAC-SHA256 签名凭证）。正式上架后替换为真实 TapTap 广告视频。</p>'+
+   '<div class="pvAdTrack"><i id="pvAdBar" style="width:0%"></i></div>'+
+   '<div class="pvAdActs"><button type="button" class="btnSoft" id="pvAdCancel">中途退出（不发奖）</button></div></div>'
+  dlg.querySelector('#pvAdCancel').onclick=()=>finish({rewarded:false,cancelled:true})
+  dlg.oncancel=e=>{e.preventDefault();finish({rewarded:false,cancelled:true})}
+  if(dlg.open)dlg.close()
+  dlg.showModal()
+  const started=performance.now(),durMs=3000
+  const tick=()=>{
+   if(done)return
+   const elapsed=performance.now()-started
+   const pct=Math.min(100,Math.round(elapsed/durMs*100))
+   const bar=dlg.querySelector('#pvAdBar'),sec=dlg.querySelector('#pvAdSec')
+   if(bar)bar.style.width=pct+'%'
+   const rem=Math.max(0,Math.ceil((durMs-elapsed)/1000))
+   if(sec)sec.textContent=rem>0?rem+'s':'验签中…'
+   if(elapsed>=durMs){
+    clearInterval(iv)
+    fetch('/api/preview_ad_receipt',{method:'POST',credentials:'same-origin',priority:'high',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})
+     .then(r=>r.json().then(j=>({ok:r.ok,j})))
+     .then(({ok,j})=>finish(ok&&j?.receipt?{rewarded:true,receipt:j.receipt}:{rewarded:true}))
+     .catch(()=>finish({rewarded:false}))
+   }
+  }
+  iv=setInterval(tick,100)
+  tick()
+ })
 }
 function rewardWait(action){
  const budget=d?.adBudget,slot=budget?.slots[action]
@@ -53,7 +98,9 @@ async function requestRewarded(action,ok,fallback,extra={}){
  window.sfx?.setPaused?.(true)
  shopEvent('ad_request',action)
  try{
-  const result=await window.rewardedConstruction.request({action,kind:action,userId,branch:d.at,...extra})
+  const result=adPreviewReady()&&!window.rewardedConstruction?.available?.()
+   ?await runPreviewAdModal(action,action==='ad_flagship_trial'?'免费体验 1 天超高级旗舰店':'店铺自愿激励视频')
+   :await window.rewardedConstruction.request({action,kind:action,userId,branch:d.at,...extra})
   if(result?.rewarded)shopEvent('ad_complete',action)
   if(!result?.rewarded||!result.receipt||!adAvailable()||userId!==d.adSubject){
    shopEvent('ad_reject',action)
@@ -1057,7 +1104,18 @@ function deviceAction(a){
 }
 
 const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-let authUser=null,authMode='login',accAuthTab='register',openStep=1,opsDrawerOpen=false,authMsg='',authErr=false,authSwitchOpen=false,guideTab=0,onboardDismissed=false,userCompletedSetup=false
+let authUser=null,authMeta={taptapLoginAvailable:false,previewSandbox:false},authMode='login',accAuthTab='register',openStep=1,opsDrawerOpen=false,authMsg='',authErr=false,authSwitchOpen=false,guideTab=0,onboardDismissed=false,userCompletedSetup=false
+
+function tapLoginBtnHtml(isBind=false){
+ const avail=!!(authMeta.taptapLoginAvailable||d?.taptapLoginAvailable)
+ const isPreview=!!(authMeta.previewSandbox||d?.previewSandbox)&&!window.taptapBridge?.isTapHost?.()
+ if(!avail&&!window.taptapBridge?.isTapHost?.())return ''
+ const label=isBind
+  ?(isPreview?'TapTap 一键绑定当前存档（预览联调）':'TapTap 一键绑定当前存档')
+  :(isPreview?'TapTap 一键登录（预览联调）':'TapTap 一键登录')
+ return '<button type="button" class="btnTapTap wide" data-a="authTapTap:'+(isBind?'bind':'login')+'"><span class="tapLogo" aria-hidden="true">Tap</span><span>'+label+'</span></button>'+
+  '<div class="authDivider"><span>或使用普通账号 / 游客</span></div>'
+}
 
 function authFormHtml(mode,prefix,showBind){
  const isReg=mode==='register'
@@ -1073,10 +1131,12 @@ function authFormHtml(mode,prefix,showBind){
 
 function openAuthCardHtml(){
  if(authUser){
-  return '<div class="authLoggedBar"><div><b>已登录 · '+escHtml(authUser.displayName)+'</b><small>@'+escHtml(authUser.username)+' · 云端自动实时存档</small></div><button type="button" class="btnA1Link" data-a="authLogout">切换账号</button></div>'
+  const badge=authUser.provider==='taptap'?'TapTap 账号':authUser.provider==='taptap_preview'?'TapTap 预览账号':'云端账号'
+  return '<div class="authLoggedBar"><div><b>已登录 · '+escHtml(authUser.displayName)+'</b><small>'+badge+' · @'+escHtml(authUser.username)+' · 自动云端存档</small></div><button type="button" class="btnA1Link" data-a="authLogout">切换账号</button></div>'
  }
- return '<div class="authTabsA1" role="tablist"><button type="button" data-a="authTab:login" class="'+(authMode==='login'?'picked':'')+'">账号登录</button><button type="button" data-a="authTab:register" class="'+(authMode==='register'?'picked':'')+'">新用户注册</button></div>'+
- authFormHtml(authMode,'openAuth',false)
+ return tapLoginBtnHtml(false)+
+  '<div class="authTabsA1" role="tablist"><button type="button" data-a="authTab:login" class="'+(authMode==='login'?'picked':'')+'">账号登录</button><button type="button" data-a="authTab:register" class="'+(authMode==='register'?'picked':'')+'">新用户注册</button></div>'+
+  authFormHtml(authMode,'openAuth',false)
 }
 
 function updateQuickStart(){
@@ -1101,6 +1161,7 @@ async function fetchAuthMe(start=false){
   const r=(early&&await early)||(start&&window.gameStartup?await window.gameStartup.read('/auth/me','连接账号'):await fetch('/auth/me',{credentials:'same-origin',priority:'high'}))
   if(!r.ok)return null
   const res=await r.json()
+  authMeta={taptapLoginAvailable:!!res.taptapLoginAvailable,previewSandbox:!!res.previewSandbox}
   authUser=res.loggedIn?res.user:null
   return authUser
  }catch{return null}
@@ -1179,18 +1240,75 @@ async function doLogout(){
  toast('已安全退出登录，原账号进度已妥善保存在云端')
 }
 
+async function submitTapTapLogin(bindCurrent=true){
+ if(authPending)return
+ const avail=!!(authMeta.taptapLoginAvailable||d?.taptapLoginAvailable)
+ const isPreview=!!(authMeta.previewSandbox||d?.previewSandbox)&&!window.taptapBridge?.isTapHost?.()
+ if(!avail){
+  toast('TapTap 一键登录需在 TapTap 宿主并完成开发者凭证配置后启用，当前请使用账号或游客登录')
+  return
+ }
+ authPending=true
+ await waitIdle()
+ busy=true
+ let okAuth=false,res=null
+ const btnEl=document.querySelector('button[data-a^="authTapTap:"]')
+ const prevHtml=btnEl?btnEl.innerHTML:''
+ if(btnEl){btnEl.disabled=true;btnEl.classList.add('isLoading');btnEl.innerHTML='<span class="btnSpin" aria-hidden="true"></span><span>正在连接 TapTap…</span>'}
+ try{
+  let payload=null
+  if(window.tap?.login&&typeof window.TAPTAP_AUTH_CONFIG?.exchangeCode==='function'){
+   const loginRes=await new Promise((resolve,reject)=>window.tap.login({success:resolve,fail:reject}))
+   const signed=await window.TAPTAP_AUTH_CONFIG.exchangeCode(loginRes)
+   payload={...signed,bindCurrent}
+  }else if(isPreview){
+   let pvId=''
+   try{
+    pvId=localStorage.getItem('fleur-tap-preview-id')||''
+    if(!pvId){pvId='pv'+Array.from(crypto.getRandomValues(new Uint32Array(2))).map(n=>n.toString(36)).join('');localStorage.setItem('fleur-tap-preview-id',pvId)}
+   }catch{pvId='pvguest'}
+   payload={mode:'preview',previewId:pvId,displayName:'TapTap 体验官',bindCurrent}
+  }else{
+   toast('当前浏览器未检测到 TapTap 宿主，请使用账号或游客模式')
+   return
+  }
+  const r=await fetch('/auth/taptap',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')},credentials:'same-origin',body:JSON.stringify(payload)})
+  res=await r.json()
+  if(!r.ok||res.error){toast(res.error||'TapTap 登录失败，请重试');return}
+  shopEvent('login_success')
+  authUser=res.user;authMsg='';authErr=false;authSwitchOpen=false;onboardDismissed=false;okAuth=true
+ }catch{
+  toast('TapTap 登录连接异常，请稍后再试');return
+ }finally{
+  busy=false;authPending=false
+  if(!okAuth&&btnEl&&btnEl.isConnected){btnEl.disabled=false;btnEl.classList.remove('isLoading');btnEl.innerHTML=prevHtml}
+ }
+ if(okAuth){
+  if(page==='account')modal.close()
+  if(!await sync(null,true)){location.reload();return}
+  if(page==='开店'&&!s?.setup){openStep=2;opening()}
+  toast(res.migrated?'TapTap 登录成功！当前游客店铺已自动绑定云端存档':res.isNew?'TapTap 一键登录成功！可选直接开店或先体验 1 天旗舰店':'欢迎回来，'+res.user.displayName+' · TapTap 云端进度已同步')
+ }
+}
+
 async function doDeleteAccount(){
+ const isTap=authUser?.provider==='taptap'||authUser?.provider==='taptap_preview'
  const passEl=$('#delAccPass'),msgEl=$('#delAccMsg')
- const password=passEl?.value||''
- if(!password){if(msgEl){msgEl.className='authMsg err';msgEl.textContent='请输入当前账号密码以确认注销'};return}
+ const val=(passEl?.value||'').trim()
+ if(isTap){
+  if(val.toUpperCase()!=='DELETE'){if(msgEl){msgEl.className='authMsg err';msgEl.textContent='请输入 DELETE 确认永久注销 TapTap 绑定账号'};return}
+ }else{
+  if(!val){if(msgEl){msgEl.className='authMsg err';msgEl.textContent='请输入当前账号密码以确认注销'};return}
+ }
  if(!confirm('确认永久注销账号 @'+(authUser?.username||'')+' 并清除全部云端存档？此操作不可撤销！'))return
  await waitIdle()
  busy=true
  try{
-  const r=await fetch('/auth/delete',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})})
+  const body=isTap?{confirmTapDelete:true,confirmText:'DELETE'}:{password:val}
+  const r=await fetch('/auth/delete',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   const res=await r.json().catch(()=>({}))
   if(!r.ok||!res.ok){
-   if(msgEl){msgEl.className='authMsg err';msgEl.textContent=res.error||'注销失败，请检查密码后重试'}
+   if(msgEl){msgEl.className='authMsg err';msgEl.textContent=res.error||'注销失败，请检查输入后重试'}
    return
   }
  }catch{
@@ -1198,7 +1316,7 @@ async function doDeleteAccount(){
   return
  }finally{busy=false}
  authUser=null;openStep=1;authMsg='';authErr=false;authSwitchOpen=false;onboardDismissed=false;userCompletedSetup=false
- try{localStorage.removeItem('fleur-ad-consent')}catch{}
+ try{localStorage.removeItem('fleur-ad-consent');localStorage.removeItem('fleur-tap-preview-id')}catch{}
  window.taptapBridge?.setPrivacyConsent?.(false)
  if(modal.open)modal.close()
  await sync(null,true)
@@ -1535,11 +1653,13 @@ function accountPanelHtml(){
  }
  if(authUser&&!authSwitchOpen){
   const fmCnt=Object.keys(s.floorMeta||{1:1}).length
+  const isTap=authUser.provider==='taptap'||authUser.provider==='taptap_preview'
+  const provBadge=authUser.provider==='taptap'?'TapTap 已绑定':authUser.provider==='taptap_preview'?'TapTap 预览联调':'云端已同步'
   return '<div class="split2"><div class="splitCol">'+
-   '<div class="authBanner"><div><b>'+escHtml(authUser.displayName)+'</b><small>登录账号：@'+escHtml(authUser.username)+' · 玩家 ID：'+(d.pid||'RK-000000')+'</small></div><span class="pillTag gold">云端已同步</span></div>'+
+   '<div class="authBanner"><div><b>'+escHtml(authUser.displayName)+'</b><small>登录账号：@'+escHtml(authUser.username)+' · 玩家 ID：'+(d.pid||'RK-000000')+'</small></div><span class="pillTag gold">'+provBadge+'</span></div>'+
    '<div class="kpiStrip k4"><div class="kpiMini"><b>¥'+fmt(d.cash)+'</b><small>可用资金</small></div><div class="kpiMini"><b>第 '+s.day+' 天</b><small>经营天数</small></div><div class="kpiMini"><b>'+fmCnt+'/8 层</b><small>当前门店</small></div><div class="kpiMini"><b>'+(d.count||1)+' 间</b><small>连锁门店</small></div></div>'+
    '<div class="cleanCard"><b>存档保护说明</b><small>当前所有操作均已实时写入你的云端账号存档。退出登录后，本地浏览器会自动切换为全新游客会话，原账号进度安全保留在服务器，随时重新登录即可恢复。</small></div>'+
-   '<div class="cleanCard"><b>账号注销与数据管理</b><small>如需永久删除当前账号及全部云端存档，请输入当前密码确认注销（即时生效，不可恢复）。</small><div class="formBar"><input id="delAccPass" type="password" maxlength="64" placeholder="输入当前密码确认注销" aria-label="确认注销密码">'+btn('永久注销账号','authDelete','btnDanger')+'</div><div id="delAccMsg"></div></div>'+
+   '<div class="cleanCard"><b>账号注销与数据管理</b><small>'+(isTap?'如需永久删除当前 TapTap 绑定存档，请输入 DELETE 确认注销（即时生效，不可恢复）。':'如需永久删除当前账号及全部云端存档，请输入当前密码确认注销（即时生效，不可恢复）。')+'</small><div class="formBar"><input id="delAccPass" type="'+(isTap?'text':'password')+'" maxlength="64" placeholder="'+(isTap?'输入 DELETE 确认注销':'输入当前密码确认注销')+'" aria-label="确认注销">'+btn('永久注销账号','authDelete','btnDanger')+'</div><div id="delAccMsg"></div></div>'+
   '</div><div class="splitCol">'+
    '<div class="cleanCard"><b>账号操作</b><small>需要切换其他账号或退出当前登录？</small><div class="actRow left">'+btn('切换账号登录','authSwitch','green')+btn('安全退出登录','authLogout','btnSoft')+'</div></div>'+
    adPrivacyCardHtml()+
@@ -1551,9 +1671,23 @@ function accountPanelHtml(){
  const privBlock='<details class="accPrivacy"'+(inTap?' open':'')+'><summary><span>隐私政策与可选激励说明</span><span>展开</span></summary><div class="accPrivacyBody">'+adPrivacyCardHtml()+'</div></details>'
  return '<div class="accSingleCol">'+headNotice+
   '<div class="accCardA1">'+
+   tapLoginBtnHtml(!authUser)+
    '<div class="authTabsA1" role="tablist"><button type="button" data-a="accTab:register" class="'+(accAuthTab==='register'?'picked':'')+'">新用户注册</button><button type="button" data-a="accTab:login" class="'+(accAuthTab==='login'?'picked':'')+'">已有账号登录</button></div>'+
    (accAuthTab==='register'?authFormHtml('register','accReg',!authUser):authFormHtml('login','accLog',false))+
   '</div>'+privBlock+'</div>'
+}
+
+function flagshipTrialOfferHtml(compact=false){
+ if(window.singlePreview||!d?.flagshipTrialEligible||!adAvailable())return ''
+ const sp=d.flagshipTrialSpec||{baseBonus:120,revenueRate:0.3,maxBonus:350}
+ const pct=Math.round((sp.revenueRate??0.3)*100)
+ return '<div class="trialOfferCard'+(compact?' compact':'')+'">'+
+  '<div class="trialOfferHead"><b>新手福利 · 免费体验 1 天超高级旗舰店</b><span class="pillTag gold">限 1 次 · 最高带走 ¥'+sp.maxBonus+'</span></div>'+
+  (compact
+   ?'<small>当日净营收 '+pct+'%（保底 ¥'+sp.baseBonus+'，封顶 ¥'+sp.maxBonus+'）转作新店启动金；不看广告也有 ¥880 起步。</small>'
+   :'<small>看 1 个广告即可免费试运营 1 天 8 层满配旗舰店，当日净营收按 <b>'+pct+'%</b>（保底 ¥'+sp.baseBonus+'，封顶 ¥'+sp.maxBonus+'）自动转作你的新店创业资金；不看广告依然 ¥880 起步、首日免租，资金完全够用。</small>')+
+  '<button type="button" class="adBtn gold wide" data-a="openAdFlagshipTrial"><span class="adTag">'+icon('video')+'广告</span><span>体验 1 天旗舰店 · 营收转新店创业金</span></button>'+
+ '</div>'
 }
 
 function opening(){
@@ -1561,6 +1695,7 @@ function opening(){
  modal.dataset.screen='开店'
  if(window.singlePreview||authUser)openStep=2
  const isStep2=openStep===2
+ const trialOffer=flagshipTrialOfferHtml(!isStep2)
  const hiddenSelects='<div class="setupHidden"><select id="source"><option value="0">棉禾制衣 · 桃花短衫</option><option value="1">青黛织造 · 青黛半裙</option></select>'+
   '<select id="wall"><option>翡翠绿</option><option>暖陶色</option><option>黛蓝色</option></select>'+
   '<select id="spot"><option>进门左侧</option><option>进门右侧</option><option>店内左后方</option><option>店内右后方</option></select>'+
@@ -1568,8 +1703,9 @@ function opening(){
  const step1Html='<div class="openCardA">'+
   '<div class="openHeadA"><div><h2>人靠衣装</h2><p>登录云端存档，或先以游客身份走进春日街</p></div><span class="openStepPill">1 / 2 · 账号入口</span></div>'+
   '<div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+
-  '<button type="button" class="btnA1Ghost wide" data-a="quickStart">游客直接开店 · ¥880 起步</button><div class="openSubLinks"><button type="button" class="btnA1Link" data-a="openStep:2">选择首日布置</button></div>'+
-  '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="showcase">满配旗舰店</button><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
+  trialOffer+
+  '<button type="button" class="btnA1Ghost wide" data-a="quickStart">不看广告 · 游客直接开店（¥880 起步）</button><div class="openSubLinks"><button type="button" class="btnA1Link" data-a="openStep:2">选择首日布置</button></div>'+
+  '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
  const step2Html='<div class="openCardA openCardStep2">'+
   '<div class="openHeadA"><div><h2>人靠衣装</h2><p>首批上架 3 件，首日免租</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 开业布置')+'</span></div>'+
@@ -1589,9 +1725,10 @@ function opening(){
   '<div class="setupBlock"><b>陈列方向</b><div class="choiceRow" data-group="Axis">'+
   '<button type="button" data-a="pickAxis0" class="picked"><i class="axisBar"></i>横向陈列</button>'+
   '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div></details>'+
-  '<button type="button" class="btnA1Primary wide" data-a="setup">'+(window.singlePreview?'立即开店营业':'开门迎客 · ¥880 起步（首日免租）')+'</button>'+
+  trialOffer+
+  '<button type="button" class="btnA1Primary wide" data-a="setup">'+(window.singlePreview?'立即开店营业':'不看广告 · 直接开业（¥880 起步，首日免租）')+'</button>'+
   '<div class="openFootA">'+(!window.singlePreview&&!authUser?'<button type="button" class="btnA1Link" data-a="openStep:1">返回账号入口</button>':'<span>首日免租 · 随时可重装</span>')+
-  '<div class="openFootActs">'+(!window.singlePreview?'<button type="button" class="btnA1Link" data-a="showcase">试玩满配旗舰店</button>':'')+'<button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
+  '<div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
  $('#panel').innerHTML=hiddenSelects+(isStep2?step2Html:step1Html)+'<div id="warn"></div>'
  modal.classList.remove('wideModal')
@@ -1887,6 +2024,25 @@ function renderStoryHud(){
  if(ch===0&&s.sold>=1&&!ready&&!near&&!(s.cut||s.reviews))once('sold','第一单成交了！左后方还有一位客人等着改衣。')
 }
 setInterval(renderStoryHud,350)
+function renderTrialBanner(){
+ const tb=$('#trialBanner')
+ if(!tb)return
+ const tr=d?.flagshipTrial
+ if(tr?.active){
+  tb.hidden=false
+  tb.classList.toggle('done',!!tr.closed)
+  const sig=[tr.trialSold,tr.trialProfit,tr.bonusEstimate,tr.closed].join('|')
+  if(tb.dataset.sig!==sig){
+   tb.dataset.sig=sig
+   tb.innerHTML='<div class="tbInfo"><b>'+(tr.closed?'旗舰店体验日已打烊':'旗舰店 1 日体验中')+'</b><span>已售 '+tr.trialSold+' 件 · 净营收 ¥'+fmt(tr.trialProfit)+' · 可带走创业补贴 <em>+¥'+fmt(tr.bonusEstimate)+'</em> / ¥'+tr.maxBonus+'</span></div>'+
+    '<button type="button" class="gold" data-a="finishFlagshipTrial">'+(tr.closed?'领取 ¥'+fmt(tr.bonusEstimate)+' 补贴 · 正式开新店':'结束体验 · 带资金开新店')+'</button>'
+  }
+ }else{
+  tb.hidden=true
+  tb.dataset.sig=''
+ }
+}
+
 let showcaseAuto=false,inviteJoinTried=false
 function draw(){
  if(window.floor3d)floor3d.update(d)
@@ -1898,6 +2054,7 @@ function draw(){
  }
  if(!s.setup&&!d.activeInvite&&!modal.open)opening()
  if((s.setup||d.activeInvite)&&page==='开店'&&modal.open)modal.close()
+ renderTrialBanner()
  for(const el of document.querySelectorAll('[data-eta]')){
  const sec=Math.ceil(+el.dataset.eta-d.now)
  el.textContent=sec>0?sec+'s':'已送达'
@@ -2412,10 +2569,15 @@ function openPage(a){
  html='<div class="split2"><div class="splitCol">'+myCard+activeBanner+frHtml+blockHtml+'</div><div class="splitCol">'+reqHtml+incHtml+outHtml+rateHtml+phraseHtml+linkHtml+noticeHtml+'</div></div>'
  }else if(a=='日报'){
  const r=s.bill,aud=r?.audit||d.inventoryAudit||{purchased:0,warehouse:0,shelf:0,fitting:0,sold:0,balanced:true}
- title=r?'第 '+r.day+' 天营业日报':'营业日报'
- const leftRec=dailyOrderHtml()+(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
- (r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 20% 日结经营补贴（最高 ¥180，受当日现金额度限制）','openAdBonus','gold wide'):'')+
- (s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
+ const tr=d.flagshipTrial
+ title=tr?.active?'旗舰店 1 日体验结算':(r?'第 '+r.day+' 天营业日报':'营业日报')
+ const trialSettleBox=tr?.active?('<div class="cleanCard accent"><div class="row"><b>旗舰店体验日创业补贴结算</b><span class="pillTag gold">+¥'+fmt(tr.bonusEstimate)+'</span></div>'+
+  '<small>体验日售出 '+tr.trialSold+' 件 · 净营收 ¥'+fmt(tr.trialProfit)+' · 按保底 ¥'+tr.baseBonus+' + '+Math.round(tr.revenueRate*100)+'% 折算（封顶 ¥'+tr.maxBonus+'）</small>'+
+  '<small>转入新店后总启动资金：<b>¥'+fmt(Math.round((tr.starterCash+tr.bonusEstimate)*10)/10)+'</b>（原 ¥'+tr.starterCash+' + 补贴 ¥'+fmt(tr.bonusEstimate)+'，首日免租）</small>'+
+  btn('领取 +¥'+fmt(tr.bonusEstimate)+' 补贴 · 正式开我的新店','finishFlagshipTrial','gold wide','shop')+'</div>'):''
+ const leftRec=trialSettleBox+dailyOrderHtml()+(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
+ (!tr?.active&&r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 20% 日结经营补贴（最高 ¥180，受当日现金额度限制）','openAdBonus','gold wide'):'')+
+ (!tr?.active&&s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
  const rightRec='<div class="splitCol">'+reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div></div>'
  html='<div class="split2"><div class="splitCol">'+leftRec+'</div>'+rightRec+'</div>'
  }else if(a=='分店'){
@@ -2508,7 +2670,7 @@ async function sync(p,force=false){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
+ let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',priority:'high',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
  if(!r.ok&&(p?.action==='skip_build'||p?.action?.startsWith('ad_')))shopEvent('ad_reject',p.action)
  let data=await r.json()
  diagnostics=r.headers?.get?.('X-Shop-Diagnostics')==='1'
@@ -2626,6 +2788,25 @@ document.onclick=e=>{
 
  if(a==='authTab:login'||a==='authTab:register'){authMode=a.slice(8);authMsg='';authErr=false;refreshAuthUi();return}
  if(a==='authSubmit:login'||a==='authSubmit:register'){submitAuth(a.slice(11));return}
+ if(a==='authTapTap:login'||a==='authTapTap:bind'){submitTapTapLogin(a.endsWith(':bind')||!authUser);return}
+ if(a==='openAdFlagshipTrial'){
+  const spot=$('#spot')?$('#spot').selectedIndex:0
+  const starterPrefs={i:+($('#source')?.value||0),x:spot%2?3:-3,z:spot>1?-1.5:1,r:$('#axis')?$('#axis').selectedIndex:0,theme:$('#wall')?$('#wall').selectedIndex:0}
+  userCompletedSetup=true
+  requestRewarded('ad_flagship_trial',!!d?.flagshipTrialEligible,'视频暂不可用，可直接以 ¥880 起步开店',{starterPrefs})
+  return
+ }
+ if(a==='finishFlagshipTrial'){
+  const tr=d?.flagshipTrial
+  if(!tr?.active)return
+  if(!tr.closed&&!confirm('确认立即结束旗舰店体验日，并携带当前创业补贴 +¥'+fmt(tr.bonusEstimate)+' 开启你的新店？'))return
+  if(modal.open)modal.close()
+  sync({...jobContext(),action:'finish_flagship_trial'}).then(()=>{
+   const done=d?.flagshipTrialDone
+   if(done)toast('🎉 新店开业！旗舰店创业补贴 +¥'+fmt(done.bonus)+' 已到账，当前资金 ¥'+fmt(d.cash))
+  })
+  return
+ }
  if(a==='authLogout'){doLogout();return}
  if(a==='authSwitch'){authSwitchOpen=true;authMsg='';authErr=false;openPage('account');return}
  if(a==='authSwitchCancel'){authSwitchOpen=false;openPage('account');return}

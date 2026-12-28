@@ -88,6 +88,7 @@ AD_ACTIONS = {
     'ad_fabric':'Fabric', 'ad_vip_visit':'Vip', 'ad_staff_boost':'Staff',
     'ad_offline_double':'Offline', 'ad_restock_size':'RestockSize',
     'ad_auto_tidy':'AutoTidy', 'ad_design_bonus':'DesignBonus',
+    'ad_flagship_trial':'FlagshipTrial',
 }
 
 BALANCE=json.loads((ROOT/'config'/'balance.json').read_text(encoding='utf8'))
@@ -126,6 +127,24 @@ def authorize_ad(user,action,now):
 def ad_secret():
     value=os.environ.get('SHOP_AD_SECRET','').strip().encode()
     return value if len(value)>=32 else None
+
+def preview_sandbox_enabled():
+    return os.environ.get('SHOP_PREVIEW_SANDBOX')=='1'
+
+def taptap_auth_secret():
+    cid=os.environ.get('SHOP_TAPTAP_CLIENT_ID','').strip()
+    sec=os.environ.get('SHOP_TAPTAP_CLIENT_SECRET','').strip().encode()
+    return (cid, sec) if (cid and len(sec)>=16) else (None, None)
+
+def taptap_login_available():
+    return bool(taptap_auth_secret()[0] or preview_sandbox_enabled())
+
+def trial_bonus_calc(trial_cfg, shop_state):
+    base=float(trial_cfg.get('baseBonus', BALANCE.get('flagshipTrial',{}).get('baseBonus', 120)))
+    rate=float(trial_cfg.get('revenueRate', BALANCE.get('flagshipTrial',{}).get('revenueRate', 0.30)))
+    cap=float(trial_cfg.get('maxBonus', BALANCE.get('flagshipTrial',{}).get('maxBonus', 350)))
+    net_rev=max(0.0, float(shop_state.get('profit', 0)))
+    return min(cap, round(base + net_rev * rate, 1))
 
 def verify_ad_receipt(action, receipt, user, now):
     """A trusted issuer signs only after a verified completion. No client minting."""
@@ -838,7 +857,28 @@ def run(world,u,p,now):
             amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
             me['offlinePending']=dict(amount=amt,minutes=mins,at=now)
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
-        return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),cash=me['cash'],earned=me['earned'],
+        trial=me.get('flagshipTrial')
+        trial_view=None
+        if isinstance(trial,dict) and trial.get('active'):
+            trial_view=dict(
+                active=True,
+                startedAt=trial.get('startedAt',now),
+                starterCash=trial.get('starterCash',BALANCE['startCash']),
+                baseBonus=trial.get('baseBonus',BALANCE['flagshipTrial']['baseBonus']),
+                revenueRate=trial.get('revenueRate',BALANCE['flagshipTrial']['revenueRate']),
+                maxBonus=trial.get('maxBonus',BALANCE['flagshipTrial']['maxBonus']),
+                trialSales=round(float(s.get('sales',0)),1),
+                trialProfit=round(max(0.0,float(s.get('profit',0))),1),
+                trialSold=int(s.get('sold',0)),
+                bonusEstimate=trial_bonus_calc(trial,s),
+                closed=bool(s.get('closed')),
+            )
+        trial_eligible=bool(not s['setup'] and len(me['shops'])==1 and not trial_view and not me.get('flagshipTrialDone'))
+        return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),
+                    previewSandbox=preview_sandbox_enabled(),taptapLoginAvailable=taptap_login_available(),
+                    flagshipTrial=trial_view,flagshipTrialDone=me.get('flagshipTrialDone'),
+                    flagshipTrialEligible=trial_eligible,flagshipTrialSpec=BALANCE['flagshipTrial'],
+                    cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
                     adBudget=budget,**counters,
@@ -912,9 +952,79 @@ def run(world,u,p,now):
         st.update(setup=True,theme=0,lightMode=0,suppliers=[0],shelf=[3,0,0,0,0,0],layout=[[0,-3,1,0]],last='《人靠衣装》1F 女装标准店开张！')
         st['ledgerIn']=[3,0,0,0,0,0];st['ledgerSold']=[0]*6
         me.update(name='人靠衣装初心店',cash=880,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
-                  sharedSuppliers=[0],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],shops=[st],at=0)
+                  sharedSuppliers=[0],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],shops=[st],at=0,
+                  flagshipTrial=None)
         sync_account_shared(me)
         return view()
+    if a=='ad_flagship_trial':
+        check(not w and not fi,'协作服务期间不能开启旗舰店体验')
+        check(len(me['shops'])==1 and not me['shops'][0]['setup'],'仅限新开店铺体验，当前已有门店进度','E_TRIAL_USED')
+        check(not me.get('flagshipTrial') and not me.get('flagshipTrialDone'),'每个账号仅限免费体验 1 次旗舰店','E_TRIAL_USED')
+        prefs=p.get('starterPrefs') if isinstance(p.get('starterPrefs'),dict) else {}
+        pi=prefs.get('i',0); px=prefs.get('x',-3); pz=prefs.get('z',1); pr=prefs.get('r',0); pth=prefs.get('theme',0)
+        if not (type(pi)==int and pi in (0,1) and px in (-3,3) and pz in (1,-1.5) and type(pr)==int and pr in range(4) and type(pth)==int and pth in range(10)):
+            pi,px,pz,pr,pth=0,-3,1,0,0
+        spec=BALANCE['flagshipTrial']
+        trial_shop=flagship_store(now)
+        trial_shop.update(
+            day=1,closed=False,sales=0,profit=0,sold=0,lost=0,wage=0,
+            isFlagshipTrial=True,started=now,lastTick=now,clockElapsed=0.0,
+            last=f'✨ 旗舰店 1 日体验开启！今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将转入你的新店创业资金'
+        )
+        me['flagshipTrial']=dict(
+            active=True,startedAt=now,starterCash=float(me.get('cash',BALANCE['startCash'])),
+            starterPrefs=dict(i=pi,x=px,z=pz,r=pr,theme=pth),
+            baseBonus=spec['baseBonus'],revenueRate=spec['revenueRate'],maxBonus=spec['maxBonus'],
+        )
+        me.update(
+            cash=12000,speedLevel=3,soldBranches=[],transfers=[],brandReviews=15,brandLevel=8,
+            sharedSuppliers=[0,1,2,3,4,5],
+            sharedWholesalers=['W01','W02','W03','W04','W05','W06','W07','W08','W09','W10','W11','W12','W13','W14'],
+            sharedExtUnlocked=list(range(6,len(catalog.CATALOG_200))),
+            shops=[trial_shop],at=0,offlinePending=None,
+        )
+        sync_account_shared(me)
+        journal[-1]['cash']=0
+        me['adJournal']=journal
+        return view()
+    if a=='finish_flagship_trial':
+        trial=me.get('flagshipTrial')
+        check(isinstance(trial,dict) and trial.get('active'),'当前不在旗舰店体验日中')
+        check(not w and not fi,'请先结束协作服务再结算体验日')
+        ts_shop=me['shops'][0]
+        bonus=trial_bonus_calc(trial,ts_shop)
+        prefs=p.get('starterPrefs') if isinstance(p.get('starterPrefs'),dict) else trial.get('starterPrefs',{})
+        j=prefs.get('i',0); px=prefs.get('x',-3); pz=prefs.get('z',1); pr=prefs.get('r',0); pth=prefs.get('theme',0)
+        if not (type(j)==int and j in (0,1) and px in (-3,3) and pz in (1,-1.5) and type(pr)==int and pr in range(4) and type(pth)==int and pth in range(10)):
+            j,px,pz,pr,pth=0,-3,1,0,0
+        starter_cash=float(trial.get('starterCash',BALANCE['startCash']))
+        new_cash=round(starter_cash+bonus,1)
+        st=store();floor.init_store(st,now)
+        shelf=[0]*floor.BASE_COUNT; shelf[j]=3
+        lin=[0]*floor.BASE_COUNT; lin[j]=3
+        st.update(
+            setup=True,day=1,shelf=shelf,ledgerIn=lin,ledgerSold=[0]*floor.BASE_COUNT,
+            started=now,lastTick=now,clockElapsed=0.0,theme=pth,suppliers=[j],
+            layout=[[j,px,pz,pr]],clientAt=now+6,arrivals=[now+7*k-24 for k in range(4)],
+            last=f'🎉 旗舰店体验圆满结束！已注入创业补贴 +¥{bonus}，你的新店以 ¥{new_cash} 正式开业（首日免租）'
+        )
+        st['floorMeta']['1']['theme']=pth
+        me['flagshipTrialDone']=dict(
+            bonus=bonus,trialSales=round(float(ts_shop.get('sales',0)),1),
+            trialProfit=round(max(0.0,float(ts_shop.get('profit',0))),1),
+            trialSold=int(ts_shop.get('sold',0)),finishedAt=now,
+        )
+        me['flagshipTrial']=None
+        me.update(
+            cash=new_cash,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
+            sharedSuppliers=[j],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],
+            shops=[st],at=0,offlinePending=None,
+        )
+        sync_account_shared(me)
+        return view()
+    if isinstance(me.get('flagshipTrial'),dict) and me['flagshipTrial'].get('active'):
+        check(a not in ('open','branch','sell_branch','invite_friend','friend_request','create_invite_link','post','accept','match'),
+              '旗舰店体验日为 1 天独立体验，请先点击「结束体验 · 带资金开新店」开启你的正式店铺','E_TRIAL_ONLY')
     # --- V2.0 Invite-Only Friend & Invitation Actions ---
     if a=='friend_request':
         pid=str(p.get('pid','')).strip().upper()
@@ -2442,7 +2552,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Vary','Origin')
         super().end_headers()
     def do_OPTIONS(self):
-        if not self._valid_origin() or urlsplit(self.path).path not in ('/api','/auth/me','/auth/logout','/auth/login','/auth/register','/auth/delete'):
+        if not self._valid_origin() or urlsplit(self.path).path not in ('/api','/api/preview_ad_receipt','/auth/me','/auth/logout','/auth/login','/auth/register','/auth/taptap','/auth/delete'):
             return self.send_error(403)
         self.send_response(204)
         self.send_header('Access-Control-Allow-Methods','GET, POST')
@@ -2500,6 +2610,8 @@ class Handler(SimpleHTTPRequestHandler):
             with open(fs_path,'rb') as f:
                 shutil.copyfileobj(f,self.wfile,65536)
     def _set_cookie(self,cookie):
+        if self._proxied():
+            cookie=cookie.replace('SameSite=Strict','SameSite=Lax')
         if self._proxied() and self.headers.get('X-Forwarded-Proto')=='https':
             cookie+='; Secure'
         self.send_header('Set-Cookie',cookie)
@@ -2516,14 +2628,16 @@ class Handler(SimpleHTTPRequestHandler):
     def _auth_me(self):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
+        meta={'taptapLoginAvailable': taptap_login_available(), 'previewSandbox': preview_sandbox_enabled()}
         if not tok:
-            return self._send_json({'loggedIn': False})
+            return self._send_json({'loggedIn': False, **meta})
         with state_lock:
             conn,_=_load_state_locked()
-            row=conn.execute('SELECT s.username, s.uid, a.display_name FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
+            row=conn.execute('SELECT s.username, s.uid, a.display_name, a.salt FROM sessions s JOIN accounts a ON s.username=a.username WHERE s.token=?', (tok,)).fetchone()
         if not row:
-            return self._send_json({'loggedIn': False})
-        return self._send_json({'loggedIn': True, 'user': {'username': row[0], 'uid': row[1], 'displayName': row[2], 'room': 'local'}})
+            return self._send_json({'loggedIn': False, **meta})
+        provider='taptap_preview' if row[3]=='taptap_preview' else ('taptap' if row[3]=='taptap' else 'local')
+        return self._send_json({'loggedIn': True, **meta, 'user': {'username': row[0], 'uid': row[1], 'displayName': row[2], 'provider': provider, 'room': 'local'}})
     def _auth_register(self, body):
         username=str(body.get('username','')).strip().lower()
         password=str(body.get('password',''))
@@ -2588,7 +2702,7 @@ class Handler(SimpleHTTPRequestHandler):
         with state_lock:
             conn,_=_load_state_locked()
             row=conn.execute('SELECT salt, passhash, uid, display_name FROM accounts WHERE username=?', (username,)).fetchone()
-            if not row or not hmac.compare_digest(_hash_password(password, row[0]), row[1]):
+            if not row or row[0] in ('taptap','taptap_preview') or not hmac.compare_digest(_hash_password(password, row[0]), row[1]):
                 return self._send_json({'error':'账号或密码错误'}, 401)
             tok=secrets.token_hex(32)
             with conn:
@@ -2598,10 +2712,97 @@ class Handler(SimpleHTTPRequestHandler):
                 conn.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, row[2], time.time()))
             _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
         return self._send_json(
-            {'ok': True, 'user': {'username': username, 'displayName': row[3], 'uid': row[2], 'room': 'local'}},
+            {'ok': True, 'user': {'username': username, 'displayName': row[3], 'uid': row[2], 'provider': 'local', 'room': 'local'}},
             200,
             [
                 f'shop={row[2]}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+                f'shop_sess={tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
+            ]
+        )
+    def _auth_taptap(self, body):
+        """TapTap one-click login & guest-progress binding.
+        Production requires signed identity verified with SHOP_TAPTAP_CLIENT_SECRET (or trusted verify endpoint).
+        Preview sandbox mode is opt-in via SHOP_PREVIEW_SANDBOX=1 for evaluator walkthroughs only."""
+        mode=str(body.get('mode') or '').strip().lower()
+        bind_cur=bool(body.get('bindCurrent', True))
+        cid, tap_sec = taptap_auth_secret()
+        now=time.time()
+        provider='taptap'
+        if mode=='preview':
+            if not preview_sandbox_enabled():
+                return self._send_json({'error':'TapTap 预览联调开关未开启'}, 403)
+            provider='taptap_preview'
+            raw_pid=str(body.get('previewId') or '').strip()
+            cookie=SimpleCookie(self.headers.get('Cookie',''))
+            fallback_seed=cookie['shop'].value if 'shop' in cookie else secrets.token_hex(8)
+            tap_open_id='preview:'+(re.sub(r'[^a-zA-Z0-9_-]','',raw_pid)[:32] or fallback_seed[:24])
+            display_name=(str(body.get('displayName') or '').strip()[:12]) or 'TapTap 体验官'
+        else:
+            if not cid or not tap_sec:
+                return self._send_json({'error':'TapTap 一键登录尚未配置正式凭证，请先使用账号或游客模式'}, 503)
+            tap_open_id=str(body.get('openId') or '').strip()
+            ts=body.get('ts')
+            nonce=str(body.get('nonce') or '').strip()
+            sig=str(body.get('sig') or '').strip()
+            if not (tap_open_id and len(tap_open_id)<=128 and type(ts) is int and abs(now-ts)<=300
+                    and re.fullmatch('[a-zA-Z0-9_-]{16,96}',nonce) and re.fullmatch('[a-f0-9]{64}',sig)):
+                return self._send_json({'error':'TapTap 授权凭证格式无效或已过期'}, 401)
+            msg=f"{cid}|{tap_open_id}|{ts}|{nonce}".encode()
+            expected=hmac.new(tap_sec,msg,hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(expected,sig):
+                return self._send_json({'error':'TapTap 授权签名验证失败'}, 401)
+            display_name=(str(body.get('nickname') or body.get('displayName') or '').strip()[:12]) or ('Tap玩家'+hashlib.sha256(tap_open_id.encode()).hexdigest()[:4].upper())
+        username=('tapp_' if provider=='taptap_preview' else 'tap_')+hashlib.sha256(tap_open_id.encode()).hexdigest()[:14]
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        guest_u=cookie['shop'].value if 'shop' in cookie else ''
+        tok=secrets.token_hex(32)
+        with state_lock:
+            conn,world=_load_state_locked()
+            if _state_cache['dirty']:
+                _flush_locked()
+            try:
+                conn.execute('BEGIN IMMEDIATE')
+                existing=conn.execute('SELECT uid, display_name FROM accounts WHERE username=?', (username,)).fetchone()
+                migrated=False
+                is_new=False
+                if existing:
+                    uid, saved_name = existing[0], existing[1]
+                    display_name=saved_name or display_name
+                    if not reserve_auth(conn,uid,'taptap_login',self.headers.get('Idempotency-Key')):
+                        conn.rollback()
+                        return self._send_json({'error':'该登录请求已处理，请刷新查看登录状态'},409)
+                else:
+                    is_new=True
+                    uid=secrets.token_hex(24)
+                    if bind_cur and guest_u and guest_u in world.get('users', {}):
+                        if not conn.execute('SELECT 1 FROM accounts WHERE uid=?', (guest_u,)).fetchone():
+                            uid=guest_u
+                            migrated=True
+                    if uid in world.get('users', {}):
+                        world['users'][uid]['name']=display_name
+                        data=json.dumps(world, ensure_ascii=False)
+                        conn.execute('UPDATE state SET data=?', (data,))
+                        _state_cache['saved_json']=data
+                    if not reserve_auth(conn,uid,'taptap_login',self.headers.get('Idempotency-Key')):
+                        conn.rollback()
+                        return self._send_json({'error':'该登录请求已处理，请刷新查看登录状态'},409)
+                    ph=hashlib.sha256((provider+':'+tap_open_id).encode()).hexdigest()
+                    conn.execute('INSERT INTO accounts VALUES(?,?,?,?,?,?)', (username, provider, ph, uid, display_name, now))
+                conn.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, username, uid, now))
+                conn.commit()
+                _state_cache['dirty']=False
+                _state_cache['data_ver']=conn.execute('PRAGMA data_version').fetchone()[0]
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                _state_cache['world']=json.loads(_state_cache['saved_json'])
+                raise
+        return self._send_json(
+            {'ok': True, 'isNew': is_new, 'migrated': migrated,
+             'user': {'username': username, 'displayName': display_name, 'uid': uid, 'provider': provider, 'room': 'local'}},
+            200,
+            [
+                f'shop={uid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
                 f'shop_sess={tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000',
             ]
         )
@@ -2627,10 +2828,9 @@ class Handler(SimpleHTTPRequestHandler):
         cookie=SimpleCookie(self.headers.get('Cookie',''))
         tok=cookie['shop_sess'].value if 'shop_sess' in cookie else ''
         password=str(body.get('password',''))
+        confirm_tap=bool(body.get('confirmTapDelete')) or str(body.get('confirmText','')).strip().upper()=='DELETE'
         if not tok:
             return self._send_json({'error':'请先登录后再注销账号'}, 401)
-        if not password:
-            return self._send_json({'error':'请输入当前账号密码以确认注销'}, 400)
         with state_lock:
             conn,world=_load_state_locked()
             if _state_cache['dirty']:
@@ -2639,8 +2839,14 @@ class Handler(SimpleHTTPRequestHandler):
             if not row:
                 return self._send_json({'error':'登录已失效，请重新登录'}, 401)
             username, salt, passhash, uid = row
-            if not hmac.compare_digest(_hash_password(password, salt), passhash):
-                return self._send_json({'error':'密码不正确，无法注销账号'}, 401)
+            if salt in ('taptap','taptap_preview'):
+                if not confirm_tap:
+                    return self._send_json({'error':'请确认注销 TapTap 绑定账号（输入 DELETE）'}, 400)
+            else:
+                if not password:
+                    return self._send_json({'error':'请输入当前账号密码以确认注销'}, 400)
+                if not hmac.compare_digest(_hash_password(password, salt), passhash):
+                    return self._send_json({'error':'密码不正确，无法注销账号'}, 401)
             try:
                 conn.execute('BEGIN IMMEDIATE')
                 conn.execute('DELETE FROM sessions WHERE username=? OR uid=?', (username, uid))
@@ -2755,6 +2961,38 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send_json({'ok':False},400)
         print('shop_event '+json.dumps(row,separators=(',',':')),flush=True)
         self._send_json({'ok':True},202)
+    def _preview_ad_receipt(self):
+        """Opt-in preview-only HMAC receipt issuer when SHOP_PREVIEW_SANDBOX=1.
+        Returns 404 in production. Exercises the exact same verify_ad_receipt path."""
+        secret=ad_secret()
+        if not (preview_sandbox_enabled() and secret):
+            return self.send_error(404)
+        if not self._allowed('ad'):
+            return
+        if self.headers.get('Content-Type')!='application/json':
+            return self.send_error(400)
+        try:
+            n=int(self.headers['Content-Length'])
+            check(0<n<2048)
+            body=json.loads(self.rfile.read(n))
+            action=str(body.get('action') or '')
+            check(action in AD_ACTIONS)
+        except Exception:
+            return self._send_json({'error':'无效广告预览参数'},400)
+        cookie=SimpleCookie(self.headers.get('Cookie',''))
+        u=cookie['shop'].value if 'shop' in cookie else ''
+        if not u:
+            return self._send_json({'error':'请先初始化店铺会话'},400)
+        with state_lock:
+            _,world=_load_state_locked()
+            me=world.get('users',{}).get(u)
+            if not me or not me.get('adSubject'):
+                return self._send_json({'error':'当前会话尚未就绪，请重试'},400)
+            sub=me['adSubject']
+        ts=int(time.time())
+        nonce='pv_'+secrets.token_hex(12)
+        sig=hmac.new(secret,f'{action}|{sub}|{ts}|{nonce}'.encode(),hashlib.sha256).hexdigest()
+        return self._send_json({'ok':True,'receipt':{'action':action,'userId':sub,'ts':ts,'nonce':nonce,'sig':sig}})
     def do_POST(self):
         req_path=urlsplit(self.path).path
         if not self._valid_origin():
@@ -2762,6 +3000,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(403)
         if req_path in ('/api/events','/api/client_error'):
             return self._client_event(req_path)
+        if req_path=='/api/preview_ad_receipt':
+            return self._preview_ad_receipt()
         if req_path.startswith('/auth/'):
             if not self._allowed('auth'): return
             key=self.headers.get('Idempotency-Key')
@@ -2770,7 +3010,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(400)
         if req_path=='/auth/logout':
             return self._auth_logout()
-        if req_path in ('/auth/register','/auth/login','/auth/delete'):
+        if req_path in ('/auth/register','/auth/login','/auth/taptap','/auth/delete'):
             if self.headers.get('Content-Type')!='application/json':
                 return self.send_error(400)
             try:
@@ -2784,6 +3024,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._auth_register(body)
             if req_path=='/auth/login':
                 return self._auth_login(body)
+            if req_path=='/auth/taptap':
+                return self._auth_taptap(body)
             return self._auth_delete(body)
         if self.path!='/api' or self.headers.get('Content-Type')!='application/json':
             return self.send_error(400)

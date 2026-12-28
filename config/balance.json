@@ -16,7 +16,13 @@
     "ad_offline_double": {"limit": 2, "cooldown": 600},
     "ad_restock_size":   {"limit": 2, "cooldown": 600},
     "ad_auto_tidy":      {"limit": 2, "cooldown": 600},
-    "ad_design_bonus":   {"limit": 2, "cooldown": 1200}
+    "ad_design_bonus":   {"limit": 2, "cooldown": 1200},
+    "ad_flagship_trial": {"limit": 1, "cooldown": 0}
+  },
+  "flagshipTrial": {
+    "baseBonus": 120,
+    "revenueRate": 0.30,
+    "maxBonus": 350
   },
   "startCash": 880,
   "dailyRent": 80,

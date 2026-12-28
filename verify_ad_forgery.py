@@ -68,7 +68,11 @@ def check_rejections():
 
 def check_awards():
     for a in game.AD_ACTIONS:
-        state=world('starter' if a in ('ad_restock_size','ad_auto_tidy','ad_relief','ad_daily_bonus') else 'showcase')
+        if a=='ad_flagship_trial':
+            state=dict(users={},jobs=[])
+            game.run(state,'owner',None,NOW)
+        else:
+            state=world('starter' if a in ('ad_restock_size','ad_auto_tidy','ad_relief','ad_daily_bonus') else 'showcase')
         user=state['users']['owner']
         s=user['shops'][0]
         if a=='skip_build':s['floorMeta']['2']['readyAt']=NOW+300
@@ -84,6 +88,19 @@ def check_awards():
         t=d['shop']
         assert d['adBudget']['globalLeft']==13
         assert d['adBudget']['slots'][a]['left']==game.AD_SLOTS[a]['limit']-1
+        if a=='ad_flagship_trial':
+            assert d['flagshipTrial']['active'] and d['cash']==12000 and t['isFlagshipTrial']
+            # Simulate net revenue during trial day and verify carryover cap + zero leakage
+            state['users']['owner']['shops'][0]['profit']=500.0
+            state['users']['owner']['shops'][0]['sales']=900.0
+            state['users']['owner']['shops'][0]['sold']=5
+            fin=game.run(state,'owner',dict(action='finish_flagship_trial',at=0,day=1,job=None,key='fin_trial'),NOW+60)
+            assert fin['flagshipTrial'] is None
+            assert fin['flagshipTrialDone']['bonus']==270.0
+            assert fin['cash']==1150.0 and fin['brandLevel']==1 and len(fin['shop']['floorMeta'])==1
+            assert not fin['flagshipTrialEligible']
+            print(a,'OK')
+            continue
         cash=round(d['cash']-user['cash'],1)
         assert cash==dict(ad_vip_visit=350,ad_daily_bonus=180,ad_gacha=55,ad_relief=120,ad_offline_double=710).get(a,0),(a,cash)
         if a=='skip_build':assert t['floorMeta']['2']['readyAt']==NOW
@@ -105,4 +122,4 @@ if __name__=='__main__':
     with patch.dict('os.environ', SHOP_AD_SECRET=TEST_KEY):
         check_rejections()
         check_awards()
-        print('AD CONTRACT OK: 13 slots, signature, scope, replay, time, gates, limits, cooldowns, reset, cash cap')
+        print('AD CONTRACT OK: 14 slots, signature, scope, replay, time, gates, limits, cooldowns, reset, cash cap')
