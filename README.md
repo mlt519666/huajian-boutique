@@ -377,3 +377,9 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 [人物远景实测与重建](docs/t5-package.md) · [脱敏经验](https://github.com/mlt519666/engineering-playbook/blob/main/cases/index-only-lod.md)
 
 [店内绘制与兼容路径验证](docs/t5-package.md) · [合批经验](https://github.com/mlt519666/engineering-playbook/blob/main/cases/interior-draw-budget.md)
+
+### 教程后的旗舰店体验
+
+登录与开店布置页不展示体验选项。完成教学后有一次限时邀请，跳过或稍后可从「店务 → 店铺福利」进入。体验结束恢复原店并结算补贴。旧版开店前已进入的体验仍按旧流程开店。
+
+基线 44cfdad，变更 916d913。运行 `python verify_ad_forgery.py`、`python verify_batch1_taptap_trial.py` 和 `python verify_batch3_ux_diag.py` 复验。[存档与计时恢复案例](https://github.com/mlt519666/engineering-playbook/blob/94f04ff66ce84705a6440e8c8760b120032ad24a/cases/post-tutorial-trial.md)
