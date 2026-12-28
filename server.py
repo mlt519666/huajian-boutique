@@ -239,22 +239,38 @@ def flagship_store(now):
     s['ledgerIn']=[s['stock'][k]+s['shelf'][k]+(1 if k==0 else 0) for k in range(len(s['price']))]
     return s
 
+def daily_weather(day):
+    if day<=1:return ('','')
+    return [('晴热','夏'),('小雨转凉','秋'),('暖春','春')][(day-2)%3]
+
+def remember_sale(s,n,sku):
+    if s.get('nextRegular'):return
+    if n==0 and s.get('regular'):return
+    s['nextRegular']=dict(sku=sku,segmentIndex=(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS),
+                          size=['S','M','L'][(n+s['day'])%3])
+
 def visitor(s,now=None,n=None,shelf=None):
     if n is None:n=floor.manual_queue(s)[0]
     if shelf is None:shelf=s['shelf']
     pool=list(dict.fromkeys(floor.sku(a) for a in s['layout'] if floor.sku(a)>=0))
     first=(n+s['day']-1)%len(pool)
     i=next((j for j in pool[first:]+pool[:first] if shelf[j]>0),pool[first])
+    regular=s.get('regular') if n==0 else None
+    if regular and regular['sku'] in pool and shelf[regular['sku']]>0:i=regular['sku']
+    size=regular['size'] if regular else ['S','M','L'][(n+s['day'])%3]
     mannequin_bonus=4 if any(a[0]==7 and floor.sku(a)==i for a in s['layout']) else 0
     extra_b=floor.staff_budget_bonus(s,now or 0)
     _,floor_bud=floor.floor_style_bonuses(s,now or 0)
-    seg=catalog.CUSTOMER_SEGMENTS[(n+s['day'])%len(catalog.CUSTOMER_SEGMENTS)]
+    seg=catalog.CUSTOMER_SEGMENTS[regular['segmentIndex'] if regular else (n+s['day'])%len(catalog.CUSTOMER_SEGMENTS)]
     item_meta=catalog.CATALOG_200[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
     tag_match=any(tg in (item_meta.get('style_tags') or []) for tg in seg['tags'])
     seg_bonus=8 if tag_match else 0
     base_val=BASE[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
     case_bonus=20 if s.get('caseUnlockedUntil',0)>(now or 0) else 0
     budget=round((base_val*seg['budgetMul'])+[6,0,-8,12,-4,8,0,-6,16,0,4,-2][n%12]+s['boost']+mannequin_bonus+extra_b+min(24,floor_bud)+seg_bonus+case_bonus,1)
+    weather,season=daily_weather(s['day'])
+    weather_bonus=4 if season and season in item_meta.get('season','') else 0
+    budget=round(budget+weather_bonus,1)
     basket=[i]
     limit=3 if n%6==4 else 2 if n%3==1 else 1
     for offset in range(1,len(pool)*limit+1):
@@ -271,8 +287,8 @@ def visitor(s,now=None,n=None,shelf=None):
     reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
     if reserved:i=offer['i'];basket=[i]
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
-                measure=[68,72,76][s['day']%3],size=['S','M','L'][(n+s['day'])%3],
-                sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(['S','M','L'][(n+s['day'])%3],1)==0),
+                measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,regularSku=regular['sku'] if regular else None,
+                sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(size,1)==0),
                 n=n,mood=mood,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
@@ -510,6 +526,7 @@ def finish_kiosks(account,s,now,closing=False):
         for i,_ in lane['lines']:s['ledgerSold'][i]+=1
         delta=(4 if s['peak'] else 2) if lane['mood']=='happy' else 1 if lane['mood']=='neutral' else -3
         s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
+        remember_sale(s,lane['n'],lane['lines'][0][0])
         floor.depart(s,now,True,lane)
         extra,fee,pair_bonus=release_offer(s,lane['n'],True)
         v=round(v+extra+pair_bonus,1);expense+=fee
@@ -1664,6 +1681,7 @@ def run(world,u,p,now):
             v=atelier.checkout(s,g,p,job,now)
             _,fee,pair_bonus=release_offer(s,g['n'],True)
             sold_now=[] if g['reservedOnly'] else g['basket']
+            if sold_now:remember_sale(s,g['n'],g['i'])
             for j in sold_now:
                 consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
@@ -1948,6 +1966,7 @@ def run(world,u,p,now):
             extra_v,fee,pair_bonus=release_offer(s,g['n'],True)
             lv_bonus=min(15.0,round((base_v+extra_v)*st['level']*0.03,1))
             total_v=round(base_v+extra_v+pair_bonus+lv_bonus,1)
+            if sold_now:remember_sale(s,g['n'],g['i'])
             for j in sold_now:
                 consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
@@ -2095,6 +2114,7 @@ def run(world,u,p,now):
     elif a=='open':
         check(s['closed'],'店铺已营业')
         keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
         nd=p['day']+1

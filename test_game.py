@@ -66,6 +66,27 @@ class ShopTest(unittest.TestCase):
                 user['shops'][0].update(ledgerIn=[7]*6,ledgerSold=[0]*6)
             db.execute('update state set data=?',(json.dumps(data),))
 
+    def test_regular_weather(self):
+        first=view()['guest']
+        self.assertFalse(first['weather'])
+        act('A','收银')
+        command('A','close')
+        guest=command('A','open')['guest']
+        self.assertEqual(guest['regularSku'],first['i'])
+        self.assertEqual(guest['weatherBonus'],4)
+        for field in ('i','segment','size'):
+            self.assertEqual(guest[field],first[field])
+        shop=view()['shop']
+        shop['shelf'][first['i']]=0
+        self.assertNotEqual(game.visitor(shop)['i'],first['i'])
+        self.assertIsNone(game.visitor(shop,n=1)['regularSku'])
+        act('A','收银')
+        command('A','close')
+        self.assertIsNone(command('A','open')['guest']['regularSku'])
+        command('B','skip')
+        command('B','close')
+        self.assertIsNone(command('B','open')['guest']['regularSku'])
+
     def test_trial_cycle(self):
         command('F','setup',i=0,x=-3,z=1,r=0,theme=0)
         self.clock.return_value+=8
