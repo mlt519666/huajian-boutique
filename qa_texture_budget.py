@@ -109,14 +109,16 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    assert result['shadow']==(1024 if mode=='normal' else 512)
    assert result['cloth']['bytes']+result['labels']['bytes']<90000000
   if mode=='low':
-   page.evaluate('''()=>{window.loss=gpuRenderer.getContext().getExtension("WEBGL_lose_context");loss.loseContext()}''')
-   page.wait_for_function('gpuRenderer.getContext().isContextLost()')
-   page.wait_for_timeout(500)
-   page.evaluate('loss.restoreContext()')
-   page.wait_for_function('floor3d.perf().contextRestores===1 && floor3d.perf().textures>50 && floor3d.perf().triangles>0',timeout=100000)
-   restored=page.evaluate('textureProbe()')
-   print('RESTORE',restored,flush=True)
-   assert restored['glError']==0 and restored['cloth']['uploaded'] and not errors,errors
+   for cycle in (1, 2):
+    page.evaluate('''()=>{window.loss=window.loss||gpuRenderer.getContext().getExtension("WEBGL_lose_context");loss.loseContext()}''')
+    page.wait_for_function('gpuRenderer.getContext().isContextLost()')
+    page.wait_for_timeout(450)
+    page.evaluate('loss.restoreContext()')
+    page.wait_for_function(f'floor3d.perf().contextRestores==={cycle} && floor3d.perf().textures>50 && floor3d.perf().triangles>0',timeout=100000)
+    page.wait_for_timeout(300)
+    restored=page.evaluate('textureProbe()')
+    print(f'RESTORE_{cycle}',restored,flush=True)
+    assert restored['glError']==0 and restored['cloth']['uploaded'] and not errors,(cycle,restored['glError'],errors)
    # Exercise secondary overlays (Cast Book + Master Inspect) and verify low-memory shrink & zero errors
    page.evaluate('window.fleurCastBook?.open?.()')
    page.wait_for_function("document.querySelector('#fleurCastOverlay')?.classList.contains('open')",timeout=30000)

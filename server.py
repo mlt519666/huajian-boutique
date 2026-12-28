@@ -166,6 +166,11 @@ def verify_ad_receipt(action, receipt, user, now):
     check(all(e['nonce']!=nonce for e in journal),'该视频奖励已领取','E_REPLAY')
     return journal+[dict(nonce=nonce,action=action,at=now)]
 
+def brand_level_from_reviews(reviews):
+    """Piecewise curve: Lv.1-4 keeps 2 reviews/lv for zero-ad Week 1 pace; Lv.5+ takes 3 reviews/lv."""
+    r=max(0, int(reviews or 0))
+    return (1 + r // 2) if r <= 6 else (4 + (r - 6) // 3)
+
 def staff_daily_wage(st):
     role=next((r for r in catalog.STAFF_ROLES if r['id']==st.get('role')),None)
     return role['dailyWage'] if role else 80
@@ -632,7 +637,7 @@ def ensure_user(users, u):
     acc.setdefault('rateableCoops', [])
     acc.setdefault('transfers', [])
     acc.setdefault('brandReviews', max((sh.get('reviews', 0) for sh in acc['shops']), default=0))
-    acc['brandLevel'] = max(1, 1 + acc['brandReviews'] // 2)
+    acc['brandLevel'] = brand_level_from_reviews(acc['brandReviews'])
     acc.setdefault('sharedSuppliers', sorted({sup for sh in acc['shops'] for sup in sh.get('suppliers', [0])}))
     acc.setdefault('sharedWholesalers', sorted({w for sh in acc['shops'] for w in sh.get('wholesalers', ['W01','W02','W03'])}))
     acc.setdefault('sharedExtUnlocked', sorted({cid for sh in acc['shops'] for cid in sh.get('extUnlocked', [])}))
@@ -651,7 +656,7 @@ def sync_account_shared(acc):
     acc['sharedWholesalers']=sorted(wss)
     acc['sharedExtUnlocked']=sorted(exts)
     acc['brandReviews']=max(0, acc.get('brandReviews', 0))
-    acc['brandLevel']=max(1, 1 + acc['brandReviews'] // 2)
+    acc['brandLevel']=brand_level_from_reviews(acc['brandReviews'])
     for sh in acc['shops']:
         sh['suppliers']=list(acc['sharedSuppliers'])
         sh['wholesalers']=list(acc['sharedWholesalers'])
@@ -664,7 +669,7 @@ def sync_account_shared(acc):
 
 def add_brand_reviews(acc, delta):
     acc['brandReviews']=max(0, acc.get('brandReviews', 0) + delta)
-    acc['brandLevel']=max(1, 1 + acc['brandReviews'] // 2)
+    acc['brandLevel']=brand_level_from_reviews(acc['brandReviews'])
     for sh in acc['shops']:
         sh['reviews']=acc['brandReviews']
         sh['level']=acc['brandLevel']
@@ -928,7 +933,7 @@ def run(world,u,p,now):
                   staff=[dict(id='b2_mgr',name='许青栀',role='stylist',level=4,xp=10,floor=1)],custodian='b2_mgr',
                   layout=[[0,-3,1,0,1],[3,3,1,0,3],[12,-3,-1.5,0]],last='分店 2 · 潮流高定馆营业中')
         b2['ledgerIn']=[16]*6;b2['ledgerSold']=[0]*6
-        me.update(name='人靠衣装旗舰馆',cash=28800,speedLevel=3,soldBranches=[],transfers=[],brandReviews=15,brandLevel=8,
+        me.update(name='人靠衣装旗舰馆',cash=28800,speedLevel=3,soldBranches=[],transfers=[],brandReviews=18,brandLevel=8,
                   sharedSuppliers=[0,1,2,3,4,5],sharedWholesalers=['W01','W02','W03','W04','W05','W06','W07','W08','W09','W10','W11','W12','W13','W14'],
                   sharedExtUnlocked=list(range(6,len(catalog.CATALOG_200))),shops=[flagship_store(now),b1,b2],at=0)
         sync_account_shared(me)
@@ -977,7 +982,7 @@ def run(world,u,p,now):
             baseBonus=spec['baseBonus'],revenueRate=spec['revenueRate'],maxBonus=spec['maxBonus'],
         )
         me.update(
-            cash=12000,speedLevel=3,soldBranches=[],transfers=[],brandReviews=15,brandLevel=8,
+            cash=12000,speedLevel=3,soldBranches=[],transfers=[],brandReviews=18,brandLevel=8,
             sharedSuppliers=[0,1,2,3,4,5],
             sharedWholesalers=['W01','W02','W03','W04','W05','W06','W07','W08','W09','W10','W11','W12','W13','W14'],
             sharedExtUnlocked=list(range(6,len(catalog.CATALOG_200))),
@@ -1923,14 +1928,19 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取周转补贴','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(me['cash']<100,'当前资金充足，无需应急周转补贴')
-        ad_cash=min(120,cash_left)
+        relief_cap=float(BALANCE.get('adRewards',{}).get('reliefCap',85))
+        ad_cash=min(relief_cap,cash_left)
         me['cash']=round(me['cash']+ad_cash,1)
         s['last']=f'应急周转补贴已到账 +¥{ad_cash}（今日 {me["adReliefCountToday"]}/2）'
     elif a=='ad_daily_bonus':
         check(not fi and not w,'仅店主本人可领取日结补贴','E_PERMISSION')
         check(s['closed'] and s.get('bill'),'请先打烊生成营业日报后再领取')
         check(not s['bill'].get('adBonusClaimed'),'本日营业补贴已领取','E_DUPLICATE')
-        ad_cash=bonus=round(min(cash_left,180.0,max(60.0,s['bill'].get('sales',0)*0.2)),1)
+        rw=BALANCE.get('adRewards',{})
+        rate=float(rw.get('dailyBonusRate',0.15))
+        bmin=float(rw.get('dailyBonusMin',35))
+        bcap=float(rw.get('dailyBonusCap',110))
+        ad_cash=bonus=round(min(cash_left,bcap,max(bmin,s['bill'].get('sales',0)*rate)),1)
         s['bill']['adBonusClaimed']=True
         s['bill']['adBonus']=bonus
         me['cash']=round(me['cash']+bonus,1)
@@ -1996,15 +2006,20 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
-        ad_cash=amt=min(cash_left,360.0 if s['level']>=6 else 260.0 if s['level']>=4 else 160.0)
+        rw=BALANCE.get('adRewards',{})
+        tiers=rw.get('vipTiers',[90,130,160])
+        vip_rev=int(rw.get('vipReviews',1))
+        vip_sec=int(rw.get('vipPromoSeconds',45))
+        raw_amt=float(tiers[2] if s['level']>=6 else tiers[1] if s['level']>=4 else tiers[0])
+        ad_cash=amt=min(cash_left,raw_amt)
         me['cash']=round(me['cash']+amt,1)
         s['sales']=round(s['sales']+amt,1);s['totalSales']=round(s['totalSales']+amt,1);s['profit']=round(s['profit']+amt,1)
         s['vipCount']=s.get('vipCount',0)+1
-        add_brand_reviews(me,2)
+        if vip_rev:add_brand_reviews(me,vip_rev)
         s['satisfaction']=min(100,s['satisfaction']+6)
         s['boost']=min(30,s['boost']+12)
-        s['promoUntil']=max(s.get('promoUntil',0),now)+35
-        s['last']=f'🌟 时尚博主探店大单成交 +¥{amt} · 全店好评 +2 · 满意度 +6！'
+        s['promoUntil']=max(s.get('promoUntil',0),now)+vip_sec
+        s['last']=f'🌟 时尚博主探店成交 +¥{amt} · 全店好评 +{vip_rev} · 满意度 +6 · {vip_sec} 秒热潮！'
     elif a=='ad_staff_boost':
         check(not fi and not w,'仅店主本人可开启全员特训提速','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')

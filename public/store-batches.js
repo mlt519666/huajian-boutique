@@ -131,7 +131,7 @@ export function storeBatches(renderer,scene,tintFor,groundMaterials){
   }
   layer.add(mesh)
  }
- return function draw(view){
+ function draw(view){
   frame++
   scene.updateMatrixWorld()
   view.updateWorldMatrix(true,false)
@@ -160,4 +160,11 @@ export function storeBatches(renderer,scene,tintFor,groundMaterials){
    }
   }
  }
+ draw.reset=()=>{
+  for(const b of cache.values()){try{b.mesh?.dispose()}catch{}}
+  cache.clear()
+  for(const group of fixed.values()){try{group.mesh?.geometry?.dispose()}catch{}}
+  fixed.clear()
+ }
+ return draw
 }

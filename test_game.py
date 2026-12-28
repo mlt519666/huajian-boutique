@@ -942,13 +942,16 @@ class ShopTest(unittest.TestCase):
         r_des=reward('ad_design_bonus','rec_des_1')
         self.assertEqual(r_des['shop']['stock'][6],before_d+3)
         self.assertTrue(r_des['inventoryAudit']['balanced'])
-        # VIP visit scales by level (Lv.2 -> ¥160) & Staff boost promotes lowest-level staff only
+        # VIP visit scales by level (Lv.2 -> ¥90 under Batch 2 cap) & Staff boost promotes lowest-level staff only
         def bump_lv2(w):
             w['users']['D']['brandReviews']=2;w['users']['D']['brandLevel']=2;w['users']['D']['shops'][0]['level']=2
         edit_db(bump_lv2)
         cash_pre=view('D')['cash']
         r_vip=reward('ad_vip_visit','rec_vip_lv2')
-        self.assertEqual(r_vip['cash'],round(cash_pre+160,1))
+        self.assertEqual(r_vip['cash'],round(cash_pre+90,1))
+        self.assertEqual(r_vip['brandReviews'],3)
+        # Piecewise brand curve: Lv.1-4 = 2 reviews/lv, Lv.5+ = 3 reviews/lv
+        self.assertEqual([game.brand_level_from_reviews(r) for r in (0,2,4,6,8,9,12)], [1,2,3,4,4,5,6])
         command('D','hire_staff',role='cashier',floor=1)
         command('D','hire_staff',role='stylist',floor=1)
         edit_db(lambda w: w['users']['D']['shops'][0]['staff'][0].__setitem__('level',3))

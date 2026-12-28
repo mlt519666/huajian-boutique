@@ -53,7 +53,7 @@ def check_rejections():
     claim(state,now=NOW+900)
     reject(state,'E_AD_LIMIT',now=NOW+1800)
     user=state['users']['owner']
-    user.update(adCashDay='1970-01-01',adCashToday=350,cash=20)
+    user.update(adCashDay='1970-01-01',adCashToday=game.BALANCE['adDailyCashCap'],cash=20)
     reject(state,'E_AD_CASH',action='ad_relief',now=NOW+1800)
     for key in ['Skip','Relief','Fabric','Gacha','Airdrop','AutoTidy']:
         user['ad'+key+'Day']='1970-01-01'
@@ -102,7 +102,7 @@ def check_awards():
             print(a,'OK')
             continue
         cash=round(d['cash']-user['cash'],1)
-        assert cash==dict(ad_vip_visit=350,ad_daily_bonus=180,ad_gacha=55,ad_relief=120,ad_offline_double=710).get(a,0),(a,cash)
+        assert cash==dict(ad_vip_visit=160,ad_daily_bonus=110,ad_gacha=55,ad_relief=85,ad_offline_double=520).get(a,0),(a,cash)
         if a=='skip_build':assert t['floorMeta']['2']['readyAt']==NOW
         if a=='ad_daily_bonus':assert t['bill']['adBonusClaimed']
         if a=='ad_gacha':

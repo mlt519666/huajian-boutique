@@ -1,5 +1,5 @@
 import {compressWeave} from './cloth-bc1.js'
-import {storeBatches} from './store-batches.js'
+import {storeBatches} from './store-batches.js?v=m43r2'
 import {loadGLB,cloneCharacterGLB,clonePropGLB,groundObject,initParisianPBR} from './glb.js'
 import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} from './char-asset-pipeline.js?v=m43r7'
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
@@ -133,29 +133,51 @@ let studioEnv=pbrLib.envTex
 scene.environment=studioEnv
 scene.environmentIntensity=0.68
 const sceneBootAt=performance.now()
-let contextLost=false,contextRestores=0,renderFrame=0
+let contextLost=false,contextRestores=0,pendingRestoreAck=false,renderFrame=0
 const frameTimes=[]
+const RESTORE_TEX_KEYS=['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap','alphaMap','emissiveMap']
 canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault();contextLost=true;cancelAnimationFrame(renderFrame)
+ e.preventDefault();contextLost=true;pendingRestoreAck=false;cancelAnimationFrame(renderFrame)
  window.feedback?.('⏳ 正在恢复 3D 画面…')
 },false)
 canvas.addEventListener('webglcontextrestored',()=>{
- contextLost=false;contextRestores++
  cancelAnimationFrame(renderFrame)
- R.shadowMap.needsUpdate=true;lastReflection=-Infinity
- adaptSum=adaptFrames=0;frameTimes.length=0
- try{studioEnv?.dispose?.();studioEnv=makeStudioEnv(R);scene.environment=pbrLib.envTex=studioEnv}catch{}
- scene.traverse(o=>{
-  const ms=Array.isArray(o.material)?o.material:[o.material]
-  for(const m of ms){
-   if(!m)continue
-   if(m.map)m.map.needsUpdate=true
-   if(m.bumpMap)m.bumpMap.needsUpdate=true
-   m.needsUpdate=true
+ contextLost=true
+ try{
+  drawInterior?.reset?.()
+  R.resetState()
+  R.shadowMap.needsUpdate=true;lastReflection=-Infinity
+  adaptSum=adaptFrames=0;frameTimes.length=0
+  // Rebuild PMREM environment in the restored context without deleting dead handles from the lost context.
+  try{studioEnv=makeStudioEnv(R);scene.environment=pbrLib.envTex=studioEnv}catch{}
+  for(const rb of railBatches){
+   if(rb?.mesh?.instanceMatrix)rb.mesh.instanceMatrix.needsUpdate=true
+   if(rb?.mesh?.instanceColor)rb.mesh.instanceColor.needsUpdate=true
   }
- })
- last=performance.now()
- renderFrame=requestAnimationFrame(render)
+  const seenTex=new Set(),seenSkel=new Set()
+  scene.traverse(o=>{
+   if(o.isSkinnedMesh&&o.skeleton&&!seenSkel.has(o.skeleton)){
+    seenSkel.add(o.skeleton)
+    if(o.skeleton.boneTexture)o.skeleton.boneTexture.needsUpdate=true
+   }
+   const ms=Array.isArray(o.material)?o.material:[o.material]
+   for(const m of ms){
+    if(!m)continue
+    for(const k of RESTORE_TEX_KEYS){
+     const tx=m[k]
+     if(tx&&!seenTex.has(tx)){seenTex.add(tx);tx.needsUpdate=true}
+    }
+    m.needsUpdate=true
+   }
+  })
+  const gl=R.getContext()
+  for(let k=0;k<8&&gl&&gl.getError()!==0;k++){}
+ }finally{
+  contextLost=false
+  pendingRestoreAck=true
+  last=performance.now()
+  renderFrame=requestAnimationFrame(render)
+ }
  window.feedback?.('✨ 3D 画面已恢复')
 },false)
 const flatTints=new WeakSet()
@@ -6752,6 +6774,7 @@ function render(t){
   if(++shadowFrameTick%(lowMemory?8:4)===0)R.shadowMap.needsUpdate=true
   reflectShop(view,t);renderStore(view)
  }
+ if(pendingRestoreAck){pendingRestoreAck=false;contextRestores++}
  camera.visible=true
  renderFrame=requestAnimationFrame(render)
 }

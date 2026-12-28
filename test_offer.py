@@ -183,7 +183,7 @@ class OfferTest(unittest.TestCase):
             reward('rcpt_rich')
         self.world['users']['host']['cash']=40
         r1=reward('rcpt_001')
-        self.assertEqual(r1['cash'],160)
+        self.assertEqual(r1['cash'],125)
         self.world['users']['host']['cash']=40
         with self.assertRaises(ValueError):
             reward('rcpt_001')

@@ -12,7 +12,7 @@
 | 批次 | 目标与核心改动 | 验收标准 | 状态 |
 |---|---|---|---|
 | **Batch 1** | **TapTap 一键登录 + 新手激励广告「旗舰店 1 日体验（营收转创业金）」**<br>1. 前端 TapTap 一键登录入口（`window.tap.login()` / OAuth 桥接）+ 后端 `/auth/taptap` 验签、游客一键绑定迁移、无密码账号注销兼容<br>2. 新增第 14 个广告位 `ad_flagship_trial`（新店终身限 1 次，HMAC-SHA256 验票 + 防重）；独立沙盒态体验 1 天满配旗舰店，结转净营收折算创业补贴（保底 ¥120 + 净营收 30%，封顶 ¥350），不看广告保留完整 ¥880 起步与首日免租<br>3. 梳理登录页原免费 `showcase` 入口冲突，保留 URL `?showcase=1` 供内部验收 | 1. TapTap 登录/绑定/防重单测与浏览器回归全绿<br>2. 新注册双选流（直接 ¥880 开店 vs 看广告体验 1 天旗舰店带走补贴）闭环完整，沙盒数据零泄漏回新店<br>3. 公网预览与 GitHub 同步可用 | ✅ 已完成 |
-| **Batch 2** | **广告通胀收敛（7/14/30 日平衡）+ 低端机上下文恢复稳定性加固**<br>1. 收敛 `ad_vip_visit`（好评 +2→+1，现金降约 25%）、`ad_daily_bonus`（20%→15%，上限 ¥150）、`ad_relief` 与 `adDailyCashCap`（¥350→¥200–220）<br>2. 品牌等级改分段曲线（Lv.1–4 每 2 好评 1 级保护无广告体验，Lv.5 起每 3 好评 1 级防通胀）<br>3. 修复 `webglcontextrestored` 首帧竞态偶发 `glError: 1282` | 1. 含新手体验补贴在内的 7/14/30 日模拟：广告现金占比 ≤20%、7 日店级 ≤Lv.6–7<br>2. `qa_texture_budget.py low` 连续上下文丢失/恢复零 `glError` | 待启动 |
+| **Batch 2** | **广告通胀收敛（7/14/30 日平衡）+ 低端机上下文恢复稳定性加固**<br>1. 收敛 `ad_vip_visit`（好评 +2→+1，现金 ¥160/260/360→¥90/130/160，热潮 45s）、`ad_daily_bonus`（20%→15%，上限 ¥110）、`ad_relief`（¥120→¥85）与 `adDailyCashCap`（¥350→¥160）<br>2. 品牌等级改分段曲线（Lv.1–4 每 2 好评 1 级保护无广告体验，Lv.5 起每 3 好评 1 级防通胀）<br>3. 修复 `webglcontextrestored` 首帧竞态偶发 `glError: 1282`（`storeBatches.reset()` + 全通道 PBR/骨骼纹理重置 + 首帧落盘确认） | 1. 含新手体验补贴在内的 7/14/30 日模拟：日常广告现金占比 ≤20%（实测 19.2%/17.6%/16.9%）、7 日店级 Lv.6<br>2. `qa_texture_budget.py low` 连续 2 轮上下文丢失/恢复零 `glError` | ✅ 已完成 |
 | **Batch 3** | **第一人称首单手感 + 防眩晕一键回正/工位传送 + 封测埋点上线**<br>1. HUD 新增「一键回正视角」+ 店内关键工位/区域快捷瞬切（收银台/货架/改衣台/设计台/后场/电梯）<br>2. 首单触屏容错：扫码/装袋增大吸附与目标高亮，提供可选「快捷协助扫码」（保留手动扫码额外奖励）<br>3. 公网开启 `SHOP_DIAGNOSTICS=1` + 漏斗/错误/FPS 聚合统计，为 3–5 人盲测提供真实数据 | 1. 触屏首单流畅无卡手，视角回正与区域瞬切无穿墙/坐标错乱<br>2. 公网 `/api/events` 与 `/api/client_error` 正常采集脱敏指标 | 待启动 |
 | **Batch 4** | **轻留存钩子 + 10 位 3D 人物图鉴回流 + 商店页实拍素材**<br>1. 新增 7 日签到、每日限时订单、周流行趋势（色系/品类标签溢价），成就扩充至 15–20 项<br>2. 将 10 位真实 3D 人物档案接入 VIP 委托、熟客回头与普通订单偏好台词<br>3. 重录最新 30–60s 首单录屏，补齐打烊日报/广告角标/图鉴完整 UI/旗舰体验日截图 | 1. 留存功能单测与全量回归通过<br>2. 商店页素材全部围绕「第一人称 3D 实景开店」定位产出 | 待启动 |
 | **Batch 5** | **GLB 资产压缩瘦身 + 真机矩阵与 TapTap 正式上架联调**<br>1. 按 TapTap 包体规则推进 GLB 几何/贴图压缩与 `gallery/cast/catalog` 按需优化<br>2. 配合外部条件完成：TapTap 正式 `Client ID / Secret`、真实 `adUnitId` 与服务端回调、域名 HTTPS/ICP、Android 低端机与 iOS WebView 实测、3–5 人无提示盲测 | 1. 包体与首屏满足 TapTap 实测规范<br>2. 真机 FPS、内存、温升、广告与登录全部实测留证 | 待启动（需外部凭证/真机） |
@@ -43,4 +43,13 @@
 
 ---
 
-*（后续每完成一个批次，将按 `Batch 2`、`Batch 3`… 顺序在此追加问题记录、实测指标、GitHub Commit 与公网验收入口。）*
+### Batch 2 记录 · 2026-12-28（广告通胀收敛 + 低端机 WebGL 上下文恢复加固）
+
+| 编号 | 碰到的问题 | 根本原因 | 解决方案 | 验收证据 |
+|---|---|---|---|---|
+| **LOG-009** | 收敛广告通胀时，初试 `adDailyCashCap = 180` 在 7 日模型中日常广告现金占比为 21.0%（略超 20% 门槛）；另外改用分段品牌曲线后，`showcase` 预设 `brandReviews=15` 从 Lv.8 落到 Lv.7 导致 `test_game.py` 断言失败 | （1）首周基础销量低（6–12 件/天），日帽 ¥180 仍略高；（2）Lv.5 起改为 3 好评/级后，Lv.8 需 `6 + 4×3 = 18` 条好评 | 将日帽进一步收紧至 `¥160`（`ad_vip_visit` ¥90/130/160 +1 好评、`ad_daily_bonus` 15% 上限 ¥110、`ad_relief` 上限 ¥85）并统一收归 `config/balance.json:adRewards`；同步将 `showcase`/`ad_flagship_trial` 预设好评调整为 `18` 保持旗舰展示 Lv.8，更新 `test_game.py`/`test_offer.py`/`verify_ad_forgery.py` | `simulate_ad_week.py` 7/14/30 日日常占比 19.2% / 17.6% / 16.9%，7 日 Lv.6（原 Lv.10）；50 项单测与 14 项广告契约全绿 |
+| **LOG-010** | 解决 `LOG-003` 遗留：低配环境 `WEBGL_lose_context` 恢复瞬间偶发 `glError: 1282`（`GL_INVALID_OPERATION`） | 排查发现 4 处根因：（1）`store-batches.js` 缓存的 `BatchedMesh` 持有旧上下文 GPU `DataTexture`（`_matricesTexture`/`_colorsTexture`），恢复后未释放重建；（2）`SkinnedMesh` 的 `skeleton.boneTexture` 与 PBR 多通道贴图（`normal/roughness/ao` 等）未标 `needsUpdate`；（3）对已失效上下文的 `studioEnv` 调用 `dispose()` 触发无效句柄删除；（4）`contextRestores++` 在首帧绘制完成前即自增 | 为 `storeBatches` 新增 `draw.reset()` 并在 `webglcontextrestored` 清空重建批次与 `R.resetState()`；全量标记 8 类 PBR 通道、`railBatches` 实例矩阵与 `skeleton.boneTexture` 刷新；不销毁已失活的旧 PMREM 句柄；改为首帧恢复渲染落盘后再递増 `contextRestores`；并在 `qa_texture_budget.py` 升级为连续 2 轮丢失/恢复压测 | `qa_texture_budget.py low`：`RESTORE_1` 与 `RESTORE_2` 均 `glError: 0`，`gpuTextures` 稳定（454 → 452 无泄漏）；`qa_interior.py` 入口 329 calls |
+
+---
+
+*（后续每完成一个批次，将按 `Batch 3`、`Batch 4`… 顺序在此追加问题记录、实测指标、GitHub Commit 与公网验收入口。）*

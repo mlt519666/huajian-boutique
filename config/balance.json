@@ -2,7 +2,16 @@
   "schema_version": "2.0.0",
   "adDailyGlobalLimit": 14,
   "adCooldownSeconds": 45,
-  "adDailyCashCap": 350,
+  "adDailyCashCap": 160,
+  "adRewards": {
+    "reliefCap": 85,
+    "dailyBonusRate": 0.15,
+    "dailyBonusMin": 35,
+    "dailyBonusCap": 110,
+    "vipTiers": [90, 130, 160],
+    "vipReviews": 1,
+    "vipPromoSeconds": 45
+  },
   "adSlots": {
     "skip_build":        {"limit": 3, "cooldown": 600},
     "ad_relief":         {"limit": 2, "cooldown": 1800},

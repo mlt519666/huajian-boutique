@@ -2527,8 +2527,8 @@ function openPage(a){
  const live=(s.showUntil||0)>d.now,left=Math.max(0,Math.ceil((s.showUntil||0)-d.now))
  const evs=window.BOUTIQUE_DATA?.STORE_EVENTS||window.BOUTIQUE_DATA?.B1_EVENTS||[]
  const hasB1=!!s.hasBasement
- const vipAmt=Math.min(d.adBudget?.cashLeft??0,s.level>=6?360:s.level>=4?260:160)
- const vipAdCard=adAvailable()&&s.level>=2&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adVipLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>时尚博主 / VIP 探店大单</b><small>零成本邀约知名博主到店拍摄下单：直入 ¥'+vipAmt+'（随店级提升）· 好评 +2 · 满意度 +6 · 35 秒热潮</small></div>'+adBtn('免费邀约（余 '+(d.adVipLeftToday??1)+'）','openAdVip','gold')+'</div></div>':''
+ const vipAmt=Math.min(d.adBudget?.cashLeft??0,s.level>=6?160:s.level>=4?130:90)
+ const vipAdCard=adAvailable()&&s.level>=2&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adVipLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>时尚博主 / VIP 探店</b><small>零成本邀约知名博主到店拍摄下单：直入 ¥'+vipAmt+'（受当日现金帽限制）· 好评 +1 · 满意度 +6 · 45 秒热潮</small></div>'+adBtn('免费邀约（余 '+(d.adVipLeftToday??1)+'）','openAdVip','gold')+'</div></div>':''
  html='<div class="splitCol"><div class="runwayBanner"><b>门店主题活动</b><small>累计举办 '+(s.showCount||0)+' 场 · VIP 会员 '+(s.vipCount||0)+' 位 · 同一时段单次生效</small></div>'+vipAdCard+
  '<div class="cards2">'+evs.map(ev=>{
   const lockedB1=ev.reqB1&&!hasB1
@@ -2573,7 +2573,7 @@ function openPage(a){
  const offPend=d.offlinePending?.amount>0?d.offlinePending:null
  const hasStaff=(s.staff||[]).length>0
  const boostLeft=Math.max(0,Math.ceil((s.staffBoostUntil||0)-d.now))
- const vipAmt=Math.min(d.adBudget?.cashLeft??0,s.level>=6?360:s.level>=4?260:160)
+ const vipAmt=Math.min(d.adBudget?.cashLeft??0,s.level>=6?160:s.level>=4?130:90)
  const hasGachaUnlock=s.level>=3||s.layout.some(x=>x[0]===9)||(s.owned?.[9]||0)>0
  const hasFabricUnlock=s.level>=2||s.designs.length>BASE_COUNT||(s.wholesalers||[]).includes('W12')
  const needSize=!!(g&&(g.sizeShortage||(s.shelf[g.i]||0)<=0))
@@ -2584,7 +2584,7 @@ function openPage(a){
   {title:'队首缺码急救调货',desc:needSize?'队首顾客「'+lineName(g.i)+'（'+(g.size||'M')+' 码）」缺货，立即急救调货 +1 件直上货架促成成交':'当队首顾客因缺尺码/断货红标提醒时激活，紧急调货 1 件直上货架',left:(d.adRestockSizeLeftToday??2)+'/2',ok:!s.closed&&needSize&&(d.adRestockSizeLeftToday??2)>0,act:'openAdRestockSize',btn:'急救调货 +1 件'},
   {title:'一键全店理货整理',desc:canTidy?'立即整理全部试衣间留件并将仓库存货自动补满货架（满意度 +4）':'当试衣间有留件或仓库有待上架存货时可用，省去逐件搬箱整理',left:(d.adAutoTidyLeftToday??2)+'/2',ok:!s.closed&&canTidy&&(d.adAutoTidyLeftToday??2)>0,act:'openAdAutoTidy',btn:'一键整理补架'},
   {title:'原创高定增产 +3 件',desc:hasDesign?'为最新原创高定免费额外增产 +3 件入库，扩大独家毛利':'在右侧设计台创作首款原创服装后解锁，每次免费增产 +3 件',left:(d.adDesignBonusLeftToday??2)+'/2',ok:!s.closed&&hasDesign&&(d.adDesignBonusLeftToday??2)>0,act:hasDesign?'openAdDesignBonus':'设计',btn:hasDesign?'高定增产 +3 件':'去原创设计台',plain:!hasDesign},
-  {title:'时尚博主探店大单',desc:s.level>=2?'邀约 VIP 博主探店立得 ¥'+vipAmt+'（随店级及剩余额度变化）、好评 +2、满意度 +6 与 35 秒热潮':'店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收与好评热潮',left:(d.adVipLeftToday??1)+'/1',ok:!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'邀约探店 +¥'+vipAmt},
+  {title:'时尚博主探店',desc:s.level>=2?'邀约 VIP 博主探店立得 ¥'+vipAmt+'（随店级及剩余额度变化）、好评 +1、满意度 +6 与 45 秒热潮':'店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收、好评与热潮',left:(d.adVipLeftToday??1)+'/1',ok:!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'邀约探店 +¥'+vipAmt},
   {title:'免费高定面料补给',desc:hasFabricUnlock?'立即获得 2 卷高定面料（价值 ¥90），原创复产每卷额外增产 +4 件':'达 Lv.2、创作原创或签约面料商后解锁，每次领 2 卷高定面料',left:(d.adFabricLeftToday??2)+'/2',ok:!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??2)>0,act:'openAdFabric',btn:'领 2 卷面料'},
   {title:'限时客流热潮',desc:'立刻开启 45 秒进店高峰，提升客流与成交节奏（预算 +12 · 满意 +5）',left:(d.adRushLeftToday??2)+'/2',ok:!s.closed&&(d.adRushLeftToday??2)>0,act:'openAdRush',btn:'开启热潮'},
   {title:'免费幸运扭蛋',desc:hasGachaUnlock?'免 ¥25 直接抽取金币福袋、好评徽章或限定金蛋':'店铺达 Lv.3 或购入花间扭蛋机后解锁免费加抽',left:(d.adGachaLeftToday??2)+'/2',ok:!s.closed&&hasGachaUnlock&&s.gachaCount<8&&(d.adGachaLeftToday??2)>0,act:'openAdGacha',btn:'免费抽 1 次'},
@@ -2592,8 +2592,8 @@ function openPage(a){
   {title:'员工特训晋升提速',desc:boostLeft>0?'全员双倍服务提速生效中（剩余 '+boostLeft+'s）':hasStaff?'为最低级在岗员工免费升 1 级，并开启全员 3 分钟双倍服务提速':'招募至少 1 名员工后可用，免费晋升 1 名员工并全员 3 分钟效率翻倍',left:(d.adStaffLeftToday??1)+'/1',ok:!s.closed&&hasStaff&&(d.adStaffLeftToday??1)>0,act:hasStaff?'openAdStaffBoost':'staff',btn:hasStaff?'特训晋升提速':'去招募员工',plain:!hasStaff},
   {title:'施工加速完工',desc:buildingFl?'立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'扩建新楼层施工期间可用，跳过等待立即开放',left:(d.adSkipLeftToday??3)+'/3',ok:!!buildingFl&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'立即完工':'去扩建楼层',plain:!buildingFl},
   {title:'离店托管收益加成',desc:offPend?'当前可领 ¥'+fmt(offPend.amount)+'，看视频加成到账 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)):'离开店铺 2 分钟以上归来自动结算托管收益，可免费领或加成领',left:(d.adOfflineLeftToday??2)+'/2',ok:!!offPend&&(d.adOfflineLeftToday??2)>0,act:'openAdOfflineDouble',btn:'加成领取'},
-  {title:'应急周转补贴',desc:'资金低于 ¥100 时领取最高 ¥120 应急资金，轻松渡过缺货期',left:(d.adReliefLeftToday??2)+'/2',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??2)>0,act:'openAdRelief',btn:'领周转补贴'},
-  {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 20% 补贴（最高 ¥180，受当日现金额度限制）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
+  {title:'应急周转补贴',desc:'资金低于 ¥100 时领取最高 ¥85 应急资金，平稳渡过缺货期',left:(d.adReliefLeftToday??2)+'/2',ok:d.cash<100&&!s.closed&&(d.adReliefLeftToday??2)>0,act:'openAdRelief',btn:'领周转补贴'},
+  {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 15% 补贴（最高 ¥110，受当日现金额度限制）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
  ]
  perks.sort((a,b)=>(b.ok?1:0)-(a.ok?1:0))
  html='<div class="perkBanner"><div><b>店铺福利 · 13 项自愿激励</b><small>不看视频也能完整体验全部玩法；激励视频仅在主动点击后播放，今日总次数剩 '+(d.adBudget?.globalLeft??0)+' 次，现金奖励剩 ¥'+fmt(d.adBudget?.cashLeft??0)+'，UTC 0:00 重置。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
@@ -2641,7 +2641,7 @@ function openPage(a){
   '<small>转入新店后总启动资金：<b>¥'+fmt(Math.round((tr.starterCash+tr.bonusEstimate)*10)/10)+'</b>（原 ¥'+tr.starterCash+' + 补贴 ¥'+fmt(tr.bonusEstimate)+'，首日免租）</small>'+
   btn('领取 +¥'+fmt(tr.bonusEstimate)+' 补贴 · 正式开我的新店','finishFlagshipTrial','gold wide','shop')+'</div>'):''
  const leftRec=trialSettleBox+dailyOrderHtml()+(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="emptyDock">'+icon('receipt')+'<p>首张结算小票将在今日打烊后生成。</p></div>')+
- (!tr?.active&&r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 20% 日结经营补贴（最高 ¥180，受当日现金额度限制）','openAdBonus','gold wide'):'')+
+ (!tr?.active&&r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 15% 日结经营补贴（最高 ¥110，受当日现金额度限制）','openAdBonus','gold wide'):'')+
  (!tr?.active&&s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
  const rightRec='<div class="splitCol">'+reportDetails(r)+'<div class="v2Audit"><b>核心款与原创 · 五账 '+(aud.balanced?'平衡':'待核对')+'</b>'+auditDetails(aud)+'</div></div>'
  html='<div class="split2"><div class="splitCol">'+leftRec+'</div>'+rightRec+'</div>'
@@ -3035,7 +3035,7 @@ window.taptapBridge={
   if(!window.taptapBridge.isTapHost())return false
   try{return localStorage.getItem('fleur-ad-consent')===null}catch{return true}
  },
- slots:['skip_build','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_offline_double','ad_restock_size','ad_auto_tidy','ad_design_bonus'],
+ slots:['skip_build','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_offline_double','ad_restock_size','ad_auto_tidy','ad_design_bonus','ad_flagship_trial'],
  setPrivacyConsent(ok){
   tapPrivacyConsented=!!ok
   if(!tapPrivacyConsented){
