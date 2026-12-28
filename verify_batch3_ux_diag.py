@@ -121,11 +121,11 @@ def test_browser_batch3():
             assert s1['scrollH'] <= s1['clientH'] + 2, f'Layer 1 still overflows: {s1}'
             page.screenshot(path=out / '01-step1-clean-auth.png')
 
-            # 2. Layer 2: Setup + Dual Choice (Flagship Ad Trial vs No-Ad Starter)
+            # 2. Layer 2: Setup only
             page.click('button[data-a="openStep:2"]')
-            page.wait_for_selector('button[data-a="openAdFlagshipTrial"]', timeout=10000)
+            assert not page.locator('button[data-a="openAdFlagshipTrial"]').count()
             page.wait_for_selector('button[data-a="setup"]', timeout=10000)
-            page.screenshot(path=out / '02-step2-setup-and-ad.png')
+            page.screenshot(path=out / '02-step2-setup.png')
 
             # 3. Enter starter store, dismiss tutorial to test free-roam Recenter + Warp + Checkout Assist
             page.click('button[data-a="setup"]')

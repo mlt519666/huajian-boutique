@@ -66,11 +66,43 @@ def check_rejections():
     reject(midnight,'E_REPLAY',now=86401,receipt=ticket)
     reject(midnight,'E_AD_WAIT',now=86401)
 
+def check_trial_restore():
+    import json
+    action='ad_flagship_trial'
+    state=world()
+    user=state['users']['owner']
+    user.update(guideSeen=True,guideCompleted=True,cash=1723,speedLevel=2)
+    user['shops'].append(deepcopy(user['shops'][0]))
+    user['at']=1
+    shop=user['shops'][1]
+    shop.update(day=3,expanded=True,theme=2,clockElapsed=84)
+    shop['staff']=[dict(id='manager',role='cashier',level=1,xp=0,floor=1,name='A')]
+    view=claim(state,action,at=1,day=3)
+    assert 'saved' not in view['flagshipTrial']
+    state=json.loads(json.dumps(state))
+    finish=dict(action='finish_flagship_trial',at=0,day=1,job=None)
+    legacy=deepcopy(state)
+    legacy['users']['owner']['flagshipTrial'].pop('saved')
+    assert game.run(legacy,'owner',finish,NOW+20)['shop']['day']==1
+    restored=game.run(state,'owner',finish,NOW+600)
+    assert restored['at']==1 and restored['count']==2 and restored['speedLevel']==2
+    assert restored['cash']==1843 and restored['shop']['staff']==shop['staff']
+    assert restored['shop']['expanded'] and restored['shop']['clockElapsed']==84
+    assert not restored['flagshipTrialEligible']
+    reject(state,action='finish_flagship_trial',now=NOW+601)
+    print('TRIAL RESTORE OK')
+
 def check_awards():
     for a in game.AD_ACTIONS:
         if a=='ad_flagship_trial':
             state=dict(users={},jobs=[])
-            game.run(state,'owner',None,NOW)
+            assert not game.run(state,'owner',None,NOW)['flagshipTrialEligible']
+            reject(state,'E_TRIAL_USED',action=a)
+            game.run(state,'owner',dict(action='starter'),NOW)
+            reject(state,'E_TRIAL_USED',action=a)
+            game.run(state,'owner',dict(action='mark_guide_seen',completed=True),NOW)
+            state['users']['owner']['shops'][0].update(day=2,theme=2)
+            state['users']['owner']['cash']=710
         else:
             state=world('starter' if a in ('ad_restock_size','ad_auto_tidy','ad_relief','ad_daily_bonus') else 'showcase')
         user=state['users']['owner']
@@ -97,8 +129,12 @@ def check_awards():
             fin=game.run(state,'owner',dict(action='finish_flagship_trial',at=0,day=1,job=None,key='fin_trial'),NOW+60)
             assert fin['flagshipTrial'] is None
             assert fin['flagshipTrialDone']['bonus']==270.0
-            assert fin['cash']==1150.0 and fin['brandLevel']==1 and len(fin['shop']['floorMeta'])==1
+            assert fin['cash']==980.0 and fin['shop']['day']==2 and fin['shop']['theme']==2 and fin['brandLevel']==1 and len(fin['shop']['floorMeta'])==1
             assert not fin['flagshipTrialEligible']
+            assert fin['shop']['clockElapsed']==baseline['clockElapsed']
+            assert fin['shop']['arrivals']==[x+60 for x in baseline['arrivals']]
+            assert fin['shop']['satisfaction']==baseline['satisfaction']
+            assert fin['shop']['layout']==baseline['layout']
             print(a,'OK')
             continue
         cash=round(d['cash']-user['cash'],1)
@@ -122,4 +158,5 @@ if __name__=='__main__':
     with patch.dict('os.environ', SHOP_AD_SECRET=TEST_KEY):
         check_rejections()
         check_awards()
+        check_trial_restore()
         print('AD CONTRACT OK: 14 slots, signature, scope, replay, time, gates, limits, cooldowns, reset, cash cap')

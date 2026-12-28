@@ -99,7 +99,7 @@ async function requestRewarded(action,ok,fallback,extra={}){
  shopEvent('ad_request',action)
  try{
   const result=adPreviewReady()&&!window.rewardedConstruction?.available?.()
-   ?await runPreviewAdModal(action,action==='ad_flagship_trial'?'免费体验 1 天超高级旗舰店':'店铺自愿激励视频')
+   ?await runPreviewAdModal(action,action==='ad_flagship_trial'?'体验 1 天高端旗舰店':'店铺自愿激励视频')
    :await window.rewardedConstruction.request({action,kind:action,userId,branch:d.at,...extra})
   if(result?.rewarded)shopEvent('ad_complete',action)
   if(!result?.rewarded||!result.receipt||!adAvailable()||userId!==d.adSubject){
@@ -1293,7 +1293,7 @@ async function submitTapTapLogin(bindCurrent=true){
   if(page==='account')modal.close()
   if(!await sync(null,true)){location.reload();return}
   if(page==='开店'&&!s?.setup){openStep=2;opening()}
-  toast(res.migrated?'TapTap 登录成功！当前游客店铺已自动绑定云端存档':res.isNew?'TapTap 一键登录成功！可选直接开店或先体验 1 天旗舰店':'欢迎回来，'+res.user.displayName+' · TapTap 云端进度已同步')
+  toast(res.migrated?'TapTap 登录成功！当前游客店铺已自动绑定云端存档':res.isNew?'TapTap 一键登录成功！布置好第一家店就能开业了':'欢迎回来，'+res.user.displayName+' · TapTap 云端进度已同步')
  }
 }
 
@@ -1343,11 +1343,20 @@ function clearLocalData(){
  location.reload()
 }
 
-function dismissOnboard(openGuide=false){
+function dismissOnboard(openGuide=false,completed=false){
  endCoach();onboardDismissed=true
  const el=$('#onboardPopup');if(el)el.hidden=true
  if(d?.pid)try{localStorage.setItem('rk_guide_seen_'+d.pid,'1')}catch{}
- if(!window.singlePreview&&d&&!d.guideSeen)sync({...jobContext(),action:'mark_guide_seen'})
+ if(!window.singlePreview&&d&&(!d.guideSeen||(completed&&!d.guideCompleted))){
+  const pid=d.pid
+  sync({...jobContext(),action:'mark_guide_seen',completed,automatic:true}).then(ok=>{
+   if(ok&&completed&&pid===d.pid&&d.guideCompleted&&trialReady()&&!modal.open&&!coach){
+    trialInvite=pid
+    renderTrialBanner()
+    setTimeout(hideTrialInvite,15000)
+   }
+  })
+ }
  if(openGuide)openPage('guide')
 }
 
@@ -1479,7 +1488,7 @@ function coachMove(a){
   const destName=coach.step<6?'电脑':coach.step<8?'补货':'rack'
   if(destName==='rack'&&!carrying())return
   target=destName;floor3d.goto(...dest(destName))
- }else if(a==='finish'){dismissOnboard(false)}
+ }else if(a==='finish'){dismissOnboard(false,coach.step===14)}
  else if(a==='book'){
   const pics=['walk','walk','checkout','map','pc','pc','cargo','cargo','cargo','finance','clock','receipt','staff','floor','layout']
   fieldBook.choose(pics[coach.step]||'checkout');openPage('guide')
@@ -1731,17 +1740,21 @@ function accountPanelHtml(){
   '</div>'+privBlock+'</div>'
 }
 
-function flagshipTrialOfferHtml(compact=false){
- if(window.singlePreview||!d?.flagshipTrialEligible||!adAvailable())return ''
- const sp=d.flagshipTrialSpec||{baseBonus:120,revenueRate:0.3,maxBonus:350}
- const pct=Math.round((sp.revenueRate??0.3)*100)
- return '<div class="trialOfferCard'+(compact?' compact':'')+'">'+
-  '<div class="trialOfferHead"><b>新手福利 · 免费体验 1 天超高级旗舰店</b><span class="pillTag gold">限 1 次 · 最高带走 ¥'+sp.maxBonus+'</span></div>'+
-  (compact
-   ?'<small>当日净营收 '+pct+'%（保底 ¥'+sp.baseBonus+'，封顶 ¥'+sp.maxBonus+'）转作新店启动金；不看广告也有 ¥880 起步。</small>'
-   :'<small>看 1 个广告即可免费试运营 1 天 8 层满配旗舰店，当日净营收按 <b>'+pct+'%</b>（保底 ¥'+sp.baseBonus+'，封顶 ¥'+sp.maxBonus+'）自动转作你的新店创业资金；不看广告依然 ¥880 起步、首日免租，资金完全够用。</small>')+
-  '<button type="button" class="adBtn gold wide" data-a="openAdFlagshipTrial"><span class="adTag">'+icon('video')+'广告</span><span>体验 1 天旗舰店 · 营收转新店创业金</span></button>'+
- '</div>'
+let trialInvite=null
+function trialReady(){
+ return !window.singlePreview&&d?.flagshipTrialEligible&&adAvailable()&&!rewardWait('ad_flagship_trial')&&
+  !s.ticket&&!s.cargo&&!floor3d.work.active()&&!watchingReward
+}
+function hideTrialInvite(){
+ trialInvite=null
+ renderTrialBanner()
+}
+function flagshipTrialOfferHtml(){
+ if(window.singlePreview||!d?.flagshipTrialEligible||coach)return ''
+ const sp=d.flagshipTrialSpec
+ return '<div class="trialOfferCard"><div class="trialOfferHead"><b>高端旗舰店 · 体验 1 个营业日</b><span>每人一次</span></div>'+
+  '<small>看完一段广告后进入，原店暂停营业，随时可以回来。补贴为 ¥'+sp.baseBonus+' 加体验净营收的 '+Math.round(sp.revenueRate*100)+'%，最高 ¥'+sp.maxBonus+'。</small>'+
+  (adBtn('观看广告并体验','openAdFlagshipTrial','gold wide')||'<small>视频暂不可用，可以继续经营原店。</small>')+'</div>'
 }
 
 function opening(){
@@ -1749,7 +1762,6 @@ function opening(){
  modal.dataset.screen='开店'
  if(window.singlePreview||authUser)openStep=2
  const isStep2=openStep===2
- const trialOffer=isStep2?flagshipTrialOfferHtml(false):''
  const hiddenSelects='<div class="setupHidden"><select id="source"><option value="0">棉禾制衣 · 桃花短衫</option><option value="1">青黛织造 · 青黛半裙</option></select>'+
   '<select id="wall"><option>翡翠绿</option><option>暖陶色</option><option>黛蓝色</option></select>'+
   '<select id="spot"><option>进门左侧</option><option>进门右侧</option><option>店内左后方</option><option>店内右后方</option></select>'+
@@ -1759,12 +1771,12 @@ function opening(){
   '<div id="openAuthSlot">'+openAuthCardHtml()+'</div>'+
   '<div class="openBtnGroup">'+
    tapLoginBtnHtml(false,false)+
-   '<button type="button" class="btnA1Ghost wide" data-a="openStep:2">以游客身份继续 · 下一步选开店方式 →</button>'+
+   '<button type="button" class="btnA1Ghost wide" data-a="openStep:2">以游客身份继续 · 下一步布置店铺 →</button>'+
   '</div>'+
   '<div class="openFootA"><span>无内购 · 适龄 8+</span><div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
  const step2Html='<div class="openCardA openCardStep2">'+
-  '<div class="openHeadA"><div><h2>人靠衣装</h2><p>第二步：首日布置与开局方式（首日免租）</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 首日设置')+'</span></div>'+
+  '<div class="openHeadA"><div><h2>人靠衣装</h2><p>第二步：布置你的第一家店（首日免租）</p></div><span class="openStepPill">'+(window.singlePreview?'开业布置':'2 / 2 · 首日设置')+'</span></div>'+
   (authUser?openAuthCardHtml():(!window.singlePreview?'<div class="guestStepBar"><span>当前以<b>游客身份</b>开店（随时可绑定云端）</span><button type="button" class="btnA1Link" data-a="openStep:1">返回登录</button></div>':''))+
   '<div id="setupSummary">桃花短衫 · 翡翠绿 · 进门左侧 · 横向</div>'+
   '<details class="setupOptions"><summary>自定义首日布置</summary><div class="setupCards">'+
@@ -1781,8 +1793,7 @@ function opening(){
   '<div class="setupBlock"><b>陈列方向</b><div class="choiceRow" data-group="Axis">'+
   '<button type="button" data-a="pickAxis0" class="picked"><i class="axisBar"></i>横向陈列</button>'+
   '<button type="button" data-a="pickAxis1"><i class="axisBar vert"></i>纵向陈列</button></div></div></div></details>'+
-  trialOffer+
-  '<button type="button" class="btnA1Primary wide" data-a="setup">'+(window.singlePreview?'立即开店营业':'不看广告 · 直接开业（¥880 起步，首日免租）')+'</button>'+
+  '<button type="button" class="btnA1Primary wide" data-a="setup">'+(window.singlePreview?'立即开店营业':'立即开业（¥880 起步，首日免租）')+'</button>'+
   '<div class="openFootA">'+(!window.singlePreview&&!authUser?'<button type="button" class="btnA1Link" data-a="openStep:1">← 返回账号入口</button>':'<span>首日免租 · 随时可重装</span>')+
   '<div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
@@ -2056,7 +2067,7 @@ function renderStoryHud(){
  }
  const shop=[invite,d.at].join('.')
  if(shop!==storyShop){storyShop=shop;storyStart=now;storyUntil=0;storyRetry=0}
- if(coach&&!onboardDismissed){
+ if(trialInvite||d.flagshipTrial?.active||(coach&&!onboardDismissed)){
   el.hidden=true
   return
  }
@@ -2089,6 +2100,17 @@ function renderTrialBanner(){
  const tb=$('#trialBanner')
  if(!tb)return
  const tr=d?.flagshipTrial
+ if(trialInvite&&trialInvite===d?.pid&&trialReady()&&!modal.open&&!coach){
+  if(tb.dataset.sig!=='invite'){
+   tb.hidden=false
+   $('#storyGuide').hidden=true
+   tb.dataset.sig='invite'
+   tb.innerHTML='<div class="tbInfo"><b>看广告体验一天高端旗舰店？</b><span>原店暂停，随时可回 · 店务 → 店铺福利</span></div>'+
+    '<button class="btnSoft" data-a="laterTrial">稍后</button><button class="gold" data-a="openAdFlagshipTrial">看广告体验</button>'
+  }
+  return
+ }
+ trialInvite=null
  if(tr?.active){
   tb.hidden=false
   tb.classList.toggle('done',!!tr.closed)
@@ -2096,10 +2118,11 @@ function renderTrialBanner(){
   if(tb.dataset.sig!==sig){
    tb.dataset.sig=sig
    tb.innerHTML='<div class="tbInfo"><b>'+(tr.closed?'旗舰店体验日已打烊':'旗舰店 1 日体验中')+'</b><span>已售 '+tr.trialSold+' 件 · 净营收 ¥'+fmt(tr.trialProfit)+' · 可带走创业补贴 <em>+¥'+fmt(tr.bonusEstimate)+'</em> / ¥'+tr.maxBonus+'</span></div>'+
-    '<button type="button" class="gold" data-a="finishFlagshipTrial">'+(tr.closed?'领取 ¥'+fmt(tr.bonusEstimate)+' 补贴 · 正式开新店':'结束体验 · 带资金开新店')+'</button>'
+    '<button type="button" class="gold" data-a="finishFlagshipTrial">'+(tr.returning?'结束体验 · 返回原店':'结束体验 · 带资金开新店')+'</button>'
   }
  }else{
   tb.hidden=true
+  if(tb.dataset.sig)tb.replaceChildren()
   tb.dataset.sig=''
  }
 }
@@ -2642,7 +2665,7 @@ function openPage(a){
  title='菜单与全功能导览'
  html=menuTourHtml()
  }else if(a==='perks'){
- title='店铺福利站 · 13 项可选激励'
+ title='店铺福利站'
  const consented=window.taptapBridge?.isPrivacyConsented?.()||false
  const ready=consented&&adAvailable()
  const buildingFl=Object.values(s.floorMeta||{}).find(m=>Math.ceil((m.readyAt||0)-d.now)>0)
@@ -2673,8 +2696,8 @@ function openPage(a){
   {title:'日结经营补贴',desc:'每日打烊结算后，额外领取当日营收 15% 补贴（最高 ¥110，受当日现金额度限制）',left:(d.adBonusLeftToday??1)+'/1',ok:s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'领日结补贴'}
  ]
  perks.sort((a,b)=>(b.ok?1:0)-(a.ok?1:0))
- html='<div class="perkBanner"><div><b>店铺福利 · 13 项自愿激励</b><small>不看视频也能完整体验全部玩法；激励视频仅在主动点击后播放，今日总次数剩 '+(d.adBudget?.globalLeft??0)+' 次，现金奖励剩 ¥'+fmt(d.adBudget?.cashLeft??0)+'，UTC 0:00 重置。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
- offBanner+
+ html='<div class="perkBanner"><div><b>店铺福利 · 自愿激励</b><small>不看视频也能完整体验全部玩法；激励视频仅在主动点击后播放，今日总次数剩 '+(d.adBudget?.globalLeft??0)+' 次，现金奖励剩 ¥'+fmt(d.adBudget?.cashLeft??0)+'，UTC 0:00 重置。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
+ flagshipTrialOfferHtml()+offBanner+
  '<div class="perkGrid">'+perks.map(p=>'<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+p.left+'</span></div><small>'+p.desc+'</small>'+(p.plain?btn(p.btn,p.act,'btnSoft wide'):p.ok&&ready?adBtn(p.btn,p.act,'gold wide'):p.ok?'<span class="locked">'+(consented?'本端暂无视频，可继续经营':'未开启视频，可继续经营')+'</span>':'<span class="locked">'+(s.closed?'开门后可用':'当前未触发条件或今日已领完')+'</span>')+'</div>').join('')+'</div>'+
  '<div class="actRow left" style="margin-top:10px">'+btn(consented?'管理隐私与广告授权':'开启可选激励广告授权','account','btnSoft')+btn('隐私政策与用户协议','legal','btnSoft')+'</div>'
  }else if(a==='account'){
@@ -2715,8 +2738,8 @@ function openPage(a){
  title=tr?.active?'旗舰店 1 日体验结算':(r?'第 '+r.day+' 天营业日报':'营业日报')
  const trialSettleBox=tr?.active?('<div class="cleanCard accent"><div class="row"><b>旗舰店体验日创业补贴结算</b><span class="pillTag gold">+¥'+fmt(tr.bonusEstimate)+'</span></div>'+
   '<small>体验日售出 '+tr.trialSold+' 件 · 净营收 ¥'+fmt(tr.trialProfit)+' · 按保底 ¥'+tr.baseBonus+' + '+Math.round(tr.revenueRate*100)+'% 折算（封顶 ¥'+tr.maxBonus+'）</small>'+
-  '<small>转入新店后总启动资金：<b>¥'+fmt(Math.round((tr.starterCash+tr.bonusEstimate)*10)/10)+'</b>（原 ¥'+tr.starterCash+' + 补贴 ¥'+fmt(tr.bonusEstimate)+'，首日免租）</small>'+
-  btn('领取 +¥'+fmt(tr.bonusEstimate)+' 补贴 · 正式开我的新店','finishFlagshipTrial','gold wide','shop')+'</div>'):''
+  '<small>结算后可用资金：<b>¥'+fmt(Math.round((tr.starterCash+tr.bonusEstimate)*10)/10)+'</b>（原 ¥'+tr.starterCash+' + 补贴 ¥'+fmt(tr.bonusEstimate)+'）</small>'+
+  btn('领取 +¥'+fmt(tr.bonusEstimate)+' 补贴 · 结束体验','finishFlagshipTrial','gold wide','shop')+'</div>'):''
  const leftRec=trialSettleBox+dailyOrderHtml()+(r?'<div class="receipt"><div class="receiptStamp">'+(r.net>=0?'盈利':'结算')+'</div><h3>人 靠 衣 装 · 利润表</h3><small>成交 '+r.sold+' 单　送客 '+r.lost+' 人　满意度 '+(r.satisfaction??s.satisfaction)+'%</small>'+[['营业收入',r.sales,'coin'],['售出成本',-r.cost,'box'],['薪酬与员工日薪（¥'+(r.staffWage||0)+'）',-r.wage,'people'],['撤单定金',-(r.fees||0),'box'],[r.rent===0?'房租（开业首日免租）':'房租',-r.rent,'shop'],['净利润',r.net,'star']].map(([k,v,ic])=>'<div class="row"><span>'+icon(ic)+' '+k+'</span><b>'+v+'</b></div>').join('')+'</div>'+(r.reset?'<small class="muted">连续亏损，已恢复街价。</small>':''):'<div class="guidedEmpty">'+icon('receipt')+'<b>首张结算小票尚未生成</b><p>营业结束拉下卷帘门后，将在这里自动生成当日利润表、成本明细与五账核对。</p><div class="actRow">'+btn('返回卖场继续营业','exit','green')+(!s.closed&&!d.work&&!d.activeInvite?btn('去查看打烊结算','关店','btnSoft','receipt'):'')+'</div></div>')+
  (!tr?.active&&r&&s.closed&&!r.adBonusClaimed&&adAvailable()&&!d.work&&!d.activeInvite&&(d.adBonusLeftToday??1)>0?adBtn('领 15% 日结经营补贴（最高 ¥110，受当日现金额度限制）','openAdBonus','gold wide'):'')+
  (!tr?.active&&s.closed&&!d.work&&!d.activeInvite?btn('第 '+(s.day+1)+' 天 · 开门营业','open','gold wide','shop'):'')
@@ -2995,21 +3018,20 @@ document.onclick=e=>{
  if(a==='authTab:login'||a==='authTab:register'){authMode=a.slice(8);authMsg='';authErr=false;refreshAuthUi();return}
  if(a==='authSubmit:login'||a==='authSubmit:register'){submitAuth(a.slice(11));return}
  if(a==='authTapTap:login'||a==='authTapTap:bind'){submitTapTapLogin(a.endsWith(':bind')||!authUser);return}
+ if(a==='laterTrial'){hideTrialInvite();return}
  if(a==='openAdFlagshipTrial'){
-  const spot=$('#spot')?$('#spot').selectedIndex:0
-  const starterPrefs={i:+($('#source')?.value||0),x:spot%2?3:-3,z:spot>1?-1.5:1,r:$('#axis')?$('#axis').selectedIndex:0,theme:$('#wall')?$('#wall').selectedIndex:0}
-  userCompletedSetup=true
-  requestRewarded('ad_flagship_trial',!!d?.flagshipTrialEligible,'视频暂不可用，可直接以 ¥880 起步开店',{starterPrefs})
+  hideTrialInvite()
+  requestRewarded('ad_flagship_trial',trialReady(),'视频暂不可用，可继续经营原店')
   return
  }
  if(a==='finishFlagshipTrial'){
   const tr=d?.flagshipTrial
   if(!tr?.active)return
-  if(!tr.closed&&!confirm('确认立即结束旗舰店体验日，并携带当前创业补贴 +¥'+fmt(tr.bonusEstimate)+' 开启你的新店？'))return
+  if(!tr.closed&&!confirm('确认立即结束旗舰店体验日，并携带当前创业补贴 +¥'+fmt(tr.bonusEstimate)+(tr.returning?' 返回原店？':' 开启你的新店？')))return
   if(modal.open)modal.close()
   sync({...jobContext(),action:'finish_flagship_trial'}).then(()=>{
    const done=d?.flagshipTrialDone
-   if(done)toast('🎉 新店开业！旗舰店创业补贴 +¥'+fmt(done.bonus)+' 已到账，当前资金 ¥'+fmt(d.cash))
+   if(done)toast('旗舰店补贴 +¥'+fmt(done.bonus)+' 已到账，当前资金 ¥'+fmt(d.cash))
   })
   return
  }

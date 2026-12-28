@@ -826,6 +826,13 @@ def run(world,u,p,now):
                     to=inv['to'],toPid=to_u['pid'],toName=to_u['name'],at=inv['at'],
                     service=inv['service'],wage=inv['wage'],subsidy=inv['subsidy'],
                     duration=inv['duration'],status=inv['status'],until=inv['until'],intimacyGain=10)
+    def trial_eligible():
+        return (me.get('guideSeen',False) and me['shops'][me['at']]['setup']
+                and not me.get('flagshipTrial') and not me.get('flagshipTrialDone')
+                and not mine() and not active_friend_invite()
+                and not any(x['owner']==u for x in jobs)
+                and not any(x['owner']==u and x['status'] in ('pending','active') for x in friend_invites))
+
     def view():
         fi=active_friend_invite(u)
         work=mine()
@@ -867,6 +874,7 @@ def run(world,u,p,now):
         if isinstance(trial,dict) and trial.get('active'):
             trial_view=dict(
                 active=True,
+                returning=bool(trial.get('saved')),
                 startedAt=trial.get('startedAt',now),
                 starterCash=trial.get('starterCash',BALANCE['startCash']),
                 baseBonus=trial.get('baseBonus',BALANCE['flagshipTrial']['baseBonus']),
@@ -878,11 +886,10 @@ def run(world,u,p,now):
                 bonusEstimate=trial_bonus_calc(trial,s),
                 closed=bool(s.get('closed')),
             )
-        trial_eligible=bool(not s['setup'] and len(me['shops'])==1 and not trial_view and not me.get('flagshipTrialDone'))
         return dict(name=me['name'],pid=me['pid'],adSubject=me['adSubject'],adConfigured=bool(ad_secret()),
                     previewSandbox=preview_sandbox_enabled(),taptapLoginAvailable=taptap_login_available(),
                     flagshipTrial=trial_view,flagshipTrialDone=me.get('flagshipTrialDone'),
-                    flagshipTrialEligible=trial_eligible,flagshipTrialSpec=BALANCE['flagshipTrial'],
+                    flagshipTrialEligible=trial_eligible(),guideCompleted=bool(me.get("guideCompleted")),flagshipTrialSpec=BALANCE['flagshipTrial'],
                     cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
@@ -919,6 +926,8 @@ def run(world,u,p,now):
         ad_cash=0
     w=mine()
     fi=active_friend_invite(u)
+    if me.get('flagshipTrial') and a in ('showcase','starter','join_invite_link','accept_invite'):
+        check(False,'请先结束旗舰店体验','E_TRIAL_ONLY')
     if a=='showcase':
         check(not w and not fi,'协作服务期间不能切换店铺')
         b1=store();floor.init_store(b1,now)
@@ -963,22 +972,23 @@ def run(world,u,p,now):
         return view()
     if a=='ad_flagship_trial':
         check(not w and not fi,'协作服务期间不能开启旗舰店体验')
-        check(len(me['shops'])==1 and not me['shops'][0]['setup'],'仅限新开店铺体验，当前已有门店进度','E_TRIAL_USED')
-        check(not me.get('flagshipTrial') and not me.get('flagshipTrialDone'),'每个账号仅限免费体验 1 次旗舰店','E_TRIAL_USED')
-        prefs=p.get('starterPrefs') if isinstance(p.get('starterPrefs'),dict) else {}
-        pi=prefs.get('i',0); px=prefs.get('x',-3); pz=prefs.get('z',1); pr=prefs.get('r',0); pth=prefs.get('theme',0)
-        if not (type(pi)==int and pi in (0,1) and px in (-3,3) and pz in (1,-1.5) and type(pr)==int and pr in range(4) and type(pth)==int and pth in range(10)):
-            pi,px,pz,pr,pth=0,-3,1,0,0
+        check(trial_eligible(),'请先结束教学和协作，每个账号限体验一次','E_TRIAL_USED')
+        check(not room.get('ticket') and not room.get('cargo'),'请先完成手上的操作')
+        # Swap only business state. Identity, social data and ad receipts remain account-wide.
+        fields=('shops','at','cash','speedLevel','soldBranches','transfers','brandReviews','brandLevel',
+                'sharedSuppliers','sharedWholesalers','sharedExtUnlocked','offlinePending')
+        saved={k:me.get(k) for k in fields}
+        me.pop('sample',None)
         spec=BALANCE['flagshipTrial']
         trial_shop=flagship_store(now)
         trial_shop.update(
             day=1,closed=False,sales=0,profit=0,sold=0,lost=0,wage=0,
             isFlagshipTrial=True,started=now,lastTick=now,clockElapsed=0.0,
-            last=f'✨ 旗舰店 1 日体验开启！今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将转入你的新店创业资金'
+            last=f'✨ 旗舰店 1 日体验开启！今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将作为补贴带回原店'
         )
         me['flagshipTrial']=dict(
             active=True,startedAt=now,starterCash=float(me.get('cash',BALANCE['startCash'])),
-            starterPrefs=dict(i=pi,x=px,z=pz,r=pr,theme=pth),
+            saved=saved,
             baseBonus=spec['baseBonus'],revenueRate=spec['revenueRate'],maxBonus=spec['maxBonus'],
         )
         me.update(
@@ -998,38 +1008,57 @@ def run(world,u,p,now):
         check(not w and not fi,'请先结束协作服务再结算体验日')
         ts_shop=me['shops'][0]
         bonus=trial_bonus_calc(trial,ts_shop)
-        prefs=p.get('starterPrefs') if isinstance(p.get('starterPrefs'),dict) else trial.get('starterPrefs',{})
-        j=prefs.get('i',0); px=prefs.get('x',-3); pz=prefs.get('z',1); pr=prefs.get('r',0); pth=prefs.get('theme',0)
-        if not (type(j)==int and j in (0,1) and px in (-3,3) and pz in (1,-1.5) and type(pr)==int and pr in range(4) and type(pth)==int and pth in range(10)):
-            j,px,pz,pr,pth=0,-3,1,0,0
-        starter_cash=float(trial.get('starterCash',BALANCE['startCash']))
-        new_cash=round(starter_cash+bonus,1)
-        st=store();floor.init_store(st,now)
-        shelf=[0]*floor.BASE_COUNT; shelf[j]=3
-        lin=[0]*floor.BASE_COUNT; lin[j]=3
-        st.update(
-            setup=True,day=1,shelf=shelf,ledgerIn=lin,ledgerSold=[0]*floor.BASE_COUNT,
-            started=now,lastTick=now,clockElapsed=0.0,theme=pth,suppliers=[j],
-            layout=[[j,px,pz,pr]],clientAt=now+6,arrivals=[now+7*k-24 for k in range(4)],
-            last=f'🎉 旗舰店体验圆满结束！已注入创业补贴 +¥{bonus}，你的新店以 ¥{new_cash} 正式开业（首日免租）'
-        )
-        st['floorMeta']['1']['theme']=pth
         me['flagshipTrialDone']=dict(
             bonus=bonus,trialSales=round(float(ts_shop.get('sales',0)),1),
             trialProfit=round(max(0.0,float(ts_shop.get('profit',0))),1),
             trialSold=int(ts_shop.get('sold',0)),finishedAt=now,
         )
         me['flagshipTrial']=None
-        me.update(
-            cash=new_cash,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
-            sharedSuppliers=[j],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],
-            shops=[st],at=0,offlinePending=None,
-        )
+        if trial.get('saved'):
+            me.pop('sample',None)
+            me.update(trial['saved'])
+            me['cash']=round(me['cash']+bonus,1)
+            paused=max(0,now-trial['startedAt'])
+            for original in me['shops']:
+                original['lastTick']=now
+                # Guests must not lose patience while the player is in the trial.
+                original['arrivals']=[t+paused for t in original.get('arrivals',[])]
+                for field in ('started','peak','selfAt','clientAt'):
+                    if original.get(field):original[field]+=paused
+                for lane in original.get('selfLanes',[]):
+                    for field in ('started','arriveAt','payAt','finishAt'):
+                        lane[field]+=paused
+                for fitting in original.get('trials',{}).values():
+                    if 'at' in fitting:fitting['at']+=paused
+            me['shops'][me['at']]['last']=f'已回到原店，经营补贴 +¥{bonus} 已到账'
+        else:
+            # Existing pre-opening trials have no original store.
+            prefs=p.get('starterPrefs') if isinstance(p.get('starterPrefs'),dict) else trial.get('starterPrefs',{})
+            j=prefs.get('i',0); px=prefs.get('x',-3); pz=prefs.get('z',1); pr=prefs.get('r',0); pth=prefs.get('theme',0)
+            if not (type(j)==int and j in (0,1) and px in (-3,3) and pz in (1,-1.5) and type(pr)==int and pr in range(4) and type(pth)==int and pth in range(10)):
+                j,px,pz,pr,pth=0,-3,1,0,0
+            starter_cash=float(trial.get('starterCash',BALANCE['startCash']))
+            new_cash=round(starter_cash+bonus,1)
+            st=store();floor.init_store(st,now)
+            shelf=[0]*floor.BASE_COUNT; shelf[j]=3
+            lin=[0]*floor.BASE_COUNT; lin[j]=3
+            st.update(
+                setup=True,day=1,shelf=shelf,ledgerIn=lin,ledgerSold=[0]*floor.BASE_COUNT,
+                started=now,lastTick=now,clockElapsed=0.0,theme=pth,suppliers=[j],
+                layout=[[j,px,pz,pr]],clientAt=now+6,arrivals=[now+7*k-24 for k in range(4)],
+                last=f'🎉 旗舰店体验圆满结束！已注入创业补贴 +¥{bonus}，你的新店以 ¥{new_cash} 正式开业（首日免租）'
+            )
+            st['floorMeta']['1']['theme']=pth
+            me.update(
+                cash=new_cash,speedLevel=1,soldBranches=[],transfers=[],brandReviews=0,brandLevel=1,
+                sharedSuppliers=[j],sharedWholesalers=['W01','W02','W03'],sharedExtUnlocked=[],
+                shops=[st],at=0,offlinePending=None,
+            )
         sync_account_shared(me)
         return view()
     if isinstance(me.get('flagshipTrial'),dict) and me['flagshipTrial'].get('active'):
         check(a not in ('open','branch','sell_branch','invite_friend','friend_request','create_invite_link','post','accept','match'),
-              '旗舰店体验日为 1 天独立体验，请先点击「结束体验 · 带资金开新店」开启你的正式店铺','E_TRIAL_ONLY')
+              '旗舰店体验日为 1 天独立体验，请先点击「结束体验」返回经营','E_TRIAL_ONLY')
     # --- V2.0 Invite-Only Friend & Invitation Actions ---
     if a=='friend_request':
         pid=str(p.get('pid','')).strip().upper()
@@ -1080,6 +1109,7 @@ def run(world,u,p,now):
         check(not room.get('cargo'),'请先上架或归还货箱')
         # Establish mutual friendship automatically via specific invite link
         ow=users[lk['owner']]
+        check(not ow.get('flagshipTrial'),'好友正在体验旗舰店，请稍后再试')
         ow['friends'].setdefault(u,dict(intimacy=0,since=now))
         me['friends'].setdefault(lk['owner'],dict(intimacy=0,since=now))
         iid=uuid.uuid4().hex
@@ -1140,7 +1170,9 @@ def run(world,u,p,now):
         finish_invite(inv, False)
         return view()
     if a=='mark_guide_seen':
+        check(room['setup'] and not w and not fi,'请先回到自己的店铺')
         me['guideSeen']=True
+        if p.get('completed') is True:me['guideCompleted']=True
         return view()
     if a=='upgrade_speed':
         cur_lv=me['speedLevel']

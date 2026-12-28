@@ -140,11 +140,22 @@ def test_browser_e2e_preview():
             # Step 1: TapTap One-Click Login (preview sandbox)
             page.click('button[data-a="authTapTap:login"]')
             page.wait_for_selector('.authLoggedBar', timeout=15000)
-            page.wait_for_selector('button[data-a="openAdFlagshipTrial"]', timeout=15000)
+            assert not page.locator('button[data-a="openAdFlagshipTrial"]').count()
             page.screenshot(path=out / '02-taptap-logged-in.png')
 
-            # Step 2: Click Flagship 1-Day Ad Trial -> 3s simulated ad -> real HMAC receipt -> Flagship sandbox
-            page.click('button[data-a="openAdFlagshipTrial"]')
+            page.click('button[data-a="setup"]')
+            page.wait_for_function('window.fullShopReady && !modal.open && coach',timeout=120000)
+            page.evaluate('coach.step=14;coachSave();renderOnboardPopup()')
+            page.click('[data-a="practice:finish"]')
+            page.wait_for_selector('[data-a="laterTrial"]')
+            page.screenshot(path=out / '02b-invitation.png')
+            page.click('[data-a="laterTrial"]')
+            page.click('#opsBtn')
+            page.click('#perkBtn')
+            page.evaluate('document.querySelector("#panel [data-a=openAdFlagshipTrial]").click();document.querySelector("#pvAdCancel").click()')
+            assert page.evaluate('!d.flagshipTrial && d.flagshipTrialEligible && !watchingReward')
+            page.screenshot(path=out / '02c-perks.png')
+            page.click('#panel button[data-a="openAdFlagshipTrial"]')
             page.wait_for_selector('#previewAdDlg[open]', timeout=15000)
             page.wait_for_selector('#trialBanner:not([hidden])', timeout=60000)
             page.wait_for_function('window.fullShopReady', timeout=120000)
@@ -179,6 +190,10 @@ def test_browser_e2e_preview():
             st2 = p2.evaluate('fetch("/api").then(r=>r.json())')
             assert st2['shop']['setup'] and st2['cash'] == 880.0 and st2['brandLevel'] == 1, st2['cash']
 
+            p2.wait_for_selector('[data-a="dismissOnboard"]')
+            p2.click('[data-a="dismissOnboard"]')
+            p2.wait_for_function('d.guideSeen && !d.guideCompleted')
+            assert not p2.locator('#trialBanner:visible').count()
             assert not errors, errors
             ctx.close()
             ctx2.close()

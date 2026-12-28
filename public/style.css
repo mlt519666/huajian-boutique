@@ -1995,6 +1995,8 @@ img.staffPortrait,img.staffPortrait.sm{object-fit:cover;object-position:center t
 .trialOfferCard small{font-size:12px;line-height:1.5;color:#5d4c37}
 .trialOfferCard .adBtn{min-height:40px;font-size:13px}
 #trialBanner{position:fixed;top:calc(env(safe-area-inset-top) + 54px);left:50%;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:12px;max-width:min(700px,92vw);padding:7px 12px;border-radius:10px;border:1px solid #c9a45f;background:#fffaf0f2;color:#2f2416;box-shadow:0 8px 22px rgba(28,22,14,.16);pointer-events:auto}
+#trialBanner[data-sig="invite"]{width:max-content;background:#fffaf0}
+#trialBanner[data-sig="invite"] .tbInfo span{white-space:normal}
 #trialBanner[hidden]{display:none!important}
 #trialBanner.done{border-color:#b88628;background:#fef3d4fa}
 #trialBanner .tbInfo{display:grid;gap:1px;min-width:0}
