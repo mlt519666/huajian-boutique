@@ -1912,8 +1912,13 @@ def run(world,u,p,now):
             wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
             check(wh_used+qty<=floor.warehouse_capacity(s),'仓库容量已满，请先上架、清仓或添置仓库货架','E_WAREHOUSE_FULL')
             debit(COST[j]*qty)
-            s['orders'].append(dict(i=j,qty=qty,at=now+8))
-            s['last']='订货成功 · 8 秒后到店'
+            if p.get('tutorial') is True and s.get('day',1)==1 and not me.get('guideSeen') and not me.get('guideCompleted'):
+                s['stock'][j]+=qty
+                s['ledgerIn'][j]+=qty
+                s['last']='新手直达 · 货品已秒送达后场收货台'
+            else:
+                s['orders'].append(dict(i=j,qty=qty,at=now+8))
+                s['last']='订货成功 · 8 秒后到店'
         elif a=='price':
             check(not own or own['role']!='收银' or own['shift'],'单次收银期间锁定售价')
             check(type(p['value']) in (int,float) and 1<=p['value']<=999 and round(p['value'],1)==p['value'],'售价范围 1–999')

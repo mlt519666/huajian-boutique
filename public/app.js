@@ -2138,7 +2138,7 @@ function handleStore(a){
   placingOrder=true
   const button=$('.pcCart .orderBtn')
   button.disabled=true
-  sync({...frame,action:act,i,qty:+$('#qty'+key).value,delivery:nextDelivery?'next_day':'instant'}).finally(()=>{
+  sync({...frame,action:act,i,qty:+$('#qty'+key).value,delivery:nextDelivery?'next_day':'instant',...(coach&&!d.guideSeen&&!d.guideCompleted&&(s.day||1)===1?{tutorial:true}:{})}).finally(()=>{
    placingOrder=false
    if(button.isConnected)priceOrder()
   })
@@ -2286,6 +2286,10 @@ function draw(){
  if(!s.setup&&!d.activeInvite&&!modal.open)opening()
  if((s.setup||d.activeInvite)&&page==='开店'&&modal.open)modal.close()
  renderTrialBanner()
+ if(modal.open&&page==='task'&&modal.dataset.subpage==='restock'){
+  const restockSig=[s.orders.map(q=>(q.id||q.i)+':'+!!q.arrived).join(','),s.stock.join(','),s.shelf.join(',')].join('|')
+  if(modal.dataset.restockSig!==restockSig)atTask('补货')
+ }
  for(const el of document.querySelectorAll('[data-eta]')){
  const sec=Math.ceil(+el.dataset.eta-d.now)
  el.textContent=sec>0?sec+'s':'已送达'

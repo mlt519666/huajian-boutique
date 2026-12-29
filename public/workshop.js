@@ -761,8 +761,14 @@ export function createWorkshop(lib){
  }
  stand.visible=false;buyer.visible=true
  const customer=window.checkoutProfile?.(g.profile)
+ const multi=g.basket.length>1
+ const bundle=multi?group(table,-.625,.136,-.232):null
  const pieces=g.basket.map((id,n)=>{
- const o=folded(table,-.625,.136+n*.111,-.232,s.designs[id]?.kind??id,s.designs[id]);barcode(o);return o
+ const o=multi
+  ?folded(bundle,0,n*.105,0,s.designs[id]?.kind??id,s.designs[id])
+  :folded(table,-.625,.136+n*.111,-.232,s.designs[id]?.kind??id,s.designs[id])
+ if(!multi||n===g.basket.length-1)barcode(o)
+ return o
  })
  const scanner=gun(table,.23,.11),paper=bag(table,.68,.015)
  scanner.name='scanner';scanner.rotation.y=-.32
@@ -774,21 +780,26 @@ export function createWorkshop(lib){
  let ticket=s.ticket?.n===g.n?s.ticket:null
  const stackX=-.245
  function next(slot){
- const id=g.basket[slot],item=pieces[slot],progress=(slot+1)+' / '+pieces.length+'　'+window.itemName(id)
+ const id=g.basket[slot],item=multi?bundle:pieces[slot]
+ const batchMode=multi&&slot===0
+ const progress=batchMode?('共 '+pieces.length+' 件　'+window.itemName(id)+(pieces.length>1?' 等':'')):((slot+1)+' / '+pieces.length+'　'+window.itemName(id))
  const total=ticket?'　已扫 ¥'+ticket.value:''
- carry(item,pos(-.625,item.position.y+.085,-.232),pos(-.32,.095,.19),(slot===0&&customer?customer[0]+' · '+customer[1]+'  ':'')+progress+' · 拖到柜台光圈'+total,async()=>{
+ const startPos=batchMode?pos(-.625,.221,-.232):pos(-.625,item.position.y+.085,-.232)
+ carry(item,startPos,pos(-.32,.095,.19),(slot===0&&customer?customer[0]+' · '+customer[1]+'  ':'')+progress+(batchMode?' · 整叠拖到柜台光圈':' · 拖到柜台光圈')+total,async()=>{
  item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
- const tag=pos(-.233,.148,.24)
- carry(scanner,pos(.23,.273,.11),tag,progress+' · 扫码枪对准条码，停到变绿'+total,async()=>{
- if(!await submit('scan',{gesture:'barcode',slot,sku:id,token:ticket?.token}))return
+ const tagY=batchMode?(.148+(pieces.length-1)*.105):.148
+ const tag=pos(-.233,tagY,.24)
+ carry(scanner,pos(.23,.273,.11),tag,progress+(batchMode?' · 扫一次完成整单计价':' · 扫码枪对准条码，停到变绿')+total,async()=>{
+ if(!await submit('scan',{gesture:'barcode',slot,sku:id,token:ticket?.token,...(batchMode?{batch:true}:{})}))return
  window.sfx?.play('scan')
  ticket=data.shop.ticket
  scanner.rotation.set(0,-.32,0)
- if(!ticket||ticket.n!==g.n||ticket.scanned!==slot+1){close();return}
+ const expectScanned=batchMode?pieces.length:(slot+1)
+ if(!ticket||ticket.n!==g.n||ticket.scanned!==expectScanned){close();return}
  const key=serial
- await Promise.all([fly(scanner,pos(.23,.06,.11),220,.05),fly(item,pos(.045,.014+slot*.11,-.26),255,.04)])
+ await Promise.all([fly(scanner,pos(.23,.06,.11),220,.05),fly(item,pos(.045,.014+(batchMode?0:slot*.11),-.26),255,.04)])
  if(serial!==key)return
- if(slot+1<pieces.length)return next(slot+1)
+ if(expectScanned<pieces.length)return next(expectScanned)
  finishScanning()
  },{scan:true})
  })
@@ -801,23 +812,29 @@ export function createWorkshop(lib){
   })
  }
  function bagItems(proof){
- pieces.forEach((o,n)=>{
- o.position.set(stackX-.11*n,.014+(pieces.length-n-1)*.105,.18-.052*n)
- o.rotation.set(0,0,0);o.scale.z=.76
- })
+ if(multi){
+  bundle.position.set(stackX,.014,.18)
+  bundle.rotation.set(0,0,0);bundle.scale.set(1,1,.76)
+ }else{
+  pieces.forEach((o,n)=>{
+  o.position.set(stackX-.11*n,.014+(pieces.length-n-1)*.105,.18-.052*n)
+  o.rotation.set(0,0,0);o.scale.z=.76
+  })
+ }
  function pack(n){
- const obj=pieces[n],sku=g.basket[n]
+ const batchPack=multi&&n===0
+ const obj=batchPack?bundle:pieces[n],sku=g.basket[n]
  const start=obj.position.clone().add(pos(0,.092,0))
- carry(obj,start,pos(.68,.455,.015),'装袋 '+(n+1)+' / '+pieces.length+'　'+window.itemName(sku)+' · 放进纸袋',async()=>{
+ carry(obj,start,pos(.68,.455,.015),batchPack?('整叠装袋 共 '+pieces.length+' 件 · 放进纸袋'):('装袋 '+(n+1)+' / '+pieces.length+'　'+window.itemName(sku)+' · 放进纸袋'),async()=>{
  const key=serial
  obj.rotation.set(0,0,0);obj.scale.z=.53
  await fly(obj,pos(.68,.51,.015),145,.05)
- if(key!==serial||!await submit('pack',{token:ticket.token,...proof,slot:n,sku,gesture:'insert'}))return
+ if(key!==serial||!await submit('pack',{token:ticket.token,...proof,slot:n,sku,gesture:'insert',...(batchPack?{batch:true}:{})}))return
  window.sfx?.play('bag')
- await fly(obj,pos(.68,.045+n*.091,.015),200,0)
+ await fly(obj,pos(.68,.045+(batchPack?0:n*.091),.015),200,0)
  if(key!==serial)return
  paper.attach(obj)
- if(n+1<pieces.length)return pack(n+1)
+ if(!batchPack&&n+1<pieces.length)return pack(n+1)
  deliver()
  },{radius:.19})
  }
@@ -834,16 +851,21 @@ export function createWorkshop(lib){
  }
  },{radius:.205})
  }
- for(let n=0;n<ticket.packed;n++){
-  pieces[n].scale.z=.53
-  pieces[n].position.set(.68,.045+n*.091,.015)
-  paper.attach(pieces[n])
+ if(multi&&ticket.packed>=pieces.length){
+  bundle.scale.z=.53;bundle.position.set(.68,.045,.015);paper.attach(bundle)
+ }else if(!multi){
+  for(let n=0;n<ticket.packed;n++){
+   pieces[n].scale.z=.53
+   pieces[n].position.set(.68,.045+n*.091,.015)
+   paper.attach(pieces[n])
+  }
  }
  if(ticket.packed===pieces.length)deliver()
  else pack(ticket.packed)
  }
  const scanned=ticket?.scanned||0
- for(let n=0;n<scanned;n++)pieces[n].position.set(.045,.014+n*.11,-.26)
+ if(multi&&scanned>=pieces.length)bundle.position.set(.045,.014,-.26)
+ else if(!multi)for(let n=0;n<scanned;n++)pieces[n].position.set(.045,.014+n*.11,-.26)
  if(scanned===pieces.length)finishScanning()
  else next(scanned)
  }

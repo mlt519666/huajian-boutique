@@ -23,8 +23,10 @@ function jobContext(){
 function hand(a,values={}){
  return sync({...frame,action:a,...values})
 }
-function workPanel(title,body){
+function workPanel(title,body,subpage=''){
  page='task';modal.dataset.screen='task'
+ if(subpage)modal.dataset.subpage=subpage
+ else delete modal.dataset.subpage
  modal.classList.remove('showMarket','pcMode','mapMode')
  $('#panel').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+body+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
@@ -47,7 +49,10 @@ function atTask(a){
  const qty=Math.min(3,s.stock[i],capacity(i)-s.shelf[i])
  return '<div class="dockCrateCard">'+crateSvg(Math.min(10,s.stock[i]>=6?6:s.stock[i]>=3?3:1))+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<b>'+lineName(i)+'</b><small>待上架 '+s.stock[i]+' 件 · 架上 '+s.shelf[i]+'/'+capacity(i)+'</small>'+(qty>0?btn('扛箱 × '+qty,'crate'+i,'green wide','box'):capacity(i)?'<span class="claimed">✓ 货架已满</span>':btn('去配架','edit','wide','hammer'))+'</div>'
  }).join('')
- return workPanel('后场收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="guidedEmpty">'+icon('box')+'<b>后场收货区暂时没有纸箱</b><p>在店务电脑下单后，8 秒即时货会送达此处；也可点右上角「瞬切」快速返回卖场。</p><div class="actRow">'+(!d.work?btn('带我去店务电脑订货','进货','gold','pc'):'')+btn('返回卖场','exit','btnSoft')+'</div></div>')+transit()+(rows&&!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''))
+ const isTut=(s.day||1)===1&&!d.guideSeen&&!d.guideCompleted
+ const emptyHint=isTut?'新手教程期间在店务电脑下单将直接秒送达此处；教程结束后恢复 8 秒即时送达。':'在店务电脑下单后，8 秒即时货会送达此处；也可点右上角「瞬切」快速返回卖场。'
+ modal.dataset.restockSig=[s.orders.map(q=>(q.id||q.i)+':'+!!q.arrived).join(','),s.stock.join(','),s.shelf.join(',')].join('|')
+ return workPanel('后场收货台', (rows?'<div class="dockCrateGrid">'+rows+'</div>':'<div class="guidedEmpty">'+icon('box')+'<b>后场收货区暂时没有纸箱</b><p>'+emptyHint+'</p><div class="actRow">'+(!d.work?btn('带我去店务电脑订货','进货','gold','pc'):'')+btn('返回卖场','exit','btnSoft')+'</div></div>')+transit()+(rows&&!d.work?btn('打开店务电脑订货','进货','gold wide','pc'):''), 'restock')
  }
  if(a==='进货'||a==='电脑')return openPage('电脑')
  if(['poster','推销','self_checkout','serve_tea','service_desk'].includes(a))return openPage(a)

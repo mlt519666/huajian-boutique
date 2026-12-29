@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
    p.wait_for_timeout(900)
    if not p.evaluate("modal.open"):click('task')
   step(5)
-  click('buy0');step(6)
+  click('buy0');wait('coach?.step>=6')
   if p.evaluate('modal.open'):click('exit')
   click('practice:route')
   wait("nearTask('补货')<.45")

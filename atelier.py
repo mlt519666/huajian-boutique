@@ -128,7 +128,11 @@ def checkout(s,g,p,job,now):
             add_on=0 if reserved else s.get('offers',{}).get(str(n),{}).get('price',0)
             t=s['ticket']=dict(token=uuid.uuid4().hex,n=n,job=job,lines=lines,scanned=0,packed=0,reservedOnly=reserved,addOn=add_on,value=add_on,day=s['day'],method=['qr','cash','pos'][n%3])
         else:require(current() and t['scanned']==slot,'扫码顺序错误')
-        t.update(scanned=slot+1,expires=now+150,value=round(t['value']+lines[slot][1],1))
+        if p.get('batch') is True:
+            added=sum(item[1] for item in lines[slot:])
+            t.update(scanned=len(lines),expires=now+150,value=round(t['value']+added,1))
+        else:
+            t.update(scanned=slot+1,expires=now+150,value=round(t['value']+lines[slot][1],1))
         t['tender']=(int(t['value']//100)+1)*100 if t['method']=='cash' else 0
         return
     require(current() and t['scanned']==len(lines),'请逐件扫码后装袋')
@@ -138,7 +142,7 @@ def checkout(s,g,p,job,now):
     if p['action']=='pack':
         slot=t['packed']
         require(slot<len(lines) and p.get('slot')==slot and p.get('sku')==lines[slot][0] and p.get('gesture')=='insert','请逐件放入纸袋')
-        t.update(packed=slot+1,expires=now+150)
+        t.update(packed=len(lines) if p.get('batch') is True else slot+1,expires=now+150)
         return
     require(t['packed']==len(lines) and p.get('gesture')=='bag','全部装袋后才能交给顾客')
     s['ticket']=None

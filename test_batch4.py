@@ -102,4 +102,43 @@ class BatchFour(unittest.TestCase):
             self.assertIn('林婉清',day2['shop']['last'])
             self.assertIn('lin_wanqing',day2['shop']['npcRelations'])
 
+    def test_tutorial_instant_delivery_and_post_tutorial_timer(self):
+        st=world()
+        # Day 1 active tutorial (guideSeen=False, guideCompleted=False, tutorial=True): instant delivery into stock
+        res=game.run(st,'owner',dict(action='buy',i=0,qty=3,tutorial=True,at=0,day=1,job=None,pos=[.68,-1.96]),NOW)
+        self.assertEqual(res['shop']['orders'],[])
+        self.assertEqual(res['shop']['stock'][0],3)
+        self.assertTrue(res['inventoryAudit']['balanced'])
+        # After tutorial finishes (mark_guide_seen), normal 8-second timer resumes even if tutorial=True is sent
+        game.run(st,'owner',dict(action='mark_guide_seen',completed=True,at=0,day=1,job=None),NOW+1)
+        res2=game.run(st,'owner',dict(action='buy',i=0,qty=2,tutorial=True,at=0,day=1,job=None,pos=[.68,-1.96]),NOW+2)
+        self.assertEqual(len(res2['shop']['orders']),1)
+        self.assertEqual(res2['shop']['orders'][0]['at'],NOW+10)
+        self.assertEqual(res2['shop']['stock'][0],3)
+
+    def test_multi_item_batch_checkout(self):
+        st=world('showcase')
+        t=NOW+40
+        g=game.run(st,'owner',None,t)['guest']
+        # Force a 3-item basket on the head guest
+        sh=st['users']['owner']['shops'][0]
+        sold_before=sh['sold']
+        shelf_before=sh['shelf'][0]
+        self.assertGreaterEqual(shelf_before,3)
+        sh['price'][0]=68
+        with patch.object(game,'visitor',return_value=dict(g,n=g['n'],i=0,ok=True,basket=[0,0,0],reservedOnly=False)):
+            scanned=game.run(st,'owner',dict(action='scan',slot=0,sku=0,batch=True,gesture='barcode',n=g['n'],value=68,at=0,day=1,job=None,pos=[.68,-2.5]),t)
+            tk=scanned['shop']['ticket']
+            self.assertEqual(tk['scanned'],3)
+            self.assertEqual(tk['value'],204)
+            chg=round(tk['tender']-tk['value'],1) if tk['method']=='cash' else 0
+            proof=dict(token=tk['token'],method=tk['method'],amount=tk['value'],change=chg,n=g['n'],value=68,at=0,day=1,job=None,pos=[.68,-2.5])
+            packed=game.run(st,'owner',dict(action='pack',slot=0,sku=0,batch=True,gesture='insert',**proof),t+1)
+            self.assertEqual(packed['shop']['ticket']['packed'],3)
+            done=game.run(st,'owner',dict(action='收银',gesture='bag',**proof),t+2)
+            self.assertIsNone(done['shop']['ticket'])
+            self.assertEqual(done['shop']['sold'],sold_before+1)
+            self.assertEqual(done['shop']['shelf'][0],shelf_before-3)
+            self.assertTrue(done['inventoryAudit']['balanced'])
+
 if __name__=='__main__':unittest.main()

@@ -5,7 +5,7 @@ import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} fro
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r6'
-import {createWorkshop} from './workshop.js?v=m43r5'
+import {createWorkshop} from './workshop.js?v=m43r6'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
 const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)
@@ -5107,14 +5107,17 @@ async function sendOffer(target){
   window.feedback('顾客接过了'+current.name+' · ¥'+result.price+' 待结账')
  }finally{offering=false}
 }
+function isSampleDropReady(y,startY){
+ return y>innerHeight*.55||(y-startY)>=Math.min(48,innerHeight*.08)
+}
 function updatePitchGuide(t){
  const showDrop=!!(grip&&sampleInfo(grip.a)&&!edit&&!work.active())
  gripDropEl.hidden=!showDrop
  if(showDrop){
-  const ready=grip.y>innerHeight*.64
+  const ready=isSampleDropReady(grip.y,grip.startY??grip.y)
   gripDropEl.classList.toggle('ready',ready)
   const info=sampleInfo(grip.a)
-  gripDropEl.firstChild.textContent=ready?'✓ 松手！立即拿起「'+(info?.name||'样衣')+'」去推销':'⬇ 按住往下拖到这里松手，拿取样衣去推销（往上松手放回）'
+  gripDropEl.firstChild.textContent=ready?'✓ 松手！立即拿起「'+(info?.name||'样衣')+'」去推销':'⬇ 向下轻划（或拖至下方）松手，立即拿起样衣去推销'
  }
  if(pitchGuide){
   if(sample||edit||work.active()||heldCargo()||data?.shop?.closed||(data?.shop?.currentFloor??1)!==1||!(data?.shop?.shelf?.[pitchGuide.sku]>0)){
@@ -5229,12 +5232,16 @@ function animateStock(t){
 }
 const heldCargo=()=>data?.shop.cargo&&data.shop.cargo.job===(data.work?.id||null)?data.shop.cargo:null
 const byRack=i=>hit.some(a=>a.k===i&&Math.hypot(player.x-a.x,player.z-a.z)<1.4)
-function garmentAt(){
- let nearest=2.15,match=null
+function garmentAt(allowClaimed=false,e=null){
+ let nearest=2.95,match=null
  for(const a of displayItems){
- if(!a.node.visible||a.claim||rising.some(r=>r.m===a))continue
+ if(!a.node.visible||(!allowClaimed&&a.claim)||rising.some(r=>r.m===a))continue
  const h=ray.intersectObject(a.node,true)[0]
  if(h&&h.distance<nearest){nearest=h.distance;match=a}
+ }
+ if(!match&&pitchGuide?.arrived&&e){
+  const inZone=e.clientX>innerWidth*.12&&e.clientX<innerWidth*.88&&e.clientY>innerHeight*.22&&e.clientY<innerHeight*.96
+  if(inZone)match=findRackPiece(pitchGuide.sku,pitchGuide.rack)
  }
  return match
 }
@@ -5253,7 +5260,7 @@ function lift(a,e){
  const curMax=Math.max(0.08,bSz.x,bSz.y,bSz.z)
  const baseS=(a.homeScale?.x||obj.scale.x||1)
  const heldScale=a.k<0?clamp(baseS*(0.30/curMax),0.06,0.72):clamp(baseS*0.49,0.08,0.55)
- grip={a,obj,parts,x:e.clientX,y:e.clientY,angle:0,swing:0,v:0,heldScale}
+ grip={a,obj,parts,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,angle:0,swing:0,v:0,heldScale}
  goal=[]
  window.sfx?.play('pickup')
  window.feedback?.(sampleInfo(a)?'拖至屏幕下方拿在手上 · 可走近顾客推荐':'端详中 · 松手自动归回展架')
@@ -5360,12 +5367,12 @@ canvas.onpointerdown=e=>{
  if(editingControls||!data||pointer||multiTouch.size)return
  canvas.setPointerCapture(e.pointerId)
  let v=cast(e),i=hitItem()
- pointer={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,i}
+ pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,drag:false,i}
  if(!edit&&!work.active()&&!heldCargo()&&!data.shop.closed){
  if(Math.hypot(player.x-BAY_X,player.z-BAY_Z)<1.55){
  pointer.crate=deliveries.find(m=>m.visible&&ray.intersectObject(m,true).length)?.userData.sku
  }
- if(!sample&&!offering)pointer.garment=garmentAt()
+ if(!sample&&!offering)pointer.garment=garmentAt(!!pitchGuide?.arrived,e)
  }
  if(!edit&&heldCargo()&&byRack(heldCargo().i)&&e.clientY>innerHeight*.52)pointer.stockY=e.clientY
  if(edit&&i>=0){sel=i;updateEdit()}
@@ -5441,8 +5448,11 @@ canvas.onpointermove=e=>{
  if(pointer.id!==e.pointerId)return
  if(hoverBox)hoverBox.hidden=true
  let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
- if(!pointer.drag&&Math.hypot(dx,dy)<(e.pointerType==="touch"?8:4))return
- if(!pointer.drag&&pointer.garment&&displayItems.includes(pointer.garment))lift(pointer.garment,e)
+ if(!pointer.drag&&Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)<(e.pointerType==="touch"?12:7))return
+ if(!pointer.drag&&pointer.garment&&displayItems.includes(pointer.garment)){
+  lift(pointer.garment,e)
+  grip.startX=pointer.startX;grip.startY=pointer.startY
+ }
  pointer.drag=true;pointer.x=e.clientX;pointer.y=e.clientY
  if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
@@ -5458,8 +5468,8 @@ canvas.onpointerup=e=>{
  if(!pointer||pointer.id!==e.pointerId)return
  let {drag,i,crate,stockY,garment:picked}=pointer;pointer=null
  if(grip){
-  const piece=grip.a
-  if(sampleInfo(piece)&&e.clientY>innerHeight*.64){putDown();takeSample(piece);return}
+  const piece=grip.a,startY=grip.startY??pointer?.startY??e.clientY
+  if(sampleInfo(piece)&&isSampleDropReady(e.clientY,startY)){putDown();takeSample(piece,!!pitchGuide);return}
   return putDown(e)
  }
  if(work.active())return
@@ -5516,7 +5526,7 @@ canvas.onpointerup=e=>{
  }
  const tag=ray.intersectObjects(allPriceTags,false)[0]
  if(picked&&!sample&&!heldCargo()&&(!tag||tag.distance>1.85)){
-  if(sampleInfo(picked))return takeSample(picked)
+  if(sampleInfo(picked))return takeSample(picked,!!pitchGuide)
   // Direct tap on any display bag/shoe/scarf/hat/jewelry opens its 360° HD single-item inspect studio!
   if(window.__fleurInspectItem)return window.__fleurInspectItem(picked)
  }
