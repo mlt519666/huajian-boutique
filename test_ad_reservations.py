@@ -110,6 +110,9 @@ class ReservationTests(unittest.TestCase):
         self.now += 90
         self.cmd('ad_reservation_status', reservationId=r['id'])
         self.assertEqual(self.shop['floorMeta']['2']['readyAt']-self.now, 120)
+        self.now+=30
+        game.run(self.world,'visitor',None,self.now)
+        self.assertEqual(self.shop['floorMeta']['2']['readyAt']-self.now,120)
         with self.assertRaises(game.floor.GameError):
             self.cmd('starter')
         self.cmd('release_ad', reservationId=r['id'])

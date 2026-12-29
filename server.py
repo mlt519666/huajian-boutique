@@ -827,7 +827,8 @@ def run(world,u,p,now,_ad_probe=False):
         check(p['expectedShopper']==me['adSubject'],'账号已切换，请刷新后操作','E_SHOPPER_CHANGED')
     for uid in list(users.keys()):
         ensure_user(users, uid)
-    ad_reservations.maintenance(me,now)
+    for account in users.values():
+        ad_reservations.maintenance(account,now)
     if p and p.get('action') in ('reserve_ad','release_ad','settle_ad','ad_reservation_status'):
         r=ad_reservations.command(sys.modules[__name__],world,u,p,now)
         return dict(run(world,u,None,now),adReservation=ad_reservations.public(r))
