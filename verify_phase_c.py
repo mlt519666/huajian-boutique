@@ -109,9 +109,8 @@ def verify():
             }''')
             assert paid, page.inner_text('#toast')
             page.wait_for_function("coach.step===4 && !document.body.classList.contains('coachLock')")
+            assert not page.evaluate('coach.fold'), 'P0-06: Step 4 restock card must stay visible'
             page.screenshot(path=out/'first-sale.png')
-            if page.evaluate('coach.fold'):
-                page.click('[data-a="practice:fold"]')
             page.click('[data-a="dismissOnboard"]')
             page.wait_for_selector('#chapterTrack [data-a="heirloom"]')
             page.evaluate("openPage('剧情')")

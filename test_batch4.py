@@ -26,8 +26,8 @@ class BatchFour(unittest.TestCase):
         result=self.call(now=NOW+900)
         self.assertIsNone(result['flagshipTrial'])
         self.assertTrue(result['flagshipTrialDone']['automatic'])
-        self.assertEqual(result['cash'],1150)
-        self.assertEqual(self.call(now=NOW+901)['cash'],1150)
+        self.assertEqual(result['cash'],980)
+        self.assertEqual(self.call(now=NOW+901)['cash'],980)
 
     def test_expiry_preempts_checkout(self):
         trial=self.start()
@@ -82,5 +82,24 @@ class BatchFour(unittest.TestCase):
         game.remember_sale(s,4,0)
         self.call('close')
         self.assertEqual(self.call('open')['guest']['profile'],ids[4])
+
+    def test_ch1_ab_lin_wanqing_revisit(self):
+        for side, expected_sku, expected_event in [('a', 2, 'EVENT_LIN_GALLERY_DINNER'), ('b', 0, 'EVENT_LIN_COLLEAGUE_GROUP')]:
+            st=world()
+            sh=st['users']['owner']['shops'][0]
+            sh.update(sold=1,cut=1)
+            game.run(st,'owner',dict(action='story',chapter=0,at=0,day=1,job=None),NOW)
+            after=game.run(st,'owner',dict(action='story_choice',chapter=0,side=side,at=0,day=1,job=None),NOW)
+            rel=after['shop']['npcRelations']['lin_wanqing']
+            self.assertEqual(rel['service_choice'],side)
+            self.assertEqual(rel['target_sku'],expected_sku)
+            self.assertEqual(rel['next_event'],expected_event)
+            self.assertEqual(after['shop']['nextRegular']['sku'],expected_sku)
+            self.assertIn('林婉清',after['shop']['nextRegular']['note'])
+            game.run(st,'owner',dict(action='close',at=0,day=1,job=None),NOW)
+            day2=game.run(st,'owner',dict(action='open',at=0,day=1,job=None),NOW+10)
+            self.assertEqual(day2['shop']['regular']['sku'],expected_sku)
+            self.assertIn('林婉清',day2['shop']['last'])
+            self.assertIn('lin_wanqing',day2['shop']['npcRelations'])
 
 if __name__=='__main__':unittest.main()

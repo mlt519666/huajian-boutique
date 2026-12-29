@@ -156,7 +156,8 @@ class OfferTest(unittest.TestCase):
     def test_sizes_after_sales_coop_perm_and_ad_relief(self):
         def reward(tag):
             subject=self.world['users']['host']['adSubject']
-            return self.cmd('ad_relief',receipt=issue('ad_relief',subject,self.now,tag))
+            day=self.world['users']['host']['shops'][0]['day']
+            return self.cmd('ad_relief',day=day,receipt=issue('ad_relief',subject,self.now,tag))
         res=self.cmd('showcase')
         # Real persisted S/M/L sizes sum exactly to shelf count
         sizes0=res['shop']['sizes']['0']
@@ -178,7 +179,13 @@ class OfferTest(unittest.TestCase):
         self.assertTrue(t1['coopDecorAllowed'])
         t2=self.cmd('toggle_coop_decor')
         self.assertFalse(t2['coopDecorAllowed'])
-        # Emergency ad relief (only when cash < 100, anti-replay, 2/day cap)
+        # Emergency ad relief (D1 blocked by E_AD_STAGE; D2+ only when cash < 100, anti-replay, 2/day cap)
+        self.world['users']['host']['cash']=40
+        with self.assertRaises(server.floor.GameError) as stg:
+            reward('rcpt_d1')
+        self.assertEqual(stg.exception.code,'E_AD_STAGE')
+        self.world['users']['host']['shops'][0]['day']=2
+        self.world['users']['host']['cash']=500
         with self.assertRaises(ValueError):
             reward('rcpt_rich')
         self.world['users']['host']['cash']=40

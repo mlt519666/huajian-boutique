@@ -954,57 +954,54 @@ class ShopTest(unittest.TestCase):
                 data=json.loads(db.execute('select data from state').fetchone()[0])
                 fn(data)
                 db.execute('update state set data=?',(json.dumps(data),))
-        # Lv.1 starter cannot bypass gates for VIP visit, Gacha, Fabric, or Design Bonus ads
+        # CF-01: Single source of truth for BASE_SIX costs
+        self.assertEqual([x['cost'] for x in game.catalog.BASE_SIX], game.COST)
+        self.assertEqual(game.BALANCE['baseCosts'], game.COST)
+        # Lv.1 Day 1 starter: disabled slots return E_AD_DISABLED, D2/MID slots return E_AD_STAGE
         st=command('D','starter')
         self.assertEqual(st['shop']['level'],1)
-        for act_name in ('ad_vip_visit','ad_gacha','ad_fabric','ad_design_bonus'):
-            with self.assertRaises(ValueError):
-                reward(act_name,'rec_blocked_'+act_name)
-        # New contextual ad: emergency size restock when shelf empty -> 5-ledger balanced!
-        def empty_shelf(w):
+        for act_name in ('ad_airdrop_orders','ad_auto_tidy','ad_staff_boost','ad_design_bonus','ad_gacha','ad_rush_promo'):
+            with self.assertRaises(game.floor.GameError) as ctx:
+                reward(act_name,'rec_dis_'+act_name)
+            self.assertEqual(ctx.exception.code,'E_AD_DISABLED')
+        for act_name in ('ad_relief','ad_offline_double','ad_restock_size','ad_fabric','skip_build','ad_vip_visit'):
+            with self.assertRaises(game.floor.GameError) as ctx:
+                reward(act_name,'rec_stage_'+act_name)
+            self.assertEqual(ctx.exception.code,'E_AD_STAGE')
+        # Day 2 unlocks emergency size restock (1/day) & fabric (1 roll, 1/day) -> 5-ledger balanced!
+        def bump_day2_empty(w):
             sh=w['users']['D']['shops'][0]
+            sh['day']=2
             delta=sh['shelf'][0]
             sh['shelf'][0]=0;sh['ledgerIn'][0]-=delta
-        edit_db(empty_shelf)
+        edit_db(bump_day2_empty)
         r_size=reward('ad_restock_size','rec_size_1')
         self.assertEqual(r_size['shop']['shelf'][0],1)
-        self.assertEqual(r_size['adRestockSizeLeftToday'],1)
+        self.assertEqual(r_size['adRestockSizeLeftToday'],0)
         self.assertTrue(r_size['inventoryAudit']['balanced'])
-        # New contextual ad: auto tidy + restock from warehouse -> 5-ledger balanced + cross-slot replay blocked!
-        def add_stock(w):
-            sh=w['users']['D']['shops'][0]
-            sh['stock'][0]=3;sh['ledgerIn'][0]+=3
-        edit_db(add_stock)
+        # Cross-slot replay blocked
         with self.assertRaises(game.floor.GameError) as ctx_rep:
-            reward('ad_auto_tidy','rec_size_1')
+            reward('ad_fabric','rec_size_1')
         self.assertEqual(ctx_rep.exception.code,'E_REPLAY')
-        r_tidy=reward('ad_auto_tidy','rec_tidy_1')
-        self.assertEqual(r_tidy['shop']['stock'][0],0)
-        self.assertEqual(r_tidy['shop']['shelf'][0],4)
-        self.assertTrue(r_tidy['inventoryAudit']['balanced'])
-        # Design bonus ad after creating an original design -> +3 stock, 5-ledger balanced!
-        spec=dict(color='#336655',length=1,sleeve=1,trim=1,pattern=1)
-        command('D','design',design=spec,i=0,gesture='sew')
-        before_d=view('D')['shop']['stock'][6]
-        r_des=reward('ad_design_bonus','rec_des_1')
-        self.assertEqual(r_des['shop']['stock'][6],before_d+3)
-        self.assertTrue(r_des['inventoryAudit']['balanced'])
-        # VIP visit scales by level (Lv.2 -> ¥90 under Batch 2 cap) & Staff boost promotes lowest-level staff only
+        # Day 2 Lv.2 allows ad_fabric (+1 roll, 1/day), still blocks Day 3 VIP visit
         def bump_lv2(w):
             w['users']['D']['brandReviews']=2;w['users']['D']['brandLevel']=2;w['users']['D']['shops'][0]['level']=2
         edit_db(bump_lv2)
+        fab_pre=view('D')['shop'].get('fabricRolls',0)
+        r_fab=reward('ad_fabric','rec_fab_1')
+        self.assertEqual(r_fab['shop']['fabricRolls'],fab_pre+1)
+        self.assertEqual(r_fab['adFabricLeftToday'],0)
+        with self.assertRaises(game.floor.GameError) as ctx_vip:
+            reward('ad_vip_visit','rec_vip_d2')
+        self.assertEqual(ctx_vip.exception.code,'E_AD_STAGE')
+        # Day 3 unlocks VIP visit (Lv.2 -> ¥90 under Batch 2 cap)
+        edit_db(lambda w: w['users']['D']['shops'][0].__setitem__('day',3))
         cash_pre=view('D')['cash']
         r_vip=reward('ad_vip_visit','rec_vip_lv2')
         self.assertEqual(r_vip['cash'],round(cash_pre+90,1))
         self.assertEqual(r_vip['brandReviews'],3)
         # Piecewise brand curve: Lv.1-4 = 2 reviews/lv, Lv.5+ = 3 reviews/lv
         self.assertEqual([game.brand_level_from_reviews(r) for r in (0,2,4,6,8,9,12)], [1,2,3,4,4,5,6])
-        command('D','hire_staff',role='cashier',floor=1)
-        command('D','hire_staff',role='stylist',floor=1)
-        edit_db(lambda w: w['users']['D']['shops'][0]['staff'][0].__setitem__('level',3))
-        r_st=reward('ad_staff_boost','rec_staff_1')
-        levels=[x['level'] for x in r_st['shop']['staff']]
-        self.assertEqual(levels,[3,2])
         # Extended Chapters 6 & 7 work in flagship showcase once conditions are met
         command('E','showcase')
         with self.assertRaises(ValueError):

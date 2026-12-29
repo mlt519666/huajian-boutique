@@ -1,6 +1,7 @@
 {
-  "schema_version": "2.0.0",
-  "adDailyGlobalLimit": 14,
+  "schema_version": "2.1.0-final",
+  "baseCosts": [34, 51, 60, 69, 76, 88],
+  "adDailyGlobalLimit": 10,
   "adCooldownSeconds": 45,
   "adDailyCashCap": 160,
   "adRewards": {
@@ -10,29 +11,33 @@
     "dailyBonusCap": 110,
     "vipTiers": [90, 130, 160],
     "vipReviews": 1,
-    "vipPromoSeconds": 45
+    "vipPromoSeconds": 45,
+    "fabricRollsPerAd": 1
   },
   "adSlots": {
-    "skip_build":        {"limit": 3, "cooldown": 600},
-    "ad_relief":         {"limit": 2, "cooldown": 1800},
-    "ad_daily_bonus":    {"limit": 1, "cooldown": 0},
-    "ad_gacha":          {"limit": 2, "cooldown": 1800},
-    "ad_rush_promo":     {"limit": 2, "cooldown": 900},
-    "ad_airdrop_orders": {"limit": 2, "cooldown": 900},
-    "ad_fabric":         {"limit": 2, "cooldown": 1200},
-    "ad_vip_visit":      {"limit": 1, "cooldown": 0},
-    "ad_staff_boost":    {"limit": 1, "cooldown": 0},
-    "ad_offline_double": {"limit": 2, "cooldown": 600},
-    "ad_restock_size":   {"limit": 2, "cooldown": 600},
-    "ad_auto_tidy":      {"limit": 2, "cooldown": 600},
-    "ad_design_bonus":   {"limit": 2, "cooldown": 1200},
-    "ad_flagship_trial": {"limit": 1, "cooldown": 0}
+    "ad_daily_bonus":    {"enabled": true,  "openStage": "D1",  "minDay": 1,  "limit": 1, "cooldown": 0},
+    "ad_flagship_trial": {"enabled": true,  "openStage": "D1",  "minDay": 1,  "limit": 1, "cooldown": 0},
+    "ad_relief":         {"enabled": true,  "openStage": "D2",  "minDay": 2,  "limit": 2, "cooldown": 1800},
+    "ad_offline_double": {"enabled": true,  "openStage": "D2",  "minDay": 2,  "limit": 2, "cooldown": 600},
+    "ad_restock_size":   {"enabled": true,  "openStage": "D2",  "minDay": 2,  "limit": 1, "cooldown": 600},
+    "ad_fabric":         {"enabled": true,  "openStage": "D2",  "minDay": 2,  "limit": 1, "cooldown": 1200},
+    "skip_build":        {"enabled": true,  "openStage": "MID", "minDay": 3,  "limit": 3, "cooldown": 600},
+    "ad_vip_visit":      {"enabled": true,  "openStage": "MID", "minDay": 3,  "limit": 1, "cooldown": 0},
+    "ad_airdrop_orders": {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 900},
+    "ad_auto_tidy":      {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 600},
+    "ad_staff_boost":    {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 0},
+    "ad_design_bonus":   {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 1200},
+    "ad_gacha":          {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 1800},
+    "ad_rush_promo":     {"enabled": false, "openStage": "OFF", "minDay": 99, "limit": 0, "cooldown": 900}
   },
   "flagshipTrial": {
     "durationSeconds": 600,
-    "baseBonus": 120,
-    "revenueRate": 0.30,
-    "maxBonus": 350
+    "baseBonus": 100,
+    "revenueRate": 0.0,
+    "maxBonus": 100,
+    "countsTowardCashCap": false,
+    "lifetimeLimit": 1,
+    "d1OneTimeException": true
   },
   "startCash": 880,
   "dailyRent": 80,

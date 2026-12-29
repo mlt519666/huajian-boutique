@@ -70,7 +70,8 @@ atexit.register(lambda: _close_cache_locked())
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DB=ROOT/'boutique-save.sqlite'
 DB = os.environ.get('SHOP_DB', str(DEFAULT_DB))
-COST = [34,51,60,69,76,88]
+BALANCE=json.loads((ROOT/'config'/'balance.json').read_text(encoding='utf8'))
+COST = list(BALANCE.get('baseCosts',[34,51,60,69,76,88]))
 BASE = [68,88,118,142,168,208]
 SUPPLIER_LVL = [2,2,3,2,3,4]
 SUPPLIER_COST = [90,90,180,120,160,220]
@@ -91,13 +92,13 @@ AD_ACTIONS = {
     'ad_flagship_trial':'FlagshipTrial',
 }
 
-BALANCE=json.loads((ROOT/'config'/'balance.json').read_text(encoding='utf8'))
 AD_SLOTS=BALANCE['adSlots']
 if AD_SLOTS.keys()!=AD_ACTIONS.keys():
     raise ValueError('奖励配置与服务端操作列表不匹配')
 
-def ad_budget(user,now):
+def ad_budget(user,now,shop_day=None):
     day=time.strftime('%Y-%m-%d',time.gmtime(now))
+    cur_day=int(shop_day if shop_day is not None else max((sh.get('day',1) for sh in user.get('shops',[])),default=1))
     used={a:user.get(f'ad{k}CountToday',0) if user.get(f'ad{k}Day')==day else 0
           for a,k in AD_ACTIONS.items()}
     total=max(0,BALANCE['adDailyGlobalLimit']-sum(used.values()))
@@ -106,13 +107,22 @@ def ad_budget(user,now):
     global_next=user.get('lastAdAt',-86400)+BALANCE['adCooldownSeconds']
     slots={}
     for a,spec in AD_SLOTS.items():
+        enabled=bool(spec.get('enabled',True))
+        min_day=int(spec.get('minDay',1))
+        stage_locked=enabled and cur_day<min_day
         ready=max(global_next,user.get('adLastBySlot',{}).get(a,-86400)+spec['cooldown'])
-        slots[a]=dict(left=max(0,spec['limit']-used[a]),limit=spec['limit'],readyAt=ready)
-    return dict(day=day,globalLeft=total,cashLeft=left,slots=slots)
+        slots[a]=dict(
+            left=max(0,spec['limit']-used[a]) if enabled else 0,
+            limit=spec['limit'],readyAt=ready,enabled=enabled,
+            openStage=spec.get('openStage','D1'),minDay=min_day,stageLocked=stage_locked
+        )
+    return dict(day=day,shopDay=cur_day,globalLeft=total,cashLeft=left,slots=slots)
 
-def authorize_ad(user,action,now):
-    budget=ad_budget(user,now)
+def authorize_ad(user,action,now,shop_day=None):
+    budget=ad_budget(user,now,shop_day)
     slot=budget['slots'][action]
+    check(slot['enabled'],'该激励活动暂未开放','E_AD_DISABLED')
+    check(not slot['stageLocked'],f'第 {slot["minDay"]} 天起开放该项补给','E_AD_STAGE')
     check(budget['globalLeft'] and slot['left'],'今日视频次数已用完','E_AD_LIMIT')
     check(now>=slot['readyAt'],'视频奖励冷却中，请稍后再试','E_AD_WAIT')
     if action in ('ad_relief','ad_daily_bonus','ad_vip_visit','ad_offline_double'):
@@ -943,7 +953,7 @@ def run(world,u,p,now):
                        for k,sh in enumerate(me['shops'])]
         day_key=time.strftime('%Y-%m-%d', time.gmtime(now))
         sub_used=me.get('subsidyCountToday',0) if me.get('subsidyDay')==day_key else 0
-        budget=ad_budget(me,now)
+        budget=ad_budget(me,now,s.get('day',1))
         counters={'ad'+key+'LeftToday':budget['slots'][a]['left'] for a,key in AD_ACTIONS.items()}
         if s['setup'] and not s['closed'] and me.get('lastActiveAt') and (now-me['lastActiveAt'])>=120 and not me.get('offlinePending'):
             mins=min(360,int((now-me['lastActiveAt'])//60))
@@ -1035,7 +1045,8 @@ def run(world,u,p,now):
     a=p['action']
     if a in AD_ACTIONS:
         journal=verify_ad_receipt(a,p.get('receipt'),me,now)
-        reward_budget=authorize_ad(me,a,now)
+        cur_shop_day=me['shops'][me['at']].get('day',1) if me.get('shops') else 1
+        reward_budget=authorize_ad(me,a,now,cur_shop_day)
         cash_left=reward_budget['cashLeft']
         ad_cash=0
     w=mine()
@@ -1070,7 +1081,9 @@ def run(world,u,p,now):
         trial_shop.update(
             day=1,closed=False,sales=0,profit=0,sold=0,lost=0,wage=0,
             isFlagshipTrial=True,started=now,lastTick=now,clockElapsed=0.0,
-            last=f'✨ 旗舰店限时体验开启，到时或打烊自动回店。今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将作为补贴带回原店'
+            last=(f'✨ 旗舰店限时体验开启，到时或打烊自动回店。结束后将带回固定创业补贴 ¥{spec["baseBonus"]}（终身 1 次，不占日常现金广告日帽）'
+                  if not spec.get('revenueRate') else
+                  f'✨ 旗舰店限时体验开启，到时或打烊自动回店。今日净营收 {int(spec["revenueRate"]*100)}%（保底 ¥{spec["baseBonus"]}，封顶 ¥{spec["maxBonus"]}）将作为补贴带回原店')
         )
         me['flagshipTrial']=dict(
             active=True,startedAt=now,expiresAt=now+spec['durationSeconds'],starterCash=float(me.get('cash',BALANCE['startCash'])),
@@ -2152,8 +2165,9 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2 or len(s['designs'])>floor.BASE_COUNT or 'W12' in s.get('wholesalers',[]),'需达 Lv.2、创作原创或签约面料商后解锁')
-        s['fabricRolls']=s.get('fabricRolls',0)+2
-        s['last']=f'🧵 免费高定面料补给到账 +2 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/2）'
+        rolls=int(BALANCE.get('adRewards',{}).get('fabricRollsPerAd',1))
+        s['fabricRolls']=s.get('fabricRolls',0)+rolls
+        s['last']=f'🧵 免费高定面料补给到账 +{rolls} 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/{AD_SLOTS["ad_fabric"]["limit"]}）'
     elif a=='ad_vip_visit':
         check(not fi and not w,'仅店主本人可邀请时尚博主探店','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
@@ -2196,7 +2210,7 @@ def run(world,u,p,now):
         sz_map[need_size]=sz_map.get(need_size,0)+1
         sync_sizes(s)
         item_nm=catalog.BASE_SIX[sku_i]['name'] if sku_i<floor.BASE_COUNT else s['designs'][sku_i]['name']
-        s['last']=f'🚚 缺码急救调货送达！{item_nm}（{need_size} 码）+1 件已直上货架（今日 {me["adRestockSizeCountToday"]}/2）'
+        s['last']=f'🚚 缺码急救调货送达！{item_nm}（{need_size} 码）+1 件已直上货架（今日 {me["adRestockSizeCountToday"]}/{AD_SLOTS["ad_restock_size"]["limit"]}）'
     elif a=='ad_auto_tidy':
         check(not fi and not w,'仅店主本人可使用一键理货整理','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
@@ -2384,6 +2398,26 @@ def run(world,u,p,now):
         choices=s.setdefault('storyChoices',{})
         check(str(ch) not in choices,'本章已经确认','E_DUPLICATE')
         choices[str(ch)]=side
+        if ch==0:
+            rels=s.setdefault('npcRelations',{})
+            if side=='a':
+                rels['lin_wanqing']=dict(
+                    relationship_level=2,service_choice='a',last_purchase_sku=0,
+                    next_event='EVENT_LIN_GALLERY_DINNER',next_visit_day=s.get('day',1)+1,
+                    vip_potential=True,target_sku=2,size='M',
+                    forecast='林婉清记住你手缝暗针的手艺，明日画廊酒会想来试杏色旗袍（M 码）。',
+                    reply='林婉清：“连针脚都看不见。明晚画廊酒会，我专门来试杏色旗袍。”'
+                )
+                s['nextRegular']=dict(sku=2,profile=0,segmentIndex=5,size='M',name='林婉清',note=rels['lin_wanqing']['forecast'])
+            else:
+                rels['lin_wanqing']=dict(
+                    relationship_level=1,service_choice='b',last_purchase_sku=0,
+                    next_event='EVENT_LIN_COLLEAGUE_GROUP',next_visit_day=s.get('day',1)+1,
+                    vip_potential=True,target_sku=0,size='M',
+                    forecast='林婉清赶上了开幕致辞，明日打算带同事回头团购 2 件桃花短衫（M 码）现货。',
+                    reply='林婉清：“正好赶上。明天留两件桃花短衫，我带同事来试。”'
+                )
+                s['nextRegular']=dict(sku=0,profile=0,segmentIndex=1,size='M',name='林婉清',note=rels['lin_wanqing']['forecast'])
         if side=='a':
             add_vip_points(s,25)
             s['last']='本章抉择已确认 · VIP 积分 +25'
@@ -2419,7 +2453,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','designTags','columnDay','trainingPass','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','npcRelations','designTags','columnDay','trainingPass','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)
@@ -2443,6 +2477,7 @@ def run(world,u,p,now):
                 s['streetEvent']=dict(title=title,sku=secrets.choice([i for i in pool if s['shelf'][i]>0 or s['stock'][i]>0] or pool),bonus=bonus)
         s['dailyOrder']=dict(day=nd,sku=s.get('streetEvent',{}).get('sku'),done=False,points=10,rushUntil=min(180,floor.duration(s)),profile=guest_profile(s,0))
         if delivered:s['last']=f'新一天开始 · 批发商次日特惠货已到店上架（+{delivered} 件）'
+        elif s.get('regular') and s['regular'].get('note'):s['last']=s['regular']['note']
     elif a=='assign_custodian':
         sid=p.get('staffId')
         if sid=='__auto__':
@@ -3123,7 +3158,7 @@ class Handler(SimpleHTTPRequestHandler):
             if host not in ('web','tap') or (path=='/api/client_error')!=(event=='client_error'):
                 raise ValueError
             row=dict(event=event,host=host)
-            if event in ('ad_request','ad_complete','ad_reward','ad_reject'):
+            if event in ('ad_request','ad_complete','ad_reward','ad_reject','ad_expose','ad_fail'):
                 if body['action'] not in AD_ACTIONS:
                     raise ValueError
                 row['action']=body['action']
@@ -3134,7 +3169,7 @@ class Handler(SimpleHTTPRequestHandler):
                 row['value']=body['value']
             elif event not in ('session_start','login_success','guest_start','day_close',
                                'first_purchase','first_restock','trial_start','trial_return',
-                               'connection_restored','reward_session','reward_active_10m'):
+                               'connection_restored','reward_session','reward_active_10m','assist_click'):
                 raise ValueError
         except (KeyError, TypeError, ValueError, RecursionError):
             self.close_connection=True
@@ -3177,7 +3212,11 @@ class Handler(SimpleHTTPRequestHandler):
             requests=counts.get('ad_request',0)
             funnel.append(dict(day=day,host=host,counts=counts,
                 adCompletionRatio=round(counts.get('ad_complete',0)/requests,4) if requests else None))
-        return self._send_json({'ok':True,'diagnostics':True,'rows':out,'daily':funnel})
+        non_cash={}
+        for row in out:
+            if row['event']=='ad_reward' and row.get('action') in ('ad_fabric','ad_restock_size'):
+                non_cash.setdefault(row['day'],{})[row['action']]=non_cash.get(row['day'],{}).get(row['action'],0)+row['count']
+        return self._send_json({'ok':True,'diagnostics':True,'rows':out,'daily':funnel,'nonCashAds':non_cash})
     def _preview_ad_receipt(self):
         """Opt-in preview-only HMAC receipt issuer when SHOP_PREVIEW_SANDBOX=1.
         Returns 404 in production. Exercises the exact same verify_ad_receipt path."""

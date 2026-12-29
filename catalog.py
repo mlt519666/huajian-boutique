@@ -16,11 +16,11 @@ DEPTS = [
 
 BASE_SIX = [
     dict(id=0, code='F01', dept=0, kind=0, name='桃花短衫', maker='棉禾制衣', cost=34, price=68, lvl=1, color='#d77d68', pattern=0, sub='上衣', season='春夏', scene='日常/通勤', rackId='RACK_WALL_FRONT_01', capRule='6件/杆', wholesaler='W01'),
-    dict(id=1, code='F02', dept=0, kind=1, name='青黛半裙', maker='青黛织造', cost=46, price=88, lvl=1, color='#58839b', pattern=1, sub='半裙', season='春夏秋', scene='通勤/学院', rackId='RACK_WALL_SIDE_01', capRule='6件/杆', wholesaler='W01'),
+    dict(id=1, code='F02', dept=0, kind=1, name='青黛半裙', maker='青黛织造', cost=51, price=88, lvl=1, color='#58839b', pattern=1, sub='半裙', season='春夏秋', scene='通勤/学院', rackId='RACK_WALL_SIDE_01', capRule='6件/杆', wholesaler='W01'),
     dict(id=2, code='F03', dept=0, kind=2, name='杏色旗袍', maker='锦绣坊', cost=60, price=118, lvl=2, color='#bf804c', pattern=2, sub='旗袍', season='春夏秋', scene='宴会/国风', rackId='RACK_QIPAO_01', capRule='6件/杆', wholesaler='W05'),
-    dict(id=3, code='F04', dept=0, kind=3, name='云纱长裙', maker='云锦织社', cost=72, price=142, lvl=2, color='#c999a8', pattern=1, sub='长裙', season='春夏', scene='约会/宴会', rackId='RACK_LONG_DRESS_01', capRule='4-6件/杆', wholesaler='W05'),
-    dict(id=4, code='F05', dept=1, kind=4, name='墨竹风衣', maker='竹影工坊', cost=86, price=168, lvl=3, color='#335147', pattern=0, sub='外套', season='春秋', scene='通勤/商务', rackId='RACK_LONG_DRESS_01', capRule='4-6件/杆', wholesaler='W07'),
-    dict(id=5, code='F06', dept=0, kind=5, name='月白汉裳', maker='兰亭霓裳', cost=105, price=208, lvl=4, color='#a9c1c7', pattern=3, sub='国风', season='春夏秋', scene='节日/新中式', rackId='RACK_QIPAO_01', capRule='6件/杆', wholesaler='W23'),
+    dict(id=3, code='F04', dept=0, kind=3, name='云纱长裙', maker='云锦织社', cost=69, price=142, lvl=2, color='#c999a8', pattern=1, sub='长裙', season='春夏', scene='约会/宴会', rackId='RACK_LONG_DRESS_01', capRule='4-6件/杆', wholesaler='W05'),
+    dict(id=4, code='F05', dept=1, kind=4, name='墨竹风衣', maker='竹影工坊', cost=76, price=168, lvl=3, color='#335147', pattern=0, sub='外套', season='春秋', scene='通勤/商务', rackId='RACK_LONG_DRESS_01', capRule='4-6件/杆', wholesaler='W07'),
+    dict(id=5, code='F06', dept=0, kind=5, name='月白汉裳', maker='兰亭霓裳', cost=88, price=208, lvl=4, color='#a9c1c7', pattern=3, sub='国风', season='春夏秋', scene='节日/新中式', rackId='RACK_QIPAO_01', capRule='6件/杆', wholesaler='W23'),
 ]
 
 # 15 Curated PRD Wholesalers (W01-W14 + W23 = 62.5% of W01-W24)
