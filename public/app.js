@@ -283,30 +283,30 @@ const storiesData=[
   ]},
  {title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
   steps:()=>[
-   {text:'店铺达 Lv.2',ok:s.level>=2,icon:'star',action:'裁剪'},
-   {text:'签约 2 家工坊',ok:s.suppliers.length>=2,icon:'bag',action:'商城'},
+   {text:'店铺达 Lv.2',ok:s.level>=2,icon:'star',action:'task:level:2'},
+   {text:'签约 2 家工坊',ok:s.suppliers.length>=2,icon:'bag',action:'task:ch2_supplier'},
    {text:'挂海报或宣传',ok:!!s.poster||s.posted,icon:'sign',action:'poster'}
   ]},
  {title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
   steps:()=>[
    {text:'原创设计 1 款',ok:s.designs.length>BASE_COUNT,icon:'shirt',action:'设计'},
-   {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'推销'}
+   {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'task:ch3_pitch'}
   ]},
  {title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
   steps:()=>[
-   {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'裁剪'},
-   {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'推销'},
-   {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'商城'}
+   {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'task:level:3'},
+   {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'task:ch4_sat'},
+   {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'task:ch4_fixture'}
   ]},
  {title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
   steps:()=>[
-   {text:'店铺达 Lv.4',ok:s.level>=4,icon:'star',action:'裁剪'},
-   {text:'扩建或开设分店',ok:s.expanded||d.count>=2,icon:'door',action:'扩建'},
+   {text:'店铺达 Lv.4',ok:s.level>=4,icon:'star',action:'task:level:4'},
+   {text:'扩建或开设分店',ok:s.expanded||d.count>=2,icon:'door',action:'task:ch5_expand'},
    {text:'累计营收 ¥1,200',ok:s.totalSales>=1200,icon:'coin',action:'收银'}
   ]},
  {title:'第六章 · 立体华厦',npc:'建筑顾问',quote:'生意红火！扩建第二层展厅、举办一场主题活动，并接下一项 VIP 委托赢得高额赏金吧！',rewardCash:680,rewardSat:6,reward:'¥680 · 品牌好评 +2 · 满意度 +6',
   steps:()=>[
-   {text:'扩建至 2 层以上',ok:(s.floors||1)>=2,icon:'door',action:'floors'},
+   {text:'扩建至 2 层以上',ok:(s.floors||1)>=2,icon:'door',action:'task:ch6_floors'},
    {text:'举办 1 场主题活动/走秀',ok:(s.showCount||0)>=1,icon:'crown',action:'fashion_show'},
    {text:'完成 1 项 VIP 委托',ok:(s.commissions?.length||0)>=1,icon:'gift',action:'commissions'}
   ]},
@@ -934,16 +934,55 @@ function deviceAction(a){
  return true
  }
  if(a==='toggleGuide'){guideCollapsed=!guideCollapsed;renderStoryHud();return true}
- if(a==='dismissCelebrate'){celebrateDismissed=readyStoryIdx();renderStoryHud();return true}
+ if(a==='dismissCelebrate'||a==='closeCelebrate'){closeMilestoneCard();return true}
  if(a==='openCelebrate'){celebrateDismissed=-1;renderStoryHud();return true}
- if(a==='guideNext'||a.startsWith('guideStep:')){
+ if(a.startsWith('celChoice:')){
+  const [,chStr,side]=a.split(':')
+  const chIdx=+chStr
+  setStoryChoice(chIdx,side)
+  closeMilestoneCard()
+  if(!d.work&&!d.activeInvite&&!window.singlePreview&&s.stories.includes(chIdx)&&!s.storyChoices?.[chIdx]){
+   sync({...jobContext(),action:'story_choice',chapter:chIdx,side})
+  }else{
+   openPage('剧情')
+  }
+  return true
+ }
+ if(a.startsWith('celAct:')){
+  const act=a.slice(7)
+  closeMilestoneCard()
+  if(modal.open)modal.close()
+  if(act==='heirloom'){window.inspectHeirloom?.();return true}
+  if(act==='openMasterInspect'){document.getElementById('fleurMasterStationBtn')?.click();return true}
+  if(act==='edit'){if(!d.work&&!d.activeInvite&&!carrying())floor3d.edit();return true}
+  if(act==='observeNewest'){const latest=(s.staff||[]).at(-1);if(latest)floor3d.watchEmployee(latest.id);else openPage('staff');return true}
+  taskJump(act)
+  return true
+ }
+ if(a.startsWith('openStoryChoice:')){
+  if(modal.open)modal.close()
+  openPage('剧情')
+  return true
+ }
+ if(a==='startExpand3d'){
+  if(modal.open)modal.close()
+  if(s.expanded)return toast('已完成 156㎡ 扩建，请在楼层管理继续扩建 220㎡ 或 2F')
+  if(d.cash<200)return toast('扩建至 156㎡ 需要 ¥200（开业补贴价）')
+  if((s.currentFloor??1)!==1)return toast('请先返回 1F 再进行门店扩建')
+  floor3d.work.begin('扩建')
+  return true
+ }
+ if(a==='openB1Floors'){
+  floorBuildTab='b1';floorLockConfirm=false;floorGuide='b1'
+  openPage('floors')
+  return true
+ }
+ if(a==='guideNext'||a.startsWith('guideStep:')||a.startsWith('task:')){
  const ch=activeStoryIdx()
- if(ch<0)return true
- const act=a==='guideNext'?(storiesData[ch].steps().find(st=>!st.ok)?.action||''):a.slice(10)
+ const act=a==='guideNext'?(ch>=0?storiesData[ch].steps().find(st=>!st.ok)?.action||'':''):a.startsWith('guideStep:')?a.slice(10):a
  if(modal.open)modal.close()
  if(!act)return true
- if(['商城','分店','floors','staff','fashion_show','commissions'].includes(act))openPage(act)
- else visit(act)
+ taskJump(act)
  return true
  }
  if(a.startsWith('hangPoster')){sync({...jobContext(),action:'poster',i:+a.slice(10)});return true}
@@ -1893,7 +1932,7 @@ function opening(){
  if(window.taptapBridge?.needsFirstConsent?.())window.taptapBridge.showConsentGate()
  window.__syncRotateGate?.()
 }
-modal.onclose=()=>{if(!modal.open){modal.classList.remove('showMarket','pcMode','mapMode','wideModal','authNarrow');if(d&&!s?.setup&&!d.activeInvite){opening();return}renderStoryHud();renderOnboardPopup()}}
+modal.onclose=()=>{if(!modal.open){marketGuide=null;floorGuide='';modal.classList.remove('showMarket','pcMode','mapMode','wideModal','authNarrow');if(d&&!s?.setup&&!d.activeInvite){opening();return}renderStoryHud();renderOnboardPopup()}}
 modal.oncancel=e=>{if(!s?.setup)e.preventDefault()}
 const afterSalesCard=()=>{
  const req=s.afterSales
@@ -2062,27 +2101,104 @@ const drawings=[
 ]
 const iconColors=['#d77d68','#58839b','#bf804c','#c999a8','#335147','#a9c1c7','#417567','#32574c','#497550','#b77947','#c97a63','#bf8c54','#2b675b','#e6c779','#9ab8be','#d97890','#3d7063']
 window.productIcon=(i,c)=>i>=0&&i<6&&window.BOUTIQUE_DATA?.CATALOG_200?.[i]?catIcon({...window.BOUTIQUE_DATA.CATALOG_200[i],color:c||window.BOUTIQUE_DATA.CATALOG_200[i].color}):'<svg class="mini" viewBox="0 0 48 48" style="fill:'+(c||iconColors[i]||'#58839b')+'">'+drawings[i]+'</svg>'
-let featured=6,mktTab='core',extFix=11
+let featured=6,mktTab='core',extFix=11,marketGuide=null,floorGuide='',editHighlightFixture=-1
+function taskJump(act){
+ if(!act)return
+ marketGuide=null;floorGuide='';editHighlightFixture=-1
+ if(act==='task:ch4_fixture'){
+  const targets=[6,7,9,10]
+  const ownedUnplaced=targets.find(k=>(s.owned?.[k]||0)>s.layout.filter(a=>Math.max(0,a[0]-2)===k).length)
+  if(ownedUnplaced!==undefined&&!d.work&&!d.activeInvite&&!carrying()){
+   editHighlightFixture=ownedUnplaced
+   floor3d.edit()
+   toast('仓库已有「'+fixtures[ownedUnplaced]+'」· 点底部金色高亮图标放入店里，再点「保存」即完成任务！')
+   return
+  }
+  const order=[9,7,10,6]
+  const pick=order.find(k=>fixtureLvls[k]<=s.level&&d.cash>=fixturePrices[k])??order.find(k=>fixtureLvls[k]<=s.level)??9
+  mktTab='core';featured=pick+BASE_COUNT
+  marketGuide={type:'ch4_fixture',targetIds:[12,13,15,16],text:'任务直达：① 点左侧金色「购入」任一高亮特色设施 → ② 点底部「已拥有 · 去摆放」摆进店里保存即完成！'}
+  openPage('商城')
+  return
+ }
+ if(act==='task:ch2_supplier'){
+  const cand=[0,1,2,3,4,5].find(i=>!s.suppliers.includes(i)&&supplierLvls[i]<=s.level)??[0,1,2,3,4,5].find(i=>!s.suppliers.includes(i))??1
+  mktTab='core';featured=cand
+  marketGuide={type:'supplier',targetIds:[cand],text:'任务直达：点左侧金色「签约」按钮签约新合作工坊（当前 '+s.suppliers.length+'/2），签约后可去店务电脑进货！'}
+  openPage('商城')
+  return
+ }
+ if(act==='task:comm_fixture'){
+  const order=[2,3,8,0,9,7,6]
+  const pick=order.find(k=>fixtureLvls[k]<=s.level&&d.cash>=fixturePrices[k])??2
+  mktTab='core';featured=pick+BASE_COUNT
+  marketGuide={type:'comm_fixture',targetIds:[pick+BASE_COUNT],text:'VIP 委托直达：购入家具设施累计达 6 件（当前 '+s.owned.reduce((a,b)=>a+b,0)+' 件），或去店务电脑解锁童装/饰品款！'}
+  openPage('商城')
+  return
+ }
+ if(act==='task:comm_men_floor'){
+  if((s.floors||1)<2){
+   floorBuildTab='upper';floorStylePick='f_men_british';floorLockConfirm=false;floorGuide='ch6'
+   openPage('floors')
+  }else{
+   pcDept=1;pcWsFilter='';openPage('电脑')
+  }
+  return
+ }
+ if(act==='task:ch3_pitch'){openPage('推销');return}
+ if(act==='task:ch4_sat'){
+  const hasTea=s.layout.some(x=>x[0]===12),teaCd=Math.max(0,Math.ceil((s.teaAt||0)-d.now))
+  const hasPhoto=s.layout.some(x=>x[0]===11),photoCd=Math.max(0,Math.ceil((s.photoAt||0)-d.now))
+  if(hasTea&&teaCd<=0)return openPage('serve_tea')
+  if(hasPhoto&&photoCd<=0)return openPage('photo')
+  return openPage('service_desk')
+ }
+ if(act==='task:ch5_expand'){
+  floorBuildTab='upper';floorGuide='ch5'
+  openPage('floors')
+  return
+ }
+ if(act==='task:ch6_floors'){
+  floorBuildTab='upper';floorGuide='ch6'
+  openPage('floors')
+  return
+ }
+ if(act.startsWith('task:level:')){
+  const targetLv=+act.slice(11),need=Math.max(1,(targetLv-1)*2-(s.reviews||0))
+  if((s.currentFloor??1)!==1){toast('改衣台在一楼，点「1F → 前往」即可回一楼积累好评');return openPage('floors')}
+  visit('裁剪')
+  toast('升至 Lv.'+targetLv+' 还需 '+need+' 条好评：完成改衣、收银成交或打卡皆可获好评！')
+  return
+ }
+ if(['商城','分店','floors','staff','fashion_show','commissions','poster','推销','service_desk','serve_tea','photo','ambiance','经营','电脑','剧情'].includes(act)){
+  openPage(act);return
+ }
+ if(act==='设计'&&(s.currentFloor??1)!==1){toast('原创设计台在一楼，点「1F → 前往」返回');return openPage('floors')}
+ visit(act)
+}
 function market(){
  const BD=window.BOUTIQUE_DATA
  const prdTabs=(BD?.FIXTURE_CATS||[]).map(c=>[c.key,c.name.replace(/^\d+\./,'')])
  const tabs=[['core','精选'],...prdTabs]
  const tabBar='<div class="deptTabs mktTabs">'+tabs.map(([k,l])=>'<button type="button" data-a="mktTab:'+k+'" class="'+(mktTab===k?'picked':'')+'">'+l+'</button>').join('')+'</div>'
+ const guideBanner=marketGuide?'<div class="taskGuideBar"><span>✨ '+marketGuide.text+'</span></div>':''
  if(mktTab==='core'){
   const id=featured,k=id-BASE_COUNT,stock=k>=0,owned=stock?s.owned[k]:+s.suppliers.includes(id)
   const lvl=stock?fixtureLvls[k]:supplierLvls[id],price=stock?fixturePrices[k]:supplierPrices[id]
   const title=stock?fixtures[k]:makers[id],subtitle=stock?fixtureDesc[k]:names[id]+' · 进价 ¥'+cost[id]
-  const row=(ids)=>ids.map(i=>'<button data-a="preview'+i+'" class="swatch '+(id===i?'chosen':'')+'">'+productIcon(i)+'<span>'+(i<BASE_COUNT?makers[i]:fixtures[i-BASE_COUNT])+'</span></button>').join('')
-  return tabBar+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+title+'</h3><small>'+subtitle+'</small>'+
-  (owned&&!stock?btn('已签约 · 去订货','订货','green','box'):lvl>s.level?'<strong>需 Lv.'+lvl+' · 还差 '+(lvl*2-2-s.reviews)+' 条好评</strong>':btn((stock?'购入':'签约')+' ¥'+price,(stock?'fixture'+k:'supplier'+id),'gold','coin'))+
-  '</div><div class="shelves"><b>陈列与服务设施</b><div class="shelfGrid">'+row([6,7,8,9,10,11,12,13,14,15,16])+'</div><b>合作工坊</b><div class="shelfGrid">'+row([0,1,2,3,4,5])+'</div>'+btn(stock?'已拥有 '+owned+' 件 · 去摆放':'进入装修','edit','green wide','shop')+'</div></div>'
+  const targets=marketGuide?.targetIds||[]
+  const row=(ids)=>ids.map(i=>'<button data-a="preview'+i+'" class="swatch '+(id===i?'chosen':'')+(targets.includes(i)?' taskTarget':'')+'">'+productIcon(i)+'<span>'+(i<BASE_COUNT?makers[i]:fixtures[i-BASE_COUNT])+'</span></button>').join('')
+  const needPlace=marketGuide?.type==='ch4_fixture'&&[6,7,9,10].some(fk=>(s.owned?.[fk]||0)>s.layout.filter(a=>Math.max(0,a[0]-2)===fk).length)
+  return tabBar+guideBanner+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+title+'</h3><small>'+subtitle+'</small>'+
+  (owned&&!stock?btn('已签约 · 去订货','订货','green','box'):lvl>s.level?'<strong>需 Lv.'+lvl+' · 还差 '+(lvl*2-2-s.reviews)+' 条好评</strong>':btn((stock?'购入':'签约')+' ¥'+price,(stock?'fixture'+k:'supplier'+id),'gold'+(targets.includes(id)?' taskTarget':''),'coin'))+
+  '</div><div class="shelves"><b>陈列与服务设施</b><div class="shelfGrid">'+row([6,7,8,9,10,11,12,13,14,15,16])+'</div><b>合作工坊</b><div class="shelfGrid">'+row([0,1,2,3,4,5])+'</div>'+btn(needPlace?'👉 已买好！立即进入 3D 装修摆放':stock?'已拥有 '+owned+' 件 · 去摆放':'进入装修','edit',(needPlace?'gold taskTarget':'green')+' wide','shop')+'</div></div>'
  }
  const list=(BD?.FIXTURES_60||[]).filter(f=>f.prdCat===mktTab)
  if(!list.some(f=>f.id===extFix))extFix=list[0]?.id||0
  const cur=BD.FIXTURES_60[extFix]
  const owned=cur.id<s.owned.length?s.owned[cur.id]:(s.extOwned?.[cur.id]||0)
  const iconIdx=cur.id<11?cur.id+6:(cur.cat==='rack'?6:cur.cat==='cabinet'?7:cur.cat==='mannequin'?11:cur.cat==='service'?12:8)
- return tabBar+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+cur.name+'</h3><div class="prdMetaPill">'+cur.code+' · '+cur.capRule+'</div><small>'+cur.desc+'</small>'+
+ return tabBar+guideBanner+'<div class="bazaar"><div class="showcase"><div class="purse">Lv.'+s.level+'　'+icon('coin')+fmt(d.cash)+'</div><div id="turntable"></div><h3>'+cur.name+'</h3><div class="prdMetaPill">'+cur.code+' · '+cur.capRule+'</div><small>'+cur.desc+'</small>'+
  (cur.lvl>s.level?'<strong>需店铺 Lv.'+cur.lvl+' 解锁</strong>':btn('购入 ¥'+cur.price,'buyFix60:'+cur.id,'gold','coin'))+
  '</div><div class="shelves"><b>'+tabs.find(t=>t[0]===mktTab)[1]+'（已拥有 '+owned+' 件）</b><div class="shelfGrid extFixGrid">'+
  list.map(fx=>{const ow=fx.id<s.owned.length?s.owned[fx.id]:(s.extOwned?.[fx.id]||0);return '<button type="button" data-a="pickFix60:'+fx.id+'" class="swatch '+(fx.id===cur.id?'chosen':'')+'">'+productIcon(fx.id<11?fx.id+6:iconIdx,fx.color)+'<span>'+fx.name+'</span><small>¥'+fx.price+(ow?' · ×'+ow:'')+'</small></button>'}).join('')+
@@ -2098,7 +2214,8 @@ window.showBuilder=(draft,sel)=>{
  const extList=(window.BOUTIQUE_DATA?.FIXTURES_60||[]).slice(11).filter(fx=>(s.extOwned?.[fx.id]||0)>0)
  $('#fixtures').innerHTML=fixtures.map((t,i)=>{
  const available=s.owned[i]-draft.filter(a=>Math.max(0,a[0]-2)===i).length
- return '<button aria-label="'+t+'" title="'+t+'" data-a="place'+i+'" '+(!available?'disabled':'')+'>'+productIcon(i+BASE_COUNT)+'<em>'+available+'</em></button>'
+ const hl=editHighlightFixture===i&&available>0
+ return '<button aria-label="'+t+'" title="'+t+'" class="'+(hl?'taskTarget':'')+'" data-a="place'+i+'" '+(!available?'disabled':'')+'>'+productIcon(i+BASE_COUNT)+'<em>'+available+'</em></button>'
  }).join('')+extList.map(fx=>{
  const available=(s.extOwned?.[fx.id]||0)-draft.filter(a=>Math.max(0,a[0]-2)===fx.id).length
  return '<button aria-label="'+fx.name+'" title="'+fx.name+'" data-a="place'+fx.id+'" '+(!available?'disabled':'')+'>'+productIcon(fx.cat==='rack'?6:fx.cat==='cabinet'?7:fx.cat==='mannequin'?11:8,fx.color)+'<em>'+available+'</em></button>'
@@ -2108,7 +2225,8 @@ window.showBuilder=(draft,sel)=>{
   const why=sel<0?'':ShopDisplay.reason(kind,BOUTIQUE_DATA.CATALOG_200[s.designs[i]?.kind??i])
   return '<button title="'+(why||lineName(i))+'" data-a="wear'+i+'" class="'+(i===current?'chosen':'')+'" '+(why?'style="opacity:.52"':'')+'>'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+(i>=BASE_COUNT?'★':'')+lineName(i).replace('★ ','')+'</button>'
  }).join('')
- $('#choice').textContent=sel<0?'点设施图标摆放，或点店内实物':slotCap(kind)?'容量 '+slotCap(kind)+' 件 · 点服装换款 · 拖动或点金色落位':'拖动或点金色落位'
+ const hlHint=editHighlightFixture>=0&&s.owned[editHighlightFixture]-draft.filter(a=>Math.max(0,a[0]-2)===editHighlightFixture).length>0?'👉 点下方高亮「'+fixtures[editHighlightFixture]+'」图标放进店里，再点上方「保存」！':''
+ $('#choice').textContent=hlHint||(sel<0?'点设施图标摆放，或点店内实物':slotCap(kind)?'容量 '+slotCap(kind)+' 件 · 点服装换款 · 拖动或点金色落位':'拖动或点金色落位')
 }
 buildTools()
 
@@ -2182,6 +2300,47 @@ function storyLine(who,text,chIdx){
 function storyFree(){
  return s?.setup&&!s.closed&&!document.hidden&&!modal.open&&!editingControls&&!activeJob()&&!carrying()&&window.floor3d?.canTellStory()
 }
+let celTimer=0
+function closeMilestoneCard(){
+ clearTimeout(celTimer);celTimer=0
+ const box=$('#storyCelebrate')
+ if(box){box.hidden=true;box.replaceChildren()}
+ document.querySelector('#panel .inModalMilestone')?.remove()
+}
+function showMilestoneCard(cfg){
+ if(!cfg)return
+ if(coach&&!onboardDismissed)return
+ clearTimeout(celTimer);celTimer=0
+ const cast=STORY_CAST[(cfg.castIdx??0)%STORY_CAST.length]||STORY_CAST[0]
+ const rewardsHtml=(cfg.rewards||[]).length?'<div class="rwGrid">'+cfg.rewards.map(r=>'<div class="rwCard">'+rewardIcon(r.kind||'upgrade')+'<b>'+escHtml(r.value)+'</b><small>'+escHtml(r.label)+'</small></div>').join('')+'</div>':''
+ const dilemmaHtml=cfg.dilemma?('<div class="celDilemma"><div class="celDilHead"><b>本幕剧情抉择（2 选 1）</b><span>'+escHtml(cfg.dilemma.prompt)+'</span></div><div class="celDilBtns">'+
+  ['a','b'].map(side=>'<button type="button" class="dilemmaOpt" data-a="celChoice:'+cfg.dilemma.chapter+':'+side+'"><b>'+escHtml(cfg.dilemma.spec[side].title)+'</b><small>'+escHtml(cfg.dilemma.spec[side].sub)+' · '+routeEffect(cfg.dilemma.chapter,side)+'</small></button>').join('')+
+ '</div></div>'):''
+ const actionsHtml=(cfg.actions||[]).length?'<div class="celActRow">'+cfg.actions.map(ac=>'<button type="button" class="'+(ac.cls||'gold')+'" data-a="'+(ac.action?'celAct:'+ac.action:'closeCelebrate')+'">'+escHtml(ac.label)+'</button>').join('')+'</div>':''
+ const inner='<div class="celRibbon">'+escHtml(cfg.ribbon||'阶段达成')+'<button type="button" class="celClose" data-a="closeCelebrate" aria-label="关闭">×</button></div>'+
+  '<div class="celBody"><img class="npcArt celPortrait" src="'+cast.src+'" alt="'+escHtml(cfg.who||cast.name)+'"><div><b>'+escHtml(cfg.title||'')+'</b><small>'+escHtml(cfg.subtitle||'')+'</small></div></div>'+
+  (cfg.quote?'<p class="celQuote">“'+escHtml(cfg.quote)+'”</p>':'')+
+  rewardsHtml+dilemmaHtml+
+  (cfg.nextHint?'<div class="celNext"><b>下一步：</b>'+escHtml(cfg.nextHint)+'</div>':'')+
+  actionsHtml
+ if(modal.open){
+  document.querySelector('#panel .inModalMilestone')?.remove()
+  const card=document.createElement('div')
+  card.className='inModalMilestone'
+  card.innerHTML=inner
+  const headRow=$('#panel > .row')
+  if(headRow)headRow.after(card)
+  else $('#panel')?.prepend(card)
+  if(cfg.autoCloseMs)celTimer=setTimeout(closeMilestoneCard,cfg.autoCloseMs)
+  return
+ }
+ const box=$('#storyCelebrate')
+ if(!box)return
+ box.innerHTML=inner
+ box.hidden=false
+ if(cfg.autoCloseMs)celTimer=setTimeout(closeMilestoneCard,cfg.autoCloseMs)
+}
+window.showMilestoneCard=showMilestoneCard
 function renderStoryHud(){
  const el=$('#storyGuide'),now=performance.now()
  if(!el||!s||!window.floor3d)return
@@ -2192,15 +2351,19 @@ function renderStoryHud(){
  if(!track.hidden){
   const commTotal=(window.BOUTIQUE_DATA?.COMMISSIONS||[]).length,commDone=(s.commissions||[]).length,commReady=readyCommissions()
   const compact=innerHeight<=560||innerWidth<=700
+  const pendingChoiceIdx=(s.stories||[]).find(i=>STORY_DILEMMAS[i]&&!s.storyChoices?.[i]&&!window.singlePreview)
+  const needFirstStaff=s.level>=2&&!(s.staff?.length)&&!d.work&&!d.activeInvite
   track.classList.toggle('belowCoach',!!coach?.fold)
-  const key=[compact,coach?.fold,s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady].join('/')
+  const key=[compact,coach?.fold,s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady,pendingChoiceIdx??-1,+needFirstStaff].join('/')
   if(track.dataset.key!==key){
    track.dataset.key=key
+   const choiceBtn=pendingChoiceIdx!==undefined&&!guideCollapsed?'<button class="commRow ready" data-a="openStoryChoice:'+pendingChoiceIdx+'">✨ 第'+(pendingChoiceIdx+1)+'章经营抉择待选 ›</button>':''
+   const staffBtn=needFirstStaff&&!guideCollapsed?'<button class="commRow" data-a="staff">👥 雇佣首位员工分担店务 ›</button>':''
    const commBtn=!story&&!guideCollapsed&&commTotal&&commDone<commTotal?'<button class="commRow'+(commReady?' ready':'')+'" data-a="commissions">'+(commReady?'VIP 委托 · 可领 '+commReady+' 项赏金 ›':'VIP 委托 '+commDone+'/'+commTotal+' ›')+'</button>':''
    track.innerHTML='<button data-a="剧情">'+(story?(compact?story.title.split(' · ').pop()+'<br>¥':story.title+' · ¥')+story.rewardCash+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'七章完结 · 剧情回顾')+'</button>'+
     (story?'<button data-a="toggleGuide" aria-label="展开或收起任务">'+(guideCollapsed?'＋':'−')+'</button>':'')+
     (story&&!guideCollapsed?'<button data-a="'+(next?'guideNext':'剧情')+'">'+(next?next.text+' ›':'本章目标达成 · 查看奖励')+'</button>':'')+
-    commBtn+((s.currentFloor??1)===1&&!guideCollapsed&&!(compact&&coach?.fold)?'<button class="commRow" data-a="heirloom">'+(compact?'传家珍宝 · 免费 360°':'外婆的传家珍宝 · 免费 360°')+'</button>':'')
+    choiceBtn+staffBtn+commBtn+((s.currentFloor??1)===1&&!guideCollapsed&&!(compact&&coach?.fold)?'<button class="commRow" data-a="heirloom">'+(compact?'传家珍宝 · 免费 360°':'外婆的传家珍宝 · 免费 360°')+'</button>':'')
   }
  }
  const shop=[invite,d.at].join('.')
@@ -2212,6 +2375,36 @@ function renderStoryHud(){
  const free=storyFree()
  el.hidden=!free||now>=storyUntil
  if(!free||now<storyUntil+850||now-storyStart<1800||storyClaim||busy)return
+ const beatKey=k=>'boutique.beat.v1.'+shop+'.'+k
+ const beatSeen=k=>{try{return !!localStorage.getItem(beatKey(k))}catch{return false}}
+ const markBeat=k=>{try{localStorage.setItem(beatKey(k),'1')}catch{}}
+ const celOpen=!$('#storyCelebrate')?.hidden
+ if(!celOpen&&(s.stories.includes(0)||(s.day||1)>=2)&&!beatSeen('inspect360')){
+  markBeat('inspect360')
+  showMilestoneCard({
+   ribbon:'💎 剧情切入 · 传家珍宝与 360° 工艺检视',
+   castIdx:0,
+   title:'外婆留下的传家手镯与全店工艺',
+   subtitle:'苏掌柜 · 春日街老裁缝',
+   quote:'开店站稳脚跟啦！外婆留下的 18 件传家珍宝，还有店内 280+ 款成衣鞋包，都能 360° 近距离看光泽与走线——走近任意货架按 V，或点下方入口就能立刻鉴赏！',
+   nextHint:'随时可点左侧「外婆的传家珍宝」或右上角「店务 → 360° 全店检视台 (B)」。',
+   actions:[{label:'鉴赏传家珍宝 360°',action:'heirloom',cls:'gold'},{label:'全店检视台 (B)',action:'openMasterInspect',cls:'green'},{label:'稍后再看',action:'',cls:'btnSoft'}]
+  })
+  return
+ }
+ if(!celOpen&&s.level>=2&&!(s.staff?.length)&&beatSeen('inspect360')&&!beatSeen('staffHire')){
+  markBeat('staffHire')
+  showMilestoneCard({
+   ribbon:'👥 剧情切入 · 组建你的第一支班底',
+   castIdx:0,
+   title:'生意红火，该招募首位员工了！',
+   subtitle:'苏掌柜 · 经营顾问',
+   quote:'升到 Lv.2 后客流越来越旺，一人收银又补货会忙不过来！去「员工管理」招一位收银专员或陈列理货员吧——入职后会自动巡店创收，以后开连锁分店也要靠员工托管本店哦！',
+   nextHint:'推荐先招「收银专员 ¥180」或「陈列理货员 ¥160」，入职后还能点「看服务」近距离跟拍TA工作！',
+   actions:[{label:'👉 立即去招募首位员工',action:'staff',cls:'gold'},{label:'稍后再看',action:'',cls:'btnSoft'}]
+  })
+  return
+ }
  const ch=activeStoryIdx()
  if(ch<0)return
  const [npc,intro,place,line]=encounters[ch]
@@ -2668,7 +2861,7 @@ function openPage(a){
  '<small>冷却 10 秒 · 也可邀请好友协助值守</small>'+
  (s.layout.some(x=>x[0]===12)?btn('前往奉茶','serve_tea','btnSoft wide','tea'):'')+btn(cd?'准备中 ('+cd+'s)':'礼宾接待','runServiceDesk','gold wide','tea')+'</div>'+afterSalesCard()+'</div>'
  }else if(a==='floors'){
- title='楼层管理'
+ title='楼层管理与扩建'
  const BD=window.BOUTIQUE_DATA,cur=s.currentFloor??1,sc=s.scale||(s.expanded?1:0),tr=s.transit||{}
  const areas=['96㎡ 基础店','156㎡ 扩建华堂','220㎡ 旗舰广场']
  const fmList=Object.values(s.floorMeta||{'1':{floor:1,label:'1F',zone:'women',styleId:'f_women_french',template:'T01',theme:s.theme||0,locked:true,rackLimit:22,area:'180㎡',luxury:'★★★★★',orientation:'纵深对称双排',readyAt:0}}).sort((a,b)=>b.floor-a.floor)
@@ -2680,7 +2873,7 @@ function openPage(a){
   const firstFree=upStyles.find(x=>!usedUpper.has(x.id))
   if(firstFree)floorStylePick=firstFree.id
  }
- const tplBar='<div class="secHead boutiqueSecHead"><b>楼层格局</b><small>选定动线与展架比例</small></div><div class="tplPills">'+tplList.map(t=>'<button type="button" data-a="pickFloorTpl:'+t.id+'" class="'+(floorTplPick===t.id?'picked':'')+'"><b>'+t.name+'</b><em>'+t.shelfRatio+'</em></button>').join('')+'</div>'
+ const tplBar='<div class="tplPills compactTpl">'+tplList.map(t=>'<button type="button" data-a="pickFloorTpl:'+t.id+'" class="'+(floorTplPick===t.id?'picked':'')+'"><b>'+t.name+'</b><em>'+t.shelfRatio+'</em></button>').join('')+'</div>'
  const renderMiniGrid=g=>'<div class="bpMiniGrid">'+g.split('/').map(row=>row.split('').map(ch=>'<i class="mg_'+ch+'"></i>').join('')).join('')+'</div>'
  const builtHtml='<div class="elvPanel">'+fmList.map(m=>{
   const th=themes[(m.theme||0)%10]||themes[0]
@@ -2691,48 +2884,57 @@ function openPage(a){
   '<div class="elvInfo"><b>'+(stSpec?.name||m.label+' 展厅')+'</b><small><i class="miniSwatch" style="background:'+th.wall+';border-color:'+th.trim+'"></i>'+(stSpec?.zoneName||'活动层')+' · '+(m.area||'180㎡')+' · 最多 '+m.rackLimit+' 架</small></div>'+
   (here?'<span class="pillTag gold">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(adAvailable()&&!d.activeInvite&&!s.ticket?adBtn('加速完工','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
  }).join('')+'</div>'
- let buildBox=''
+ let buildBox='',actionCard=''
+ const stepBar='<div class="floorStepBar"><span class="done">① 选格局与风格</span><span class="'+(floorLockConfirm?'done':'active')+'">② 勾选锁定确认</span><span class="'+(floorLockConfirm?'active':'')+'">③ 点击建造动工</span></div>'
  if(fmList.length<8){
   const tabsHtml='<div class="floorModeTabs"><button type="button" data-a="pickFloorTab:upper" class="'+(floorBuildTab==='upper'?'picked':'')+'">楼上展厅 '+upperCount+'/7</button><button type="button" data-a="pickFloorTab:b1" class="'+(floorBuildTab==='b1'?'picked':'')+'">地下活动层 B1 '+(hasB1?'已建':'待建')+'</button></div>'
   if(floorBuildTab==='b1'){
    if(hasB1){
     buildBox=tabsHtml+'<div class="cleanCard accent"><div class="row"><b>地下活动层 B1 已建成</b>'+btn('前往主题活动','fashion_show','gold')+'</div></div>'
    }else{
-    const sel=b1Styles.find(x=>x.id===floorB1Pick)||b1Styles[0],selTh=themes[sel.theme%10]||themes[0]
-    buildBox=tabsHtml+tplBar+'<div class="bpGrid">'+
+    const sel=b1Styles.find(x=>x.id===floorB1Pick)||b1Styles[0]
+    buildBox=tabsHtml+tplBar+'<div class="bpGrid compactBpGrid">'+
     b1Styles.map(st=>{
      const bth=themes[st.theme%10]||themes[0]
      return '<button type="button" data-a="pickB1Style:'+st.id+'" class="bpCard'+(st.id===sel.id?' picked':'')+'">'+
      '<div class="bpVisual">'+renderMiniGrid(st.miniGrid)+'<div class="bpPalette"><i style="background:'+bth.wall+'"></i><i style="background:'+bth.trim+'"></i></div></div>'+
      '<div class="bpInfo"><div class="bpHeadRow"><b>'+st.name+'</b><span class="bpPrice">¥'+fmt(st.cost)+'</span></div><div class="bpTags"><span>'+st.area+'</span><span>展架 '+st.rackLimit+'</span><span>'+st.bonus+'</span></div></div></button>'
-    }).join('')+'</div>'+
-    '<div class="lockWarnBox"><button type="button" class="lockChk'+(floorLockConfirm?' checked':'')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>确认建设 B1「'+sel.name+'」（永久锁定 · 工期 '+sel.waitSec+' 秒）</span></button>'+
-    '<div class="row">'+btn('实景预览','previewStyleFloor','btnSoft')+btn('建造 B1 · ¥'+fmt(sel.cost),'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
+    }).join('')+'</div>'
+    actionCard='<div class="lockWarnBox">'+stepBar+
+     '<div class="selSummary"><b>已选 B1 方案：'+sel.name+'</b><small>'+sel.area+' · '+sel.bonus+' · 建成自动解锁全景电梯与地下大秀场</small></div>'+
+     '<button type="button" class="lockChk'+(floorLockConfirm?' checked':' taskTarget')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>'+(floorLockConfirm?'✓ 已确认风格锁定（工期 '+sel.waitSec+' 秒）':'👉 第 2 步：点此勾选确认（风格永久锁定 · 工期 '+sel.waitSec+' 秒）')+'</span></button>'+
+     '<div class="row">'+btn('方案速览','previewStyleFloor','btnSoft')+btn((floorLockConfirm?'👉 第 3 步：建造 B1 · ¥':'建造 B1 · ¥')+fmt(sel.cost),'buildStyleFloor',floorLockConfirm?'gold taskTarget':'btnSoft')+'</div></div>'
    }
   }else{
    if(upperCount>=7){
     buildBox=tabsHtml+'<div class="cleanCard"><small>1F–7F 已全部建成，可切换至 B1 建设地下活动层。</small></div>'
    }else{
     const sel=upStyles.find(x=>x.id===floorStylePick&&!usedUpper.has(x.id))||upStyles.find(x=>!usedUpper.has(x.id))||upStyles[0]
-    const selTh=themes[sel.theme%10]||themes[0]
     const zonePicker=!sel.exclusive?('<div class="zonePickRow"><span>主营品类</span>'+[['women','女装'],['men','男装'],['kids','童装'],['omni','综合']].map(([zk,zn])=>'<button type="button" data-a="pickTargetZone:'+zk+'" class="'+(floorTargetZone===zk?'picked':'')+'">'+zn+'</button>').join('')+'</div>'):''
-    buildBox=tabsHtml+tplBar+zonePicker+'<div class="bpGrid">'+
+    buildBox=tabsHtml+tplBar+zonePicker+'<div class="bpGrid compactBpGrid">'+
     upStyles.map(st=>{
      const bth=themes[st.theme%10]||themes[0],taken=usedUpper.has(st.id)
      return '<button type="button" '+(taken?'disabled':'data-a="pickUpperStyle:'+st.id+'"')+' class="bpCard'+(st.id===sel.id&&!taken?' picked':'')+(taken?' usedStyle':'')+'">'+
      '<div class="bpVisual">'+renderMiniGrid(st.miniGrid)+'<div class="bpPalette"><i style="background:'+bth.wall+'"></i><i style="background:'+bth.trim+'"></i></div></div>'+
      '<div class="bpInfo"><div class="bpHeadRow"><b>'+st.name+'</b><span class="bpPrice">'+(taken?'已建成':'¥'+fmt(st.cost))+'</span></div><div class="bpTags"><span>'+st.zoneName+'</span><span>'+st.area+' · '+st.rackLimit+'架</span><span>'+st.bonus+'</span></div></div></button>'
-    }).join('')+'</div>'+
-    '<div class="lockWarnBox"><button type="button" class="lockChk'+(floorLockConfirm?' checked':'')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>确认建设「'+sel.name+'」（风格锁定 · 工期 '+sel.waitSec+' 秒）</span></button>'+
-    '<div class="row">'+btn('实景预览','previewStyleFloor','btnSoft')+btn('建造 '+(upperCount+1)+'F · ¥'+fmt(sel.cost),'buildStyleFloor',floorLockConfirm?'gold':'btnSoft')+'</div></div>'
+    }).join('')+'</div>'
+    const canAfford=d.cash>=sel.cost
+    actionCard='<div class="lockWarnBox">'+stepBar+
+     '<div class="selSummary"><b>已选 '+(upperCount+1)+'F 方案：'+sel.name+'</b><small>'+sel.zoneName+' · '+sel.area+' · '+sel.rackLimit+' 架 · '+sel.bonus+' · 动工自动赠观光扶梯</small></div>'+
+     '<button type="button" class="lockChk'+(floorLockConfirm?' checked':' taskTarget')+'" data-a="toggleFloorLock"><i class="chkBox">'+(floorLockConfirm?'✓':'')+'</i><span>'+(floorLockConfirm?'✓ 已确认锁定「'+sel.name+'」（工期 '+sel.waitSec+' 秒）':'👉 第 2 步：点此勾选确认（风格不可重复 · 工期 '+sel.waitSec+' 秒）')+'</span></button>'+
+     '<div class="row">'+btn('方案速览','previewStyleFloor','btnSoft')+btn((floorLockConfirm?'👉 第 3 步：建造 ':'建造 ')+(upperCount+1)+'F · ¥'+fmt(sel.cost)+(canAfford?'':'（资金不足）'),'buildStyleFloor',floorLockConfirm&&canAfford?'gold taskTarget':'btnSoft')+'</div></div>'
    }
   }
  }else{
   buildBox='<div class="cleanCard accent"><b>已建成 8 层满配旗舰大楼（B1 + 1F–7F）。</b></div>'
  }
+ const previewInfo=s.previewFloor?(()=>{
+  const ps=b1Styles.concat(upStyles).find(x=>x.id===s.previewFloor.styleId)
+  return ps?'<div class="cleanCard accent"><b>👀 方案速览：'+ps.name+'（模板 '+s.previewFloor.template+'）</b><small>面积 '+ps.area+' · 最多 '+ps.rackLimit+' 组展架 · 增益：'+ps.bonus+' · 未扣费、未锁定，确认后勾选下方即可开工。</small></div>':''
+ })():''
  const transitRow=(!tr.escalator||!tr.elevator)?'<div class="actRow left" style="margin-top:6px">'+(tr.escalator?'':btn('安装观光扶梯 · ¥420','buildTransit:escalator','btnSoft'))+(tr.elevator?'':btn('安装全景电梯 · ¥680','buildTransit:elevator','gold'))+'</div>':''
- html='<div class="split2"><div class="splitCol"><div class="scaleBar"><div><span class="heroCrest">门店建筑规模</span><b>'+areas[Math.min(2,sc)]+' · '+fmList.length+'/8 层</b></div>'+
- (sc<2?btn(sc===0?'扩建至 156㎡ · ¥200（开业补贴）':'扩建至 220㎡ · ¥680','expandScale','gold'):'')+'</div>'+builtHtml+transitRow+'</div><div class="splitCol"><div class="secHead boutiqueSecHead"><b>扩建新楼层 · 风格画册</b><small>各层风格独一无二</small></div>'+buildBox+'</div></div>'
+ const scaleBtns=sc===0?('<div class="actRow">'+(cur===1?btn('📐 3D 透视放线扩建 · ¥200','startExpand3d','gold'+(floorGuide==='ch5'?' taskTarget':'')):'')+btn('一键扩建 156㎡ · ¥200','expandScale',cur===1?'btnSoft':'gold')+'</div>'):sc===1?btn('扩建至 220㎡ · ¥680','expandScale','gold'):''
+ html='<div class="split2"><div class="splitCol"><div class="scaleBar"><div><span class="heroCrest">门店建筑规模</span><b>'+areas[Math.min(2,sc)]+' · '+fmList.length+'/8 层</b></div>'+scaleBtns+'</div>'+builtHtml+transitRow+previewInfo+actionCard+'</div><div class="splitCol"><div class="secHead boutiqueSecHead"><b>第 1 步 · 选择新楼层风格与格局</b><small>选完后在左侧勾选并建造</small></div>'+buildBox+'</div></div>'
  }else if(a==='staff'){
  title='员工管理'
  const BD=window.BOUTIQUE_DATA,roster=s.staff||[]
@@ -2764,7 +2966,7 @@ function openPage(a){
   '<div class="actRow">'+(st.level<10?btn(s.trainingPass?'免费特训 · 余 '+s.trainingPass+' 券':'特训 ¥90','trainStaff:'+st.id,'gold'):'<span class="pillTag">满级</span>')+
   btn('3D 档案','castId:'+(STAFF_ROLE_CAST_ID[st.role]||'user_custom_04'),'btnSoft')+
   ((st.floor??1)===curF?btn('看服务','observe:'+st.id,'green'):'')+btn('解雇','fireStaff:'+st.id,'btnDanger')+'</div></div></div>'
- }).join('')+'</div>':'<div class="cleanCard"><small>暂无在岗员工。在右侧招募对应岗位后，员工将在店内自动巡店服务并创造实际营收。</small></div>'
+ }).join('')+'</div>':'<div class="taskGuideBar"><div><b>👥 员工招募 3 步指引</b><small>① 点击右侧任意岗位卡片立即招募（推荐首招「收银专员」或「陈列理货员」）→ ② 员工会自动巡店结账/补架创收 → ③ 入职后点「看服务」可切换 3D 镜头跟拍，未来开分店也需员工托管本店！</small></div></div>'
  const hireShort={
   cashier:'空闲时替补收银结账，提升单笔收益',
   merchandiser:'自动整理试衣留件，并从仓库补架上新',
@@ -2773,17 +2975,17 @@ function openPage(a){
   promoter:'门口礼宾迎客，延长排队耐心并助推成交',
   barista:'主动奉茶安抚顾客，稳住满意度与推荐率'
  }
- const hireHtml='<div class="hireGrid2">'+(BD?.STAFF_ROLES||[]).map(r=>'<button type="button" class="hireTile" data-a="hireStaff:'+r.id+'">'+staffPortrait(r.id)+'<div class="hireBody"><div class="hireTop"><b>'+r.name+'</b></div><small>'+(hireShort[r.id]||r.perk)+'</small><div class="hireCost">招募 ¥'+r.hireCost+' <span>日薪 ¥'+r.dailyWage+'</span></div></div></button>').join('')+'</div>'
+ const hireHtml='<div class="hireGrid2">'+(BD?.STAFF_ROLES||[]).map(r=>{const rec=!roster.length&&(r.id==='cashier'||r.id==='merchandiser');return '<button type="button" class="hireTile'+(rec?' taskTarget':'')+'" data-a="hireStaff:'+r.id+'">'+staffPortrait(r.id)+'<div class="hireBody"><div class="hireTop"><b>'+r.name+'</b>'+(rec?'<span class="pillTag gold">推荐首招</span>':'')+'</div><small>'+(hireShort[r.id]||r.perk)+'</small><div class="hireCost">招募 ¥'+r.hireCost+' <span>日薪 ¥'+r.dailyWage+'</span></div></div></button>'}).join('')+'</div>'
  const boostLeft=Math.max(0,Math.ceil((s.staffBoostUntil||0)-d.now))
  const staffAdCard=roster.length?(boostLeft>0?'<div class="cleanCard accent"><div class="row"><b>全员双倍服务提速生效中</b><span class="pillTag gold">剩余 '+boostLeft+'s</span></div><small>所有在岗员工服务冷却减半，加速收银、补架与改衣收益！</small></div>':adAvailable()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adStaffLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>员工特训晋升 + 全员 3 分钟双倍提速</b><small>为最低级在岗员工免费升 1 级，并开启全员 180 秒双倍服务效率</small></div>'+adBtn('立即开启（余 '+(d.adStaffLeftToday??1)+'）','openAdStaffBoost','gold')+'</div></div>':''):''
- html='<div class="split2"><div class="splitCol"><div class="secHead"><b>在岗团队</b><small>'+roster.length+'/12 人 · 日薪合计 ¥'+totalDailyWage+'</small></div>'+staffAdCard+rosterHtml+'</div><div class="splitCol"><div class="secHead"><b>招募岗位</b><small>入职派驻当前 '+curLbl+'</small></div>'+hireHtml+'</div></div>'
+ html='<div class="split2"><div class="splitCol"><div class="secHead"><b>在岗团队</b><small>'+roster.length+'/12 人 · 日薪合计 ¥'+totalDailyWage+'</small></div>'+staffAdCard+rosterHtml+'</div><div class="splitCol"><div class="secHead"><b>招募岗位</b><small>点击卡片立即派驻 '+curLbl+'</small></div>'+hireHtml+'</div></div>'
  }else if(a==='journal'){
  title='街区手账'
  html=streetJournal()
  }else if(a==='commissions'){
  title='VIP 委托'
  const list=window.BOUTIQUE_DATA?.COMMISSIONS||[]
- const commGuide={0:['去女装选品','openDeskDept:0'],1:['去扩建 / 男装','floors'],2:['去设施商城','商城'],3:['去切换装潢','ambiance'],4:['去员工管理','staff'],5:['去办 T 台走秀','fashion_show']}
+ const commGuide={0:['去女装选品','openDeskDept:0'],1:[(s.floors||1)<2?'去建 2F 男装层':'去男装选品','task:comm_men_floor'],2:['去买特色设施','task:comm_fixture'],3:['去切换装潢','ambiance'],4:['去员工管理','staff'],5:['去办 T 台走秀','fashion_show']}
  html='<div class="actRow left" style="margin-bottom:8px">'+btn('主线剧情 · 花间物语','剧情','btnSoft')+btn('VIP 委托赏金（'+((s.commissions||[]).length)+'/'+list.length+'）','commissions','gold')+'</div>'+
  '<div class="cards2">'+list.map((c,idx)=>{
   const guide=['林婉清想在画展开幕式穿上你的设计。','陈子谦要为第一场发布会找一身正装。','糖糖想和妈妈一起挑演出服。','顾清韵准备给新橱窗拍一组杂志大片。','沈念安想带出一支能独立看店的班底。','沈微澜会在秀场前排为下一季选款。'][idx]
@@ -2802,7 +3004,7 @@ function openPage(a){
  '<div class="cards2">'+evs.map(ev=>{
   const lockedB1=ev.reqB1&&!hasB1
   return '<div class="storyCard"><div class="row"><b>'+ev.name+'</b><span class="pillTag">'+ev.scope+'</span></div><p class="quote">'+ev.desc+'</p><div class="metaRow"><span>投入 ¥'+(ev.cost||0)+'</span><span>保底收益 ¥'+ev.baseReward+'+</span><span>预算 +'+ev.boost+'</span></div>'+
-  (lockedB1?btn('先建 B1','floors','btnSoft wide'):btn(live?'进行中（'+left+'s）':'举办 · ¥'+(ev.cost||0),'runB1Event:'+ev.id,live?'btnSoft wide':'gold wide'))+'</div>'
+  (lockedB1?btn('去建 B1 地下秀场 →','openB1Floors','btnSoft wide'):btn(live?'进行中（'+left+'s）':'举办 · ¥'+(ev.cost||0),'runB1Event:'+ev.id,live?'btnSoft wide':'gold wide'))+'</div>'
  }).join('')+'</div></div>'
  }else if(a==='audio'){
  title='音乐与音效'
@@ -3370,8 +3572,8 @@ if(a.startsWith('streetCast:')){
  if(a==='街道'){target='';floor3d.outside();return}
  if(Object.hasOwn(captions,a)){modal.close();return visit(a)}
  if(a==='edit'&&carrying())return toast('先完成搬运或退箱')
- if(['edit','rotate','remove','theme','revert'].includes(a))return floor3d[a]()
- if(a=='save')return sync({...floor3d.payload(),day:s.day,at:d.at,job:null})
+ if(['edit','rotate','remove','theme','revert'].includes(a)){if(a==='revert')editHighlightFixture=-1;return floor3d[a]()}
+ if(a=='save'){editHighlightFixture=-1;return sync({...floor3d.payload(),day:s.day,at:d.at,job:null})}
  if(['帮助','经营','货品','补货','联机','日报','分店','商圈','宣传','裁剪'].includes(a))return openPage(a)
  let p=modal.open?{...frame}:{day:s.day,at:d.at,n:g.n,value:s.price[g.i],job:d.work?.id||null}
  p.action=a

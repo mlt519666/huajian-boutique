@@ -1,7 +1,8 @@
 // Interactive meshes share the store camera and lighting. Only the hint and object captions are HTML.
 import {loadGLB,clonePropGLB} from './glb.js'
 export function createWorkshop(lib){
- const {T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
+ const {T,scene,canvas,camera,activeCam,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify,send}=lib
+ const viewCam=()=>activeCam?activeCam():camera
  const V=T.Vector3,pi=Math.PI,root=group(scene),machine=group(scene,-3.65,.967,-3.8),table=group(root)
  let data,room,action='',phase='',client,clientDay='',walking=[],busy=false,items=[],motions=[],grab=null,drag=null,serial=0
  const div=document.querySelector('#work'),pins=document.querySelector('#pins'),prompt=document.querySelector('#cue'),speech=document.querySelector('#thought'),options=document.querySelector('#choices'),assistBtn=document.querySelector('#assistWork')
@@ -330,8 +331,9 @@ export function createWorkshop(lib){
  }
  }
  function project(obj,el,dy,offset){
+ const cam=viewCam()
  let v=offset?obj.localToWorld(offset.clone()):pof(obj)
- v.y+=dy;v.project(camera)
+ v.y+=dy;v.project(cam)
  el.hidden=v.z>1||v.z< -1
  el.style.left=Math.max(63,Math.min(innerWidth-63,(1+v.x)*innerWidth/2))+'px'
  el.style.top=Math.max(54,Math.min(innerHeight-80,(1-v.y)*innerHeight/2))+'px'
@@ -345,7 +347,7 @@ export function createWorkshop(lib){
  if(client)client.arms.forEach(a=>a.rotation.x=0)
  }
  function point(e){
- ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
+ ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},viewCam())
  }
  function pick(e){
  point(e)
@@ -377,10 +379,10 @@ export function createWorkshop(lib){
  canvas.style.cursor='';spin=0
  }
  function screen(v){
- const q=root.localToWorld(v.clone()).project(camera)
+ const q=root.localToWorld(v.clone()).project(viewCam())
  return {x:(q.x+1)*innerWidth/2,y:(1-q.y)*innerHeight/2}
  }
- function mark(el,v){const {x,y}=screen(v);el.style.left=x+'px';el.style.top=y+'px';el.hidden=root.localToWorld(v.clone()).project(camera).z>1}
+ function mark(el,v){const {x,y}=screen(v);el.style.left=x+'px';el.style.top=y+'px';el.hidden=root.localToWorld(v.clone()).project(viewCam()).z>1}
  function carry(obj,from,to,hint,commit,opts={}){
  cue(hint)
  const saved=obj.position.clone(),angles=obj.rotation.clone()
@@ -411,10 +413,11 @@ export function createWorkshop(lib){
  turn.id='turnHint';div.append(turn)
  function drawGrip(t){
  turn.hidden=true
- if((moveJob||items.length)&&!drag){
+ if(action!=='扩建'&&(moveJob||items.length)&&!drag){
+ const cam=viewCam()
  const v=moveJob?root.localToWorld(moveJob.from.clone()):pof(items[0].obj).add(pos(0,items[0].dy||0,0))
- camera.worldToLocal(v)
- const q=v.clone().applyMatrix4(camera.projectionMatrix)
+ cam.worldToLocal(v)
+ const q=v.clone().applyMatrix4(cam.projectionMatrix)
  if(v.z>=0||Math.abs(q.x)>.96||Math.abs(q.y)>.93){
  turn.hidden=false
  turn.textContent='拖动空白处 · '+(v.z>=0||Math.abs(q.x)>.96?(v.x>0?'向右转 →':'← 向左转'):(v.y>0?'向上看 ↑':'向下看 ↓'))
@@ -435,24 +438,25 @@ export function createWorkshop(lib){
  }
  }
  function down(e){
- if(busy)return
- canvas.setPointerCapture(e.pointerId)
+ if(busy)return false
  const j=moveJob
  if(!j){
  const thing=pick(e)
- if(thing)drag={thing,x:e.clientX,y:e.clientY}
- return
+ if(thing){canvas.setPointerCapture(e.pointerId);drag={thing,x:e.clientX,y:e.clientY};return true}
+ return false
  }
+ canvas.setPointerCapture(e.pointerId)
  if(drag){
  if(e.pointerId!==drag.id)second={id:e.pointerId,angle:Math.atan2(e.clientY-drag.y,e.clientX-drag.x),start:spin}
- return
+ return true
  }
  point(e)
  const f=screen(j.from)
  const hit=ray.intersectObject(j.obj,true)[0]
- if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>52){const alt=pick(e);if(alt)invoke(alt);return}
+ if(!hit&&Math.hypot(f.x-e.clientX,f.y-e.clientY)>52){const alt=pick(e);if(alt)invoke(alt);return !!alt}
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,valid:false,moved:false}
  canvas.style.cursor='grabbing'
+ return true
  }
  function manipulate(){
  const j=moveJob
@@ -1115,22 +1119,57 @@ export function createWorkshop(lib){
  function sidewalk(a){
  const item=group(table)
  if(a==='扩建'){
-  // Beveled walnut drafting board + architectural cyan blueprint + brass corner clips + round brass tape measure
-  meshWith(item,beveledBoxGeo(1.84,.74,.11,.028,.009),walnutMat,0,.08,0).rotation.x=pi/2
+  // Architectural 3D cutaway blueprint preview: 12m x 3m glowing expansion bay (+60㎡) + advancing new storefront line
+  const bayMat=new T.MeshBasicMaterial({color:'#1d6b7a',transparent:true,opacity:.36,depthWrite:false})
+  const gridMat=new T.MeshBasicMaterial({color:'#e8f7f5',transparent:true,opacity:.68,depthWrite:false})
+  const wallGhostMat=new T.MeshBasicMaterial({color:'#46d6c8',transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide})
+  const beamGlowMat=new T.MeshBasicMaterial({color:'#ffd36e'})
+  // Blueprint footprint slab (z = 0..3.0 in local space, right in front of storefront z = 5.0)
+  const floorGrid=group(item,0,.045,0)
+  meshWith(floorGrid,new T.BoxGeometry(11.8,.018,3.0),bayMat,0,0,1.5)
+  for(let gx=-5.5;gx<=5.5;gx+=1.1)meshWith(floorGrid,new T.BoxGeometry(.024,.024,3.0),gridMat,gx,.01,1.5)
+  for(let gz=0;gz<=3.01;gz+=.75)meshWith(floorGrid,new T.BoxGeometry(11.8,.024,.024),gridMat,0,.01,gz)
+  // Old storefront baseline (z = 0.05) + glowing side wall guides
+  meshWith(item,new T.BoxGeometry(11.8,.05,.07),cream,0,.06,.05)
+  const leftSide=meshWith(item,new T.BoxGeometry(.08,2.6,.2),wallGhostMat,-5.88,1.3,.1)
+  const rightSide=meshWith(item,new T.BoxGeometry(.08,2.6,.2),wallGhostMat,5.88,1.3,.1)
+  const leftRail=meshWith(item,new T.BoxGeometry(.07,.06,.2),beamGlowMat,-5.88,.08,.1)
+  const rightRail=meshWith(item,new T.BoxGeometry(.07,.06,.2),beamGlowMat,5.88,.08,.1)
+  // Advancing new door-line ghost wall + brass corner pillars + floating architectural dimension board
+  const newDoor=group(item,0,0,.35)
+  meshWith(newDoor,new T.BoxGeometry(11.8,.07,.12),beamGlowMat,0,.08,0)
+  meshWith(newDoor,new T.BoxGeometry(11.8,2.6,.04),wallGhostMat,0,1.35,0)
+  meshWith(newDoor,new T.BoxGeometry(11.8,.07,.09),beamGlowMat,0,2.68,0)
+  for(const sx of [-5.88,5.88])meshWith(newDoor,new T.CylinderGeometry(.065,.065,2.72,14),brassMat,sx,1.36,0)
+  const banner=group(newDoor,0,2.2,.08)
+  meshWith(banner,new T.BoxGeometry(3.8,.62,.06),new T.MeshStandardMaterial({color:'#163f36',roughness:.5}),0,0,0)
+  meshWith(banner,new T.BoxGeometry(3.88,.68,.04),brassMat,0,0,-.02)
+  label(banner,'扩建预览 · 96㎡ → 156㎡（纵深 +3.0m）',0,0,.04,3.68,.48,'#163f36','#ffe6a6')
+  // Beveled walnut drafting table + brass tape measure centered in the new expansion bay
+  const desk=group(item,0,.12,1.5)
+  meshWith(desk,beveledBoxGeo(2.1,.92,.12,.03,.01),walnutMat,0,.08,0).rotation.x=pi/2
   const bpMat=new T.MeshStandardMaterial({color:'#1e4d5f',roughness:.72,metalness:.04})
-  meshWith(item,new T.BoxGeometry(1.48,.012,.62),bpMat,0,.142,0)
-  for(let i=-6;i<=6;i++)box(item,cream,i*.108,.151,0,.0035,.003,.54)
-  for(let j=-2;j<=2;j++)box(item,cream,0,.151,j*.11,1.34,.003,.0035)
-  for(const sx of [-.71,.71])for(const sz of [-.28,.28])meshWith(item,new T.BoxGeometry(.055,.018,.022),brassMat,sx,.154,sz)
-  const tapeCase=meshWith(item,new T.CylinderGeometry(.044,.044,.026,20),brassMat,-.69,.168,0)
+  meshWith(desk,new T.BoxGeometry(1.76,.014,.74),bpMat,0,.15,0)
+  for(let i=-6;i<=6;i++)box(desk,cream,i*.125,.16,0,.005,.004,.64)
+  for(let j=-2;j<=2;j++)box(desk,cream,0,.16,j*.13,1.58,.004,.005)
+  const tapeCase=meshWith(desk,new T.CylinderGeometry(.062,.062,.04,20),brassMat,-.78,.18,0)
   tapeCase.rotation.x=pi/2
-  let tape=meshWith(item,new T.BoxGeometry(.03,.005,.046),brassMat,-.64,.166,0)
-  cue('核对新店面尺寸 · 首次扩建 156㎡ 享开业补贴价 200 金币')
-  pin(tape,'拉出卷尺',async()=>{
-   await animate(800,t=>{tape.scale.x=1+42*t;tape.position.x=-.64+.63*t})
-   cue('确认新门线')
-   pin(item,'确认扩建 −200',async()=>{if(await submit('expand',{gesture:'build'}))close()},.22)
-  },.05)
+  let tape=meshWith(desk,new T.BoxGeometry(.05,.008,.07),beamGlowMat,-.72,.178,0)
+  const updateSpan=u=>{
+   const zPos=.35+2.65*u
+   newDoor.position.z=zPos
+   for(const m of [leftSide,rightSide,leftRail,rightRail]){m.scale.z=Math.max(1,zPos/.2);m.position.z=zPos/2}
+  }
+  updateSpan(0)
+  cue('3D 建筑透视预览 · 拖动空白处可旋转视角 · 点「拉出卷尺」放线至新门线（+60㎡，开业补贴 ¥200）')
+  pin(desk,'第 1 步：拉出卷尺放线',async()=>{
+   await animate(950,t=>{
+    tape.scale.x=1+30*t;tape.position.x=-.72+.75*t
+    updateSpan(t)
+   })
+   cue('新门线已放好（96㎡ → 156㎡ · 货架上限 +6 · 客流承载提升）· 点下方确认扩建')
+   pin(newDoor,'第 2 步：确认扩建 −¥200',async()=>{if(await submit('expand',{gesture:'build'}))close()},.45)
+  },.42)
  }else{
   // Beveled walnut A-frame sidewalk poster stand with brushed-brass corner brackets & megaphone
   meshWith(item,beveledBoxGeo(1.00,1.04,.064,.024,.008),walnutMat,0,.52,0)
@@ -1164,6 +1203,9 @@ export function createWorkshop(lib){
  }else if(a==='收银'){
  locateStation(0,1.08,-3.38,0)
  checkout()
+ }else if(a==='扩建'){
+ locateStation(0,0,5.0+(data.shop.expanded?3:0),0)
+ sidewalk(a)
  }else{
  locateStation(0,0,4.48+(data.shop.expanded?3:0),pi)
  sidewalk(a)

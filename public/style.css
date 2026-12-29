@@ -2265,3 +2265,47 @@ img.npcArt{object-fit:cover;object-position:center top;border-radius:50%;border:
  #chapterTrack.belowCoach:not([hidden]){top:calc(132px + env(safe-area-inset-top))}
 }
 #storeBench{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:65vw;padding:5px 10px;background:#243c34;color:#fff9e9;font:12px/1.4 monospace;z-index:60;pointer-events:none;text-align:center}
+
+/* Smart task direct-guide banner, pulsing target cues, compact floors builder & milestone celebration card */
+.taskGuideBar{display:flex;align-items:center;gap:8px;padding:6px 11px;margin:0 0 6px;border-radius:10px;background:#fff4d8;border:1.5px solid #d49d46;color:#4a3014;font-size:12px;line-height:1.4}
+.showMarket .bazaar{margin-top:0}
+.showMarket .shelves{gap:6px}
+.taskGuideBar b{display:block;color:#1d4b3d;margin-bottom:2px}
+.taskGuideBar small{display:block;color:#5a4326;font-size:12px;line-height:1.45}
+.taskTarget{outline:2px solid #d99b2e!important;outline-offset:1px;box-shadow:0 0 0 4px rgba(217,155,46,.24)!important;animation:taskPulse 1.5s ease-in-out infinite}
+@keyframes taskPulse{50%{box-shadow:0 0 0 8px rgba(217,155,46,.12)!important}}
+
+.floorStepBar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.floorStepBar span{padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#efe4cb;color:#725d42;border:1px solid #d9c39a}
+.floorStepBar span.done{background:#d7efe3;color:#15523b;border-color:#60a888}
+.floorStepBar span.active{background:#d99b2e;color:#271705;border-color:#b87c18}
+.selSummary{padding:6px 8px;border-radius:8px;background:#fffdf7;border:1px solid #e1c794}
+.selSummary b{display:block;font-size:13px;color:#1a463a}
+.selSummary small{display:block;font-size:11.5px;color:#5d4e3b;margin-top:2px}
+.compactTpl{gap:5px!important;margin-bottom:6px!important}
+.compactTpl button{padding:5px 8px!important;font-size:11.5px!important}
+.compactBpGrid{max-height:310px!important}
+@media(max-height:700px){.compactBpGrid{max-height:220px!important}}
+
+#storyCelebrate{top:72px;width:min(440px,92vw);max-height:calc(100vh - 96px);overflow-y:auto;z-index:26}
+#storyCelebrate .celPortrait,.inModalMilestone .celPortrait{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #c7a466;background:#efe5d0}
+.inModalMilestone{margin:0 0 10px;padding:0 14px 12px;border-radius:12px;background:#faf4e6;border:1.5px solid #c7a466;box-shadow:0 6px 18px rgba(20,16,12,.12);animation:popCard .28s ease-out}
+.inModalMilestone .celRibbon{margin:0 -14px 10px;padding:8px 34px;font-size:13px}
+.inModalMilestone .rwGrid{margin-bottom:9px}
+.inModalMilestone .rwCard{padding:7px 5px}
+.celQuote{margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#fffdf7;border-left:3px solid #c7a466;font-size:12.5px;line-height:1.5;color:#3d3224}
+.celDilemma{margin:0 0 10px;padding:9px 10px;border-radius:11px;background:#fff6e2;border:1.5px solid #d8a64e;display:grid;gap:7px}
+.celDilHead b{display:block;font-size:12.5px;color:#1a463a}
+.celDilHead span{display:block;font-size:11.5px;color:#5e4a31;margin-top:2px}
+.celDilBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.celDilBtns .dilemmaOpt{padding:8px;font-size:12px;text-align:left}
+.celNext{margin:0 0 10px;padding:7px 10px;border-radius:9px;background:#e8f4ee;border:1px solid #8bc5aa;color:#184938;font-size:12px;line-height:1.45}
+.celActRow{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
+.celActRow button{flex:1 1 auto;min-height:38px;font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px}
+#storyCelebrate .celActRow button.gold,.inModalMilestone .celActRow button.gold{background:#e7be62;color:#2c1d0a;border:1px solid #b58429}
+#storyCelebrate .celActRow button.green,.inModalMilestone .celActRow button.green{background:#1d5446;color:#fff8e6;border:1px solid #163f35}
+#storyCelebrate .celActRow button.btnSoft,.inModalMilestone .celActRow button.btnSoft{background:#f3ebdb;color:#2e3d35;border:1px solid #d5c19c}
+@media(max-height:560px){
+ #storyCelebrate{top:52px;padding:0 12px 12px;max-height:calc(100vh - 64px)}
+ .celDilBtns{grid-template-columns:1fr}
+}

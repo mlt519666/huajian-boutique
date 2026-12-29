@@ -5,7 +5,7 @@ import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} fro
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r6'
-import {createWorkshop} from './workshop.js?v=m43r6'
+import {createWorkshop} from './workshop.js?v=m43r7'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
 const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)
@@ -5362,6 +5362,12 @@ canvas.onpointerdown=e=>{
  }
  if(work.active()){
   if(focusMove){pointer=null;return}
+  if(work.active()==='扩建'){
+   if(work.down(e))return
+   canvas.setPointerCapture(e.pointerId)
+   pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,drag:false,expandOrbit:true}
+   return
+  }
   work.down(e);return
  }
  if(editingControls||!data||pointer||multiTouch.size)return
@@ -5454,6 +5460,7 @@ canvas.onpointermove=e=>{
   grip.startX=pointer.startX;grip.startY=pointer.startY
  }
  pointer.drag=true;pointer.x=e.clientX;pointer.y=e.clientY
+ if(pointer.expandOrbit){expandOrbit=clamp(expandOrbit-dx*.0052,-.95,.95);return}
  if(grip){grip.x=e.clientX;grip.y=e.clientY;grip.v=clamp(grip.v-dx*.019,-2,2);return}
  if(pointer.stockY&&pointer.stockY>e.clientY+3)return
  if(edit&&pointer.i>=0){moveItem(cast(e));return}
@@ -5954,6 +5961,8 @@ function triggerStaffPitch(stObj,preferredSku=-1){
 // One shared atlas for up to twelve employee badges, including level changes.
 // Staff view never moves the player or bypasses reach checks.
 const staffEye=new T.PerspectiveCamera(54,1,.045,60)
+const expandEye=new T.PerspectiveCamera(56,1,.08,90)
+let expandOrbit=.42
 let watching=null
 const watchButton=document.createElement('button')
 watchButton.id='staffView';watchButton.hidden=true;watchButton.onclick=()=>watchEmployee(null)
@@ -5972,6 +5981,17 @@ function watchEmployee(id){
  }
 }
 function serviceCamera(dt){
+ if(work.active()==='扩建'){
+  const baseZ=5.0+depth
+  const target=new V(0,.35,baseZ+.65)
+  const radius=4.85
+  expandEye.position.set(Math.sin(expandOrbit)*radius,7.35,baseZ+.65+Math.cos(expandOrbit)*radius)
+  expandEye.aspect=camera.aspect
+  expandEye.updateProjectionMatrix()
+  expandEye.lookAt(target)
+  expandEye.updateMatrixWorld()
+  return expandEye
+ }
  const st=watching
  if(!st)return camera
  if(staffAvatars.get(st.id)!==st||work.active()||edit||ride||data.shop.closed||sample||document.querySelector('dialog[open]')){
@@ -6074,7 +6094,7 @@ function burst(x,y,z,color='#ffd972'){
  particles.push({m,vx:cos(a)*.9,vy:1.4+Math.random()*.9,vz:sin(a)*.9,life:1})
  }
 }
-const work=createWorkshop({T,scene,canvas,camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
+const work=createWorkshop({T,scene,canvas,camera,activeCam:()=>work.active()==='扩建'?expandEye:camera,group,box,oval,cyl,label,link,shade,clear,batch,garment,person,parcel,textile,wood,gold,cream,ink,sage,white,ray,player,route,walk,avatar,notify:window.feedback,send:window.workAction})
 // Visits use the existing ambient shoppers. Never divert a paid order or a fitting.
 const visits=new Set()
 let requestExpiry=0,retryVisitAt=0,visitKey='',rotationIndex=0,requestedStop=null,lastService='',serviceUntil=0
@@ -6376,7 +6396,10 @@ function render(t){
  const spdLv=Math.min(5,Math.max(1,data?.speedLevel||1))
  const basePace=BD?.SPEED_LEVELS?.[spdLv-1]?.speed||3.0
  let pace=held?basePace*.74:basePace
- extraCeiling.visible=depth>=3;extraCeiling2.visible=depth>=6
+ const expandView=work.active()==='扩建'
+ ceiling.visible=!expandView
+ archChandelier.visible=!expandView&&(data?.shop?.currentFloor??1)===1
+ extraCeiling.visible=!expandView&&depth>=3;extraCeiling2.visible=!expandView&&depth>=6
  if(rideCooldown>0)rideCooldown=Math.max(0,rideCooldown-dt)
  const curFl=data?.shop?.currentFloor??1,tr=data?.shop?.transit||{},escTz=3.62+depth,elvTz=3.92+depth
  // Walk-on 3D Escalator & Walk-in 3D Glass Elevator (ZERO button click, ZERO clipping!)
@@ -6487,7 +6510,7 @@ function render(t){
   if(o.userData.elvDoorR){o.position.x=T.MathUtils.lerp(o.position.x,.30+doorOpen*.36,1-Math.exp(-9*dt))}
  })
  // Cull exterior street buildings, cars, street promoter & 10 pedestrians when on upper floors or facing deep inside the shop!
- const showStreet=curFl===1&&(cos(yaw)<.35||player.z>4.85+depth||work.active()==='宣传'||edit)
+ const showStreet=curFl===1&&(cos(yaw)<.35||player.z>4.85+depth||work.active()==='宣传'||work.active()==='扩建'||edit)
  farStreet.visible=archStreetLamps.visible=archBenches.visible=showStreet
  if(streetPromoter?.root)streetPromoter.root.visible=showStreet&&!!data?.shop?.setup&&!data?.shop?.closed
  if(showStreet){
@@ -6971,13 +6994,13 @@ function render(t){
  const targetZoom=work.active()==='收银'?Math.min(1,camera.aspect*1.28):(shopZoom*portraitZoomTarget)
  const nextZoom=T.MathUtils.lerp(camera.zoom,targetZoom,Math.min(1,dt*8.5))
  if(Math.abs(camera.zoom-nextZoom)>.0008){camera.zoom=nextZoom;camera.updateProjectionMatrix()}
+ const view=serviceCamera(dt)
  work.frame(t,dt)
  if(grip){if(!_cachedThought)_cachedThought=document.querySelector('#thought');if(_cachedThought)_cachedThought.hidden=true}
  updateHands(t,dt,held)
  updateOffer(t)
  // Keep only one nearby exchange readable. Hide plaques while people speak.
  let speaker=null,best=5.5
- const view=serviceCamera(dt)
  const visibleLine=av=>{
   const line=av.speech||av.pitchLine
   if(!line)return

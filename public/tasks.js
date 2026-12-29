@@ -120,7 +120,34 @@ function taskResult(p){
  let a=p.action
  if(a==='补货'){floor3d.showStock(p.i,p.gesture==='bulk'?p.left:1);window.sfx?.play('hang')}
  if(a==='pickup'){target='';modal.close();window.sfx?.play('hang');toast('已扛起货箱 · 走到'+lineName(p.i)+'架旁上货')}
- if(a==='design'&&!d.work){window.sfx?.play('story');window.floor3d?.burst(3.15,1.5,3.32,'#ffd87a');toast('原创款已完成 10 件 · 在装修中点选衣架并换款')}
+ if(a==='design'&&!d.work){
+  window.sfx?.play('story');window.floor3d?.burst(3.15,1.5,3.32,'#ffd87a')
+  toast('原创款已完成 10 件 · 进入装修点选衣架换款即可开售')
+  window.showMilestoneCard?.({
+   ribbon:'✨ 原创成衣上新',
+   castIdx:2,
+   title:'你的原创设计已缝制完成！',
+   subtitle:'自动入库 10 件成衣 · 永久保存至版型库',
+   rewards:[{kind:'upgrade',value:'+10 件',label:'原创成衣库存'},{kind:'coin',value:'高溢价',label:'支持自定义价签'},{kind:'heart',value:'可复产',label:'随时在设计台加印'}],
+   nextHint:'进入 3D 装修点选任意主展衣架并切换成你的原创款，再点「保存」即可上架开售！',
+   actions:[{label:'👉 去装修挂上衣架',action:'edit',cls:'gold'},{label:'知道了',action:'',cls:'btnSoft'}],
+   autoCloseMs:10000
+  })
+ }
+ if(a==='expand'){
+  window.sfx?.play('story');window.floor3d?.burst(0,1.9,5.5,'#ffd972')
+  toast('🎉 扩建完成！156㎡ 华堂落成（纵深 +3m · 货架上限大幅提升）')
+  window.showMilestoneCard?.({
+   ribbon:'🎉 店铺扩建落成',
+   castIdx:4,
+   title:'156㎡ 精品华堂正式落成！',
+   subtitle:'门面纵深 +3.0m · 开业补贴价 ¥200',
+   rewards:[{kind:'upgrade',value:'156㎡',label:'门店总面积'},{kind:'coin',value:'+6 架位',label:'更多陈列容量'},{kind:'heart',value:'客流提升',label:'支撑高定大件展示'}],
+   nextHint:'现在可进入装修摆更多货架/特色设施，或前往「楼层管理」继续筹建 2F 新楼层！',
+   actions:[{label:'进入装修摆新设施',action:'edit',cls:'gold'},{label:'查看楼层管理',action:'floors',cls:'green'},{label:'继续经营',action:'',cls:'btnSoft'}],
+   autoCloseMs:10000
+  })
+ }
  if(a==='fixture'||a==='supplier'){
  window.sfx?.play('cash')
  openPage('商城')
@@ -149,7 +176,28 @@ function taskResult(p){
  if(a==='story'){
   window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972')
   celebrateDismissed=-1;guideCollapsed=false;renderStoryHud()
-  storyLine(storiesData[p.chapter].npc,p.chapter===4?'百年衣阁达成！金匾归你了。':'第'+(p.chapter+1)+'章完成 · 获得 ¥'+storiesData[p.chapter].rewardCash+' · 店铺 Lv.'+s.level)
+  const ch=storiesData[p.chapter],nextCh=storiesData[p.chapter+1],dil=STORY_DILEMMAS[p.chapter]
+  const needChoice=!!(dil&&!s.storyChoices?.[p.chapter]&&!window.singlePreview)
+  storyLine(ch.npc,p.chapter===4?'百年衣阁达成！金匾归你了。':'第'+(p.chapter+1)+'章完成 · 获得 ¥'+ch.rewardCash+' · 店铺 Lv.'+s.level,p.chapter)
+  window.showMilestoneCard?.({
+   ribbon:'✨ 花间物语 · 第'+(p.chapter+1)+'章达成',
+   castIdx:p.chapter,
+   title:ch.title,
+   subtitle:STORY_CAST[p.chapter%STORY_CAST.length]?.name+' · '+(STORY_CAST[p.chapter%STORY_CAST.length]?.role||''),
+   quote:ch.quote,
+   rewards:[
+    {kind:'coin',value:'+¥'+ch.rewardCash,label:'章节奖金已入账'},
+    {kind:'upgrade',value:'好评 +2',label:'当前店铺 Lv.'+s.level},
+    {kind:'heart',value:ch.rewardSat>=100?'满 100%':'+'+ch.rewardSat+'%',label:'店铺满意度'}
+   ],
+   dilemma:needChoice?{chapter:p.chapter,prompt:dil.prompt,spec:dil}:null,
+   nextHint:nextCh?('下一章「'+nextCh.title+'」已开启：'+nextCh.steps().map(st=>st.text).join(' · ')):'全部七章主线已完结！可继续扩建 8 层大楼与 VIP 委托。',
+   actions:[
+    ...(nextCh?[{label:'👉 前往下一章首个任务',action:nextCh.steps().find(st=>!st.ok)?.action||'剧情',cls:'gold'}]:[]),
+    {label:'查看完整剧场',action:'剧情',cls:'btnSoft'}
+   ],
+   autoCloseMs:needChoice?0:12000
+  })
  }
  if(a==='poster'){window.sfx?.play('promo');toast('店外宣传海报已挂上！走到门口可欣赏飘动效果')}
  if(a==='推销'){window.sfx?.play('promo');toast(window.floor3d?.triggerPitch?.(p.i??-1)?'导购已出发，打开员工页可查看服务':'暂时没有可接待的顾客或匹配货架')}
@@ -158,14 +206,87 @@ function taskResult(p){
  if(a==='ambiance'||a==='clock'){window.sfx?.play('click')}
  if(a==='buy_fixture_ext'){window.sfx?.play('cash');openPage('商城');const badge=document.createElement('b');badge.className='acquired';badge.textContent='✦ 已入库 +1';$('#turntable')?.append(badge);setTimeout(()=>badge.remove(),1800)}
  if(['unlock_catalog','buy_ext','stock_ext','price_ext'].includes(a)){window.sfx?.play(a==='price_ext'?'scan':'cash');if(page!=='fixture_detail')openPage('电脑')}
- if(['build_floor','build_transit','expand_scale'].includes(a)){window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972');openPage('floors')}
+ if(['build_floor','build_transit','expand_scale'].includes(a)){
+  window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972');openPage('floors')
+  if(a==='expand_scale'){
+   const isBig=(s.scale||0)>=2
+   window.showMilestoneCard?.({
+    ribbon:'🎉 店铺扩建成功',
+    castIdx:4,
+    title:isBig?'220㎡ 旗舰广场落成！':'156㎡ 扩建华堂落成！',
+    subtitle:'门店空间与货架承载上限已全面升级',
+    rewards:[{kind:'upgrade',value:isBig?'220㎡':'156㎡',label:'最新面积'},{kind:'coin',value:isBig?'+12 架位':'+6 架位',label:'陈列空间升级'},{kind:'heart',value:'客流提升',label:'支持更多设施与客群'}],
+    nextHint:isBig?'现在可以在「楼层管理」筹建 2F–7F 与 B1 地下大秀场！':'现在可去装修摆新设施，或继续扩建 220㎡ 与 2F 展厅！',
+    actions:[{label:'去装修摆新设施',action:'edit',cls:'gold'},{label:'知道了',action:'',cls:'btnSoft'}],
+    autoCloseMs:9000
+   })
+  }else if(a==='build_floor'){
+   const built=Object.values(s.floorMeta||{}).sort((x,y)=>(y.readyAt||0)-(x.readyAt||0))[0]
+   window.showMilestoneCard?.({
+    ribbon:'🏗️ 新楼层正式动工',
+    castIdx:5,
+    title:(built?.label||'新楼层')+' 扩建已开工！',
+    subtitle:'风格已锁定 · '+((built?.floor||0)===0?'自动解锁全景电梯':'自动解锁观光扶梯'),
+    rewards:[{kind:'upgrade',value:built?.label||'新展厅',label:built?.area||'180㎡ 展厅'},{kind:'coin',value:'最多 '+(built?.rackLimit||18)+' 架',label:'独立陈列容量'},{kind:'heart',value:'自动赠梯',label:'完工即可上下楼巡店'}],
+    nextHint:'施工倒计时结束后，在楼层管理点「前往」或直接走上店内扶梯即可巡视新楼层！',
+    actions:[{label:'知道了',action:'',cls:'gold'}],
+    autoCloseMs:9000
+   })
+  }else if(a==='build_transit'){
+   toast('🛗 垂直动线落成！走近扶梯或电梯即可直达楼上展厅')
+  }
+ }
+ if(a==='branch'){
+  window.sfx?.play('story');window.floor3d?.burst(0,1.9,0,'#ffd972')
+  window.showMilestoneCard?.({
+   ribbon:'🏬 连锁新分店开业',
+   castIdx:6,
+   title:'恭喜开设第 '+(d.count||2)+' 间连锁门店！',
+   subtitle:'品牌影响力再上新台阶 · 支持跨店调拨热销库存',
+   rewards:[{kind:'upgrade',value:(d.count||2)+' 间门店',label:'连锁规模'},{kind:'coin',value:'共享资金',label:'总店分店协同创收'},{kind:'heart',value:'跨店调货',label:'可在分店地图一键切换'}],
+   nextHint:'打开「分店」地图可随时切换总店/分店并调拨热销款式！',
+   actions:[{label:'打开分店地图',action:'分店',cls:'gold'},{label:'知道了',action:'',cls:'btnSoft'}],
+   autoCloseMs:9000
+  })
+ }
  if(a==='switch_floor'){
   window.sfx?.play('open');modal.close()
   const cf=s.currentFloor??1,fm=s.floorMeta?.[String(cf)],z=window.BOUTIQUE_DATA?.FLOOR_ZONES?.find(x=>x.key===fm?.zone)
   toast('🛗 已抵达 '+(fm?.label||(cf===0?'B1':cf+'F'))+' · '+(z?.name||'精品展厅'))
  }
- if(['hire_staff','train_staff','assign_staff'].includes(a)){window.sfx?.play(a==='train_staff'?'story':'cash');openPage('staff')}
- if(a==='claim_commission'){window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')}
+ if(['hire_staff','train_staff','assign_staff'].includes(a)){
+  window.sfx?.play(a==='train_staff'?'story':'cash');openPage('staff')
+  if(a==='hire_staff'){
+   const newest=(s.staff||[]).at(-1)
+   const spec=window.BOUTIQUE_DATA?.STAFF_ROLES?.find(r=>r.id===newest?.role)
+   if(newest)window.showMilestoneCard?.({
+    ribbon:'👥 新员工入职报到',
+    castIdx:0,
+    title:newest.name+'（'+(spec?.name||'店员')+'）已入职！',
+    subtitle:'已派驻当前楼层 · 自动巡店工作并创造营收',
+    rewards:[{kind:'upgrade',value:'Lv.'+newest.level,label:'自动巡店值守'},{kind:'coin',value:'持续创收',label:spec?.name||'专业岗位'},{kind:'heart',value:'支持托管',label:'可用于未来开分店'}],
+    nextHint:'点下方「近距离看TA服务」可切 3D 跟拍镜头观察员工实景工作！',
+    actions:[{label:'👀 近距离看TA服务',action:'observeNewest',cls:'gold'},{label:'继续招人',action:'',cls:'btnSoft'}],
+    autoCloseMs:8500
+   })
+  }else if(a==='train_staff'){
+   toast('✨ 员工特训完成！熟练度与服务收益加成已提升')
+  }
+ }
+ if(a==='claim_commission'){
+  window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')
+  const comm=window.BOUTIQUE_DATA?.COMMISSIONS?.find(c=>c.id===p.id)
+  if(comm)window.showMilestoneCard?.({
+   ribbon:'🏆 VIP 委托赏金已到账',
+   castIdx:1,
+   title:comm.title+' · 圆满结案！',
+   subtitle:'委托人：'+comm.npc,
+   rewards:[{kind:'coin',value:'+¥'+comm.rewardCash,label:'委托赏金'},{kind:'upgrade',value:'+'+comm.rewardXp+' 熟练',label:'团队经验'},{kind:'heart',value:'+'+comm.rewardSat+'%',label:'店铺满意度'}],
+   nextHint:'还有更多高额 VIP 委托等待结案，可在委托板继续推进！',
+   actions:[{label:'继续查看委托',action:'commissions',cls:'gold'},{label:'知道了',action:'',cls:'btnSoft'}],
+   autoCloseMs:8500
+  })
+ }
 }
 function taskHud(){
  if(editingControls)return
