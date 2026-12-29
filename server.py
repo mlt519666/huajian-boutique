@@ -327,6 +327,14 @@ def sale_detail(s,n,items,subtotal,pair=0,staff=0,display=0):
     s['saleDetail']=dict(day=s['day'],n=n,subtotal=subtotal,extras=extras,total=total)
     return total
 
+def ch1_promise_on():
+    return bool(BALANCE.get('ch1PromiseEnabled', True))
+
+def ch1_active(s, choice=None):
+    if not ch1_promise_on():return False
+    c=s.get('ch1')
+    return isinstance(c,dict) and c.get('result')=='pending' and s.get('day')==c.get('promiseDay') and (choice is None or c.get('choice')==choice)
+
 def visitor(s,now=None,n=None,shelf=None):
     if n is None:n=floor.manual_queue(s)[0]
     if shelf is None:shelf=s['shelf']
@@ -334,12 +342,16 @@ def visitor(s,now=None,n=None,shelf=None):
     first=(n+s['day']-1)%len(pool)
     i=next((j for j in pool[first:]+pool[:first] if shelf[j]>0),pool[first])
     regular=s.get('regular') if n==0 else None
-    if regular and regular['sku'] in pool and shelf[regular['sku']]>0:i=regular['sku']
-    size=regular['size'] if regular else ['S','M','L'][(n+s['day'])%3]
+    ch1_b=(n==0 and ch1_active(s,'b'))
+    if ch1_b:
+        i=0
+    elif regular and regular['sku'] in pool and shelf[regular['sku']]>0:
+        i=regular['sku']
+    size='M' if ch1_b else (regular['size'] if regular else ['S','M','L'][(n+s['day'])%3])
     mannequin_bonus=4 if any(a[0]==7 and floor.sku(a)==i for a in s['layout']) else 0
     extra_b=floor.staff_budget_bonus(s,now or 0)
     _,floor_bud=floor.floor_style_bonuses(s,now or 0)
-    seg=catalog.CUSTOMER_SEGMENTS[regular['segmentIndex'] if regular else (n+s['day'])%len(catalog.CUSTOMER_SEGMENTS)]
+    seg=catalog.CUSTOMER_SEGMENTS[1 if ch1_b else (regular['segmentIndex'] if regular else (n+s['day'])%len(catalog.CUSTOMER_SEGMENTS))]
     item_meta=catalog.CATALOG_200[i if i<floor.BASE_COUNT else s['designs'][i]['kind']]
     tag_match=any(tg in (item_meta.get('style_tags') or []) for tg in seg['tags'])
     seg_bonus=8 if tag_match else 0
@@ -353,20 +365,23 @@ def visitor(s,now=None,n=None,shelf=None):
     weekly=weekly_style(now) if now is not None and s['day']>=2 else None
     kind=i if i<floor.BASE_COUNT else s['designs'][i]['kind']
     style_bonus=weekly['bonus'] if weekly and weekly['sku']==kind else 0
-    prof=guest_profile(s,n)
+    prof=0 if ch1_b else guest_profile(s,n)
     mystery_guest=(prof==10)
     mystery_bonus=45 if mystery_guest else 0
     routes=s.get('storyChoices',{})
     affinity=sum(3 for ch in ('0','3','4','6') if routes.get(ch)=='a')
     if regular and routes.get('1')=='a':affinity+=8
     budget=round(budget+weather_bonus+trend_bonus+style_bonus+mystery_bonus+affinity,1)
-    basket=[i]
-    limit=3 if n%6==4 else 2 if n%3==1 else 1
-    for offset in range(1,len(pool)*limit+1):
-        if len(basket)>=limit:break
-        j=pool[(pool.index(i)+offset)%len(pool)]
-        mb=4 if any(a[0]==7 and floor.sku(a)==j for a in s['layout']) else 0
-        if shelf[j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb+seg_bonus:basket.append(j)
+    if ch1_b:
+        basket=[0,0]
+    else:
+        basket=[i]
+        limit=3 if n%6==4 else 2 if n%3==1 else 1
+        for offset in range(1,len(pool)*limit+1):
+            if len(basket)>=limit:break
+            j=pool[(pool.index(i)+offset)%len(pool)]
+            mb=4 if any(a[0]==7 and floor.sku(a)==j for a in s['layout']) else 0
+            if shelf[j]>basket.count(j) and s['price'][j]<=BASE[j if j<floor.BASE_COUNT else s['designs'][j]['kind']]+s['boost']+mb+seg_bonus:basket.append(j)
     ticket=s.get('ticket')
     if ticket and ticket['n']==n and ticket['day']==s['day']:
         basket=[k for k,_ in ticket['lines']]
@@ -375,9 +390,13 @@ def visitor(s,now=None,n=None,shelf=None):
     offer=s.get('offers',{}).get(str(n))
     reserved=bool(offer and not offer['ext'] and (ticket.get('reservedOnly') if ticket and ticket['n']==n else not shelf[i] or s['price'][i]>budget))
     if reserved:i=offer['i'];basket=[i]
+    m_avail=s.get('sizes',{}).get(str(i),{}).get(size,1 if not ch1_b else 0)
+    need_qty=2 if ch1_b else 1
+    size_short=bool(m_avail<need_qty) if ch1_b else bool(shelf[i]>0 and m_avail==0)
     return dict(i=i,basket=basket,budget=budget,reservedOnly=reserved,ok=reserved or s['price'][i]<=budget and all(shelf[k]>=basket.count(k) for k in basket),
-                measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,trendBonus=trend_bonus,regularSku=regular['sku'] if regular else None,
-                sizeShortage=bool(shelf[i]>0 and s.get('sizes',{}).get(str(i),{}).get(size,1)==0),
+                measure=[68,72,76][s['day']%3],size=size,weather=weather,season=season,weatherBonus=weather_bonus,trendBonus=trend_bonus,regularSku=regular['sku'] if regular else (0 if ch1_b else None),
+                sizeShortage=size_short,shortageQty=max(0,need_qty-m_avail) if ch1_b else (1 if size_short else 0),
+                reservationId='CH1_LIN_B' if ch1_b else None,
                 n=n,mood=mood,profile=prof,mysteryGuest=mystery_guest,mysteryBonus=mystery_bonus,styleBonus=style_bonus,
                 segment=seg['id'],segmentName=seg['name'],secondaryTag=seg['secondary'],segmentColor=seg['color'],tagMatch=tag_match)
 
@@ -650,7 +669,7 @@ def finish_kiosks(account,s,now,closing=False):
         s['last']=f'自助收银完成 {len(lane["lines"])+bool(extra)} 件 +¥{v}'+(f'（含搭配 +¥{pair_bonus}）' if pair_bonus else '')
 
 def commission_ready(s,cid):
-    if cid==0:return (s['sold']>=1 or any(s.get('ledgerSold',[]))) and any(k<51 for k in s.get('extUnlocked',[]))
+    if cid==0:return ((s['sold']>=1 or any(s.get('ledgerSold',[]))) and any(k<51 for k in s.get('extUnlocked',[]))) or (ch1_promise_on() and (s.get('ch1') or {}).get('result')=='success')
     if cid==1:return s.get('floors',1)>=2 or any(51<=k<100 for k in s.get('extUnlocked',[]))
     if cid==2:return (sum(s['owned'])+sum(s.get('extOwned',{}).values()))>=6 or any(k>=100 for k in s.get('extUnlocked',[]))
     if cid==3:return bool(s.get('decorChanged')) or s.get('theme',0)!=0 or s.get('lightMode',0)!=0
@@ -856,6 +875,21 @@ def run(world,u,p,now):
         net=round(t['profit']-rent-staff_wage,1)
         if t.get('satisfaction',80)<50:
             add_brand_reviews(account,-1)
+        # Single authoritative point for Ch1 promise: D1 settle auto-defaults unset choice to Route B (no choice bonus); D2 settle softly marks unfulfilled promise as missed.
+        if ch1_promise_on() and t is account['shops'][0]:
+            if 0 in t.get('stories',[]) and '0' not in t.get('storyChoices',{}) and not t.get('ch1'):
+                t.setdefault('storyChoices',{})['0']='b'
+                t['ch1']=dict(choice='b',autoDefault=True,promiseDay=t['day']+1,result='pending',completedSource=None,completedDay=None)
+                t.setdefault('npcRelations',{})['lin_wanqing']=dict(
+                    relationship_level=1,service_choice='b',last_purchase_sku=0,
+                    next_event='EVENT_LIN_COLLEAGUE_GROUP',next_visit_day=t['day']+1,
+                    vip_potential=True,target_sku=0,size='M',qty=2,
+                    forecast='林婉清明天打算带同事回头团购 2 件桃花短衫（M 码）现货。',
+                    reply='林婉清：“明天留两件桃花短衫（M 码），我带同事来试。”'
+                )
+                t['nextRegular']=dict(sku=0,profile=0,segmentIndex=1,size='M',qty=2,name='林婉清',route='b',note=t['npcRelations']['lin_wanqing']['forecast'])
+            elif isinstance(t.get('ch1'),dict) and t['ch1'].get('result')=='pending' and t['day']>=t['ch1'].get('promiseDay',2):
+                t['ch1']['result']='missed'
         t['streak']=t['streak']+1 if net<0 else 0
         reset=t['streak']>=3
         if reset:t.update(price=[BASE[i if i<floor.BASE_COUNT else t['designs'][i]['kind']] for i in range(len(t['price']))],streak=0)
@@ -1974,12 +2008,19 @@ def run(world,u,p,now):
             addons=offered_items(s,g['n'])
             _,fee,pair_bonus=release_offer(s,g['n'],True)
             sold_now=[] if g['reservedOnly'] else g['basket']
+            sync_sizes(s)
+            pre_m=s.get('sizes',{}).get('0',{}).get('M',0)
             if sold_now:remember_sale(s,g['n'],g['i'])
             for j in sold_now:
                 consume_size(s,j,g['size'])
                 s['shelf'][j]-=1
                 record_paid_item(s,j)
             sync_sizes(s)
+            ch1_b_done=False
+            if ch1_active(s,'b') and g.get('reservationId')=='CH1_LIN_B' and sold_now.count(0)>=2 and pre_m>=2:
+                s['ch1'].update(result='success',completedSource='sale',completedDay=s['day'])
+                s.setdefault('npcRelations',{}).setdefault('lin_wanqing',{})['relationship_level']=2
+                ch1_b_done=True
             add_vip_points(s,25 if pair_bonus else 15)
             maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
             unit=fee+sum(COST[j] for j in sold_now if j<floor.BASE_COUNT)
@@ -1993,7 +2034,7 @@ def run(world,u,p,now):
             delta=(4 if s['peak'] else 2) if mood=='happy' else 1 if mood=='neutral' else -3
             s['satisfaction']=max(0,min(100,s['satisfaction']+delta))
             users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']=round(users[fi['owner'] if fi else (w['owner'] if w else u)]['cash']+v+bonus,1)
-            s['last']=f'成交 +{total} · 毛利 {round(total-unit,1)}'+''.join(f' · {k} +¥{v}' for k,v in s['saleDetail']['extras'].items())
+            s['last']=f'成交 +{total} · 毛利 {round(total-unit,1)}'+''.join(f' · {k} +¥{v}' for k,v in s['saleDetail']['extras'].items())+(' · 林婉清团购履约达成！' if ch1_b_done else '')
     elif role=='裁剪':
         atelier.near(s,p)
         if not atelier.repair(s,p,job,now):return view()
@@ -2005,7 +2046,12 @@ def run(world,u,p,now):
         s['totalSales']=round(s['totalSales']+55,1)
         s['profit']=round(s['profit']+55,1)
         users[w['owner'] if w else u]['cash']=round(users[w['owner'] if w else u]['cash']+55,1)
-        s['last']='改衣 +55 · 好评 +1 · 店铺 Lv.'+str(s['level'])
+        if ch1_active(s,'a'):
+            s['ch1'].update(result='success',completedSource='alter',completedDay=s['day'])
+            s.setdefault('npcRelations',{}).setdefault('lin_wanqing',{})['relationship_level']=3
+            s['last']='林婉清暗针收腰完成 +¥55 · 好评 +1 · “肩线腰型都刚好，画廊的朋友问起我就推荐你家！”'
+        else:
+            s['last']='改衣 +55 · 好评 +1 · 店铺 Lv.'+str(s['level'])
     elif a=='宣传':
         available(a)
         s['posted']=True
@@ -2403,26 +2449,28 @@ def run(world,u,p,now):
         choices=s.setdefault('storyChoices',{})
         check(str(ch) not in choices,'本章已经确认','E_DUPLICATE')
         choices[str(ch)]=side
-        if ch==0:
+        if ch==0 and ch1_promise_on() and me['at']==0:
             rels=s.setdefault('npcRelations',{})
             if side=='a':
+                s['ch1']=dict(choice='a',autoDefault=False,promiseDay=s.get('day',1)+1,result='pending',completedSource=None,completedDay=None)
                 rels['lin_wanqing']=dict(
                     relationship_level=2,service_choice='a',last_purchase_sku=0,
                     next_event='EVENT_LIN_GALLERY_DINNER',next_visit_day=s.get('day',1)+1,
-                    vip_potential=True,target_sku=2,size='M',
-                    forecast='林婉清记住你手缝暗针的手艺，明日画廊酒会想来试杏色旗袍（M 码）。',
-                    reply='林婉清：“连针脚都看不见。明晚画廊酒会，我专门来试杏色旗袍。”'
+                    vip_potential=True,target_sku=0,size='M',
+                    forecast='林婉清记住你手缝暗针的手艺，明日到左后改衣台请您替她收半寸腰线（画廊酒会穿着）。',
+                    reply='林婉清：“连针脚都看不见。明天我来取衣收腰，画廊酒会正好穿。”'
                 )
-                s['nextRegular']=dict(sku=2,profile=0,segmentIndex=5,size='M',name='林婉清',note=rels['lin_wanqing']['forecast'])
+                s['nextRegular']=dict(sku=0,profile=0,segmentIndex=5,size='M',name='林婉清',route='a',note=rels['lin_wanqing']['forecast'])
             else:
+                s['ch1']=dict(choice='b',autoDefault=False,promiseDay=s.get('day',1)+1,result='pending',completedSource=None,completedDay=None)
                 rels['lin_wanqing']=dict(
                     relationship_level=1,service_choice='b',last_purchase_sku=0,
                     next_event='EVENT_LIN_COLLEAGUE_GROUP',next_visit_day=s.get('day',1)+1,
-                    vip_potential=True,target_sku=0,size='M',
-                    forecast='林婉清赶上了开幕致辞，明日打算带同事回头团购 2 件桃花短衫（M 码）现货。',
-                    reply='林婉清：“正好赶上。明天留两件桃花短衫，我带同事来试。”'
+                    vip_potential=True,target_sku=0,size='M',qty=2,
+                    forecast='林婉清赶上了开幕致辞，明日带同事回头团购 2 件桃花短衫（M 码）现货。',
+                    reply='林婉清：“正好赶上。明天留两件桃花短衫（M 码），我带同事来试。”'
                 )
-                s['nextRegular']=dict(sku=0,profile=0,segmentIndex=1,size='M',name='林婉清',note=rels['lin_wanqing']['forecast'])
+                s['nextRegular']=dict(sku=0,profile=0,segmentIndex=1,size='M',qty=2,name='林婉清',route='b',note=rels['lin_wanqing']['forecast'])
         if side=='a':
             add_vip_points(s,25)
             s['last']='本章抉择已确认 · VIP 积分 +25'
@@ -2458,7 +2506,7 @@ def run(world,u,p,now):
         settle(me,s)
     elif a=='open':
         check(s['closed'],'店铺已营业')
-        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','npcRelations','designTags','columnDay','trainingPass','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
+        keep={k:s[k] for k in ['stock','price','shelf','sizes','ledgerIn','ledgerSold','streak','setup','suppliers','orders','owned','reviews','level','satisfaction','poster','stories','storyChoices','npcRelations','ch1','designTags','columnDay','trainingPass','orderBook','rushWins','totalSales','expanded','scale','floors','currentFloor','hasBasement','transit','floorMeta','floorLayouts','extUnlocked','extStock','extShelf','extPrice','extOwned','wholesalers','extOrders','fabricRolls','clearanceLots','staff','custodian','soldOutBranch','serviceDeskCount','b1EventCount','commissions','showCount','vipCount','vipPoints','coopDecorAllowed','decorChanged','layout','theme','lightMode','revision','designs','hours','clockSpeed'] if k in s}
         s['regular']=s.pop('nextRegular',None)
         s.update(store() | keep)
         for field in ('arrivals','depart','peak','ticket','clientAt','repair','afterSales','caseUnlockedUntil'):s.pop(field,None)

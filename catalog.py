@@ -790,7 +790,7 @@ STAFF_ROLES = [
 STAFF_NAMES = ['沈念安','顾清辞','林婉柔','陆景明','苏星禾','周屿白','温知夏','程慕远','许青栀','叶知秋','江砚辞','唐糖']
 
 COMMISSIONS = [
-    dict(id=0, npc='林大小姐', title='晚宴高定礼服委托', desc='解锁任意 1 件女装新品并完成 1 笔成交', rewardCash=260, rewardXp=25, rewardSat=4),
+    dict(id=0, npc='林婉清', title='林婉清的春日首单', desc='解锁任意 1 件女装新品并成交，或完成林婉清首章次日回访', rewardCash=260, rewardXp=25, rewardSat=4),
     dict(id=1, npc='周先生', title='精英男装橱窗筹备', desc='解锁男装区或 2F 楼层，让绅士客群光临', rewardCash=340, rewardXp=30, rewardSat=5),
     dict(id=2, npc='乐乐妈妈', title='童趣乐园开业心愿', desc='拥有至少 6 件家具设施或解锁童装/饰品款', rewardCash=300, rewardXp=28, rewardSat=5),
     dict(id=3, npc='室内设计周刊', title='装潢美学评鉴', desc='将店内装潢切换为任意新风格（10 种任选）', rewardCash=220, rewardXp=20, rewardSat=6),

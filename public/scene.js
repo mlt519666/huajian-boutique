@@ -5,7 +5,7 @@ import {RealCharacterPipeline,classifyCharacterMaterial,disposeCharacterRig} fro
 import {SkinnedAvatarController,seatPose,restorePose,releaseSeatSurface,reach,grasp,separatePeople} from './char-anim.js'
 import {buildParisianStudioEnv} from './materials-pbr.js'
 import {sampleModel,setCatalogPBR} from './samples.js?v=m43r6'
-import {createWorkshop} from './workshop.js?v=m43r7'
+import {createWorkshop} from './workshop.js?v=m43r8'
 import * as T from './three.module.min.js'
 const makeStudioEnv=buildParisianStudioEnv
 const lowMemory=(navigator.deviceMemory||8)<=4||(!navigator.deviceMemory&&navigator.maxTouchPoints>0&&(navigator.hardwareConcurrency||8)<=4)

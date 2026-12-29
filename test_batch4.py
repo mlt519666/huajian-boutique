@@ -84,7 +84,7 @@ class BatchFour(unittest.TestCase):
         self.assertEqual(self.call('open')['guest']['profile'],ids[4])
 
     def test_ch1_ab_lin_wanqing_revisit(self):
-        for side, expected_sku, expected_event in [('a', 2, 'EVENT_LIN_GALLERY_DINNER'), ('b', 0, 'EVENT_LIN_COLLEAGUE_GROUP')]:
+        for side, expected_sku, expected_event in [('a', 0, 'EVENT_LIN_GALLERY_DINNER'), ('b', 0, 'EVENT_LIN_COLLEAGUE_GROUP')]:
             st=world()
             sh=st['users']['owner']['shops'][0]
             sh.update(sold=1,cut=1)

@@ -1014,4 +1014,106 @@ class ShopTest(unittest.TestCase):
         r_ch7=command('E','story',chapter=6)
         self.assertIn(6,r_ch7['shop']['stories'])
 
+    def test_ch1_promise_closure(self):
+        def edit_db(fn):
+            with game.closing(sqlite3.connect(game.DB)) as db, db:
+                data=json.loads(db.execute('select data from state').fetchone()[0])
+                fn(data)
+                db.execute('update state set data=?',(json.dumps(data),))
+        # 1) Route A: Day 1 choice A -> Day 2 3D tailoring locks kind=1 (改腰围) -> fulfills ch1 + unlocks Commission 0 (idempotent)
+        command('CA','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self.clock.return_value=100.0
+        edit_db(lambda w: w['users']['CA']['shops'][0].update(sold=1,cut=1,reviews=1))
+        command('CA','story',chapter=0)
+        command('CA','story_choice',chapter=0,side='a')
+        command('CA','close')
+        d2a=command('CA','open',day=1)
+        self.assertEqual(d2a['shop']['ch1']['choice'],'a')
+        self.assertEqual(d2a['shop']['ch1']['promiseDay'],2)
+        self.assertEqual(d2a['shop']['ch1']['result'],'pending')
+        self.clock.return_value=200.0
+        pos_tailor=[-3.65,-2.5]
+        command('CA','receive',pos=pos_tailor)
+        command('CA','place',pos=pos_tailor)
+        # Wrong repair kind rejected when Ch1 Route A is active on Day 2
+        with self.assertRaises(ValueError):
+            command('CA','stitch',pos=pos_tailor,kind=2)
+        command('CA','stitch',pos=pos_tailor,kind=1)
+        self.clock.return_value=210.0
+        cash_before=view('CA')['cash']
+        done_a=command('CA','裁剪',pos=pos_tailor)
+        self.assertEqual(done_a['cash'],round(cash_before+55,1))
+        self.assertEqual(done_a['shop']['ch1']['result'],'success')
+        self.assertEqual(done_a['shop']['ch1']['completedSource'],'alter')
+        # Commission 0 now claimable once, idempotent on second attempt
+        c0=command('CA','claim_commission',id=0)
+        self.assertIn(0,c0['shop']['commissions'])
+        self.assertEqual(c0['cash'],round(done_a['cash']+260,1))
+        with self.assertRaises(ValueError):
+            command('CA','claim_commission',id=0)
+
+        # 2) Route B auto-default on Day 1 settle (no choice bonus), strict M-size>=2 validation, and missed on Day 2 close
+        command('CB','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self.clock.return_value=300.0
+        edit_db(lambda w: w['users']['CB']['shops'][0].update(sold=1,cut=1,reviews=1,fabricRolls=0))
+        command('CB','story',chapter=0)
+        # Settle Day 1 without picking A/B -> auto-defaults to Route B with autoDefault=True and NO fabric roll bonus
+        closed_b=command('CB','close')
+        self.assertEqual(closed_b['shop']['storyChoices']['0'],'b')
+        self.assertTrue(closed_b['shop']['ch1']['autoDefault'])
+        self.assertEqual(closed_b['shop']['fabricRolls'],0)
+        d2b=command('CB','open',day=1)
+        g0=d2b['guest']
+        self.assertEqual(g0['reservationId'],'CH1_LIN_B')
+        self.assertEqual(g0['basket'],[0,0])
+        self.assertEqual(g0['size'],'M')
+        def pay_proof(tk):
+            return dict(method=tk['method'],amount=tk['value'],change=round(tk['tender']-tk['value'],1) if tk['method']=='cash' else 0)
+        # When M size < 2 (shelf=2 -> S:0,M:1,L:1), checkout fallback must NOT mark Route B as success
+        edit_db(lambda w: w['users']['CB']['shops'][0].update(shelf=[2,0,0,0,0,0],sizes={'0':{'S':0,'M':1,'L':1}}))
+        g_short=view('CB')['guest']
+        self.assertTrue(g_short['sizeShortage'])
+        self.clock.return_value=400.0
+        tk1=command('CB','scan',n=0,slot=0,sku=0,gesture='barcode',batch=True)['shop']['ticket']
+        pf1=pay_proof(tk1)
+        command('CB','pack',n=0,slot=0,sku=0,gesture='insert',batch=True,token=tk1['token'],**pf1)
+        after_short=command('CB','收银',n=0,gesture='bag',token=tk1['token'],**pf1)
+        self.assertEqual(after_short['shop']['ch1']['result'],'pending')
+        # Closing Day 2 without fulfilling softly marks missed
+        missed_b=command('CB','close')
+        self.assertEqual(missed_b['shop']['ch1']['result'],'missed')
+
+        # 3) Route B strict success when M >= 2 (shelf=6 -> M=2) + downgrade switch check
+        command('CC','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self.clock.return_value=500.0
+        edit_db(lambda w: w['users']['CC']['shops'][0].update(sold=1,cut=1,reviews=1))
+        command('CC','story',chapter=0)
+        command('CC','story_choice',chapter=0,side='b')
+        command('CC','close')
+        command('CC','open',day=1)
+        edit_db(lambda w: w['users']['CC']['shops'][0].update(shelf=[6,0,0,0,0,0],sizes={'0':{'S':2,'M':2,'L':2}}))
+        self.clock.return_value=600.0
+        tk2=command('CC','scan',n=0,slot=0,sku=0,gesture='barcode',batch=True)['shop']['ticket']
+        pf2=pay_proof(tk2)
+        command('CC','pack',n=0,slot=0,sku=0,gesture='insert',batch=True,token=tk2['token'],**pf2)
+        ok_b=command('CC','收银',n=0,gesture='bag',token=tk2['token'],**pf2)
+        self.assertEqual(ok_b['shop']['ch1']['result'],'success')
+        self.assertEqual(ok_b['shop']['ch1']['completedSource'],'sale')
+        # Prior natural claim idempotency: claiming Commission 0 cannot repeat after ch1 success
+        c0_b=command('CC','claim_commission',id=0)
+        self.assertIn(0,c0_b['shop']['commissions'])
+        with self.assertRaises(ValueError):
+            command('CC','claim_commission',id=0)
+        # Downgrade switch disables Ch1 promise cleanly
+        old_flag=game.BALANCE.get('ch1PromiseEnabled',True)
+        try:
+            game.BALANCE['ch1PromiseEnabled']=False
+            command('CD','setup',i=0,x=-3,z=1,r=0,theme=0)
+            edit_db(lambda w: w['users']['CD']['shops'][0].update(sold=1,cut=1,reviews=1))
+            command('CD','story',chapter=0)
+            command('CD','story_choice',chapter=0,side='a')
+            self.assertNotIn('ch1',view('CD')['shop'])
+        finally:
+            game.BALANCE['ch1PromiseEnabled']=old_flag
+
 if __name__=='__main__':unittest.main()

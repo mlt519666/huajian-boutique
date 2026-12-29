@@ -377,7 +377,7 @@ function storyAvatarHtml(idx,cls='sgAvatar'){
  const c=STORY_CAST[idx%STORY_CAST.length]||STORY_CAST[0]
  return '<img class="'+cls+'" src="'+c.src+'" alt="'+escHtml(c.name)+'" loading="lazy" decoding="async">'
 }
-const commissionReadyLocal=cid=>cid===0?((s.sold>=1||s.ledgerSold?.some(n=>n>0))&&(s.extUnlocked||[]).some(k=>k<51)):cid===1?((s.floors||1)>=2||(s.extUnlocked||[]).some(k=>k>=51&&k<100)):cid===2?((s.owned.reduce((a,b)=>a+b,0)+Object.values(s.extOwned||{}).reduce((a,b)=>a+b,0))>=6||(s.extUnlocked||[]).some(k=>k>=100)):cid===3?(!!s.decorChanged||s.theme!==0||s.lightMode!==0):cid===4?(s.staff||[]).some(st=>st.level>=2||st.xp>0):(s.showCount||0)>=1
+const commissionReadyLocal=cid=>cid===0?(((s.sold>=1||s.ledgerSold?.some(n=>n>0))&&(s.extUnlocked||[]).some(k=>k<51))||(s.ch1?.result==='success')):cid===1?((s.floors||1)>=2||(s.extUnlocked||[]).some(k=>k>=51&&k<100)):cid===2?((s.owned.reduce((a,b)=>a+b,0)+Object.values(s.extOwned||{}).reduce((a,b)=>a+b,0))>=6||(s.extUnlocked||[]).some(k=>k>=100)):cid===3?(!!s.decorChanged||s.theme!==0||s.lightMode!==0):cid===4?(s.staff||[]).some(st=>st.level>=2||st.xp>0):(s.showCount||0)>=1
 const readyCommissions=()=>(window.BOUTIQUE_DATA?.COMMISSIONS||[]).filter(c=>!(s.commissions||[]).includes(c.id)&&commissionReadyLocal(c.id)).length
 const storyReadyLocal=idx=>storiesData[idx].steps().every(st=>st.ok)
 const activeStoryIdx=()=>storiesData.findIndex((_,i)=>!s.stories.includes(i))
@@ -1996,7 +1996,8 @@ function streetJournal(){
  const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 预算 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
   '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」现已开始随机暗访本店，每单自带 +¥45 鉴赏加价。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可吸引她到店并解锁 3D 档案。')+'</small>'+
   '<div class="row">'+castLink(10)+'</div></div>'
- return shopNotes()+'<div class="cleanCard"><div class="row"><b>春日街 · 七日签到</b>'+(c.claimed?'<b>今日已领 · 明日 ¥'+c.rewards[c.count%7]+'</b>':btn('签到领 ¥'+c.rewards[c.count],'daily_checkin','gold'))+'</div><div class="stampRow">'+days+'</div><small>北京时间零点更新，漏签或满七天后从第一天开始。第 3 天加赠高定面料，第 7 天加赠本店免费特训券。</small></div>'+
+ const ch1Note=s.ch1?('<div class="cleanCard'+(s.ch1.result==='success'?' accent':'')+'"><div class="row"><b>首章回访记录 · 林婉清</b><span class="pillTag'+(s.ch1.result==='success'?' gold':'')+'">'+(s.ch1.result==='success'?'已履约（第'+s.ch1.completedDay+'天）':s.ch1.result==='missed'?'已错过 · 下回再约':'待履约 · 第'+s.ch1.promiseDay+'天')+'</span></div><small>'+(s.ch1.choice==='a'?'A 路线 · 桃花短衫暗针收腰（画廊酒会）':'B 路线 · 同事团购桃花短衫 M 码 × 2')+(s.ch1.autoDefault?'（打烊默认）':'')+'</small></div>'):''
+ return shopNotes()+ch1Note+'<div class="cleanCard"><div class="row"><b>春日街 · 七日签到</b>'+(c.claimed?'<b>今日已领 · 明日 ¥'+c.rewards[c.count%7]+'</b>':btn('签到领 ¥'+c.rewards[c.count],'daily_checkin','gold'))+'</div><div class="stampRow">'+days+'</div><small>北京时间零点更新，漏签或满七天后从第一天开始。第 3 天加赠高定面料，第 7 天加赠本店免费特训券。</small></div>'+
  '<div class="split2"><div class="splitCol">'+(dailyOrderHtml()||'<div class="cleanCard">明日开门收到第一封订单。开门后 3 分钟内成交，加送面料。</div>')+
  '<div class="cleanCard"><b>本周流行 · '+w.label+'</b><div class="row">'+productIcon(w.sku)+'<span>'+lineName(w.sku)+' · 在架 '+(s.shelf[w.sku]||0)+' 件</span>'+btn('查看库存','经营','btnSoft')+'</div><small>第 2 个营业日起，主选这款或同版原创时，预算增加 ¥'+w.bonus+'。每周一换款，下周是'+w.next+'。</small></div></div>'+
  '<div class="splitCol"><div class="cleanCard"><b>'+(g.mysteryGuest?'神秘顾客暗访':g.regularSku!=null?'回头客':'下一位顾客')+' · '+(streetCast[g.profile]?.[1]||'新客')+'</b><p>'+(s.dailyOrder?.profile===g.profile?'想买'+lineName(g.i)+' · '+g.size+' 码 · 预算 ¥'+g.budget:'“'+(streetCast[g.profile]?.[2]||'')+'”')+'</p><div class="row">'+castLink(g.profile)+btn('查看 VIP 委托','commissions','green')+'</div></div>'+
@@ -2033,7 +2034,7 @@ function manage(){
  const guestTooExpensive=s.price[g.i]>g.budget
  const guestGuideBtns=(guestNeedRestock?(guestStockReady?btn('去后场补货','补货','green','box'):btn('去电脑订货','电脑','gold','pc')):'')+
   (guestTooExpensive?btn('调价签','editRackLabel:'+g.i,'btnSoft','coin'):'')
- const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn boutiqueGuest"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>队首顾客 · '+lineName(g.i)+(g.size?'（'+g.size+' 码）':'')+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码</span>':'')+(guestTooExpensive?'<span class="pillTag warn">超出预算</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+(g.weatherBonus?'（含天气 +¥'+g.weatherBonus+'）':'')+(g.styleBonus?'（周流行 +¥'+g.styleBonus+'）':'')+(g.trendBonus?'（街区 '+(g.trendBonus<0?'−':'+')+'¥'+Math.abs(g.trendBonus)+'）':'')+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div>'+repeatLine+'</div><div class="actRow">'+sizeRescueBtn+guestGuideBtns+btn('送客','skip','btnSoft')+'</div></div></div>':''
+ const guestCard=s.arrivals[g.n]+24<=d.now?'<div class="cleanCard warn boutiqueGuest"><div class="row">'+productIcon(s.designs[g.i]?.kind??g.i,s.designs[g.i]?.color)+'<div style="flex:1;min-width:140px"><div class="row"><b>'+(g.reservationId==='CH1_LIN_B'?'预约贵宾 · 林婉清 · 团购桃花短衫 × 2（M 码）':'队首顾客 · '+lineName(g.i)+(g.size?'（'+g.size+' 码）':''))+'</b>'+(g.sizeShortage?'<span class="pillTag warn">缺 '+g.size+' 码'+(g.shortageQty>1?' ×'+g.shortageQty:'')+'</span>':'')+(guestTooExpensive?'<span class="pillTag warn">超出预算</span>':'')+'</div><div class="metaRow">'+(g.segmentName?'<span>'+g.segmentName+'</span>':'')+'<span>预算 ¥'+g.budget+(g.weatherBonus?'（含天气 +¥'+g.weatherBonus+'）':'')+(g.styleBonus?'（周流行 +¥'+g.styleBonus+'）':'')+(g.trendBonus?'（街区 '+(g.trendBonus<0?'−':'+')+'¥'+Math.abs(g.trendBonus)+'）':'')+'</span><span>售价 ¥'+s.price[g.i]+'</span>'+(d.queueStatus?.[g.n]?'<span>耐心 '+d.queueStatus[g.n].seconds+'s</span>':'')+'</div>'+repeatLine+'</div><div class="actRow">'+sizeRescueBtn+guestGuideBtns+btn('送客','skip','btnSoft')+'</div></div></div>':''
  const leftCol='<div class="splitCol">'+hero+kpis+weatherLine+dailyOrderHtml()+trendLine+afterSalesCard()+guestCard+whLine+speedBox+ledgerBox+recBox+'</div>'
  const rightItems=catalog().map(i=>{const cap=capacity(i),pct=cap?Math.min(100,Math.round(s.shelf[i]/cap*100)):0;return '<div class="cleanCard showcaseRackCard"><div class="row" style="align-items:center">'+productIcon(s.designs[i]?.kind??i,s.designs[i]?.color)+'<div style="flex:1;min-width:120px"><div class="row"><b>'+lineName(i)+'</b><span class="pillTag gold">¥'+s.price[i]+'</span></div><small>'+(i<BASE_COUNT?makers[i]:'原创高定')+' · 仓存 '+s.stock[i]+' 件</small><div class="stockBar"><i style="width:'+pct+'%"></i><span>在架 '+s.shelf[i]+' / '+cap+'</span></div>'+sizeStockHtml(i)+'</div><div class="actRow">'+(s.stock[i]>0?btn('清仓','liquidateStock:'+i,'btnDanger'):'')+btn(cap?'调架':'配架','edit','btnSoft')+'</div></div></div>'}).join('')
  const rightCol='<div class="splitCol"><div class="secHead boutiqueSecHead"><b>陈列橱窗与尺码</b><span class="pillTag dark">可用 ¥'+fmt(d.cash)+'</span></div>'+rightItems+transit()+'</div>'
@@ -2105,6 +2106,21 @@ let featured=6,mktTab='core',extFix=11,marketGuide=null,floorGuide='',editHighli
 function taskJump(act){
  if(!act)return
  marketGuide=null;floorGuide='';editHighlightFixture=-1
+ if(act==='task:ch1_promise'){
+  if(!s.ch1||s.ch1.result!=='pending')return openPage('commissions')
+  if(s.ch1.choice==='a'){
+   if((s.currentFloor??1)!==1){toast('改衣台在一楼，请先返回 1F');return openPage('floors')}
+   visit('裁剪');toast('林婉清正在左后改衣台等您收半寸暗针（改腰围）');return
+  }
+  const mCnt=s.sizes?.['0']?.M||0
+  if((s.shelf?.[0]||0)<2||mCnt<2){
+   pcDept=-1;pcSku=0;nextDelivery=false
+   openPage('电脑')
+   toast('林婉清团购需 2 件桃花短衫 M 码（当前在架 '+mCnt+' 件 M 码），先在电脑补货吧！')
+   return
+  }
+  visit('收银');return
+ }
  if(act==='task:ch4_fixture'){
   const targets=[6,7,9,10]
   const ownedUnplaced=targets.find(k=>(s.owned?.[k]||0)>s.layout.filter(a=>Math.max(0,a[0]-2)===k).length)
@@ -2352,18 +2368,20 @@ function renderStoryHud(){
   const commTotal=(window.BOUTIQUE_DATA?.COMMISSIONS||[]).length,commDone=(s.commissions||[]).length,commReady=readyCommissions()
   const compact=innerHeight<=560||innerWidth<=700
   const pendingChoiceIdx=(s.stories||[]).find(i=>STORY_DILEMMAS[i]&&!s.storyChoices?.[i]&&!window.singlePreview)
+  const ch1Due=d.at===0&&s.ch1?.result==='pending'&&s.day===s.ch1.promiseDay&&!d.work&&!d.activeInvite
   const needFirstStaff=s.level>=2&&!(s.staff?.length)&&!d.work&&!d.activeInvite
   track.classList.toggle('belowCoach',!!coach?.fold)
-  const key=[compact,coach?.fold,s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady,pendingChoiceIdx??-1,+needFirstStaff].join('/')
+  const key=[compact,coach?.fold,s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady,pendingChoiceIdx??-1,+ch1Due,s.ch1?.choice||'',+needFirstStaff].join('/')
   if(track.dataset.key!==key){
    track.dataset.key=key
+   const ch1Btn=ch1Due&&!guideCollapsed?'<button class="commRow ready" data-a="task:ch1_promise">'+(s.ch1.choice==='a'?'📌 林婉清今日到店 · 暗针收腰 ›':'📌 林婉清今日团购 · 桃花短衫 M×2 ›')+'</button>':''
    const choiceBtn=pendingChoiceIdx!==undefined&&!guideCollapsed?'<button class="commRow ready" data-a="openStoryChoice:'+pendingChoiceIdx+'">✨ 第'+(pendingChoiceIdx+1)+'章经营抉择待选 ›</button>':''
    const staffBtn=needFirstStaff&&!guideCollapsed?'<button class="commRow" data-a="staff">👥 雇佣首位员工分担店务 ›</button>':''
    const commBtn=!story&&!guideCollapsed&&commTotal&&commDone<commTotal?'<button class="commRow'+(commReady?' ready':'')+'" data-a="commissions">'+(commReady?'VIP 委托 · 可领 '+commReady+' 项赏金 ›':'VIP 委托 '+commDone+'/'+commTotal+' ›')+'</button>':''
    track.innerHTML='<button data-a="剧情">'+(story?(compact?story.title.split(' · ').pop()+'<br>¥':story.title+' · ¥')+story.rewardCash+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'七章完结 · 剧情回顾')+'</button>'+
     (story?'<button data-a="toggleGuide" aria-label="展开或收起任务">'+(guideCollapsed?'＋':'−')+'</button>':'')+
     (story&&!guideCollapsed?'<button data-a="'+(next?'guideNext':'剧情')+'">'+(next?next.text+' ›':'本章目标达成 · 查看奖励')+'</button>':'')+
-    choiceBtn+staffBtn+commBtn+((s.currentFloor??1)===1&&!guideCollapsed&&!(compact&&coach?.fold)?'<button class="commRow" data-a="heirloom">'+(compact?'传家珍宝 · 免费 360°':'外婆的传家珍宝 · 免费 360°')+'</button>':'')
+    ch1Btn+choiceBtn+staffBtn+commBtn+((s.currentFloor??1)===1&&!guideCollapsed&&!(compact&&coach?.fold)?'<button class="commRow" data-a="heirloom">'+(compact?'传家珍宝 · 免费 360°':'外婆的传家珍宝 · 免费 360°')+'</button>':'')
   }
  }
  const shop=[invite,d.at].join('.')
@@ -2991,7 +3009,7 @@ function openPage(a){
   const guide=['林婉清想在画展开幕式穿上你的设计。','陈子谦要为第一场发布会找一身正装。','糖糖想和妈妈一起挑演出服。','顾清韵准备给新橱窗拍一组杂志大片。','沈念安想带出一支能独立看店的班底。','沈微澜会在秀场前排为下一季选款。'][idx]
   const done=(s.commissions||[]).includes(c.id),ok=commissionReadyLocal(c.id),cg=commGuide[c.id]||['前往经营','经营']
   return '<div class="storyCard'+(done?' done':ok?' ready':'')+'"><div class="storyTop">'+npcPortrait(idx,COMM_PORTRAIT_FILES[idx])+'<div><div class="row"><b>'+c.title+'</b><span class="npcBadge">'+c.npc+'</span></div><p class="quote">'+c.desc+'</p><small>'+guide+'</small></div></div>'+
-  '<div class="row">'+castLink([0,4,6,2,8,1][idx])+'<small>赏金 ¥'+c.rewardCash+' · 熟练度 +'+c.rewardXp+' · 满意度 +'+c.rewardSat+'</small>'+(done?'<span class="pillTag">已结案</span>':ok?btn('领取赏金','claimComm:'+c.id,'gold'):btn(cg[0]+' →',cg[1],'btnSoft'))+'</div></div>'
+  '<div class="row">'+castLink([0,4,6,2,8,1][idx])+'<small>赏金 ¥'+c.rewardCash+' · 熟练度 +'+c.rewardXp+' · 满意度 +'+c.rewardSat+'</small>'+(done?'<span class="pillTag">'+(c.id===0&&s.ch1?.result==='success'?'已结案 · 回访已完成':'已结案')+'</span>':ok?btn('领取赏金','claimComm:'+c.id,'gold'):btn(cg[0]+' →',cg[1],'btnSoft'))+'</div></div>'
  }).join('')+'</div>'
  }else if(a==='fashion_show'){
  title='主题活动'

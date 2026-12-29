@@ -680,7 +680,8 @@ export function createWorkshop(lib){
  hand.visible=!!grab
  if(grab)hand.position.copy(grab.obj.position).add(grab.obj.name==='scanner'?pos(0,.117,0):pos(.164,.027,.094))
  if(!speech.hidden){
- speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+3.65,player.z+2.5)<2?requests[(s.day+s.cut)%4]:'想改件衣服…'
+ const ch1A=s.ch1?.choice==='a'&&s.ch1?.result==='pending'&&s.day===s.ch1.promiseDay
+ speech.textContent=r?.stage==='裁剪'?now()<r.ready?'谢谢，我在这儿等。':'改好了吗？':action==='裁剪'||Math.hypot(player.x+3.65,player.z+2.5)<2?(ch1A?'林婉清：「昨天那件桃花短衫，请再帮我收半寸腰线（改腰围），今晚画廊酒会正好穿。」':requests[(s.day+s.cut)%4]):(ch1A?'林婉清来找您收腰啦…':'想改件衣服…')
  project(client.root,speech,1.87)
  }
  if(!action)return
@@ -714,24 +715,26 @@ export function createWorkshop(lib){
  clear(table)
  const s=data.shop,r=s.repair
  if(walking.length||now()<s.clientAt){phase='waiting';cue('客人正在走向改衣台，请稍候');return}
+ const ch1A=s.ch1?.choice==='a'&&s.ch1?.result==='pending'&&s.day===s.ch1.promiseDay
+ const needKind=ch1A?1:(s.day+s.cut)%4
  phase=r?.stage||'receive'
- let piece=folded(table,-.28,.012,.14,1)
+ let piece=folded(table,-.28,.012,.14,ch1A?0:1)
  if(phase==='receive'||phase==='place'){
- carry(piece,pos(-.28,.115,.14),pos(.06,.191,.104),'接过客人的衣服 · 拖至缝纫机压脚',async()=>{
+ carry(piece,pos(-.28,.115,.14),pos(.06,.191,.104),ch1A?'接过林婉清的桃花短衫 · 拖至缝纫机压脚（收腰暗针）':'接过客人的衣服 · 拖至缝纫机压脚',async()=>{
  if(phase==='receive'&&!await submit('receive'))return
  if(await submit('place'))repair()
  })
 
  }else if(phase==='stitch'){
  piece.position.set(.055,.13,.114)
- cue('根据客人的要求选择工序')
+ cue(ch1A?'林婉清需要「改腰围」收半寸暗针 · 请选择对应工序':'根据客人的要求选择工序')
  choose(types,async i=>{
- if(i!==(s.day+s.cut)%4){notify('客人想要的是「'+types[(s.day+s.cut)%4]+'」');return}
+ if(i!==needKind){notify((ch1A?'林婉清':'客人')+'想要的是「'+types[needKind]+'」');return}
  if(await submit('stitch',{kind:i}))repair()
  })
  }else{
  piece.position.set(.055,.13,.114)
- cue('正在'+types[(s.day+s.cut)%4]+' · 机缝中')
+ cue((ch1A?'正在为林婉清':'正在')+types[needKind]+' · 机缝中')
  let key=serial
  ;(async()=>{
  window.sfx?.play('sew')
@@ -739,7 +742,7 @@ export function createWorkshop(lib){
  if(serial!==key)return
  await fly(piece,pos(-.23,.026,.2))
  if(serial!==key)return
- carry(piece,pos(-.23,.113,.2),pos(-.605,.254,-.31),'把改好的衣物递还给客人',async()=>{
+ carry(piece,pos(-.23,.113,.2),pos(-.605,.254,-.31),ch1A?'把收好腰线的桃花短衫递还给林婉清':'把改好的衣物递还给客人',async()=>{
  if(await submit('裁剪')){window.sfx?.play('cash');close()}
  })
 

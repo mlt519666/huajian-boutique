@@ -273,6 +273,12 @@ function taskResult(p){
    toast('✨ 员工特训完成！熟练度与服务收益加成已提升')
   }
  }
+ if(a==='story_choice'&&p.chapter===0&&s.ch1){
+  toast(s.ch1.choice==='a'?'✨ 已定 A 路线：明日林婉清来改衣台收半寸暗针（画廊酒会）':'✨ 已定 B 路线：明日林婉清带同事团购 2 件桃花短衫（M 码）')
+ }
+ if((a==='裁剪'||a==='收银')&&s.ch1?.result==='success'&&s.ch1.completedDay===s.day&&!(s.commissions||[]).includes(0)){
+  toast('✨ 林婉清首章回访已达成！委托板可领「林婉清的春日首单」赏金 ¥260')
+ }
  if(a==='claim_commission'){
   window.sfx?.play('story');window.floor3d?.burst(0,1.8,0,'#ffd972');openPage('commissions')
   const comm=window.BOUTIQUE_DATA?.COMMISSIONS?.find(c=>c.id===p.id)

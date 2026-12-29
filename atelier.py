@@ -52,7 +52,9 @@ def repair(s,p,job,now):
     require(r and r['stage']==action and r['job']==job,'请按顾客交接顺序操作')
     if action=='place':r['stage']='stitch'
     elif action=='stitch':
-        require(p['kind']==(s['day']+s['cut'])%4,'请再听听客人的需求')
+        ch1=s.get('ch1') or {}
+        need_kind=1 if (ch1.get('choice')=='a' and ch1.get('result')=='pending' and s.get('day')==ch1.get('promiseDay')) else (s['day']+s['cut'])%4
+        require(p['kind']==need_kind,'请再听听客人的需求')
         r.update(stage='裁剪',ready=now+2.6)
     else:
         require(now>=r['ready'],'机缝尚未完成')
