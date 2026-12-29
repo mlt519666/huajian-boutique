@@ -73,6 +73,13 @@ with sync_playwright() as pw:
         return count
       }
     }""")
+    # The jade bangle is built in the overlay, not this catalogue factory.
+    for i in range(1,19):
+        if i==8:
+            continue
+        count=page.evaluate('args=>draw(args)',['night',f'JWL{i:02}',.06])
+        assert count==(65 if i in (4,9) else 0),(i,count)
+        assert not errors,errors
     for sku in ['JWL04','JWL09','JWL18']:
         for name,angle in [('before',.06),('after',.06),('turn',.36),('low',.06),('night',.06),('low-night',.06)]:
             count=page.evaluate('args=>draw(args)',[name,sku,angle])

@@ -66,12 +66,7 @@ function brilliant(cut,low){
         c+=vec3(3.5,2.9,2.4)*smoothstep(.78,.87,dot(v,normalize(vec3(-1.,1.,.6))));
         c+=vec3(14.)*pow(max(0.,dot(v,normalize(vec3(.78,.44,.4)))),320.);
         c+=vec3(9.)*pow(max(0.,dot(v,normalize(vec3(-.32,.68,-.64)))),210.);
-        if(night>.5){
-          float slit=abs(v.x+.31*v.y-.61*v.z);
-          float rim=abs(v.y+.41*v.z+.22*v.x);
-          c=.08*c+vec3(5.)*(1.-smoothstep(.012,.044,slit))
-            +vec3(3.)*(1.-smoothstep(.018,.052,rim));
-        }
+        if(night>.5)c*=.55+.50*smoothstep(.1,.85,-v.x);
         return c;
       }
       vec3 traceStone(vec3 incoming,vec3 normalIn,float eta){
@@ -99,26 +94,10 @@ function brilliant(cut,low){
         vec3 n=normalize(cross(dFdx(pos),dFdy(pos))),v=normalize(eye);
         vec3 internal=traceStone(-v,n,2.417);
         #if ECONOMY == 0
-        if(night<.5){
+          // Keep white return dominant. Only changing view/light can change the facets.
           vec3 split=vec3(traceStone(-v,n,2.407).r,internal.g,traceStone(-v,n,2.451).b);
-          internal=mix(internal,split,.72);
-        }
+          internal=mix(internal,split,.38);
         #endif
-        if(night>.5){
-          // Seven display bands with expanded dispersion for a dark-field demonstration.
-          #if ECONOMY == 0
-            vec3 fire=vec3(.88,.01,.01)*traceStone(-v,n,2.374).r
-              +vec3(.74,.19,.01)*traceStone(-v,n,2.387).r
-              +vec3(.55,.53,.01)*traceStone(-v,n,2.402).g
-              +vec3(.02,.80,.06)*traceStone(-v,n,2.421).g
-              +vec3(.01,.59,.65)*traceStone(-v,n,2.442).b
-              +vec3(.01,.09,.95)*traceStone(-v,n,2.468).b
-              +vec3(.44,.01,.81)*traceStone(-v,n,2.496).b;
-            internal=.59*fire+.10*internal;
-          #else
-            internal=vec3(traceStone(-v,n,2.38).r,internal.g,traceStone(-v,n,2.49).b);
-          #endif
-        }
         float fresnel=.172+.828*pow(clamp(1.-dot(n,v),0.,1.),5.);
         gl_FragColor=vec4(mix(internal,studio(basis*reflect(-v,n)),fresnel),1.);
         #include <tonemapping_fragment>
@@ -138,36 +117,26 @@ export function buildJewel(holder, code, low) {
     color,metalness,roughness,envMapIntensity:1.35,...extra
   }))
   const gold=mat(0xefba6c),rose=mat(0xe39776),silver=mat(0xe1e6ee)
-  const pearl=mat(0xffecd9,.14,.23,{clearcoat:.7,iridescence:.38,iridescenceIOR:1.35})
-  const enamel=mat(0x037987,.19,.21,{clearcoat:1}),blue=mat(0x14365c,.28,.2,{clearcoat:.9})
-  const ivory=mat(0xe2efcc,.04,.25,{clearcoat:.86}),jade=mat(0x268763,.1,.22,{clearcoat:1})
-  const black=mat(0x151720,.3,.15,{clearcoat:1}),leather=mat(0x46271e,0,.64)
-  const stone=mat(0xcde7ff,.52,.085,{clearcoat:1,flatShading:true})
-  for(const m of [gold,rose,silver])m.userData.optic='metal'
-  for(const m of [jade,ivory])m.userData.optic='jade'
-  for(const m of [pearl,enamel,black])m.userData.optic='pearl'
-  jade.userData.ring=[.157,.109,.063]
-  pearl.iridescence=.46
-  pearl.iridescenceThicknessRange=[245,490]
-  pearl.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-      vec3 layers=.5+.5*cos(vec3(0.,2.1,4.2)+grazing*10.);
-      outgoingLight+=layers*(.04+.125*grazing);
-      #include <opaque_fragment>`)
-  }
+  const pearl=mat(0xf4e8dc,0,.29,{clearcoat:.43,iridescence:.075,iridescenceIOR:1.32})
+  const enamel=mat(0x037987,0,.24,{clearcoat:1}),blue=mat(0x14365c,0,.23,{clearcoat:.9})
+  const ivory=mat(0xe2e7d3,0,.34,{clearcoat:.38}),jade=mat(0x317456,0,.24,{clearcoat:1})
+  const black=mat(0x19191e,0,.19,{clearcoat:1}),leather=mat(0x46271e,0,.64)
+  const stone=mat(0xdce4e6,0,.16,{ior:1.54,flatShading:true})
+  const shell=mat(0xece6da,0,.32,{clearcoat:.44,iridescence:.13})
+  const porcelain=mat(0xf2eadd,0,.34,{clearcoat:.28})
   const polish=own(polishMap(low))
   for(const metal of [gold,rose,silver]){
     metal.roughness*=1.55
     metal.roughnessMap=polish
     if(!low){metal.bumpMap=polish;metal.bumpScale=.0022}
   }
-  for(const m of [ivory,jade,pearl,black,enamel]){
+  for(const m of [ivory,jade,pearl,shell,porcelain,black,enamel,blue]){
     m.clearcoatRoughness=.24
     m.clearcoatRoughnessMap=polish
   }
   if(!low)Object.assign(jade,{ior:1.62,transmission:.16,thickness:.075,attenuationDistance:.18,attenuationColor:new T.Color(0x6acce0)})
   const sphere=own(new T.SphereGeometry(1,low?16:28,low?12:20))
+  const polishedSphere=[2,5,6,10,11].includes(id)&&!low?own(new T.SphereGeometry(1,56,40)):sphere
   const cylinder=own(new T.CylinderGeometry(1,1,1,48))
   const cone=own(new T.CylinderGeometry(.065,1,1,24))
   const loop=own(new T.TorusGeometry(1,.14,10,24))
@@ -179,7 +148,7 @@ export function buildJewel(holder, code, low) {
     if(!batches.has(key))batches.set(key,{g,m,poses:[]})
     batches.get(key).poses.push(new T.Matrix4().compose(V(...p),q,V(...scale)))
   }
-  function ball(m,p,r,h=r,d=r,angle=0){add(sphere,m,p,[r,h,d],[0,0,angle])}
+  function ball(m,p,r,h=r,d=r,angle=0){add(m===pearl||m===shell?polishedSphere:sphere,m,p,[r,h,d],[0,0,angle])}
   function bar(m,a,b,r,taper=false){
     const start=V(...a),diff=V(...b).sub(start)
     add(taper?cone:cylinder,m,start.addScaledVector(diff,.5).toArray(),[r,diff.length(),r],new T.Quaternion().setFromUnitVectors(axis,diff.normalize()))
@@ -207,9 +176,9 @@ export function buildJewel(holder, code, low) {
     facet(base(i),base(i+1),[0,-.86,0])
   }
   cut.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  const diamond=[1,3,4,6,7,9,17].includes(id)?own(brilliant(cut,low)):null
-  if(diamond)diamond.userData.optic="cut"
-  function gem(p,r,m=diamond,setting=gold){
+  // Only the stud earrings and engagement ring are specified as diamonds.
+  const inset=(id===4||id===9)?own(brilliant(cut,low)):stone
+  function gem(p,r,m=inset,setting=gold){
     const [x,y,z]=p
     add(cut,m,p,[r,r,r],[pi/2,0,0])
     ring(setting,[x,y,z-.12*r],r*.91,r*.09)
@@ -232,7 +201,7 @@ export function buildJewel(holder, code, low) {
       ball(m,[x+.6*r*Math.cos(a),y+.6*r*Math.sin(a),z],r*.41,r*.235,r*.14,a)
       ball(gold,[x+.9*r*Math.cos(a),y+.9*r*Math.sin(a),z+.04*r],r*.05)
     })
-    ball(pearl,[x,y,z+r*.14],r*.29)
+    ball(m===gold?gold:porcelain,[x,y,z+r*.14],r*.29)
   }
   let views
   if(id<=3){
@@ -253,7 +222,7 @@ export function buildJewel(holder, code, low) {
         circle(18,a=>ball(gold,[.057*Math.cos(a),-.26+.057*Math.sin(a),.052],.006))
       }else{
         circle(8,(a,i)=>bar(rose,[0,-.263,.048],[.087*Math.cos(a)*(i%2?.65:1),-.263+.087*Math.sin(a)*(i%2?.65:1),.048],.017,true))
-        gem([0,-.263,.064],.028,diamond,rose)
+        gem([0,-.263,.064],.028,inset,rose)
       }
     }
     views=[['链身',-.23,0],['吊坠',0,-.255]]
@@ -263,9 +232,9 @@ export function buildJewel(holder, code, low) {
       bar(silver,[x,y,0],[x,y,-.156],.009)
       for(const side of [-1,1])ring(silver,[x+side*.019,y,-.117],.022,.006)
       if(id===4){
-        gem([x,0,.056],.096,diamond,silver)
+        gem([x,0,.056],.096,inset,silver)
         ring(silver,[x,0,.045],.126,.012)
-        circle(16,a=>add(cut,diamond,[x+.126*Math.cos(a),.126*Math.sin(a),.058],[.021,.021,.021],[pi/2,0,0]))
+        circle(16,a=>add(cut,inset,[x+.126*Math.cos(a),.126*Math.sin(a),.058],[.021,.021,.021],[pi/2,0,0]))
       }else if(id===5){
         flower(x,.225,0,.055,gold)
         ring(gold,[x,.153,0],.023,.006,[0,.6,0])
@@ -292,9 +261,9 @@ export function buildJewel(holder, code, low) {
       add(loop,m,polar(radius,a),[.015,.009,.013],[0,0,a+pi/2])
       if(i%12===3){
         const [x,y]=polar(radius,a)
-        if(id===7)gem([x,y,.008],.027,diamond,gold)
+        if(id===7)gem([x,y,.008],.027,inset,gold)
         else{
-          ball(pearl,[x,y,0],.036,.025,.011,a)
+          ball(shell,[x,y,0],.036,.025,.011,a)
           ring(rose,[x,y,0],.029,.004,[0,0,a],1.28,.9)
         }
       }
@@ -309,10 +278,10 @@ export function buildJewel(holder, code, low) {
       wire(silver,[[s*.20,.083,0],[s*.155,.148,0],[s*.066,.237,0]],.013)
       for(let i=0;i<6;i++){
         const a=.68+i*.122
-        add(cut,diamond,[s*.255*Math.cos(a),-.065+.255*Math.sin(a),.023],[.013,.013,.013],[pi/2,0,0])
+        add(cut,inset,[s*.255*Math.cos(a),-.065+.255*Math.sin(a),.023],[.013,.013,.013],[pi/2,0,0])
       }
     }
-    add(cut,diamond,[0,.267,0],[.128,.128,.128])
+    add(cut,inset,[0,.267,0],[.128,.128,.128])
     ring(silver,[0,.245,0],.105,.009,[pi/2,0,0])
     circle(6,a=>{
       const p=[.124*Math.cos(a),.284,.124*Math.sin(a)]
@@ -327,7 +296,7 @@ export function buildJewel(holder, code, low) {
         a+=j*.37
         const x=r*Math.cos(a),y=r*Math.sin(a),z=j*.047
         ball(j===1?rose:gold,[x,y,z],r*.67,r*.39,.035,a)
-        ball(pearl,[x,y,z+.017],r*.60,r*.325,.028,a)
+        ball(porcelain,[x,y,z+.017],r*.60,r*.325,.028,a)
       })
     }
     ball(pearl,[0,0,.155],.078)
@@ -337,7 +306,7 @@ export function buildJewel(holder, code, low) {
     views=[['花心',0,0],['花瓣',.177,.091]]
   }
   else if(id===12||id===13){
-    const m=id===12?enamel:pearl
+    const m=id===12?enamel:porcelain
     for(const dx of id===12?[0]:[-.034,.034])
       bar(gold,[-.085+dx,.13,0],[.238+dx,-.342,0],.014,true)
     wire(gold,[[-.235,.26,0],[-.107,.153,0],[.018,.15,0],[.139,.248,0]],.009)
@@ -431,7 +400,7 @@ export function buildJewel(holder, code, low) {
     ring(gold,[0,-.085,.055],.043,.0025)
     bar(rose,[0,-.085,.057],[.025,-.062,.057],.002)
     bar(gold,[0,0,.063],[-.097,.056,.063],.012,true)
-    bar(pearl,[0,0,.073],[.138,.08,.073],.009,true)
+    bar(silver,[0,0,.073],[.138,.08,.073],.009,true)
     bar(rose,[-.026,.028,.082],[.11,-.121,.082],.003)
     ball(gold,[0,0,.084],.013)
     disc(black,0,0,-.042,.174,.008)

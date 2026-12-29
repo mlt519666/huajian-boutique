@@ -40,7 +40,7 @@ def verify():
             assert rows.count()==18
             lab=page.locator('#fiDetailCard .fiLab')
             buttons=lab.locator('button')
-            buttons.first.click()
+            buttons.nth(1).click()
             assert page.locator('#fleurInspectOverlay.fiNight').count()==1
             page.wait_for_timeout(700)
             page.screenshot(path=out/'night-jade.png')
@@ -49,14 +49,13 @@ def verify():
             buttons.nth(2).click()
             lab.locator('input').fill('300')
             assert '300' in lab.locator('output').inner_text()
-            buttons.nth(1).click()
-            assert buttons.nth(1).get_attribute('aria-pressed')=='false'
-            buttons.nth(1).click()
             page.click('#fiViewDock [data-cam=collar]')
             page.wait_for_timeout(750)
             page.screenshot(path=out/'jade-close.png')
             for i in range(18):
                 rows.nth(i).click()
+                assert '星闪' not in lab.inner_text() and '火彩' not in lab.inner_text()
+                assert buttons.nth(1).get_attribute('aria-pressed')=='true'
                 assert rows.nth(i).inner_text().split()[-1] in page.inner_text('#fiDetailCard')
                 if i==0:
                     assert lab.locator('input').input_value()=='300'
@@ -80,11 +79,33 @@ def verify():
                             page.screenshot(path=out/f'jewel-{i}-{cam}.png')
             rows.nth(6).click()
             page.click('#fiViewDock [data-cam=collar]')
-            page.wait_for_timeout(1600)
+            page.wait_for_timeout(2600)
             page.screenshot(path=out/'night-cut.png')
             for frame in range(3):
                 page.wait_for_timeout(450)
                 page.screenshot(path=out/f'fire-{frame}.png',clip={'x':312,'y':52,'width':656,'height':601})
+            # Compare decoded pixels, allowing a single quantization step per channel.
+            import base64
+            frames=[base64.b64encode((out/f'fire-{n}.png').read_bytes()).decode() for n in range(3)]
+            delta=page.evaluate('''async frames=>{
+                const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+                const pixels=[]
+                for(const frame of frames){
+                    const img=new Image()
+                    img.src='data:image/png;base64,'+frame
+                    await img.decode()
+                    canvas.width=img.width
+                    canvas.height=img.height
+                    ctx.drawImage(img,0,0)
+                    pixels.push(ctx.getImageData(0,0,img.width,img.height).data)
+                }
+                let max=0
+                for(const data of pixels.slice(1))for(let i=0;i<data.length;i++)
+                    max=Math.max(max,Math.abs(data[i]-pixels[0][i]))
+                return max
+            }''',frames)
+            print('STILL_MAX_DELTA',delta)
+            assert delta<=1,delta
             buttons.first.click()
             assert page.locator('#fleurInspectOverlay.fiNight').count()==0
             page.set_viewport_size({'width':844,'height':390})
