@@ -52,4 +52,4 @@ D8：
 
 ## 图例在线预览
 
-以后所有图例都通过 GitHub 在线页面提供。当前批次请查看 [P0 + P1 + P2 收银样板图例](P0-P1-P2-VISUALS.md)。
+以后所有图例都通过 GitHub 在线页面提供。当前批次请打开 [P0 + P1 + P2 收银样板 HTML 在线预览](https://mlt519666.github.io/huajian-boutique/frontend-review-2026-12-29/P0-P1-P2-VISUALS.html)，重做方案请打开 [R2 重做方案 HTML 在线预览](https://mlt519666.github.io/huajian-boutique/frontend-review-2026-12-29/R2-REDESIGN-OPTIONS.html)。
