@@ -22,7 +22,7 @@ function adAvailable(){
  if(adPreviewReady())return true
  return !!(d?.adConfigured&&window.taptapBridge?.isTapHost?.()&&window.taptapBridge.isPrivacyConsented()&&window.rewardedConstruction?.available?.())
 }
-function runPreviewAdModal(action,title='激励视频体验预览'){
+function runPreviewAdModal(action,title='激励视频体验预览',reservationId){
  return new Promise(resolve=>{
   let dlg=document.getElementById('previewAdDlg')
   if(!dlg){
@@ -53,7 +53,7 @@ function runPreviewAdModal(action,title='激励视频体验预览'){
    if(sec)sec.textContent=rem>0?rem+'s':'正在确认…'
    if(elapsed>=durMs){
     clearInterval(iv)
-    fetch('/api/preview_ad_receipt',{method:'POST',credentials:'same-origin',priority:'high',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})
+    fetch('/api/preview_ad_receipt',{method:'POST',credentials:'same-origin',priority:'high',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,reservationId})})
      .then(r=>r.json().then(j=>({ok:r.ok,j})))
      .then(({ok,j})=>finish(ok&&j?.receipt?{rewarded:true,receipt:j.receipt}:{rewarded:true}))
      .catch(()=>finish({rewarded:false}))
@@ -69,7 +69,7 @@ function rewardLabel(action,label){
  switch(action){
   case 'ad_daily_bonus':return '领日结补贴 ¥'+fmt(amount)
   case 'ad_relief':return '领周转金 ¥'+fmt(amount)
-  case 'ad_fabric':return '领 '+amount+' 卷高定面料'
+  case 'ad_fabric':return '补给 '+amount+' 卷面料'
   case 'ad_offline_double':return '额外领 ¥'+fmt(amount)
   case 'ad_vip_visit':return '邀约探店 +¥'+fmt(amount)
   default:return label
@@ -77,6 +77,9 @@ function rewardLabel(action,label){
 }
 function rewardWait(action){
  const budget=d?.adBudget,slot=budget?.slots[action]
+ if(action==='skip_build'&&Object.values(s.floorMeta||{}).every(m=>m.readyAt-d.now<=60))return '施工即将完成，无需观看'
+ if(d.adPending)return '有一笔视频奖励待确认'
+ if(action==='ad_offline_double'&&(d.offlinePending?.eligibleMinutes??d.offlinePending?.minutes??0)<30)return '离店满 30 分钟可领加成'
  if(!slot||slot.enabled===false)return '暂未开放'
  if(slot.stageLocked)return '第 '+slot.minDay+' 天开放'
  if(!budget.globalLeft||!slot.left)return '今日次数已用完'
@@ -100,36 +103,77 @@ setInterval(()=>{
  }
 },1000)
 let watchingReward=false
+async function adCommand(action,fields={}){
+ const [res,data]=await shopRequest('/api',{action,...fields,expectedShopper:d.adSubject})
+ if(!res.ok||data.error)throw Error(data.error||'奖励确认失败')
+ return data
+}
 async function requestRewarded(action,ok,fallback,extra={}){
  if(watchingReward)return
- if(!adAvailable()){
-  if(window.taptapBridge?.isTapHost?.()&&!window.taptapBridge.isPrivacyConsented())return window.taptapBridge.showConsentGate(true)
-  return toast('视频奖励暂未开通，可以继续经营')
- }
+ if(!adAvailable())return toast('视频暂不可用，可继续经营')
  const wait=rewardWait(action)
  if(wait)return toast(wait)
- if(!ok||d.activeInvite||d.work||s.ticket||s.cargo)return toast('当前无法领取，请先完成手上的操作')
- const context=jobContext(),userId=d.adSubject
+ if(!ok||d.activeInvite||d.work||s.ticket||s.cargo||s.repair||window.floor3d?.work?.active?.())return toast('请先完成手上的操作')
+ const subject=d.adSubject
+ let reservation=null,phase='reserve'
+ const expectedCash=d.adBudget?.quotes?.[action]
  watchingReward=true
  window.sfx?.setPaused?.(true)
  shopEvent('ad_request',action)
  try{
-  const result=adPreviewReady()&&!window.rewardedConstruction?.available?.()
-   ?await runPreviewAdModal(action,rewardLabel(action,action==='ad_flagship_trial'?'限时体验高端旗舰店':action==='skip_build'?'立即完成施工':'缺码调货 1 件'))
-   :await window.rewardedConstruction.request({action,kind:action,userId,branch:d.at,...extra})
-  if(result?.rewarded)shopEvent('ad_complete',action)
-  if(!result?.rewarded||!result.receipt||!adAvailable()||userId!==d.adSubject){
-   shopEvent('ad_reject',action)
-   return toast(result?.cancelled?'已取消观看，未扣减今日次数，不影响当前经营':result?.rewarded?'未取得有效凭证，未扣减次数，奖励暂未发放':fallback)
+  const data=await adCommand('reserve_ad',{rewardAction:action,...extra})
+  reservation=data.adReservation
+  if(expectedCash!=null&&action!=='ad_fabric'&&reservation.cash!==expectedCash&&!confirm('额度已更新，本次奖励 ¥'+fmt(reservation.cash)+'。是否开始观看？')){
+   await adCommand('release_ad',{reservationId:reservation.id})
+   return
   }
-  await sync({...context,action,...extra,receipt:result.receipt})
- }catch{
-  shopEvent('ad_reject',action)
-  toast(fallback)
+  phase='play'
+  const title=reservation.cash?'本次奖励 ¥'+fmt(reservation.cash):action==='ad_flagship_trial'?'限时旗舰体验 · 终身一次':rewardLabel(action,action==='skip_build'?'完成本层施工':'缺码调货 1 件')
+  const result=adPreviewReady()&&!window.rewardedConstruction?.available?.()
+   ?await runPreviewAdModal(action,title,reservation.id)
+   :await window.rewardedConstruction.request({action,kind:action,userId:subject,branch:d.at,reservationId:reservation.id,...extra})
+  phase='result'
+  if(subject!==d.adSubject)return
+  if(result?.rewarded&&!result.receipt){
+   toast('???????????????????????????????')
+   return
+  }
+  if(!result?.rewarded){
+   await adCommand('release_ad',{reservationId:reservation.id})
+   shopEvent('ad_reject',action)
+   toast(result?.cancelled?'已取消观看，次数和额度已释放':fallback)
+  }else{
+   shopEvent('ad_complete',action)
+   // Retain the original command for reconnect retry. Never release an unknown settlement.
+   const pending={reservationId:reservation.id,receipt:result.receipt,subject,action}
+   sessionStorage.setItem('pendingAdSettlement',JSON.stringify(pending))
+   const awarded=await adCommand('settle_ad',{reservationId:reservation.id,receipt:result.receipt})
+   sessionStorage.removeItem('pendingAdSettlement')
+   shopEvent('ad_reward',action)
+   toast('视频奖励已到账')
+  }
+ }catch(err){
+  if(reservation&&phase==='play'&&subject===d.adSubject){
+   try{await adCommand('release_ad',{reservationId:reservation.id})}catch{}
+  }
+  toast(reservation?'结果待确认，请联网后在福利站核对；预留最多保留 5 分钟':err.message)
  }finally{
   watchingReward=false
   window.sfx?.setPaused?.(false)
+  await sync(null,true)
  }
+}
+async function recoverAdReward(){
+ try{
+  const pending=JSON.parse(sessionStorage.getItem('pendingAdSettlement')||'null')
+  if(!pending||pending.subject!==d.adSubject)return toast('本页没有待确认凭证，可返回观看页面核对或取消预留')
+  const data=await adCommand('ad_reservation_status',{reservationId:pending.reservationId})
+  const state=data.adReservation.state
+  if(state==='reserved')await adCommand('settle_ad',{reservationId:pending.reservationId,receipt:pending.receipt})
+  sessionStorage.removeItem('pendingAdSettlement')
+  toast(state==='expired'||state==='released'?'预留已结束，未消耗次数和额度':'视频奖励已确认到账')
+ }catch{toast('奖励仍待确认，请稍后重试')}
+ await sync(null,true)
 }
 
 const BASE_COUNT=6
@@ -1213,6 +1257,8 @@ function deviceAction(a){
  if(a.startsWith('afterSales:')){sync({...jobContext(),action:'resolve_after_sales',mode:a.slice(11)});return true}
  if(a==='toggleCoopDecor'){sync({...jobContext(),action:'toggle_coop_decor'});return true}
  if(a.startsWith('rateCoop:')){sync({...jobContext(),action:'rate_coop',inviteId:a.slice(9)});return true}
+ if(a==='recoverAdReward'){recoverAdReward();return true}
+ if(a==='cancelAdPending'){adCommand('release_ad',{reservationId:d.adPending.id}).then(()=>sync(null,true)).catch(e=>toast(e.message));return true}
  if(a==='claimOffline'){sync({...jobContext(),action:'claim_offline'});return true}
  if(['openAdRelief','openAdBonus','openAdGacha','openAdRush','openAdAirdrop','openAdFabric','openAdVip','openAdStaffBoost','openAdOfflineDouble','openAdRestockSize','openAdAutoTidy','openAdDesignBonus'].includes(a)){
   const hasTransit=(s.orders||[]).some(q=>!q.arrived)||(s.extOrders||[]).length>0
@@ -1229,7 +1275,7 @@ function deviceAction(a){
    openAdFabric:{action:'ad_fabric',ok:!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??1)>0,fallback:'视频暂不可用，可直接在面料商处采购'},
    openAdVip:{action:'ad_vip_visit',ok:!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,fallback:'视频暂不可用，可通过主题活动招揽 VIP'},
    openAdStaffBoost:{action:'ad_staff_boost',ok:!s.closed&&(s.staff||[]).length>0&&(d.adStaffLeftToday??1)>0,fallback:'视频暂不可用，可通过金币单独特训员工'},
-   openAdOfflineDouble:{action:'ad_offline_double',ok:!!(d.offlinePending?.amount>0)&&(d.adOfflineLeftToday??2)>0,fallback:'视频暂不可用，可直接领取基础托管收益'},
+   openAdOfflineDouble:{action:'ad_offline_double',ok:!!(d.offlinePending?.amount>0)&&(d.offlinePending?.eligibleMinutes??d.offlinePending?.minutes??0)>=30&&(d.adOfflineLeftToday??1)>0,fallback:'视频暂不可用，可直接领取基础托管收益'},
    openAdRestockSize:{action:'ad_restock_size',ok:!s.closed&&needSizeRestock&&(d.adRestockSizeLeftToday??1)>0,fallback:'视频暂不可用，可在电脑订货补齐尺码'},
    openAdAutoTidy:{action:'ad_auto_tidy',ok:!s.closed&&canAutoTidy&&(d.adAutoTidyLeftToday??2)>0,fallback:'视频暂不可用，可手动整理试衣间或补架'},
    openAdDesignBonus:{action:'ad_design_bonus',ok:!s.closed&&s.designs.length>BASE_COUNT&&(d.adDesignBonusLeftToday??2)>0,fallback:'视频暂不可用，可在右侧设计台复产'}
@@ -2064,7 +2110,7 @@ function manage(){
  const adRushBtn=adAvailable()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adRushLeftToday??2)>0?adBtn('开启 45 秒限时热潮（余 '+(d.adRushLeftToday??2)+'）','openAdRush','btnSoft wide'):''
  const canTidyNow=leftItems().length>0||s.stock.some((n,k)=>n>0&&capacity(k)>s.shelf[k])
  const adTidyBtn=adAvailable()&&canTidyNow&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adAutoTidyLeftToday??2)>0?adBtn('一键整理试衣间并补满货架（余 '+(d.adAutoTidyLeftToday??2)+'）','openAdAutoTidy','btnSoft wide'):''
- const offCard=d.offlinePending?.amount>0&&!d.activeInvite?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(d.offlinePending.amount)+'</b><small>离店 '+d.offlinePending.minutes+' 分钟，托管团队已备好收益</small></div><span class="pillTag gold">待领取</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(d.offlinePending.amount),'claimOffline','green')+(adAvailable()&&!s.ticket&&(d.adOfflineLeftToday??2)>0?adBtn('加成领取 ¥'+fmt(d.offlinePending.amount+Math.min(d.offlinePending.amount,d.adBudget?.cashLeft??0))+'（余 '+(d.adOfflineLeftToday??2)+'）','openAdOfflineDouble','gold'):'')+'</div></div>'):''
+ const offCard=d.offlinePending?.amount>0&&!d.activeInvite?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(d.offlinePending.amount)+'</b><small>离店 '+d.offlinePending.minutes+' 分钟，托管团队已备好收益</small></div><span class="pillTag gold">待领取</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(d.offlinePending.amount),'claimOffline','green')+(adAvailable()&&!s.ticket&&(d.offlinePending?.eligibleMinutes??d.offlinePending?.minutes??0)>=30&&(d.adOfflineLeftToday??1)>0?adBtn('加成领取 ¥'+fmt(d.offlinePending.amount+Math.min(d.offlinePending.amount,d.adBudget?.cashLeft??0))+'（余 '+(d.adOfflineLeftToday??1)+'）','openAdOfflineDouble','gold'):'')+'</div></div>'):''
  const whLine=offCard+'<div class="cleanCard boutiqueCard"><div class="row"><b>仓储与品牌声望</b><div class="actRow"><span class="pillTag">仓容 '+(d.warehouseUsed??0)+'/'+(d.warehouseCap??240)+'</span><span class="pillTag gold">品牌 Lv.'+(d.brandLevel??s.level)+'</span></div></div>'+(d.cash<0?'<small>当前现金为负，可在右侧清仓回笼资金。</small>':'')+adReliefBtn+adTidyBtn+adRushBtn+'</div>'
  const ledgerBox='<details class="ledgerDrawer"><summary><span>账房明细与库存核对</span><span class="pillTag">'+(aud.balanced?'账实平衡':'待核对')+'</span></summary><div class="ledgerBody">'+auditDetails(aud)+cashLog(s.books?.entries)+'</div></details>'
  const recBox=s.pendingRecovery?.length?'<div class="cleanCard"><b>旧档隔离清单 · '+s.pendingRecovery.length+' 项</b><small>已安全保留，不影响当前营业。</small></div>':''
@@ -2939,7 +2985,7 @@ function openPage(a){
   return '<div class="elvRow'+(here?' lit':building?' building':'')+'">'+
   '<button type="button" class="elvDial'+(here?' on':'')+'" '+(building||here?'disabled':'data-a="switchFloor:'+m.floor+'"')+'>'+m.label+'</button>'+
   '<div class="elvInfo"><b>'+(stSpec?.name||m.label+' 展厅')+'</b><small><i class="miniSwatch" style="background:'+th.wall+';border-color:'+th.trim+'"></i>'+(stSpec?.zoneName||'活动层')+' · '+(m.area||'180㎡')+' · 最多 '+m.rackLimit+' 架</small></div>'+
-  (here?'<span class="pillTag gold">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(adAvailable()&&!d.activeInvite&&!s.ticket?adBtn('加速完工','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
+  (here?'<span class="pillTag gold">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(adAvailable()&&!d.activeInvite&&!s.ticket?adBtn('立即完工，节省 '+Math.ceil((m.readyAt-d.now)/60)+' 分钟','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
  }).join('')+'</div>'
  let buildBox='',actionCard=''
  const stepBar='<div class="floorStepBar"><span class="done">① 选格局与风格</span><span class="'+(floorLockConfirm?'done':'active')+'">② 勾选锁定确认</span><span class="'+(floorLockConfirm?'active':'')+'">③ 点击建造动工</span></div>'
@@ -3107,7 +3153,7 @@ function openPage(a){
  const vipAmt=d.adBudget?.quotes?.ad_vip_visit??Math.min(d.adBudget?.cashLeft??0,s.level>=6?160:s.level>=4?130:90)
  const hasFabricUnlock=s.level>=2||s.designs.length>BASE_COUNT||(s.wholesalers||[]).includes('W12')
  const needSize=!!(g&&(g.sizeShortage||(s.shelf[g.i]||0)<=0))
- const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready&&d.adBudget?.slots?.ad_offline_double?.enabled&&!d.adBudget.slots.ad_offline_double.stageLocked?'或看视频领额外收益':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??2)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.adOfflineLeftToday??2)>0?adBtn('加成领取 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
+ const offBanner=offPend?('<div class="cleanCard accent offlineCard"><div class="row"><div><b>离店托管收益待领取 · ¥'+fmt(offPend.amount)+'</b><small>您离店 '+offPend.minutes+' 分钟，托管团队已为您积累基础收益，可免费直接领'+(ready&&d.adBudget?.slots?.ad_offline_double?.enabled&&!d.adBudget.slots.ad_offline_double.stageLocked?'或看视频领额外收益':'')+'</small></div><span class="pillTag gold">余 '+(d.adOfflineLeftToday??1)+'/2</span></div><div class="actRow left">'+btn('直接领取 ¥'+fmt(offPend.amount),'claimOffline','green')+(ready&&(d.offlinePending?.eligibleMinutes??d.offlinePending?.minutes??0)>=30&&(d.adOfflineLeftToday??1)>0?adBtn('加成领取 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)),'openAdOfflineDouble','gold'):'')+'</div></div>'):''
  const dayOne=(s.day||1)<=1
  const slotCfg=d.adBudget?.slots||{}
  const slotOpen=k=>!!slotCfg[k]&&slotCfg[k].enabled!==false
@@ -3116,16 +3162,16 @@ function openPage(a){
   {slot:'ad_daily_bonus',title:'日结经营补贴',desc:'每日打烊结算后，看视频额外获得当日营收 15% 补贴（保底 ¥35，最高 ¥110，受当日现金额度限制）',ok:slotStageOk('ad_daily_bonus')&&s.closed&&s.bill&&!s.bill.adBonusClaimed&&(d.adBonusLeftToday??1)>0,act:'openAdBonus',btn:'看视频，领 15% 日结补贴'},
   {slot:'ad_restock_size',title:'队首缺码急救调货',desc:needSize?'队首顾客「'+lineName(g.i)+'（'+(g.size||'M')+' 码）」缺货，看视频紧急调入 1 件直上货架（不替代长期备货）':'第 2 天起开放；当队首顾客因缺尺码/断货红标提醒时激活，每日限 1 次',ok:slotStageOk('ad_restock_size')&&!s.closed&&needSize&&(d.adRestockSizeLeftToday??1)>0,act:'openAdRestockSize',btn:'紧急调入 1 件'},
   {slot:'ad_relief',title:'应急周转补贴',desc:'第 2 天起资金低于 ¥100 时，看视频可获得最高 ¥85 应急周转金。不看视频也可通过售出在架库存或完成章节目标自然周转。',ok:slotStageOk('ad_relief')&&d.cash<100&&!s.closed&&(d.adReliefLeftToday??2)>0,act:'openAdRelief',btn:'看视频，领最高 ¥85 周转金'},
-  {slot:'ad_offline_double',title:'离店托管收益加成',desc:offPend?'当前基础托管收益 ¥'+fmt(offPend.amount)+'，看视频可额外加成至 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)):'第 2 天起离开店铺 2 分钟以上归来自动结算基础收益，可免费领或看视频加成领',ok:slotStageOk('ad_offline_double')&&!!offPend&&(d.adOfflineLeftToday??2)>0,act:'openAdOfflineDouble',btn:'看视频，加成领取收益'},
-  {slot:'ad_fabric',title:'高定面料补给',desc:hasFabricUnlock?'看视频获得 1 卷高定面料，用于原创设计与复产增产（每日限 1 次）':'第 2 天起且达 Lv.2、创作原创或签约面料商后解锁，每次领 1 卷高定面料',ok:slotStageOk('ad_fabric')&&!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??1)>0,act:'openAdFabric',btn:'看视频，领 1 卷面料'},
-  {slot:'ad_vip_visit',title:'时尚博主探店',desc:s.level>=2?'第 3 天起看视频邀约 VIP 博主到店，获得 ¥'+vipAmt+'（随店级与当日额度变化）、好评 +1、满意度 +6 与 45 秒热潮':'第 3 天且店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收、好评与热潮',ok:slotStageOk('ad_vip_visit')&&!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'看视频，邀约探店 +¥'+vipAmt},
-  {slot:'skip_build',title:'施工加速完工',desc:buildingFl?'看视频立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'第 3 天起扩建新楼层施工期间可用，跳过等待立即开放',ok:slotStageOk('skip_build')&&!!buildingFl&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'立即完工':'去扩建楼层',plain:!buildingFl}
+  {slot:'ad_offline_double',title:'离店托管收益加成',desc:offPend?'当前基础托管收益 ¥'+fmt(offPend.amount)+'，看视频可额外加成至 ¥'+fmt(offPend.amount+Math.min(offPend.amount,d.adBudget?.cashLeft??0)):'基础托管收益可免费领取；本次离店满 30 分钟后可看视频加成，每日 1 次',ok:slotStageOk('ad_offline_double')&&!!offPend&&(d.offlinePending?.eligibleMinutes??d.offlinePending?.minutes??0)>=30&&(d.adOfflineLeftToday??1)>0,act:'openAdOfflineDouble',btn:'看视频，加成领取收益'},
+  {slot:'ad_fabric',title:'面料补给',desc:hasFabricUnlock?'看视频补给 1 卷面料，用于原创设计与复产增产（每日限 1 次）':'第 2 天起且达 Lv.2、创作原创或签约面料商后解锁，每次补给 1 卷面料',ok:slotStageOk('ad_fabric')&&!s.closed&&hasFabricUnlock&&(d.adFabricLeftToday??1)>0,act:'openAdFabric',btn:'看视频，领 1 卷面料'},
+  {slot:'ad_vip_visit',title:'时尚博主探店',desc:s.level>=2?'第 3 天起看视频邀约 VIP 博主到店，获得 ¥'+vipAmt+'（随店级与当日额度变化）与 45 秒热潮':'第 3 天且店铺达到 Lv.2 后解锁，邀约博主探店获梯度营收与热潮',ok:slotStageOk('ad_vip_visit')&&!s.closed&&s.level>=2&&(d.adVipLeftToday??1)>0,act:'openAdVip',btn:'看视频，邀约探店 +¥'+vipAmt},
+  {slot:'skip_build',title:'施工加速完工',desc:buildingFl?'看视频立即完成 '+buildingFl.label+' 扩建施工，免等待直接开放':'第 3 天起扩建新楼层施工期间可用，跳过等待立即开放',ok:slotStageOk('skip_build')&&!!buildingFl&&buildingFl.readyAt-d.now>60&&!s.closed,act:buildingFl?'openAdSkip:'+buildingFl.floor:'floors',btn:buildingFl?'立即完工，节省 '+Math.floor((buildingFl.readyAt-d.now)/60)+' 分 '+Math.ceil((buildingFl.readyAt-d.now)%60)+' 秒':'去扩建楼层',plain:!buildingFl}
  ].filter(p=>slotOpen(p.slot)&&!(offPend&&p.slot==='ad_offline_double'))
  const reasons={
   ad_daily_bonus:s.bill?.adBonusClaimed?'本期日报已领取':'打烊生成日报后可领',
   ad_restock_size:'队首顾客缺码或断货时可调货',
   ad_relief:'店内资金低于 ¥100 时可领',
-  ad_offline_double:'离店满 2 分钟，回来后查看收益',
+  ad_offline_double:'本次离店满 30 分钟可看视频加成，基础收益可直接领取',
   ad_fabric:'达到 Lv.2、完成原创或签约面料商',
   ad_vip_visit:'店铺达到 Lv.2 后可邀约',
   skip_build:'楼层施工期间可用'
@@ -3147,7 +3193,7 @@ function openPage(a){
   return '<div class="perkCard'+(p.ok?' active':'')+'"><div class="row"><b>'+p.title+'</b><span class="pillTag'+(p.ok?' gold':'')+'">余 '+slot.left+'/'+slot.limit+'</span></div><small>'+p.desc+'</small>'+action+'</div>'
  }
  html='<div class="perkBanner"><div><b>店铺福利 · 自愿激励</b><small>视频自选，退出或加载失败不扣次数。今日剩余 '+(d.adBudget?.globalLeft??0)+' 次 · 日常现金额度 ¥'+fmt(d.adBudget?.cashLeft??0)+' · 每日 08:00 重置（北京时间）。</small></div><span class="pillTag'+(ready?' gold':'')+'">'+(adPreviewReady()?'试玩演示 · 3 秒':ready?'TapTap 广告就绪':consented?'已授权 · 广告位已预留':'待开启授权')+'</span></div>'+
- offBanner+
+ ((d.adPending||sessionStorage.getItem('pendingAdSettlement'))?'<div class="cleanCard"><b>视频奖励待确认</b><small>断网后可重试确认。若已退出视频，可取消预留，释放次数和额度。</small>'+btn('确认奖励结果','recoverAdReward','gold')+(d.adPending?btn('已退出视频，取消预留','cancelAdPending','btnSoft'):'')+'</div>':'')+offBanner+
  (readyPerks.length?'<div class="perkGrid">'+readyPerks.map(renderPerkCard).join('')+'</div>':offPend||d.flagshipTrialEligible?'':'<div class="cleanCard"><small>'+(dayOne?'开业首日专注接待首单与补货即可，打烊后可按需查看日结补贴。':'当前暂无即时触发福利，达成经营条件后会自动出现在此处。')+'</small></div>')+
  flagshipTrialOfferHtml()+
  (lockedPerks.length?'<details class="perkFold"><summary>'+(dayOne?'查看 '+lockedPerks.length+' 项福利的开放条件':'查看其余 '+lockedPerks.length+' 项条件触发福利')+'</summary><div class="perkGrid">'+lockedPerks.map(renderPerkCard).join('')+'</div></details>':'')+
@@ -3765,7 +3811,7 @@ window.taptapBridge={
   if(!window.taptapBridge.isTapHost())return false
   try{return localStorage.getItem('fleur-ad-consent')===null}catch{return true}
  },
- slots:['skip_build','ad_relief','ad_daily_bonus','ad_gacha','ad_rush_promo','ad_airdrop_orders','ad_fabric','ad_vip_visit','ad_staff_boost','ad_offline_double','ad_restock_size','ad_auto_tidy','ad_design_bonus','ad_flagship_trial'],
+ slots:['skip_build','ad_relief','ad_daily_bonus','ad_fabric','ad_vip_visit','ad_offline_double','ad_restock_size','ad_flagship_trial'],
  setPrivacyConsent(ok){
   tapPrivacyConsented=!!ok
   if(!tapPrivacyConsented){

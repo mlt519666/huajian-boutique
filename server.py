@@ -5,6 +5,7 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
+import sys, ad_reservations
 import floor, atelier, catalog, hashlib, hmac, re, threading
 from math import ceil, hypot
 positions={}
@@ -101,8 +102,14 @@ def ad_budget(user,now,shop_day=None):
     cur_day=int(shop_day if shop_day is not None else max((sh.get('day',1) for sh in user.get('shops',[])),default=1))
     used={a:user.get(f'ad{k}CountToday',0) if user.get(f'ad{k}Day')==day else 0
           for a,k in AD_ACTIONS.items()}
+    ledger=user.get('adDays',{}).get(day)
+    if ledger:used=dict(ledger['counts'])
+    held=[r for r in user.get('adReservations',{}).values() if r['state']=='reserved' and r['expiresAt']>now and r['day']==day]
+    for r in held:used[r['action']]+=1
     total=max(0,BALANCE['adDailyGlobalLimit']-sum(used.values()))
     spent=user.get('adCashToday',0) if user.get('adCashDay')==day else 0
+    if ledger:spent=ledger['cash']
+    spent+=sum(r['cash'] for r in held)
     left=max(0,round(BALANCE['adDailyCashCap']-spent,1))
     global_next=user.get('lastAdAt',-86400)+BALANCE['adCooldownSeconds']
     slots={}
@@ -182,6 +189,10 @@ def verify_ad_receipt(action, receipt, user, now):
     check(isinstance(nonce,str) and re.fullmatch('[a-zA-Z0-9_-]{16,96}',nonce)
           and isinstance(sig,str) and re.fullmatch('[a-f0-9]{64}',sig),'视频凭证格式错误','E_AD_SIG')
     message=f"{action}|{user['adSubject']}|{ts}|{nonce}".encode()
+    rid=receipt.get('reservationId')
+    if rid is not None:
+        check(isinstance(rid,str) and re.fullmatch('[a-f0-9]{32}',rid),'预留编号无效','E_AD_SCOPE')
+        message+=('|'+rid).encode()
     expected=hmac.new(secret,message,hashlib.sha256).hexdigest()
     check(hmac.compare_digest(expected,sig),'视频凭证签名无效','E_AD_SIG')
     # Account journal lives in the same SQLite transaction as the award. Retain 48h
@@ -807,7 +818,7 @@ def push_notice(acc, text, now):
     if len(acc['notices']) > 12:
         acc['notices'] = acc['notices'][-12:]
 
-def run(world,u,p,now):
+def run(world,u,p,now,_ad_probe=False):
     users,jobs=world['users'],world['jobs']
     friend_invites=world.setdefault('friendInvites',[])
     invite_links=world.setdefault('inviteLinks',{})
@@ -816,6 +827,14 @@ def run(world,u,p,now):
         check(p['expectedShopper']==me['adSubject'],'账号已切换，请刷新后操作','E_SHOPPER_CHANGED')
     for uid in list(users.keys()):
         ensure_user(users, uid)
+    ad_reservations.maintenance(me,now)
+    if p and p.get('action') in ('reserve_ad','release_ad','settle_ad','ad_reservation_status'):
+        r=ad_reservations.command(sys.modules[__name__],world,u,p,now)
+        return dict(run(world,u,None,now),adReservation=ad_reservations.public(r))
+    hold=ad_reservations.active(me)
+    if p and hold and not _ad_probe:
+        safe=('clock','scan','pack','收银','self_checkout','buy','buy_ext','receive','place','stitch','裁剪','pickup','unseal','补货','return','推销','skip','cancel_order','pay')
+        check(p.get('action') in (('clock',) if hold['action']=='ad_flagship_trial' else safe),'正在确认视频奖励，请稍候或在福利站取消预留','E_AD_PENDING')
     active_trial=me.get('flagshipTrial')
     expired=False
     if active_trial and active_trial.get('active'):
@@ -1026,10 +1045,20 @@ def run(world,u,p,now):
         sub_used=me.get('subsidyCountToday',0) if me.get('subsidyDay')==day_key else 0
         budget=ad_budget(me,now,s.get('day',1))
         counters={'ad'+key+'LeftToday':budget['slots'][a]['left'] for a,key in AD_ACTIONS.items()}
-        if s['setup'] and not s['closed'] and me.get('lastActiveAt') and (now-me['lastActiveAt'])>=120 and not me.get('offlinePending'):
-            mins=min(360,int((now-me['lastActiveAt'])//60))
-            amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
-            me['offlinePending']=dict(amount=amt,minutes=mins,at=now)
+        # Accumulate elapsed offline time once per return, retaining sub-cent remainder.
+        last=me.get('lastActiveAt')
+        cursor=max(last or now,me.get('offlineSeenAt',last or now),me.get('offlineAccruedAt',last or now))
+        if s['setup'] and not s['closed'] and last and now-last>=120 and now-cursor>=120 and not ad_reservations.active(me):
+            seconds=min(21600,max(0,now-cursor))
+            rate=8+s['level']*4+len(s.get('staff',[]))*5
+            raw=seconds*rate/60+me.get('offlineRemainder',0)
+            amount=min(360,int(raw*10)/10)
+            me['offlineRemainder']=round(raw-int(raw*10)/10,8)
+            pending=me.get('offlinePending') or dict(amount=0,minutes=0,at=now)
+            pending.update(amount=round(min(360,pending['amount']+amount),1),minutes=pending['minutes']+seconds/60,eligibleMinutes=max(pending.get('eligibleMinutes',pending['minutes']),seconds/60))
+            me['offlinePending']=pending
+            me['offlineAccruedAt']=now
+        me['offlineSeenAt']=now
         budget['quotes']=ad_quotes(s,me,budget['cashLeft'])
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
         trial=me.get('flagshipTrial')
@@ -1057,7 +1086,7 @@ def run(world,u,p,now):
                     cash=me['cash'],earned=me['earned'],
                     brandReviews=me.get('brandReviews',0),brandLevel=me.get('brandLevel',1),
                     subsidyLeftToday=max(0,5-sub_used),
-                    adBudget=budget,**counters,
+                    adBudget=budget,adPending=ad_reservations.public(ad_reservations.active(me)) if ad_reservations.active(me) else None,**counters,
                     offlinePending=me.get('offlinePending'),
                     coopDecorAllowed=bool(s.get('coopDecorAllowed')),
                     rateableCoops=[x for x in me.get('rateableCoops',[]) if not x.get('rated')][-4:],
@@ -1116,7 +1145,7 @@ def run(world,u,p,now):
     me['lastActiveAt']=now
     a=p['action']
     if a in AD_ACTIONS:
-        journal=verify_ad_receipt(a,p.get('receipt'),me,now)
+        journal=[{}] if _ad_probe else verify_ad_receipt(a,p.get('receipt'),me,now)
         cur_shop_day=me['shops'][me['at']].get('day',1) if me.get('shops') else 1
         reward_budget=authorize_ad(me,a,now,cur_shop_day)
         cash_left=reward_budget['cashLeft']
@@ -2261,17 +2290,15 @@ def run(world,u,p,now):
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
         rw=BALANCE.get('adRewards',{})
-        vip_rev=int(rw.get('vipReviews',1))
+        vip_rev=int(rw.get('vipReviews',0))
         vip_sec=int(rw.get('vipPromoSeconds',45))
         ad_cash=amt=ad_quotes(s,me,cash_left)[a]
         me['cash']=round(me['cash']+amt,1)
         s['sales']=round(s['sales']+amt,1);s['totalSales']=round(s['totalSales']+amt,1);s['profit']=round(s['profit']+amt,1)
         s['vipCount']=s.get('vipCount',0)+1
         if vip_rev:add_brand_reviews(me,vip_rev)
-        s['satisfaction']=min(100,s['satisfaction']+6)
-        s['boost']=min(30,s['boost']+12)
         s['promoUntil']=max(s.get('promoUntil',0),now)+vip_sec
-        s['last']=f'🌟 时尚博主探店成交 +¥{amt} · 全店好评 +{vip_rev} · 满意度 +6 · {vip_sec} 秒热潮！'
+        s['last']=f'🌟 时尚博主探店成交 +¥{amt} · {vip_sec} 秒热潮！'
     elif a=='ad_staff_boost':
         check(not fi and not w,'仅店主本人可开启全员特训提速','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
@@ -2335,6 +2362,7 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取托管收益','E_PERMISSION')
         pend=me.get('offlinePending')
         check(pend and pend.get('amount',0)>0,'当前没有待领取的托管收益')
+        if a=='ad_offline_double':check(pend.get('eligibleMinutes',pend.get('minutes',0))>=AD_SLOTS[a]['minOfflineMinutes'],'离店满 30 分钟可领取视频加成，基础收益可直接领取','E_AD_OFFLINE')
         ad_cash=ad_quotes(s,me,cash_left)[a] if a=='ad_offline_double' else 0
         gain=round(pend['amount']+ad_cash,1)
         me['offlinePending']=None;me['lastActiveAt']=now
@@ -2673,10 +2701,11 @@ def run(world,u,p,now):
         raise ValueError('未知操作')
     if a in AD_ACTIONS:
         check(0<=ad_cash<=cash_left,'视频现金额度不足','E_AD_CASH')
-        journal[-1]['cash']=ad_cash
+        if not _ad_probe:journal[-1]['cash']=ad_cash
         me['adJournal']=journal
         me['adCashDay']=reward_budget['day']
         me['adCashToday']=round(BALANCE['adDailyCashCap']-cash_left+ad_cash,1)
+        if reward_budget['day'] in me.get('adDays',{}):me['adDays'][reward_budget['day']]['cash']=me['adCashToday']
     if fi and a not in ('layout','rate_coop'):
         finish_invite(fi, True)
     elif w and w['shift']:
@@ -2693,6 +2722,10 @@ def run(world,u,p,now):
     return dict(view(),offerResult=offer_result) if offer_result else view()
 
 def request(u,p,pose=None,session_token=None,_as_json=False):
+    original_packet=p
+    if p and p.get('action') in AD_ACTIONS:
+        check(AD_SLOTS[p['action']]['enabled'],'该激励活动暂未开放','E_AD_DISABLED')
+        check(False,'请先确认并预留本次奖励','E_AD_RESERVATION')
     if not _serving:
         db=sqlite3.connect(DB,timeout=10)
         try:
@@ -2713,6 +2746,7 @@ def request(u,p,pose=None,session_token=None,_as_json=False):
                 else:
                     db.execute('insert into receipts values(?,?,?)',(u,key,raw))
             result=run(world,u,p,time.time())
+            ad_reservations.attach_response(world,u,original_packet,result)
             members=result.pop('_members')
             room=result['room']
             with position_lock:
@@ -2773,6 +2807,7 @@ def request(u,p,pose=None,session_token=None,_as_json=False):
             now_m=time.monotonic()
             if is_new_user or (now_m-_state_cache['last_flush']>=1.5):
                 _flush_locked()
+        ad_reservations.attach_response(world,u,original_packet,result)
         members=result.pop('_members')
         room=result['room']
         with position_lock:
@@ -3345,10 +3380,14 @@ class Handler(SimpleHTTPRequestHandler):
             if not me or not me.get('adSubject'):
                 return self._send_json({'error':'当前会话尚未就绪，请重试'},400)
             sub=me['adSubject']
+            rid=body.get('reservationId')
+            reservation=me.get('adReservations',{}).get(rid)
+            if not reservation or reservation['state']!='reserved' or reservation['action']!=action or reservation['expiresAt']<=time.time():
+                return self._send_json({'error':'请先确认本次奖励'},409)
         ts=int(time.time())
         nonce='pv_'+secrets.token_hex(12)
-        sig=hmac.new(secret,f'{action}|{sub}|{ts}|{nonce}'.encode(),hashlib.sha256).hexdigest()
-        return self._send_json({'ok':True,'receipt':{'action':action,'userId':sub,'ts':ts,'nonce':nonce,'sig':sig}})
+        sig=hmac.new(secret,f'{action}|{sub}|{ts}|{nonce}|{rid}'.encode(),hashlib.sha256).hexdigest()
+        return self._send_json({'ok':True,'receipt':{'action':action,'userId':sub,'ts':ts,'nonce':nonce,'sig':sig,'reservationId':rid}})
     def do_POST(self):
         req_path=urlsplit(self.path).path
         if not self._valid_origin():

@@ -89,15 +89,36 @@ def main():
                 if day==1:
                     assert '经营第 2 天开放' in body
                 if day==2:
-                    assert '领 1 卷高定面料' in body
+                    assert '补给 1 卷面料' in body
                     relief=panel.locator('[data-reward=ad_relief]')
                     assert '¥85' in relief.inner_text()
                     relief.click(timeout=18000)
+                    peer=ctx.request.get(f'http://127.0.0.1:{port}/api').json()
+                    assert peer['adPending'] and peer['adBudget']['globalLeft']==7
+                    assert peer['adBudget']['cashLeft']==75
+                    refused=ctx.request.post(f'http://127.0.0.1:{port}/api',data={'action':'ad_relief','key':'direct-no-reserve'})
+                    assert refused.status==409 and refused.json()['code']=='E_AD_RESERVATION'
                     page.click('#pvAdCancel',timeout=18000)
-                    assert page.evaluate('d.adBudget.globalLeft===10 && d.cash===20')
+                    page.wait_for_function('d.adBudget.globalLeft===8 && d.cash===20 && !d.adPending',timeout=10000)
+                    def drop_settlement_response(route):
+                        body=route.request.post_data_json if route.request.method=='POST' else None
+                        if body and body.get('action')=='settle_ad':
+                            route.fetch()  # Commit, then lose the response on both client retry attempts.
+                            route.abort('failed')
+                        else:route.continue_()
+                    page.route('**/api',drop_settlement_response)
                     relief.click(timeout=18000)
-                    page.wait_for_function('d.adBudget.globalLeft===9 && d.cash===105',timeout=24000)
+                    page.wait_for_function('d.adBudget.globalLeft===7 && d.cash===105',timeout=24000)
                     assert page.evaluate('d.adBudget.cashLeft===75')
+                    page.wait_for_function('!watchingReward',timeout=10000)
+                    assert page.evaluate("!!sessionStorage.getItem('pendingAdSettlement')")
+                    page.unroute('**/api',drop_settlement_response)
+                    page.evaluate('() => recoverAdReward()')
+                    assert page.evaluate("!sessionStorage.getItem('pendingAdSettlement') && d.cash===105")
+                    # Two intentional failed responses, with no unrelated browser errors.
+                    injected=[e for e in errors if e=='console.error: Failed to load resource: net::ERR_FAILED']
+                    assert len(injected)==2,errors
+                    errors[:]=[e for e in errors if e not in injected]
                 if day==3:
                     assert '邀约探店 +¥75' in body
                     assert panel.locator('[data-reward=ad_vip_visit]').is_disabled()

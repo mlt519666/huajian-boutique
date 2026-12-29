@@ -55,13 +55,13 @@ def check_rejections():
     reject(state,'E_AD_SIG',receipt=dict(issue(PRIMARY,subject,NOW),sig='0'*64))
     for ts in (NOW-301,NOW+301):
         reject(state,'E_AD_TIME',receipt=issue(PRIMARY,subject,ts))
-    assert game.ad_budget(user,NOW,2)['globalLeft']==10
+    assert game.ad_budget(user,NOW,2)['globalLeft']==8
     signed=issue(PRIMARY,subject,NOW)
     claim(state,action=PRIMARY,receipt=signed)
     reject(state,'E_REPLAY',action=PRIMARY,receipt=signed)
     # Global 45s cooldown and slot 1800s cooldown
     state['users']['owner']['shops'][0]['shelf'][0]=state['users']['owner']['shops'][0]['ledgerIn'][0]=0
-    reject(state,'E_AD_WAIT',action='ad_restock_size',now=NOW+44)
+    reject(state,'E_AD_WAIT',action='ad_restock_size',now=NOW+59)
     reject(state,'E_AD_WAIT',action=PRIMARY,now=NOW+1799)
     state['users']['owner']['cash']=20
     claim(state,action=PRIMARY,now=NOW+1800)
@@ -72,7 +72,7 @@ def check_rejections():
     user['adReliefCountToday']=0
     reject(state,'E_AD_CASH',action=PRIMARY,now=NOW+3600)
     # Global 10-limit check
-    for key,cnt in [('Skip',3),('Relief',2),('Offline',2),('RestockSize',1),('Fabric',1),('Bonus',1)]:
+    for key,cnt in [('Skip',1),('Relief',2),('Offline',1),('RestockSize',1),('Fabric',1),('Bonus',1),('Vip',1)]:
         user['ad'+key+'Day']='1970-01-01'
         user['ad'+key+'CountToday']=cnt
     user['shops'][0]['day']=3
@@ -81,7 +81,7 @@ def check_rejections():
     reject(state,'E_AD_LIMIT',action='ad_vip_visit',now=NOW+3600)
     # Next UTC day reset
     user['cash']=20
-    assert claim(state,action=PRIMARY,now=86401)['adBudget']['globalLeft']==9
+    assert claim(state,action=PRIMARY,now=86401)['adBudget']['globalLeft']==7
     # Cross-midnight replay & cooldown preservation
     midnight=world()
     midnight['users']['owner']['shops'][0]['day']=2
@@ -102,7 +102,7 @@ def check_d1_exception_tc_ad_007():
     assert d1['cash']==990.0 and d1['adBudget']['cashLeft']==50.0
     # Reopen Day 1 or start trial after 45s global cooldown (trial ignores cashLeft=50 and awards full ¥100)
     u1['shops'][0]['closed']=False
-    claim(s1,'ad_flagship_trial',now=NOW+45)
+    claim(s1,'ad_flagship_trial',now=NOW+60)
     fin1=game.run(s1,'owner',dict(action='finish_flagship_trial',at=0,day=1,job=None),NOW+105)
     assert fin1['flagshipTrialDone']['bonus']==100.0
     assert fin1['cash']==1090.0  # 880 + 110 + 100 = 1090 (D1 total ad cash 210, zero clipping!)
@@ -183,7 +183,7 @@ def check_awards():
         quotes=view['adBudget']['quotes']
         d=claim(state,a,floor=2)
         t=d['shop']
-        assert d['adBudget']['globalLeft']==9
+        assert d['adBudget']['globalLeft']==7
         assert d['adBudget']['slots'][a]['left']==game.AD_SLOTS[a]['limit']-1
         if a=='ad_flagship_trial':
             assert d['flagshipTrial']['active'] and d['cash']==12000 and t['isFlagshipTrial']
