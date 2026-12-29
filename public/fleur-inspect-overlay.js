@@ -1,5 +1,5 @@
-import {studioEffects} from './jewel-light.js?v=2'
-import {buildJewel,polishMap} from './jewelry-studio.js?v=4'
+import {studioEffects} from './jewel-light.js?v=3'
+import {buildJewel,polishMap} from './jewelry-studio.js?v=5'
 // FLEUR · Dual-Mode 360° Atelier Inspect Studio
 // Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
@@ -59,7 +59,7 @@ body.editing #fleurMasterStationBtn, body.working #fleurMasterStationBtn { displ
 .fiLab button:disabled{opacity:.55}
 .fiLab>div{display:flex;gap:4px}
 .fiLab label{grid-column:1/3;font-size:12px;color:#66553d}
-.fiLab button:nth-child(2){grid-column:2/4}
+.fiLab>button{grid-column:1/-1}
 .fiLab output{float:right;font-variant-numeric:tabular-nums}
 .fiLab input{display:block;width:100%;accent-color:#164839;margin:4px 0}
 #fleurInspectOverlay.open { display: block; }
@@ -464,7 +464,7 @@ function mountJade(){
   const geo=new T.TorusGeometry(.306,.059,lowMemory?40:72,lowMemory?192:320)
   geo.scale(1,1,1.12)
   const pos=geo.attributes.position, colors=[]
-  const deep=new T.Color('#164c39'), light=new T.Color('#8ac7a7'), silk=new T.Color('#d5eed5')
+  const deep=new T.Color('#035035'), light=new T.Color('#64c695'), silk=new T.Color('#d5eed5')
   const c=new T.Color()
   const wave=(x,y,z)=>Math.sin(x+Math.sin(y*1.7))*Math.cos(y+Math.sin(z*2.1))*Math.sin(z+x*.65)
   for(let i=0;i<pos.count;i++){
@@ -472,15 +472,25 @@ function mountJade(){
     const u=12*x+4*y,v=8*y-6*x,w=14*z+1.1
     const cloud=wave(u,v,w)+.45*wave(u*2,v*2,w*2)+.19*wave(u*5,v*5,w*4)
     const field=.42+.21*Math.sin(u-v*.4)+.29*cloud+.075*wave(u*10,v*8,w*8)
-    const mist=Math.max(0,cloud+.28*wave(3*v,4*w,2*u)-.12)
-    c.copy(deep).lerp(light,T.MathUtils.clamp(field*.84,0,1)).lerp(silk,Math.min(.13,mist*mist*.12))
+    const vein=Math.pow(Math.max(0,Math.cos(11*v+2*Math.sin(u*3)+w*3+cloud*4)),10)
+    c.copy(deep).lerp(light,T.MathUtils.clamp(field,0,1)).lerp(silk,vein*.085)
     colors.push(c.r,c.g,c.b)
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const jade=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.24,clearcoat:.56,clearcoatRoughness:.22,ior:1.62,envMapIntensity:1.02})
+  const jade=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.21,clearcoat:1,clearcoatRoughness:.105,ior:1.52,envMapIntensity:1.15})
   const polish=polishMap(lowMemory)
   jade.clearcoatRoughnessMap=polish
+  jade.clearcoatRoughness=.20
+  jade.ior=1.62
   if(!lowMemory)Object.assign(jade,{transmission:.17,thickness:.105,attenuationDistance:.2,attenuationColor:new T.Color(0x82dbab)})
+  jade.userData.optic="jade"
+  jade.userData.ring=[.306,.059,.059]
+  jade.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
+      outgoingLight+=diffuseColor.rgb*(0.13+0.64*edge*edge);
+      #include <opaque_fragment>`)
+  }
   const stone=new T.Mesh(geo,jade)
   stone.position.y=.041
   stageHolder.add(stone)
@@ -511,7 +521,7 @@ function mountJade(){
 }
 
 function fitLightLab(code){
-  lightLab=studioEffects(scene,stageHolder,code,overlay)
+  lightLab=studioEffects(scene,stageHolder,camera,code,lowMemory,overlay)
   const release=releaseCurrent
   releaseCurrent=()=>{lightLab.dispose();lightLab=null;release()}
   lightLab.controls(document.getElementById('fiDetailCard'))
@@ -640,8 +650,7 @@ function loop(now) {
   prevT = now
   if (pivot) {
     if (autoSpin) yaw += dt * (jadeActive ? 0.145 : 0.24)
-    // Finish interpolation exactly so stationary highlights cannot crawl.
-    const settle=(v,to)=>Math.abs(to-v)<.00001 ? to : v+(to-v)*Math.min(1,dt*8)
+    const settle=(v,to)=>Math.abs(to-v)<.00001?to:v+(to-v)*Math.min(1,dt*8)
     pivot.rotation.y=settle(pivot.rotation.y,yaw)
     pivot.rotation.x=settle(pivot.rotation.x,pitch)
     pivot.position.x=settle(pivot.position.x,targetX)

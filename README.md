@@ -418,4 +418,4 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 
 [珠宝检视台制作笔记与同角度实拍](docs/JEWELRY_OPTICS.md) · [设计知识库技术记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-optics-field-notes.md)
 
-[珠宝实物材质校准与复验](docs/JEWELRY_MATERIALS.md) · [设计知识库同步记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-natural-materials.md)
+[暗场火彩、展墙焦散与模拟佩戴](docs/JEWELRY_FIRE.md) · [设计知识库同步记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-fire-field-notes.md)
