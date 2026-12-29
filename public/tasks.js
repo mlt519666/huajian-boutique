@@ -190,8 +190,9 @@ function taskResult(p){
     {kind:'upgrade',value:'好评 +2',label:'当前店铺 Lv.'+s.level},
     {kind:'heart',value:ch.rewardSat>=100?'满 100%':'+'+ch.rewardSat+'%',label:'店铺满意度'}
    ],
+   heirloom:ch.heirloomCode?{code:ch.heirloomCode,name:ch.heirloomName,note:ch.grandmaNote}:null,
    dilemma:needChoice?{chapter:p.chapter,prompt:dil.prompt,spec:dil}:null,
-   nextHint:nextCh?('下一章「'+nextCh.title+'」已开启：'+nextCh.steps().map(st=>st.text).join(' · ')):'全部七章主线已完结！可继续扩建 8 层大楼与 VIP 委托。',
+   nextHint:ch.nextHook||(nextCh?('下一章「'+nextCh.title+'」已开启：'+nextCh.steps().map(st=>st.text).join(' · ')):'全部七章主线已完结！可继续扩建 8 层大楼与 VIP 委托。'),
    actions:[
     ...(nextCh?[{label:'👉 前往下一章首个任务',action:nextCh.steps().find(st=>!st.ok)?.action||'剧情',cls:'gold'}]:[]),
     {label:'查看完整剧场',action:'剧情',cls:'btnSoft'}

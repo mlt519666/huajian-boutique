@@ -700,7 +700,7 @@ exhibitList.addEventListener('click',e=>{
   const button=e.target.closest('button[data-jewel]')
   if(button)chooseJewel(+button.dataset.jewel)
 })
-window.inspectHeirloom=async()=>{
+window.inspectHeirloom=async(targetCode=null)=>{
   if(isOpen)return
   const items=window.__fleurStudioAPI?.getAllCatalogItems?.()||[]
   exhibits=[]
@@ -734,7 +734,8 @@ window.inspectHeirloom=async()=>{
   const spin=document.getElementById('fiSpinBtn')
   spin.classList.add('on')
   spin.textContent='缓转: 开'
-  chooseJewel(0)
+  const wanted=typeof targetCode==='string'&&targetCode?exhibits.findIndex(x=>x.code===targetCode):0
+  chooseJewel(wanted>=0?wanted:0)
   fitStudio()
   rafId=requestAnimationFrame(loop)
 }

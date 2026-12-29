@@ -275,55 +275,66 @@ const rewardIcon=kind=>{
  return '<svg class="rwSvg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#d76b5a" stroke="#fff1cc" stroke-width="2"/><path d="M20 29s-9-5.6-9-11.5a5 5 0 0 1 9-3 5 5 0 0 1 9 3C29 23.4 20 29 20 29Z" fill="#fff6df"/></svg>'
 }
 const STORY_ARCS=[
- {id:0,title:'第一章 · 第一位挑剔顾客',npc:'苏掌柜',quote:'林婉清赶着去画展，腰身却松了半寸。让她先试现货，还是替她收一针？',rewardCash:120,rewardSat:5,reward:'¥120 · 品牌好评 +2 · 满意度 +5',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:0,title:'第一章 · 第一位挑剔顾客',npc:'苏掌柜',quote:'物业想收回梧桐老洋房改租连锁，苏掌柜替你签下重振招牌之约——林婉清赶着去画展，腰身却松了半寸，让她先试现货还是替她收一针？',rewardCash:120,rewardSat:5,reward:'¥120 · 品牌好评 +2 · 满意度 +5',
+  conflict:'守住老洋房的第一步：凭手艺留住第一位挑剔贵宾林婉清。',
+  heirloomCode:'JWL08',heirloomName:'冰种翡翠手镯',
+  grandmaNote:'外婆手札：“一针一线守得住，这座梧桐老洋房就守得住。”',
+  nextHook:'林婉清已记住你的手艺，明晚画廊酒会她会替你引荐《春日街美学》主编顾清韵。',
   cast:{src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'春日街老裁缝 · 开业引路人'},
   dilemma:{prompt:'距开幕还有十分钟。林婉清捏起腰边问：“这样见策展人，合适吗？”',
    a:{title:'收紧腰线，手缝暗针',sub:'她愿意多等五分钟',tag:'口碑优先',reply:'林婉清：“连针脚都看不见。明天，我带位挑剔的朋友来。”'},
    b:{title:'换一件合身的现货',sub:'让她赶上开幕致辞',tag:'现金优先',reply:'林婉清：“正好赶上。明天给我留一件，我替同事来试。”'}},
-  encounter:['苏掌柜','林婉清赶着去画展，腰身松了半寸。先结账，再去改衣台看看。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
+  encounter:['苏掌柜','物业想收回老洋房改租连锁，咱们先用林婉清这一单打响头炮！先结账，再去改衣台看看。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
   steps:()=>[
    {text:'完成开店布置',ok:s.setup,icon:'shop',action:'setup'},
    {text:'收银成交 1 笔',ok:s.sold>=1||s.ledgerSold?.some(n=>n>0),icon:'cash',action:'收银'},
    {text:'改衣 1 单或获得 1 次好评',ok:s.cut>=1||s.reviews>=1,icon:'cut',action:'裁剪'}
   ]},
- {id:1,title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:1,title:'第二章 · 橱窗风尚',npc:'林婉清',quote:'画廊的朋友们都在打听你家橱窗！去左墙图册再签一家工坊，把主打款挂到门外海报，迎下春日街第一波关注。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
+  conflict:'神秘黑袍鉴赏家「墨兰」递来黑金请柬，已开始留意本店橱窗。',
+  heirloomCode:'JWL02',heirloomName:'海水珍珠项链',
+  grandmaNote:'外婆手札：“珍珠靠柔光衬衣领，橱窗有呼吸感，路人才肯停步。”',
+  nextHook:'墨兰黑金请柬送达：她已开启随机暗访（不立即到店，到店时心理预算 +¥45），期待在第三章看到你亲手设计的首款原创成衣。',
   cast:{src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'新中式高定贵宾 · 艺术收藏家'},
   dilemma:{prompt:'林婉清明晚画廊酒会急需收半寸真丝旗袍腰线，但晚高峰收银台正在排队。',
    a:{title:'接下加急改衣',sub:'优先兑现 VIP 承诺 · 赢得策展圈口碑',tag:'高定口碑',reply:'林婉清：“太贴心了！周末我一定带画廊的朋友们来选春装。”'},
    b:{title:'推荐现货丝绒披肩',sub:'不占裁缝工位 · 稳保门市排队',tag:'稳保效率',reply:'林婉清：“这条披肩很衬肤色，旗袍我下周再约时间来改。”'}},
-  encounter:['林小姐','想让街坊认识这里？先找一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
+  encounter:['林婉清','想让街坊和鉴赏家记住这里？先再签一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
   steps:()=>[
    {text:'店铺达 Lv.2',ok:s.level>=2,icon:'star',action:'task:level:2'},
    {text:'签约 2 家工坊',ok:s.suppliers.length>=2,icon:'bag',action:'task:ch2_supplier'},
    {text:'挂海报或宣传',ok:!!s.poster||s.posted,icon:'sign',action:'poster'}
   ]},
- {id:2,title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:2,title:'第三章 · 霓裳工坊',npc:'程慕远',quote:'墨兰已在随机暗访，她最想看你亲手设计的首款原创成衣！在右侧设计台出样，再持衣推销或添置新设施。',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
+  conflict:'用首款原创成衣接下墨兰的暗访考题，立住设计师招牌。',
+  heirloomCode:'JWL12',heirloomName:'点翠步摇发簪',
+  grandmaNote:'外婆手札：“老工艺不是供在柜里的标本，做进新衣里才算活过来。”',
+  nextHook:'首款原创获墨兰认可（随机暗访持续生效，到店心理预算 +¥45）；顾清韵已留意到你，下一章冲刺盛名满街！',
   cast:{src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'织造工坊主理人 · 面料顾问'},
   dilemma:{prompt:'原创设计台首款成衣出样，工坊问你要走限量小批还是大众走量？',
    a:{title:'限量重工真丝',sub:'单件高溢价 · 塑造设计师名片',tag:'高定路线',reply:'程慕远：“重工暗纹在自然光下最有记忆点，适合放在主橱窗。”'},
    b:{title:'精梳棉百搭走量',sub:'复购率高 · 快速铺满货架',tag:'走量稳盘',reply:'程慕远：“百搭基础款周转快，新店初期能把货架稳稳托住。”'}},
-  encounter:['织造大师','橱窗里还缺一件你亲手设计的衣服。','设计','画好第一款，再请导购拿给客人看看。'],
+  encounter:['程慕远','墨兰想看你亲手设计的首款原创，橱窗里还缺这件压轴衣裳。','设计','画好第一款原创，再持衣推销或添置设施试试。'],
   steps:()=>[
    {text:'原创设计 1 款',ok:s.designs.length>BASE_COUNT,icon:'shirt',action:'设计'},
    {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'task:ch3_pitch'}
   ]},
- {id:3,title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:3,title:'第四章 · 盛名满街',npc:'顾清韵',quote:'客流越来越旺啦！在图册购入自助收银机、扭蛋机、花墙或茶歇台摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',
+  nextHook:'街区口碑稳住后，下一步冲刺 156㎡ 华堂与 ¥1,200 营收，迈向百年衣阁！',
   cast:{src:'/portraits/cust_commute_browse.webp',name:'顾清韵',role:'建筑杂志主编 · 春日街会长'},
   dilemma:{prompt:'顾清韵想在店里拍摄一期《春日街美学》杂志专题，但需要腾出半小时安静陈列。',
    a:{title:'开放午后专场拍摄',sub:'借杂志曝光提升品牌格调',tag:'品牌声望',reply:'顾清韵：“谢谢配合，下期专栏我会重点写你们家的试衣间光影。”'},
    b:{title:'邀请融入真实营业画面',sub:'不中断接待 · 展现热闹烟火气',tag:'实景运营',reply:'顾清韵：“真实的客人试衣镜头反而更有生命力，就这么拍！”'}},
-  encounter:['春日街会长','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
+  encounter:['顾清韵','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
   steps:()=>[
    {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'task:level:3'},
    {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'task:ch4_sat'},
    {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'task:ch4_fixture'}
   ]},
- {id:4,title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:4,title:'第五章 · 百年衣阁',npc:'苏掌柜',quote:'扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',
+  nextHook:'百年衣阁站稳一楼，程慕远已备好 2F 立体展厅与首场主题大秀蓝图！',
   cast:{src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'百年衣阁见证人'},
   dilemma:{prompt:'店铺口碑传开，手里有了一笔余钱，你打算先投向空间还是人手？',
    a:{title:'先扩 156㎡ 华堂',sub:'拉高陈列容量与客单空间',tag:'空间先行',reply:'苏掌柜：“门面宽敞了，大件风衣和礼服才能真正撑出气场。”'},
@@ -334,25 +345,27 @@ const STORY_ARCS=[
    {text:'扩建或开设分店',ok:s.expanded||d.count>=2,icon:'door',action:'task:ch5_expand'},
    {text:'累计营收 ¥1,200',ok:s.totalSales>=1200,icon:'coin',action:'收银'}
   ]},
- {id:5,title:'第六章 · 立体华厦',npc:'建筑顾问',quote:'生意红火！扩建第二层展厅、举办一场主题活动，并接下一项 VIP 委托赢得高额赏金吧！',rewardCash:680,rewardSat:6,reward:'¥680 · 品牌好评 +2 · 满意度 +6',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:5,title:'第六章 · 立体华厦',npc:'程慕远',quote:'生意红火！扩建第二层展厅、举办一场主题活动，并接下一项 VIP 委托赢得高额赏金吧！',rewardCash:680,rewardSat:6,reward:'¥680 · 品牌好评 +2 · 满意度 +6',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',
+  nextHook:'立体华厦与走秀落成，最后一程开设连锁分店，兑现老洋房的重振招牌之约！',
   cast:{src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'旗舰空间建筑顾问'},
   dilemma:{prompt:'B1 地下秀场落成，首场大秀你要主推哪一种调性？',
    a:{title:'新中式非遗雅集',sub:'强化香云纱与盘扣工艺辨识度',tag:'东方高定',reply:'程慕远：“琉璃暖灯配提花真丝，这场秀肯定会成为春日街名片。”'},
    b:{title:'法式通勤胶囊秀',sub:'贴近高频复购与日常穿搭',tag:'实穿风尚',reply:'程慕远：“即看即买的实穿系列转化最快，台下就能直接试穿下单。”'}},
-  encounter:['建筑顾问','展厅已经小有名气，试着扩建二层、壮大团队并举办一场主题活动吧！','fashion_show','去活动面板策划一场走秀或主题宣传，全街都会来看！'],
+  encounter:['程慕远','展厅已经小有名气，试着扩建二层、壮大团队并举办一场主题活动吧！','fashion_show','去活动面板策划一场走秀或主题宣传，全街都会来看！'],
   steps:()=>[
    {text:'扩建至 2 层以上',ok:(s.floors||1)>=2,icon:'door',action:'task:ch6_floors'},
    {text:'举办 1 场主题活动/走秀',ok:(s.showCount||0)>=1,icon:'crown',action:'fashion_show'},
    {text:'完成 1 项 VIP 委托',ok:(s.commissions?.length||0)>=1,icon:'gift',action:'commissions'}
   ]},
- {id:6,title:'第七章 · 连锁盛世',npc:'商业街总会长',quote:'最后一步！开设连锁分店、完成 2 项 VIP 委托，累计营业额冲刺 ¥6,000，缔造时尚帝国！',rewardCash:1288,rewardSat:100,reward:'¥1,288 · 品牌好评 +2 · 满意度 100%',
-  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+ {id:6,title:'第七章 · 连锁盛世',npc:'林婉清',quote:'最后一步！开设连锁分店、完成 2 项 VIP 委托，累计营业额冲刺 ¥6,000，缔造时尚帝国！',rewardCash:1288,rewardSat:100,reward:'¥1,288 · 品牌好评 +2 · 满意度 100%',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',
+  nextHook:'金匾高悬，梧桐老洋房的重振招牌之约圆满守住！现在可继续自由扩建 8 层大楼与全城分店。',
   cast:{src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'春日街时尚盛典评审'},
   dilemma:{prompt:'两家连锁分店同步开业，商业街盛典邀你确立《人靠衣装》的长期定位。',
    a:{title:'一城一格买手馆',sub:'每间分店保留独立美学主题',tag:'精品连锁',reply:'林婉清：“每家分店都像一座小展厅，这才是真正的百年衣阁气度。”'},
    b:{title:'标准旗舰全品类',sub:'男女童配饰珠宝一站式配齐',tag:'规模旗舰',reply:'林婉清：“全家庭都能在这里挑到合身衣裳，你的品牌已经站稳了。”'}},
-  encounter:['商业街总会长','最后一程：开设分店、接下 VIP 委托，向 ¥6,000 连锁盛世冲刺！','commissions','左墙委托板和地图里都有高额 VIP 委托，完成后赏金丰厚。'],
+  encounter:['林婉清','最后一程：开设分店、接下 VIP 委托，向 ¥6,000 连锁盛世冲刺！','commissions','左墙委托板和地图里都有高额 VIP 委托，完成后赏金丰厚。'],
   steps:()=>[
    {text:'开设 1 间连锁分店',ok:(d.count||1)>=2,icon:'shop',action:'分店'},
    {text:'完成 2 项 VIP 委托',ok:(s.commissions?.length||0)>=2,icon:'gift',action:'commissions'},
@@ -966,7 +979,12 @@ function deviceAction(a){
   const act=a.slice(7)
   closeMilestoneCard()
   if(modal.open)modal.close()
-  if(act==='heirloom'){window.inspectHeirloom?.();return true}
+  if(act==='heirloom'||act.startsWith('heirloom:')){
+   const hCode=act.includes(':')?act.split(':')[1]:null
+   if(hCode)shopEvent('heirloom_from_story',hCode)
+   window.inspectHeirloom?.(hCode)
+   return true
+  }
   if(act==='openMasterInspect'){document.getElementById('fleurMasterStationBtn')?.click();return true}
   if(act==='edit'){if(!d.work&&!d.activeInvite&&!carrying())floor3d.edit();return true}
   if(act==='observeNewest'){const latest=(s.staff||[]).at(-1);if(latest)floor3d.watchEmployee(latest.id);else openPage('staff');return true}
@@ -2007,8 +2025,8 @@ function streetJournal(){
  if(!c||!w)return ''
  const days=c.rewards.map((v,i)=>'<span class="'+(i<c.count?'signed':i===c.count&&!c.claimed?'today':'')+'">第'+(i+1)+'天<b>'+(i<c.count?'已领':'¥'+v)+'</b></span>').join('')
  const mysteryOpen=mysteryUnlockedLocal(s)
- const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 预算 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
-  '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」现已开始随机暗访本店，每单自带 +¥45 鉴赏加价。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可吸引她到店并解锁 3D 档案。')+'</small>'+
+ const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 心理预算 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
+  '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」已开启随机暗访（不保证立即到店），她本人到店时心理预算 +¥45，更愿接受高定与原创高价款。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可开启她的随机暗访。')+'</small>'+
   '<div class="row">'+castLink(10)+'</div></div>'
  const ch1Note=s.ch1?('<div class="cleanCard'+(s.ch1.result==='success'?' accent':'')+'"><div class="row"><b>首章回访记录 · 林婉清</b><span class="pillTag'+(s.ch1.result==='success'?' gold':'')+'">'+(s.ch1.result==='success'?'已履约（第'+s.ch1.completedDay+'天）':s.ch1.result==='missed'?'已错过 · 下回再约':'待履约 · 第'+s.ch1.promiseDay+'天')+'</span></div><small>'+(s.ch1.choice==='a'?'A 路线 · 桃花短衫暗针收腰（画廊酒会）':'B 路线 · 同事团购桃花短衫 M 码 × 2')+(s.ch1.autoDefault?'（打烊默认）':'')+'</small></div>'):''
  return shopNotes()+ch1Note+'<div class="cleanCard"><div class="row"><b>春日街 · 七日签到</b>'+(c.claimed?'<b>今日已领 · 明日 ¥'+c.rewards[c.count%7]+'</b>':btn('签到领 ¥'+c.rewards[c.count],'daily_checkin','gold'))+'</div><div class="stampRow">'+days+'</div><small>北京时间零点更新，漏签或满七天后从第一天开始。第 3 天加赠高定面料，第 7 天加赠本店免费特训券。</small></div>'+
@@ -2338,11 +2356,12 @@ function showMilestoneCard(cfg){
  const dilemmaHtml=cfg.dilemma?('<div class="celDilemma"><div class="celDilHead"><b>本幕剧情抉择（2 选 1）</b><span>'+escHtml(cfg.dilemma.prompt)+'</span></div><div class="celDilBtns">'+
   ['a','b'].map(side=>'<button type="button" class="dilemmaOpt" data-a="celChoice:'+cfg.dilemma.chapter+':'+side+'"><b>'+escHtml(cfg.dilemma.spec[side].title)+'</b><small>'+escHtml(cfg.dilemma.spec[side].sub)+' · '+routeEffect(cfg.dilemma.chapter,side)+'</small></button>').join('')+
  '</div></div>'):''
+ const heirloomHtml=cfg.heirloom?.code?('<div class="celHeirloom"><div><b>外婆旧藏 · '+escHtml(cfg.heirloom.name)+'</b>'+(cfg.heirloom.note?'<small>'+escHtml(cfg.heirloom.note)+'</small>':'')+'</div><button type="button" class="gold" data-a="celAct:heirloom:'+escHtml(cfg.heirloom.code)+'">查看 360°</button></div>'):''
  const actionsHtml=(cfg.actions||[]).length?'<div class="celActRow">'+cfg.actions.map(ac=>'<button type="button" class="'+(ac.cls||'gold')+'" data-a="'+(ac.action?'celAct:'+ac.action:'closeCelebrate')+'">'+escHtml(ac.label)+'</button>').join('')+'</div>':''
  const inner='<div class="celRibbon">'+escHtml(cfg.ribbon||'阶段达成')+'<button type="button" class="celClose" data-a="closeCelebrate" aria-label="关闭">×</button></div>'+
   '<div class="celBody"><img class="npcArt celPortrait" src="'+cast.src+'" alt="'+escHtml(cfg.who||cast.name)+'"><div><b>'+escHtml(cfg.title||'')+'</b><small>'+escHtml(cfg.subtitle||'')+'</small></div></div>'+
   (cfg.quote?'<p class="celQuote">“'+escHtml(cfg.quote)+'”</p>':'')+
-  rewardsHtml+dilemmaHtml+
+  rewardsHtml+heirloomHtml+dilemmaHtml+
   (cfg.nextHint?'<div class="celNext"><b>下一步：</b>'+escHtml(cfg.nextHint)+'</div>':'')+
   actionsHtml
  if(modal.open){
@@ -2754,7 +2773,9 @@ function openPage(a){
  const dilBox=dil?'<div class="dilemmaBox"><div class="dilemmaHead"><b>本幕经营抉择</b>'+(picked?'<span class="pillTag gold">'+(locked?'已确认：':'预选：')+escHtml(dil[picked].tag)+'</span>':'<span class="pillTag">2 选 1</span>')+'</div><p class="dilemmaPrompt">'+escHtml(dil.prompt)+'</p><div class="dilemmaBtns">'+
   ['a','b'].map(side=>'<button type="button" class="dilemmaOpt'+(picked===side?' picked':'')+'" '+(locked?'disabled ':'')+'data-a="storyChoice:'+idx+':'+side+'"><b>'+escHtml(dil[side].title)+'</b><small>'+escHtml(dil[side].sub)+' · '+routeEffect(idx,side)+(window.singlePreview?'':side==='a'?' · VIP 积分 +25':' · 面料卷 +1')+'</small></button>').join('')+
  '</div>'+(picked?'<div class="dilemmaReply">'+escHtml(dil[picked].reply)+'</div>':'')+confirmChoice+'</div>':''
- return '<div class="storyCard storyCardS1'+(done?' done':ready?' ready':'')+'"><div class="storyTop">'+storyAvatarHtml(idx,'storyPortraitS1')+'<div class="storyHeadMeta"><div class="row"><b>'+ch.title+'</b><span class="npcBadge">'+escHtml(cast.name)+'</span></div><small class="storyRole">'+escHtml(cast.role)+'</small><p class="quote">“'+ch.quote+'”</p></div></div>'+dilBox+'<div class="checks">'+
+ const heirloomStrip=ch.heirloomCode?'<div class="celHeirloom compact"><div><b>本章珍宝 · '+escHtml(ch.heirloomName)+'</b>'+(ch.grandmaNote?'<small>'+escHtml(ch.grandmaNote)+'</small>':'')+'</div><button type="button" class="btnSoft" data-a="heirloom:'+escHtml(ch.heirloomCode)+'">查看 360°</button></div>':''
+ const hookNote=done&&ch.nextHook?'<div class="celNext"><b>章末预告：</b>'+escHtml(ch.nextHook)+'</div>':''
+ return '<div class="storyCard storyCardS1'+(done?' done':ready?' ready':'')+'"><div class="storyTop">'+storyAvatarHtml(idx,'storyPortraitS1')+'<div class="storyHeadMeta"><div class="row"><b>'+ch.title+'</b><span class="npcBadge">'+escHtml(cast.name)+'</span></div><small class="storyRole">'+escHtml(cast.role)+'</small><p class="quote">“'+ch.quote+'”</p></div></div>'+heirloomStrip+dilBox+hookNote+'<div class="checks">'+
  steps.map(st=>'<button type="button" class="stepChip'+(st.ok?' ok':'')+'" data-a="guideStep:'+st.action+'">'+icon(st.icon)+'<span>'+st.text+'</span><em>'+(st.ok?'已达':'前往')+'</em></button>').join('')+
  '</div><div class="row storyFootS1"><small>奖励：'+ch.reward+'</small><div class="actRow"><button type="button" class="btnSoft" data-a="replayStory:'+idx+'">重温对白</button>'+(done?'<span class="pillTag">已达成</span>':ready?btn('领取奖励','claimStory'+idx,'gold'):'<span class="locked">进行中</span>')+'</div></div></div>'
  }).join('')+'</div>'
@@ -3420,8 +3441,11 @@ if(a.startsWith('streetCast:')){
   modal.close();window.fleurCastBook.open(cast[0]);return
  }
  if(a==='openCastBook'){if(modal.open)modal.close();document.getElementById('fleurCastBookBtn')?.click();return}
- if(a==='heirloom'){
-  if(window.inspectHeirloom)return window.inspectHeirloom()
+ if(a==='heirloom'||a.startsWith('heirloom:')){
+  const hCode=a.includes(':')?a.split(':')[1]:null
+  if(hCode)shopEvent('heirloom_from_story',hCode)
+  if(modal.open)modal.close()
+  if(window.inspectHeirloom)return window.inspectHeirloom(hCode)
   return toast('鉴赏台准备中，请稍候')
  }
  if(a==='openMasterInspect'){if(modal.open)modal.close();document.getElementById('fleurMasterStationBtn')?.click();return}
