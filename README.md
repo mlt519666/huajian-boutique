@@ -425,3 +425,5 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 运行 `python verify_ad_forgery.py` 核对开放阶段、领取限制、奖励预览与实际入账。安装 Playwright 和 Edge 后运行 `python verify_ad_ui.py`，使用临时数据库和本地试玩凭证检查第 1–3 天的入口、退出、到账与冷却。截图保存到 `.local/phase_d/perks-day*.png`。试玩验证不覆盖 TapTap 正式广告回调。参见[预览与结算案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)。
 
 本轮广告预留、跨日结算、施工暂停及离线收益范围见 [广告验证记录](docs/ad-validation.md)。`python -m unittest test_ad_reservations` 覆盖事务竞争与无广告改衣路径。
+
+当前在线版本与前端评审基线见 [2026-12-29 交付记录](docs/DELIVERY_2026-12-29.md)，重构决策与交付规则见 [项目手则](AGENTS.md)。

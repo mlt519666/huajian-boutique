@@ -3,10 +3,10 @@
 > **单一真源声明**：数值与广告配置以 [`config/balance.json`](config/balance.json)（`schema_version: 2.1.0-final`）及最新代码为准；本文件为项目**唯一指挥台**（控制在 2 页内）。历史 46 章手册与旧阶段草稿仅作归档参考（`ARCHIVED`），任何新产出与本锁单冲突一律打回。
 
 - **代码基线**：`feat/realistic-3d-m43`（B0+1/2/3 三提交落地：`STORY_ARCS` 收口 + Ch1–3 钩子 + 珍宝定位 + 墨兰边界 + 8 条无 PII 埋点）
-- **本轮广告修订**：已完成预留结算、跨日归属、VIP 去好评、离线累计和频率试验，验证详见 [ad-validation](docs/ad-validation.md)。尚未更新公网。
+- **本轮广告修订**：已完成预留结算、跨日归属、VIP 去好评、离线累计和频率试验，验证详见 [ad-validation](docs/ad-validation.md)。已同步公网运行版本 `589bff8`，见 [交付记录](docs/DELIVERY_2026-12-29.md)。
 - **公网预览**：`http://8.163.63.117:85/`
 - **全项目策划总纲**：[`../FLEUR-全项目策划总纲与剧情交互细则.md`](../FLEUR-全项目策划总纲与剧情交互细则.md)
-- **自动化验证现状（B 级）**：`test_game.py` / `test_offer.py` / `test_batch4.py` **79/79 全绿**；`verify_ad_forgery.py`、`B0_PLUS_E2E_OK`、`UX_BATCH2_OK` 全绿。
+- **自动化验证现状（B 级）**：`test_game.py` / `test_offer.py` / `test_batch4.py` / `test_ad_reservations.py` **79/79 全绿**；`verify_ad_forgery.py`、`B0_PLUS_E2E_OK`、`UX_BATCH2_OK` 全绿。
 
 ---
 
@@ -18,7 +18,7 @@
 4. **广告位 14→8 与分阶段开放**：
    - **保留 8 位**：D1 仅 `ad_daily_bonus`（15%，保底 ¥35 / 封顶 ¥110）、`ad_flagship_trial`；D2 开 `ad_relief`（cap ¥85）、`ad_offline_double`（1 次/现实日、单次离店 ≥30 分钟）、`ad_restock_size`（1 次/日）、`ad_fabric`（1 卷×1 次/日）；D3+ 开 `skip_build`（1 次/现实日、剩余 >60s）、`ad_vip_visit`。
    - **关闭 6 位**（前后端双锁返回 `E_AD_DISABLED`）：`ad_airdrop_orders`、`ad_auto_tidy`、`ad_staff_boost`、`ad_design_bonus`、`ad_gacha`、`ad_rush_promo`。
-5. **广告预算与旗舰补贴口径**：全局日限 `8` 次、冷却 `60s`（本轮试验参数）、日常现金日帽 `¥160`。旗舰体验 `600s`、**固定补贴 `¥100`、`countsTowardCashCap: false`、终身 1 次、D1 一次性例外**（D1 日报+旗舰最高 ¥210 不互相截断）。现金广告占比（重度现金口径 D7 19.42% ≤20%）与非现金广告物理封顶（`ad_fabric 1×1`、`ad_restock_size 1×1`）分开汇报，禁止混写。
+5. **广告预算与旗舰补贴口径**：全局日限 `8` 次、冷却 `60s`（本轮试验参数）、日常现金日帽 `¥160`。旗舰体验 `600s`、**固定补贴 `¥100`、`countsTowardCashCap: false`、终身 1 次、D1 一次性例外**（D1 日报+旗舰最高 ¥210 不互相截断）。现金广告占比（本轮模型重度 D7 日常现金口径 19.25%，计一次性旗舰为 20.74%，分别报告）与非现金广告物理封顶（`ad_fabric 1×1`、`ad_restock_size 1×1`）分开汇报，禁止混写。
 6. **无内购**：TapTap 无版号 IAA 红线，不引入月卡、通行证、首充。
 7. **章节解锁与首章 A/B 承诺闭环**：保留现有 `story_ready()` 7 章解锁链；第一章采用极简 7 字段 `s.ch1`（不建通用预约平台、不做 3 天延期状态机），D1 打烊（`settle`）为未选自动落 B 的唯一权威时点（不发专属奖）；A 路线直连 3D 改衣台锁定 `kind=1` 改腰（¥55）；B 路线锁定 `sku=0/M/2` 且自动换码不算成功；D2 未完成柔和记 `missed`；委托 0「林婉清的春日首单」保留 `¥260/熟练度+25/满意+4/好评+1` 且严格幂等；配置 `ch1PromiseEnabled` 支持一键降级。
 8. **实机交互底线**：所有任务点击必须**直达精确页面并预选目标项**（已有设施直进装修高亮）；扩建具备 **3D 建筑透视预览**；楼层/员工页核心按钮无裁切且带分步指引；重大操作（扩建/章节/招人/上新/委托/分店）必须给**明确奖励与下一步反馈卡**。
