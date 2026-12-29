@@ -1,0 +1,18 @@
+{
+  "modules": 52,
+  "states": 55,
+  "focusComparisons": 10,
+  "imagesChecked": 104,
+  "decisions": 8,
+  "filters": true,
+  "moduleSelection": true,
+  "export": true,
+  "localPersistence": true,
+  "zoom": true,
+  "mobileDocumentOverflow": false,
+  "prototypePersonSelection": true,
+  "prototypeDrawer": true,
+  "gameApiRequests": 0,
+  "pageErrors": [],
+  "scope": "评审文档与草案验证，非游戏设计或真机验收"
+}

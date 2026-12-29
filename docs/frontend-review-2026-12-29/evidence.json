@@ -1,0 +1,1414 @@
+{
+  "codeBaseline": "52b3535384a4d1d72c50f7b363d5ad567579e609",
+  "referenceBaseline": "b2982570823a1b09f5907d0d2489ea614603e3fd",
+  "method": "实际代码渲染，使用隔离模拟存档。移动端仅模拟视口。",
+  "states": [
+    {
+      "id": "hud",
+      "title": "卖场主界面 HUD",
+      "screen": "screens/hud.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "",
+        "visibleButtons": 13,
+        "minButtonHeight": 32,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "menu",
+      "title": "平面地图与店铺导航",
+      "screen": "screens/menu.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "花间展示店　Lv.8",
+        "visibleButtons": 38,
+        "minButtonHeight": 34,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "pc-catalog",
+      "title": "分品类商品目录与选品",
+      "screen": "screens/pc-catalog.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "店务电脑",
+        "visibleButtons": 34,
+        "minButtonHeight": 33,
+        "smallFonts": [
+          "12px",
+          "10px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "",
+            "cls": "catalogScroll",
+            "height": 203,
+            "total": 2712
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "suppliers",
+      "title": "批发商、面料与供应链",
+      "screen": "screens/suppliers.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "店务电脑",
+        "visibleButtons": 16,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "",
+            "cls": "wsGrid",
+            "height": 420,
+            "total": 1204
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "inventory",
+      "title": "经营总览与库存",
+      "screen": "screens/inventory.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "经营总览",
+        "visibleButtons": 17,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px",
+          "13px",
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "staff",
+      "title": "员工招聘、调岗与培训",
+      "screen": "screens/staff.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "员工管理",
+        "visibleButtons": 36,
+        "minButtonHeight": 29,
+        "smallFonts": [
+          "12px",
+          "11.5px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "",
+            "cls": "staffRoster",
+            "height": 464,
+            "total": 1279
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "floors",
+      "title": "楼层、扩建与施工预览",
+      "screen": "screens/floors.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "楼层管理与扩建",
+        "visibleButtons": 25,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.5px",
+          "11.5px",
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "",
+            "cls": "bpGrid compactBpGrid",
+            "height": 310,
+            "total": 733
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "branches",
+      "title": "分店、托管与跨店调货",
+      "screen": "screens/branches.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "分店管理",
+        "visibleButtons": 7,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "11px",
+          "12.8px",
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "ambiance",
+      "title": "装潢、主题与灯光",
+      "screen": "screens/ambiance.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "装潢与灯光",
+        "visibleButtons": 15,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px",
+          "13px",
+          "12.8px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "story",
+      "title": "主线剧情与章节册",
+      "screen": "screens/story.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "花间物语 · 春日街剧场",
+        "visibleButtons": 13,
+        "minButtonHeight": 33,
+        "smallFonts": [
+          "13px",
+          "11.5px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "commissions",
+      "title": "VIP委托",
+      "screen": "screens/commissions.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "VIP 委托",
+        "visibleButtons": 15,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "journal",
+      "title": "街区手账、签到与关系",
+      "screen": "screens/journal.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "街区手账",
+        "visibleButtons": 7,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "events",
+      "title": "主题活动与门店营销",
+      "screen": "screens/events.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "主题活动",
+        "visibleButtons": 7,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px",
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "coop",
+      "title": "好友、邀请与协作",
+      "screen": "screens/coop.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "好友协作",
+        "visibleButtons": 10,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.8px",
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "ads",
+      "title": "福利站、离线收益与视频状态",
+      "screen": "screens/ads.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "店铺福利站",
+        "visibleButtons": 8,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.5px",
+          "12.8px",
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "trial",
+      "title": "旗舰店体验邀请与回店反馈",
+      "screen": "screens/trial.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "旗舰店体验邀请",
+        "visibleButtons": 2,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "poster",
+      "title": "店外海报与主打款",
+      "screen": "screens/poster.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "店外宣传海报",
+        "visibleButtons": 9,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "pitch",
+      "title": "持货推荐与导购",
+      "screen": "screens/pitch.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "委派导购推荐",
+        "visibleButtons": 8,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "self-checkout",
+      "title": "自助收银监控",
+      "screen": "screens/self-checkout.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "自助收银机",
+        "visibleButtons": 1,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "service",
+      "title": "服务台、售后与问题处理",
+      "screen": "screens/service.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "服务台与售后",
+        "visibleButtons": 6,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px",
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "gacha",
+      "title": "金币扭蛋",
+      "screen": "screens/gacha.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "花间扭蛋机",
+        "visibleButtons": 2,
+        "minButtonHeight": 34,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "photo",
+      "title": "打卡花墙",
+      "screen": "screens/photo.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "花间打卡花墙",
+        "visibleButtons": 2,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "tea",
+      "title": "香氛茶歇",
+      "screen": "screens/tea.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "香氛茶歇吧台",
+        "visibleButtons": 3,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "hours",
+      "title": "营业时间与变速",
+      "screen": "screens/hours.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "营业时间",
+        "visibleButtons": 12,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "audio",
+      "title": "音乐与音效设置",
+      "screen": "screens/audio.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "音乐与音效",
+        "visibleButtons": 3,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "help",
+      "title": "图解说明书",
+      "screen": "screens/help.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "玩法说明书",
+        "visibleButtons": 19,
+        "minButtonHeight": 34,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "tour",
+      "title": "全功能导览",
+      "screen": "screens/tour.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "菜单与全功能导览",
+        "visibleButtons": 10,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.8px",
+          "12px",
+          "12.2px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "account",
+      "title": "账号、存档与隐私授权",
+      "screen": "screens/account.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "登录 / 注册账号",
+        "visibleButtons": 6,
+        "minButtonHeight": 28,
+        "smallFonts": [
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "legal",
+      "title": "隐私、协议与注销入口",
+      "screen": "screens/legal.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "隐私政策、用户协议与账号注销",
+        "visibleButtons": 6,
+        "minButtonHeight": 34,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "cast",
+      "title": "人物图鉴与3D角色检视",
+      "screen": "screens/cast.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "隐私政策、用户协议与账号注销",
+        "visibleButtons": 38,
+        "minButtonHeight": 29,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "fcbList",
+            "cls": "fcb-list",
+            "height": 490,
+            "total": 1116
+          },
+          {
+            "tag": "ASIDE",
+            "id": "fcbCard",
+            "cls": "fcb-card",
+            "height": 646,
+            "total": 734
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "feedback",
+      "title": "章节达成、奖励卡与系统回执",
+      "screen": "screens/feedback.jpg",
+      "evidence": "首轮展示存档实际触发的章节卡，独立记录",
+      "metrics": {}
+    },
+    {
+      "id": "welcome",
+      "title": "开场与品牌叙事",
+      "screen": "screens/welcome.jpg",
+      "evidence": "新游客实际界面",
+      "metrics": {
+        "title": "外婆留下的最后一把钥匙",
+        "visibleButtons": 8,
+        "minButtonHeight": 28,
+        "smallFonts": [
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "login",
+      "title": "账号登录",
+      "screen": "screens/login.jpg",
+      "evidence": "新游客实际登录态",
+      "metrics": {
+        "title": "外婆留下的最后一把钥匙",
+        "visibleButtons": 8,
+        "minButtonHeight": 28,
+        "smallFonts": [
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "register",
+      "title": "新用户注册",
+      "screen": "screens/register.jpg",
+      "evidence": "新游客实际注册态",
+      "metrics": {
+        "title": "外婆留下的最后一把钥匙",
+        "visibleButtons": 8,
+        "minButtonHeight": 28,
+        "smallFonts": [
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "setup",
+      "title": "开店准备",
+      "screen": "screens/setup.jpg",
+      "evidence": "实际开店选项，未提交",
+      "metrics": {
+        "title": "外婆留下的最后一把钥匙",
+        "visibleButtons": 16,
+        "minButtonHeight": 28,
+        "smallFonts": [
+          "11px",
+          "10px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "onboard",
+      "title": "新手引导与首单教学",
+      "screen": "screens/onboard.jpg",
+      "evidence": "????????",
+      "metrics": {
+        "title": "外婆留下的最后一把钥匙",
+        "visibleButtons": 15,
+        "minButtonHeight": 31,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "pc-basic",
+      "title": "基础六款订货",
+      "screen": "screens/pc-basic.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "店务电脑",
+        "visibleButtons": 22,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px",
+          "10px",
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "market",
+      "title": "设施与货源商城",
+      "screen": "screens/market.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 28,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "cashier",
+      "title": "第一人称收银、扫码与装袋",
+      "screen": "screens/cashier.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 1,
+        "minButtonHeight": 39,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "alter",
+      "title": "改衣工位",
+      "screen": "screens/alter.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 2,
+        "minButtonHeight": 31,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "design",
+      "title": "原创设计、制版与复产",
+      "screen": "screens/design.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 8,
+        "minButtonHeight": 39,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "tidy",
+      "title": "试衣间整理与衣物归还",
+      "screen": "screens/tidy.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 1,
+        "minButtonHeight": 39,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "jewels",
+      "title": "珍宝360度鉴赏与工艺说明",
+      "screen": "screens/jewels.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "货源与设施",
+        "visibleButtons": 36,
+        "minButtonHeight": 32,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "fiExhibits",
+            "cls": "",
+            "height": 620,
+            "total": 968
+          }
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "dock",
+      "title": "后场收货、搬箱与补货",
+      "screen": "screens/dock.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "后场收货台",
+        "visibleButtons": 6,
+        "minButtonHeight": 39,
+        "smallFonts": [
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "pricing",
+      "title": "商品定价与吊牌",
+      "screen": "screens/pricing.jpg",
+      "evidence": "M43 实际页面，隔离的 D3 展示存档",
+      "metrics": {
+        "title": "更换商品吊牌",
+        "visibleButtons": 25,
+        "minButtonHeight": 33,
+        "smallFonts": [
+          "11px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "report",
+      "title": "营业日报与现金流水",
+      "screen": "screens/report.jpg",
+      "evidence": "隔离测试存档，非玩家生产数据",
+      "metrics": {
+        "title": "第 3 天营业日报",
+        "visibleButtons": 5,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "13px",
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "empty",
+      "title": "低现金与缺货空态",
+      "screen": "screens/empty.jpg",
+      "evidence": "隔离测试存档，非玩家生产数据",
+      "metrics": {
+        "title": "经营总览",
+        "visibleButtons": 7,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12px",
+          "13px",
+          "12.8px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "mobile-landscape",
+      "title": "移动横屏与触屏操作",
+      "screen": "screens/mobile-landscape.jpg",
+      "evidence": "Edge 触屏视口模拟，非真机",
+      "metrics": {
+        "title": "",
+        "visibleButtons": 13,
+        "minButtonHeight": 44,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          844,
+          390
+        ],
+        "bodyWidth": 844
+      }
+    },
+    {
+      "id": "mobile-landscape-staff",
+      "title": "移动端员工页",
+      "screen": "screens/mobile-landscape-staff.jpg",
+      "evidence": "Edge 触屏视口模拟，非真机",
+      "metrics": {
+        "title": "员工管理",
+        "visibleButtons": 16,
+        "minButtonHeight": 29,
+        "smallFonts": [
+          "12px",
+          "11.5px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [
+          {
+            "tag": "DIV",
+            "id": "",
+            "cls": "staffRoster",
+            "height": 226,
+            "total": 1279
+          }
+        ],
+        "viewport": [
+          844,
+          390
+        ],
+        "bodyWidth": 844
+      }
+    },
+    {
+      "id": "mobile-portrait",
+      "title": "竖屏入口与方向提示",
+      "screen": "screens/mobile-portrait.jpg",
+      "evidence": "Edge 触屏视口模拟，非真机",
+      "metrics": {
+        "title": "",
+        "visibleButtons": 1,
+        "minButtonHeight": 44,
+        "smallFonts": [],
+        "blur": [
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          390,
+          844
+        ],
+        "bodyWidth": 390
+      }
+    },
+    {
+      "id": "mobile-portrait-staff",
+      "title": "移动端员工页",
+      "screen": "screens/mobile-portrait-staff.jpg",
+      "evidence": "Edge 触屏视口模拟，非真机",
+      "metrics": {
+        "title": "员工管理",
+        "visibleButtons": 0,
+        "minButtonHeight": null,
+        "smallFonts": [],
+        "blur": [],
+        "scrollContainers": [],
+        "viewport": [
+          390,
+          844
+        ],
+        "bodyWidth": 390
+      }
+    },
+    {
+      "id": "layout",
+      "title": "装修摆放、旋转与删除",
+      "screen": "screens/layout.jpg",
+      "evidence": "真实场景编辑初态，未保存或修改布局",
+      "metrics": {
+        "title": "",
+        "visibleButtons": 83,
+        "minButtonHeight": 36,
+        "smallFonts": [
+          "12px"
+        ],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "warp",
+      "title": "工位瞬切与回正",
+      "screen": "screens/warp.jpg",
+      "evidence": "实际瞬切菜单，未执行切换",
+      "metrics": {
+        "title": "",
+        "visibleButtons": 19,
+        "minButtonHeight": 32,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "ad-error",
+      "title": "视频完成但未取得凭证",
+      "screen": "screens/ad-error.jpg",
+      "evidence": "隔离存档注入适配器异常，截图为真实异常分支提示",
+      "metrics": {
+        "title": "店铺福利站",
+        "visibleButtons": 8,
+        "minButtonHeight": 34,
+        "smallFonts": [
+          "12.5px",
+          "12.8px",
+          "12px"
+        ],
+        "blur": [
+          "blur(8px)",
+          "blur(8px)",
+          "blur(8px)"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    },
+    {
+      "id": "global-states",
+      "title": "全局加载、网络与保存反馈",
+      "screen": "screens/global-states.jpg",
+      "evidence": "主动注入本地网络中断，非公网故障",
+      "metrics": {
+        "title": "店铺福利站",
+        "visibleButtons": 13,
+        "minButtonHeight": 32,
+        "smallFonts": [],
+        "blur": [
+          "none",
+          "none",
+          "none"
+        ],
+        "scrollContainers": [],
+        "viewport": [
+          1280,
+          800
+        ],
+        "bodyWidth": 1280
+      }
+    }
+  ],
+  "pageErrors": [],
+  "faultInjection": [
+    "ad-error 模拟播放完成但缺少凭证",
+    "global-states 模拟连接中断"
+  ]
+}
