@@ -274,58 +274,95 @@ const rewardIcon=kind=>{
  if(kind==='upgrade')return '<svg class="rwSvg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#1e594a" stroke="#f2ca70" stroke-width="2"/><path d="M20 8l3.5 7.2 8 1.2-5.8 5.6 1.4 8L20 26.2 12.9 30l1.4-8-5.8-5.6 8-1.2Z" fill="#ffd977"/></svg>'
  return '<svg class="rwSvg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#d76b5a" stroke="#fff1cc" stroke-width="2"/><path d="M20 29s-9-5.6-9-11.5a5 5 0 0 1 9-3 5 5 0 0 1 9 3C29 23.4 20 29 20 29Z" fill="#fff6df"/></svg>'
 }
-const storiesData=[
- {title:'第一章 · 第一位挑剔顾客',npc:'苏掌柜',quote:'林婉清赶着去画展，腰身却松了半寸。让她先试现货，还是替她收一针？',rewardCash:120,rewardSat:5,reward:'¥120 · 品牌好评 +2 · 满意度 +5',
+const STORY_ARCS=[
+ {id:0,title:'第一章 · 第一位挑剔顾客',npc:'苏掌柜',quote:'林婉清赶着去画展，腰身却松了半寸。让她先试现货，还是替她收一针？',rewardCash:120,rewardSat:5,reward:'¥120 · 品牌好评 +2 · 满意度 +5',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'春日街老裁缝 · 开业引路人'},
+  dilemma:{prompt:'距开幕还有十分钟。林婉清捏起腰边问：“这样见策展人，合适吗？”',
+   a:{title:'收紧腰线，手缝暗针',sub:'她愿意多等五分钟',tag:'口碑优先',reply:'林婉清：“连针脚都看不见。明天，我带位挑剔的朋友来。”'},
+   b:{title:'换一件合身的现货',sub:'让她赶上开幕致辞',tag:'现金优先',reply:'林婉清：“正好赶上。明天给我留一件，我替同事来试。”'}},
+  encounter:['苏掌柜','林婉清赶着去画展，腰身松了半寸。先结账，再去改衣台看看。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
   steps:()=>[
    {text:'完成开店布置',ok:s.setup,icon:'shop',action:'setup'},
    {text:'收银成交 1 笔',ok:s.sold>=1||s.ledgerSold?.some(n=>n>0),icon:'cash',action:'收银'},
    {text:'改衣 1 单或获得 1 次好评',ok:s.cut>=1||s.reviews>=1,icon:'cut',action:'裁剪'}
   ]},
- {title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
+ {id:1,title:'第二章 · 橱窗风尚',npc:'林小姐',quote:'街坊们都在夸你家衣裳！去左墙图册再签一家工坊，再把海报挂到店外吧。',rewardCash:200,rewardSat:8,reward:'¥200 · 品牌好评 +2 · 满意度 +8',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'新中式高定贵宾 · 艺术收藏家'},
+  dilemma:{prompt:'林婉清明晚画廊酒会急需收半寸真丝旗袍腰线，但晚高峰收银台正在排队。',
+   a:{title:'接下加急改衣',sub:'优先兑现 VIP 承诺 · 赢得策展圈口碑',tag:'高定口碑',reply:'林婉清：“太贴心了！周末我一定带画廊的朋友们来选春装。”'},
+   b:{title:'推荐现货丝绒披肩',sub:'不占裁缝工位 · 稳保门市排队',tag:'稳保效率',reply:'林婉清：“这条披肩很衬肤色，旗袍我下周再约时间来改。”'}},
+  encounter:['林小姐','想让街坊认识这里？先找一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
   steps:()=>[
    {text:'店铺达 Lv.2',ok:s.level>=2,icon:'star',action:'task:level:2'},
    {text:'签约 2 家工坊',ok:s.suppliers.length>=2,icon:'bag',action:'task:ch2_supplier'},
    {text:'挂海报或宣传',ok:!!s.poster||s.posted,icon:'sign',action:'poster'}
   ]},
- {title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
+ {id:2,title:'第三章 · 霓裳工坊',npc:'织造大师',quote:'试试在右侧设计台亲手制作一款原创衣裳，再派顾问持衣推销或添置新设施！',rewardCash:320,rewardSat:5,reward:'¥320 · 品牌好评 +2 · 满意度 +5',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'织造工坊主理人 · 面料顾问'},
+  dilemma:{prompt:'原创设计台首款成衣出样，工坊问你要走限量小批还是大众走量？',
+   a:{title:'限量重工真丝',sub:'单件高溢价 · 塑造设计师名片',tag:'高定路线',reply:'程慕远：“重工暗纹在自然光下最有记忆点，适合放在主橱窗。”'},
+   b:{title:'精梳棉百搭走量',sub:'复购率高 · 快速铺满货架',tag:'走量稳盘',reply:'程慕远：“百搭基础款周转快，新店初期能把货架稳稳托住。”'}},
+  encounter:['织造大师','橱窗里还缺一件你亲手设计的衣服。','设计','画好第一款，再请导购拿给客人看看。'],
   steps:()=>[
    {text:'原创设计 1 款',ok:s.designs.length>BASE_COUNT,icon:'shirt',action:'设计'},
    {text:'持衣推销或摆设施',ok:s.pitchCount>=1||s.layout.some(a=>[6,7,8,9,11,12].includes(a[0])),icon:'call',action:'task:ch3_pitch'}
   ]},
- {title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
+ {id:3,title:'第四章 · 盛名满街',npc:'春日街会长',quote:'客流越来越旺啦！在图册购入自助收银机或扭蛋机摆进店里，把满意度稳在 85% 以上！',rewardCash:480,rewardSat:5,reward:'¥480 · 品牌好评 +2 · 满意度 +5',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/cust_commute_browse.webp',name:'顾清韵',role:'建筑杂志主编 · 春日街会长'},
+  dilemma:{prompt:'顾清韵想在店里拍摄一期《春日街美学》杂志专题，但需要腾出半小时安静陈列。',
+   a:{title:'开放午后专场拍摄',sub:'借杂志曝光提升品牌格调',tag:'品牌声望',reply:'顾清韵：“谢谢配合，下期专栏我会重点写你们家的试衣间光影。”'},
+   b:{title:'邀请融入真实营业画面',sub:'不中断接待 · 展现热闹烟火气',tag:'实景运营',reply:'顾清韵：“真实的客人试衣镜头反而更有生命力，就这么拍！”'}},
+  encounter:['春日街会长','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
   steps:()=>[
    {text:'店铺达 Lv.3',ok:s.level>=3,icon:'star',action:'task:level:3'},
    {text:'满意度 ≥ 85%',ok:s.satisfaction>=85,icon:'sun',action:'task:ch4_sat'},
    {text:'摆放自助机、扭蛋机、花墙或茶歇台',ok:s.layout.some(a=>[8,9,11,12].includes(a[0])),icon:'gift',action:'task:ch4_fixture'}
   ]},
- {title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
+ {id:4,title:'第五章 · 百年衣阁',npc:'春日街典藏碑',quote:'扩建华堂或开启分店，累计营业额达 ¥1,200，荣登春日街百年名店！',rewardCash:888,rewardSat:100,reward:'¥888 · 品牌好评 +2 · 满意度 100%',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'百年衣阁见证人'},
+  dilemma:{prompt:'店铺口碑传开，手里有了一笔余钱，你打算先投向空间还是人手？',
+   a:{title:'先扩 156㎡ 华堂',sub:'拉高陈列容量与客单空间',tag:'空间先行',reply:'苏掌柜：“门面宽敞了，大件风衣和礼服才能真正撑出气场。”'},
+   b:{title:'先培优核心班底',sub:'提升收银理货自动化效率',tag:'团队先行',reply:'苏掌柜：“有靠谱的掌柜班底坐镇，后面开分店才不手忙脚乱。”'}},
+  encounter:['苏掌柜','这家店越来越热闹了，准备扩店吧！','收银','扩好店，累计营业额达到 ¥1,200 就能挂金匾了。'],
   steps:()=>[
    {text:'店铺达 Lv.4',ok:s.level>=4,icon:'star',action:'task:level:4'},
    {text:'扩建或开设分店',ok:s.expanded||d.count>=2,icon:'door',action:'task:ch5_expand'},
    {text:'累计营收 ¥1,200',ok:s.totalSales>=1200,icon:'coin',action:'收银'}
   ]},
- {title:'第六章 · 立体华厦',npc:'建筑顾问',quote:'生意红火！扩建第二层展厅、举办一场主题活动，并接下一项 VIP 委托赢得高额赏金吧！',rewardCash:680,rewardSat:6,reward:'¥680 · 品牌好评 +2 · 满意度 +6',
+ {id:5,title:'第六章 · 立体华厦',npc:'建筑顾问',quote:'生意红火！扩建第二层展厅、举办一场主题活动，并接下一项 VIP 委托赢得高额赏金吧！',rewardCash:680,rewardSat:6,reward:'¥680 · 品牌好评 +2 · 满意度 +6',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'旗舰空间建筑顾问'},
+  dilemma:{prompt:'B1 地下秀场落成，首场大秀你要主推哪一种调性？',
+   a:{title:'新中式非遗雅集',sub:'强化香云纱与盘扣工艺辨识度',tag:'东方高定',reply:'程慕远：“琉璃暖灯配提花真丝，这场秀肯定会成为春日街名片。”'},
+   b:{title:'法式通勤胶囊秀',sub:'贴近高频复购与日常穿搭',tag:'实穿风尚',reply:'程慕远：“即看即买的实穿系列转化最快，台下就能直接试穿下单。”'}},
+  encounter:['建筑顾问','展厅已经小有名气，试着扩建二层、壮大团队并举办一场主题活动吧！','fashion_show','去活动面板策划一场走秀或主题宣传，全街都会来看！'],
   steps:()=>[
    {text:'扩建至 2 层以上',ok:(s.floors||1)>=2,icon:'door',action:'task:ch6_floors'},
    {text:'举办 1 场主题活动/走秀',ok:(s.showCount||0)>=1,icon:'crown',action:'fashion_show'},
    {text:'完成 1 项 VIP 委托',ok:(s.commissions?.length||0)>=1,icon:'gift',action:'commissions'}
   ]},
- {title:'第七章 · 连锁盛世',npc:'商业街总会长',quote:'最后一步！开设连锁分店、完成 2 项 VIP 委托，累计营业额冲刺 ¥6,000，缔造时尚帝国！',rewardCash:1288,rewardSat:100,reward:'¥1,288 · 品牌好评 +2 · 满意度 100%',
+ {id:6,title:'第七章 · 连锁盛世',npc:'商业街总会长',quote:'最后一步！开设连锁分店、完成 2 项 VIP 委托，累计营业额冲刺 ¥6,000，缔造时尚帝国！',rewardCash:1288,rewardSat:100,reward:'¥1,288 · 品牌好评 +2 · 满意度 100%',
+  conflict:'',heirloomCode:null,heirloomName:'',grandmaNote:'',nextHook:'',
+  cast:{src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'春日街时尚盛典评审'},
+  dilemma:{prompt:'两家连锁分店同步开业，商业街盛典邀你确立《人靠衣装》的长期定位。',
+   a:{title:'一城一格买手馆',sub:'每间分店保留独立美学主题',tag:'精品连锁',reply:'林婉清：“每家分店都像一座小展厅，这才是真正的百年衣阁气度。”'},
+   b:{title:'标准旗舰全品类',sub:'男女童配饰珠宝一站式配齐',tag:'规模旗舰',reply:'林婉清：“全家庭都能在这里挑到合身衣裳，你的品牌已经站稳了。”'}},
+  encounter:['商业街总会长','最后一程：开设分店、接下 VIP 委托，向 ¥6,000 连锁盛世冲刺！','commissions','左墙委托板和地图里都有高额 VIP 委托，完成后赏金丰厚。'],
   steps:()=>[
    {text:'开设 1 间连锁分店',ok:(d.count||1)>=2,icon:'shop',action:'分店'},
    {text:'完成 2 项 VIP 委托',ok:(s.commissions?.length||0)>=2,icon:'gift',action:'commissions'},
    {text:'累计营收 ¥6,000',ok:s.totalSales>=6000,icon:'coin',action:'收银'}
   ]}
 ]
-const STORY_CAST=[
- {src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'春日街老裁缝 · 开业引路人'},
- {src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'新中式高定贵宾 · 艺术收藏家'},
- {src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'织造工坊主理人 · 面料顾问'},
- {src:'/portraits/cust_commute_browse.webp',name:'顾清韵',role:'建筑杂志主编 · 春日街会长'},
- {src:'/portraits/staff_female_welcome.webp',name:'苏掌柜',role:'百年衣阁见证人'},
- {src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'旗舰空间建筑顾问'},
- {src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'春日街时尚盛典评审'}
-]
+const storiesData=STORY_ARCS
+const STORY_CAST=STORY_ARCS.map(arc=>arc.cast)
+const STORY_DILEMMAS=STORY_ARCS.map(arc=>arc.dilemma)
+window.STORY_ARCS=STORY_ARCS
 function routeEffect(idx,side){
  if(idx===2||idx===5)return side==='a'?'原创每单 +¥'+(idx===2?6:4):'复产 +1 件'
  return side==='b'?'常规客流间隔 −0.2 秒':idx===1?'熟客预算 +¥8':'顾客预算 +¥3'
@@ -344,29 +381,6 @@ function shopNotes(){
 function saleText(t){
  return ['货款 ¥'+fmt(t.subtotal),...Object.entries(t.extras).map(([k,v])=>k+' +¥'+fmt(v)),'实收 ¥'+fmt(t.total)].join(' · ')
 }
-const STORY_DILEMMAS=[
- {prompt:'距开幕还有十分钟。林婉清捏起腰边问：“这样见策展人，合适吗？”',
-  a:{title:'收紧腰线，手缝暗针',sub:'她愿意多等五分钟',tag:'口碑优先',reply:'林婉清：“连针脚都看不见。明天，我带位挑剔的朋友来。”'},
-  b:{title:'换一件合身的现货',sub:'让她赶上开幕致辞',tag:'现金优先',reply:'林婉清：“正好赶上。明天给我留一件，我替同事来试。”'}},
- {prompt:'林婉清明晚画廊酒会急需收半寸真丝旗袍腰线，但晚高峰收银台正在排队。',
-  a:{title:'接下加急改衣',sub:'优先兑现 VIP 承诺 · 赢得策展圈口碑',tag:'高定口碑',reply:'林婉清：“太贴心了！周末我一定带画廊的朋友们来选春装。”'},
-  b:{title:'推荐现货丝绒披肩',sub:'不占裁缝工位 · 稳保门市排队',tag:'稳保效率',reply:'林婉清：“这条披肩很衬肤色，旗袍我下周再约时间来改。”'}},
- {prompt:'原创设计台首款成衣出样，工坊问你要走限量小批还是大众走量？',
-  a:{title:'限量重工真丝',sub:'单件高溢价 · 塑造设计师名片',tag:'高定路线',reply:'程慕远：“重工暗纹在自然光下最有记忆点，适合放在主橱窗。”'},
-  b:{title:'精梳棉百搭走量',sub:'复购率高 · 快速铺满货架',tag:'走量稳盘',reply:'程慕远：“百搭基础款周转快，新店初期能把货架稳稳托住。”'}},
- {prompt:'顾清韵想在店里拍摄一期《春日街美学》杂志专题，但需要腾出半小时安静陈列。',
-  a:{title:'开放午后专场拍摄',sub:'借杂志曝光提升品牌格调',tag:'品牌声望',reply:'顾清韵：“谢谢配合，下期专栏我会重点写你们家的试衣间光影。”'},
-  b:{title:'邀请融入真实营业画面',sub:'不中断接待 · 展现热闹烟火气',tag:'实景运营',reply:'顾清韵：“真实的客人试衣镜头反而更有生命力，就这么拍！”'}},
- {prompt:'店铺口碑传开，手里有了一笔余钱，你打算先投向空间还是人手？',
-  a:{title:'先扩 156㎡ 华堂',sub:'拉高陈列容量与客单空间',tag:'空间先行',reply:'苏掌柜：“门面宽敞了，大件风衣和礼服才能真正撑出气场。”'},
-  b:{title:'先培优核心班底',sub:'提升收银理货自动化效率',tag:'团队先行',reply:'苏掌柜：“有靠谱的掌柜班底坐镇，后面开分店才不手忙脚乱。”'}},
- {prompt:'B1 地下秀场落成，首场大秀你要主推哪一种调性？',
-  a:{title:'新中式非遗雅集',sub:'强化香云纱与盘扣工艺辨识度',tag:'东方高定',reply:'程慕远：“琉璃暖灯配提花真丝，这场秀肯定会成为春日街名片。”'},
-  b:{title:'法式通勤胶囊秀',sub:'贴近高频复购与日常穿搭',tag:'实穿风尚',reply:'程慕远：“即看即买的实穿系列转化最快，台下就能直接试穿下单。”'}},
- {prompt:'两家连锁分店同步开业，商业街盛典邀你确立《人靠衣装》的长期定位。',
-  a:{title:'一城一格买手馆',sub:'每间分店保留独立美学主题',tag:'精品连锁',reply:'林婉清：“每家分店都像一座小展厅，这才是真正的百年衣阁气度。”'},
-  b:{title:'标准旗舰全品类',sub:'男女童配饰珠宝一站式配齐',tag:'规模旗舰',reply:'林婉清：“全家庭都能在这里挑到合身衣裳，你的品牌已经站稳了。”'}}
-]
 function storyChoiceKey(idx){return 'boutique.dilemma.v1.'+[invite,d?.at||0].join('.')+'.'+idx}
 function getStoryChoice(idx){
  if(s.storyChoices?.[idx])return s.storyChoices[idx]
@@ -2291,16 +2305,8 @@ function toast(t){
 function set(q,html){let el=$(q);if(el._html!==html){el.innerHTML=html;el._html=html}}
 const clockText=m=>[Math.floor(m/60)%24,m%60].map(n=>String(n).padStart(2,'0')).join(':')
 const hoursText=()=>clockText(s.hours[0])+' – '+clockText(s.hours[1])+(s.hours[1]<s.hours[0]?' 次日':'')
-// A single non-modal line, with encounter history scoped to this shop.
-const encounters=[
- ['苏掌柜','林婉清赶着去画展，腰身松了半寸。先结账，再去改衣台看看。','裁剪','这件衣服还差一道收边，来帮帮我吧。'],
- ['林小姐','想让街坊认识这里？先找一家新工坊吧。','商城','签好工坊，把新款挂到门外海报上吧。'],
- ['织造大师','橱窗里还缺一件你亲手设计的衣服。','设计','画好第一款，再请导购拿给客人看看。'],
- ['春日街会长','街坊都来了，看看店里的招待还缺什么。','service_desk','客人等得久了，送杯茶会让他们开心些。'],
- ['苏掌柜','这家店越来越热闹了，准备扩店吧！','收银','扩好店，累计营业额达到 ¥1,200 就能挂金匾了。'],
- ['建筑顾问','展厅已经小有名气，试着扩建二层、壮大团队并举办一场主题活动吧！','fashion_show','去活动面板策划一场走秀或主题宣传，全街都会来看！'],
- ['商业街总会长','最后一程：开设分店、接下 VIP 委托，向 ¥6,000 连锁盛世冲刺！','commissions','左墙委托板和地图里都有高额 VIP 委托，完成后赏金丰厚。']
-]
+// A single non-modal line, with encounter history scoped to this shop (derived from STORY_ARCS).
+const encounters=STORY_ARCS.map(arc=>arc.encounter)
 const storySession=new Set()
 let storyUntil=0,storyRetry=0,storyClaim=false,storyShop='',storyStart=0
 function storyLine(who,text,chIdx){

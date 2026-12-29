@@ -1116,4 +1116,44 @@ class ShopTest(unittest.TestCase):
         finally:
             game.BALANCE['ch1PromiseEnabled']=old_flag
 
+    def _edit_db(self, fn):
+        with game.closing(sqlite3.connect(game.DB)) as db, db:
+            data=json.loads(db.execute('select data from state').fetchone()[0])
+            fn(data)
+            db.execute('update state set data=?',(json.dumps(data),))
+
+    def test_b0_old_save_compatibility(self):
+        # 1) Brand-new save: no ch1 field, storyChoices empty, story_ready unchanged
+        v_new=view('OS1')
+        self.assertNotIn('ch1',v_new['shop'])
+        self.assertEqual(v_new['shop']['stories'],[])
+        self.assertEqual(v_new['shop'].get('storyChoices',{}),{})
+
+        # 2) Legacy save: Ch1 done & choice A already locked BEFORE ch1 dict existed -> settle must NOT overwrite choice or inject autoDefault
+        command('OS2','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self._edit_db(lambda w: w['users']['OS2']['shops'][0].update(stories=[0],storyChoices={'0':'a'}))
+        self._edit_db(lambda w: w['users']['OS2']['shops'][0].pop('ch1',None))
+        self.clock.return_value=700.0
+        closed_os2=command('OS2','close')
+        self.assertEqual(closed_os2['shop']['storyChoices']['0'],'a')
+        self.assertNotIn('ch1',closed_os2['shop'])
+
+        # 3) Legacy save: Ch1 done & Commission 0 already claimed -> duplicate claim rejected, cash unchanged even if ch1 succeeds
+        command('OS3','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self._edit_db(lambda w: w['users']['OS3']['shops'][0].update(stories=[0],commissions=[0],ch1=dict(choice='a',autoDefault=False,promiseDay=1,result='success',completedSource='alter',completedDay=1)))
+        cash_before=view('OS3')['cash']
+        with self.assertRaises(ValueError):
+            command('OS3','claim_commission',id=0)
+        self.assertEqual(view('OS3')['cash'],cash_before)
+
+        # 4) Legacy save: Chapters 0..6 already completed -> stories array intact, re-claim rejected, no duplicate reward
+        command('OS4','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self._edit_db(lambda w: w['users']['OS4']['shops'][0].update(stories=[0,1,2,3,4,5,6],storyChoices={str(k):'a' for k in range(7)}))
+        cash_os4=view('OS4')['cash']
+        for ch in range(7):
+            with self.assertRaises(ValueError):
+                command('OS4','story',chapter=ch)
+        self.assertEqual(view('OS4')['shop']['stories'],[0,1,2,3,4,5,6])
+        self.assertEqual(view('OS4')['cash'],cash_os4)
+
 if __name__=='__main__':unittest.main()
