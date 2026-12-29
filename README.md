@@ -409,3 +409,7 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 [实现与验证范围](docs/PHASE_C.md) · [迭代记录](docs/ITERATION_PLAN_AND_LOG.md) · [脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)
 
 [Phase D 测试与真机验收](docs/PHASE_D.md) · [弱网与游客绑定案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/lost-reply-and-guest-save.md)
+
+### 外婆的传家珍宝
+
+新店引导点击「珍宝 360°」，或在一楼章节卡打开免费鉴赏。以 JWL08 为首展，六组共 18 件，展览数据独立于店铺解锁。手镯在检视台使用高细分网格与物体空间玉纹，卖场继续使用原资产。运行 python verify_phase_c.py 验证展览切换、退出和新手收银。参见[鉴赏权限案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)。

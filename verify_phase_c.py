@@ -34,7 +34,26 @@ def verify():
             assert page.evaluate('JSON.stringify(s.extUnlocked)')==unlocked
             page.screenshot(path=out/'heirloom.png')
             assert '独立绒袋' in page.inner_text('#fiDetailCard')
+            assert '冰种翡翠手镯' in page.inner_text('#fiDetailCard')
+            rows=page.locator('#fiExhibits button')
+            assert rows.count()==18
+            page.click('#fiViewDock [data-cam=collar]')
+            page.wait_for_timeout(750)
+            page.screenshot(path=out/'jade-close.png')
+            for i in range(18):
+                rows.nth(i).click()
+                assert rows.nth(i).inner_text().split()[-1] in page.inner_text('#fiDetailCard')
+                if i==9:assert '戒圈' in page.inner_text('#fiDetailCard')
+                if i in (4,8,9,17):
+                    page.wait_for_timeout(500)
+                    page.screenshot(path=out/f'jewel-{i}.png')
+            page.set_viewport_size({'width':844,'height':390})
+            rows.first.click()
+            page.wait_for_timeout(450)
+            page.screenshot(path=out/'jade-mobile.png')
+            assert page.evaluate('JSON.stringify(s.extUnlocked)')==unlocked
             page.click('#fiCloseBtn')
+            page.set_viewport_size({'width':1280,'height':720})
             page.click('[data-a="practice:walk"]')
             page.wait_for_function("atTill()",timeout=45000)
             # Exercise the normal command path with scripted gestures, no teleport.

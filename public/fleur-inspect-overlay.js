@@ -51,6 +51,25 @@ body.editing #fleurMasterStationBtn, body.working #fleurMasterStationBtn { displ
 }
 #fleurInspectOverlay.open { display: block; }
 #fleurInspectCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+#fleurInspectCanvas{touch-action:none}
+#fleurInspectOverlay.exhibit{background:radial-gradient(ellipse at 50% 43%,#52645a,#22342e 50%,#101a18)}
+#fleurInspectOverlay.exhibit .fi-master-drawer{display:flex;border-radius:8px}
+.exhibit #fiSearchInput,.exhibit #fiDeptTabs,.exhibit .fi-count-bar{display:none}
+#fiExhibits{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:#203b32}
+#fiExhibits h4{margin:14px 8px 5px;font-size:12px;letter-spacing:2px;color:#826338}
+#fiExhibits h4:first-child{margin-top:4px}
+#fiExhibits button{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;background:none;box-shadow:none;border:0;border-bottom:1px solid #d8cebc;border-radius:0;text-align:left;font-size:13px;color:#293c34;padding:5px 9px;white-space:normal}
+#fiExhibits button span{font:12px Georgia;color:#926a35}
+#fiExhibits button:hover{background:#e2d8c5}
+#fiExhibits button[aria-pressed=true]{background:#164839;color:#fffaf0;border-radius:5px}
+#fiExhibits button[aria-pressed=true] span{color:#eecf92}
+.exhibit #fiItemList{display:none}
+.exhibit #fiDetailCard{border-radius:8px}
+#fiDetailCard .jadeMemory{font:15px/1.7 Georgia,serif;color:#245744;margin:12px 0}
+@media(max-height:500px){
+ .exhibit #fiExhibits button{min-height:44px;padding:3px 5px;font-size:12px}
+ .exhibit #fiMasterDrawer,.exhibit #fiDetailCard{width:24vw}
+}
 #fleurInspectCanvas:active { cursor: grabbing; }
 
 .fi-topbar {
@@ -193,6 +212,7 @@ overlay.innerHTML = `
     <button class="fi-close" id="fiCloseBtn" type="button">返回店铺 (ESC)</button>
   </div>
   <aside class="fi-master-drawer" id="fiMasterDrawer">
+    <div id="fiExhibits" hidden></div>
     <input class="fi-search" id="fiSearchInput" type="search" placeholder="搜索款号 / 品名 / 类别..." />
     <div class="fi-dept-tabs" id="fiDeptTabs"></div>
     <div class="fi-count-bar"><span id="fiListCount">全店藏品</span><span>点击任意单品 360° 精模检视</span></div>
@@ -215,6 +235,8 @@ let renderer, scene, camera, pbr, stageEnv, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
+let exhibitIndex = -1, exhibits = [], jadeActive = false
+const exhibitList = document.getElementById('fiExhibits')
 let masterItems = [], masterDept = -1, masterQuery = '', activeMasterUid = ''
 
 function buildDefaultEmbroidery() {
@@ -337,29 +359,50 @@ async function initStage() {
     pitch = T.MathUtils.clamp(pitch + (e.clientY - ly) * 0.006, -0.60, 0.65)
     lx = e.clientX; ly = e.clientY
   })
-  cv.addEventListener('pointerup', () => { drag = false })
+  for(const event of ['pointerup','lostpointercapture','pointercancel'])cv.addEventListener(event,()=>{drag=false})
   cv.addEventListener('wheel', e => { dist = T.MathUtils.clamp(dist * (1 + e.deltaY * 0.0007), 0.36, 2.2) }, { passive: true })
   window.addEventListener('resize', fitStudio)
   const observer=new ResizeObserver(fitStudio)
   overlay.querySelectorAll('.fi-master-drawer,.fi-card,.fcb-drawer,.fcb-card').forEach(el=>observer.observe(el))
 }
 
+// Notes are keyed by catalogue code, independent of the exhibition order.
+const jewelNotes={
+ JWL01:['18K 金细链，中央一颗亮色主石。','沿链身转到侧面，观察细爪如何托起主石。'],
+ JWL02:['海水珍珠 · 乳白珠层映出柔和的暖光。','顺着弧线观察珠粒之间的间隔和光泽变化。'],
+ JWL03:['金色细链与星芒形吊坠。','斜看星角，棱边的反光会依次亮起。'],
+ JWL04:['培育钻石 · 明亮切面与浅色金属耳托。','两枚耳钉成对陈列，侧面可见托座的高度。'],
+ JWL05:['鎏金耳环 · 金面与雕花的暗部相衬。','缓转耳环，细看外沿的纹样和内圈轮廓。'],
+ JWL06:['细长金属耳坠，末端缀有珍珠。','从正面看左右对称，侧看珍珠与吊杆的连接。'],
+ JWL07:['星河手链 · 金属细链间点缀亮石。','转过光源，细看链节上断续的亮点。'],
+ JWL09:['钻石主石与浅色金属戒圈，戒肩点缀小钻。','高爪托起主石，侧面可见主石下方的透光空间。'],
+ JWL10:['山茶花胸针 · 金属花瓣衬托珍珠。','倾斜花面，比较花心的柔光与花瓣边缘的锐光。'],
+ JWL11:['细脚链 · 贝母在斜光下泛出柔和珠光。','沿链身看贝母与金属衔接处的细小转折。'],
+ JWL12:['点翠步摇 · 青蓝花饰与金色簪身。','从侧面观察簪头的层次与垂饰的长短。'],
+ JWL13:['玉兰发钗 · 金色枝梗托起玉兰花。','转动发钗，看花瓣从花苞向外舒展。'],
+ JWL14:['和田玉佩 · 暖白玉色配编绳。','镂空处透出背景，玉边留有柔和的圆角。'],
+ JWL15:['翠玉平安扣 · 青绿色玉面，中间留圆孔。','内外两圈同心，弧面从外缘向孔口平缓过渡。'],
+ JWL16:['黑曜石袖扣 · 深色石面嵌入金属包边。','转至背面观察袖扣的固定结构。'],
+ JWL17:['鎏金领针 · 细长针身与装饰针头。','侧光下，细看针头边缘和针身的收束。'],
+ JWL18:['机械腕表 · 金属表壳配皮质表带。','观察表圈、表冠和表耳之间的层次。']
+}
 function renderDetailCard(tgt) {
   const card = document.getElementById('fiDetailCard')
   const catItem = tgt.catalogItem || { id: tgt.sku >= 0 ? tgt.sku : 0, name: tgt.name, color: tgt.color || '#b89f86' }
   const jewelry = catItem.dept === 4
-  const views = jewelry ? ['整体造型','链身细节','镶嵌特写','背面结构'] : ['全身轮廓','领口 / 五金细节','面料织纹特写','背面剪裁']
+  const views = jadeActive ? ['整镯','玉纹特写','内圈弧面','背面'] : jewelry ? ['整体造型','上部细节','工艺特写','背面结构'] : ['全身轮廓','领口 / 五金细节','面料织纹特写','背面剪裁']
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach((button,i)=>{ button.textContent=views[i] })
-  const craft = describeItemCraft(catItem, tgt.spec)
+  const note=jewelNotes[tgt.code || catItem.code]
+  const craft=note?{fabric:note[0],craft:note[1]}:describeItemCraft(catItem,tgt.spec)
   const code = tgt.code || (tgt.sku >= 0 && tgt.sku < 6 ? `F0${tgt.sku + 1}` : tgt.sku >= 6 ? `AT-${tgt.sku}` : 'ATELIER')
-  const priceText = tgt.heirloom ? '家藏' : tgt.price ? `¥ ${tgt.price}` : '精品陈列展品'
-  const stockText = tgt.heirloom ? '非卖品' : tgt.sku >= 0 ? `在架 ${tgt.onShelf ?? 0} 件 · 总库存 ${tgt.stock ?? 0} 件` : '货架精选陈列单品'
+  const priceText = tgt.heirloom ? '外婆家藏' : tgt.exhibit ? '特展藏品' : tgt.price ? `¥ ${tgt.price}` : '精品陈列展品'
+  const stockText = tgt.exhibit ? '仅供鉴赏' : tgt.sku >= 0 ? `在架 ${tgt.onShelf ?? 0} 件 · 总库存 ${tgt.stock ?? 0} 件` : '货架精选陈列单品'
   const tags = tgt.tags && tgt.tags.length ? tgt.tags : ['巴黎左岸静奢', '实品精模', '360° 工艺检视']
   const colorHex = tgt.color || catItem.color || '#b89f86'
 
   card.innerHTML = `
     <div class="fi-kicker">
-      <span>FLEUR · SAINT-GERMAIN</span>
+      <span>${tgt.exhibit ? '春日街 · 珠宝特展' : 'FLEUR · SAINT-GERMAIN'}</span>
       <span>${code}</span>
     </div>
     <h3 class="fi-item-name">${tgt.name || '精品单品'}</h3>
@@ -367,18 +410,19 @@ function renderDetailCard(tgt) {
       <span class="fi-price-main">${priceText}</span>
       <span class="fi-stock-meta">${stockText}</span>
     </div>
+    ${tgt.heirloom ? '<p class="jadeMemory">开店那天，外婆把这只镯子放进了我的针线匣。她说，迎着光转一转，就能看见里面的春天。</p>' : ''}
     <div class="fi-tags">${tags.map(t => `<span class="fi-tag">${t}</span>`).join('')}</div>
     <div class="fi-sec">
       <div class="fi-sec-title">${jewelry ? '金属与宝石 MATERIAL' : '面料与材质 FABRIC'}</div>
-      <p class="fi-sec-body">${craft.fabric}</p>
+      <p class="fi-sec-body">${jadeActive?'冰种翡翠 · 浅青底色里浮着浓绿的花，细看可见丝缕状白棉。':craft.fabric}</p>
       <div class="fi-swatch-row" ${jewelry ? 'style="display:none"' : ''}>
         <span class="fi-swatch-dot" style="background:${colorHex};"></span>
         <span>低饱和主色 ${colorHex.toUpperCase()}${tgt.spec?.motif ? ' · 含原创手绘印花' : ''}</span>
       </div>
     </div>
     <div class="fi-sec">
-      <div class="fi-sec-title">${jewelry ? '镶嵌与抛光' : '剪裁与细节工艺'} CRAFTSMANSHIP</div>
-      <p class="fi-sec-body">${craft.craft}</p>
+      <div class="fi-sec-title">${jadeActive ? '琢磨与抛光' : jewelry ? '镶嵌与抛光' : '剪裁与细节工艺'} CRAFTSMANSHIP</div>
+      <p class="fi-sec-body">${jadeActive?'整料取环，外缘饱满，内圈收圆。转动镯身，可沿弧面观察连续的抛光亮线。':craft.craft}</p>
     </div>
     <div class="fi-sec">
       <div class="fi-sec-title">陈列与护理标签 CARE & DISPLAY</div>
@@ -400,6 +444,60 @@ function resolveSculptedFallback(tgt) {
   return null
 }
 
+// A continuous polished cross section, with clouding sampled in object space
+// so the colour stays in the stone while the studio highlights move.
+function mountJade(){
+  const geo=new T.TorusGeometry(.306,.059,lowMemory?40:72,lowMemory?192:320)
+  geo.scale(1,1,1.12)
+  const pos=geo.attributes.position, colors=[]
+  const deep=new T.Color('#035035'), light=new T.Color('#64c695'), silk=new T.Color('#d5eed5')
+  const c=new T.Color()
+  const wave=(x,y,z)=>Math.sin(x+Math.sin(y*1.7))*Math.cos(y+Math.sin(z*2.1))*Math.sin(z+x*.65)
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const u=12*x+4*y,v=8*y-6*x,w=14*z+1.1
+    const cloud=wave(u,v,w)+.45*wave(u*2,v*2,w*2)+.19*wave(u*5,v*5,w*4)
+    const field=.42+.21*Math.sin(u-v*.4)+.29*cloud+.075*wave(u*10,v*8,w*8)
+    const vein=Math.pow(Math.max(0,Math.cos(11*v+2*Math.sin(u*3)+w*3+cloud*4)),10)
+    c.copy(deep).lerp(light,T.MathUtils.clamp(field,0,1)).lerp(silk,vein*.085)
+    colors.push(c.r,c.g,c.b)
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const jade=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.21,clearcoat:1,clearcoatRoughness:.105,ior:1.52,envMapIntensity:1.15})
+  jade.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
+      outgoingLight+=diffuseColor.rgb*(0.13+0.64*edge*edge);
+      #include <opaque_fragment>`)
+  }
+  const stone=new T.Mesh(geo,jade)
+  stone.position.y=.041
+  stageHolder.add(stone)
+  const lacquer=new T.MeshStandardMaterial({color:0x321e18,roughness:.32})
+  const brass=new T.MeshStandardMaterial({color:0xc99c58,metalness:.82,roughness:.29})
+  const velvet=new T.MeshStandardMaterial({color:0x192a23,roughness:.97})
+  function tier(radius,top,bottom,material){
+    const bevel=Math.min(.007,(top-bottom)*.3)
+    const profile=[[0,bottom],[radius-bevel,bottom],[radius,bottom+bevel],[radius,top-bevel],[radius-bevel,top],[0,top]]
+    const piece=new T.Mesh(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),96),material)
+    piece.scale.z=.66
+    stageHolder.add(piece)
+  }
+  tier(.214,-.362,-.39,lacquer)
+  tier(.203,-.357,-.363,brass)
+  tier(.196,-.329,-.357,lacquer)
+  tier(.182,-.321,-.329,velvet)
+  for(const x of [-.116,.116]){
+    const rest=new T.Mesh(new T.CylinderGeometry(.022,.028,.028,32),brass)
+    rest.position.set(x,-.309,0)
+    stageHolder.add(rest)
+  }
+  return ()=>{
+    stageHolder.children.forEach(o=>o.geometry.dispose())
+    for(const mat of [jade,lacquer,brass,velvet])mat.dispose()
+  }
+}
+
 function mountTarget(tgt) {
   if (releaseCurrent) { releaseCurrent(); releaseCurrent = null }
   stageHolder.clear()
@@ -409,6 +507,15 @@ function mountTarget(tgt) {
   targetY = 0.0
   yaw = 0.16; pitch = 0.05; dist = 1.4
 
+  jadeActive=tgt.catalogItem?.code==='JWL08'||tgt.code==='JWL08'
+  for(const b of overlay.querySelectorAll('[data-cam]'))b.classList.toggle('on',b.dataset.cam==='full')
+  if(jadeActive){
+    releaseCurrent=mountJade()
+    yaw=.16; pitch=.09
+    pivot.rotation.set(pitch,yaw,0)
+    renderDetailCard(tgt)
+    return
+  }
   const upgradedFallback = resolveSculptedFallback(tgt)
   if ((tgt.mode === 'sku' && tgt.sku >= 0) || upgradedFallback) {
     const isClassicBlouse = (!upgradedFallback && tgt.sku === 0 && heroHanger && heroBlouse)
@@ -499,11 +606,13 @@ function loop(now) {
   const dt = Math.max(0.001, Math.min(0.05, (now - prevT) / 1000))
   prevT = now
   if (pivot) {
-    if (autoSpin) yaw += dt * 0.24
+    if (autoSpin) yaw += dt * (jadeActive ? 0.145 : 0.24)
     pivot.rotation.y += (yaw - pivot.rotation.y) * Math.min(1, dt * 8)
     pivot.rotation.x += (pitch - pivot.rotation.x) * Math.min(1, dt * 8)
     pivot.position.x += (targetX - pivot.position.x) * Math.min(1, dt * 8)
   }
+  const zoom=(jadeActive||exhibitIndex>=0)?Math.min(1,camera.aspect):1
+  if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   camera.position.set(0, targetY + 0.02, dist)
   camera.lookAt(0, targetY, 0)
   renderer.render(scene, camera)
@@ -530,15 +639,59 @@ window.__fleurInspectItem = async (rawItem) => {
   if (entry) openSingleInspect(entry)
 }
 
-window.inspectHeirloom = () => {
-  const jewel = window.__fleurStudioAPI?.getAllCatalogItems?.().find(item => item.dept === 5)
-  if (jewel) {
-    // Preview a copy only. The catalogue and shop permissions stay unchanged.
-    const preview = openSingleInspect({...jewel,locked:false,heirloom:true,fixtureHint:'绒面颈架'})
-    document.getElementById('fiTopBanner').textContent = '外婆的传家珍宝 · 仅供鉴赏 · 拖动旋转'
-    return preview
+const collections=[
+  ['传家之玉',[8,14,15]], ['项链',[1,2,3]], ['耳饰',[4,5,6]],
+  ['戒指与链饰',[9,7,11]], ['胸针与发饰',[10,12,13]], ['袖扣与腕表',[16,17,18]]
+]
+function chooseJewel(index){
+  exhibitIndex=index
+  const item=exhibits[index]
+  document.getElementById('fiTopBanner').textContent='外婆的传家珍宝 · '+(index+1)+' / '+exhibits.length+' · 拖动旋转'
+  for(const b of exhibitList.querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.jewel===index))
+  exhibitList.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'})
+  mountTarget(item)
+}
+exhibitList.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-jewel]')
+  if(button)chooseJewel(+button.dataset.jewel)
+})
+window.inspectHeirloom=async()=>{
+  if(isOpen)return
+  const items=window.__fleurStudioAPI?.getAllCatalogItems?.()||[]
+  exhibits=[]
+  exhibitList.replaceChildren()
+  for(const [title,ids] of collections){
+    const h=document.createElement('h4')
+    h.textContent=title
+    exhibitList.append(h)
+    for(const id of ids){
+      const item=items.find(x=>x.code==='JWL'+String(id).padStart(2,'0'))
+      if(!item)continue
+      const button=document.createElement('button')
+      button.type='button'
+      button.dataset.jewel=exhibits.length
+      button.innerHTML='<span>'+item.code.slice(-2)+'</span>'
+      button.append(item.name)
+      exhibitList.append(button)
+      exhibits.push({...item,exhibit:true,heirloom:id===8,fixtureHint:id===8?'乌木描金镯座':'绒面展台'})
+    }
   }
-  return openMasterStation()
+  if(!exhibits.length)return
+  isOpen=true; isMasterMode=false; prevT=null
+  overlay.classList.add('open','exhibit')
+  exhibitList.hidden=false
+  exhibitList.inert=true
+  await initStage()
+  exhibitList.inert=false
+  if(!isOpen||!overlay.classList.contains('exhibit'))return
+  exhibitList.scrollTop=0
+  autoSpin=true
+  const spin=document.getElementById('fiSpinBtn')
+  spin.classList.add('on')
+  spin.textContent='缓转: 开'
+  chooseJewel(0)
+  fitStudio()
+  rafId=requestAnimationFrame(loop)
 }
 
 async function openMasterStation() {
@@ -571,7 +724,11 @@ function closeInspect() {
   stageHolder?.clear()
   renderer?.renderLists?.dispose?.()
   if (lowMemory && renderer) renderer.setSize(1, 1, false)
-  overlay.classList.remove('open', 'master')
+  overlay.classList.remove('open', 'master','exhibit')
+  exhibitList.hidden=true
+  exhibitIndex=-1
+  exhibits=[]
+  jadeActive=false
 }
 
 // Responsive 100ms aim + proximity polling with 300ms lock hysteresis so clicking the button NEVER drops the target!
@@ -638,6 +795,10 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
   else if (cam === 'collar') { autoSpin = false; yaw = 0.06; pitch = 0.10; dist = 0.52; targetY = 0.16 }
   else if (cam === 'fabric') { autoSpin = false; yaw = -0.18; pitch = 0.02; dist = 0.42; targetY = -0.04 }
   else if (cam === 'back') { autoSpin = false; yaw = Math.PI + 0.12; pitch = 0.06; dist = 1.4; targetY = 0.0 }
+  if(jadeActive){
+    if(cam==='collar'){targetY=.347;dist=.46;pitch=.08}
+    if(cam==='fabric'){targetY=-.241;dist=.52;pitch=-.26}
+  }
   const sp = document.getElementById('fiSpinBtn')
   sp.textContent = autoSpin ? '缓转: 开' : '缓转: 关'
   sp.classList.toggle('on', autoSpin)
