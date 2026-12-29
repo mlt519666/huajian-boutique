@@ -118,6 +118,20 @@ def ad_budget(user,now,shop_day=None):
         )
     return dict(day=day,shopDay=cur_day,globalLeft=total,cashLeft=left,slots=slots)
 
+def ad_quotes(shop, user, cash_left):
+    """Preview only. Recompute inside the award transaction with current limits."""
+    rw=BALANCE['adRewards']
+    sales=(shop.get('bill') or {}).get('sales',0)
+    daily=max(rw['dailyBonusMin'],sales*rw['dailyBonusRate'])
+    level=shop['level']
+    vip=rw['vipTiers'][2 if level>=6 else 1 if level>=4 else 0]
+    offline=(user.get('offlinePending') or {}).get('amount',0)
+    return dict(ad_daily_bonus=round(min(cash_left,float(rw['dailyBonusCap']),daily),1),
+                ad_relief=min(float(rw['reliefCap']),cash_left),
+                ad_vip_visit=min(cash_left,float(vip)),
+                ad_offline_double=min(cash_left,offline),
+                ad_fabric=int(rw['fabricRollsPerAd']))
+
 def authorize_ad(user,action,now,shop_day=None):
     budget=ad_budget(user,now,shop_day)
     slot=budget['slots'][action]
@@ -1016,6 +1030,7 @@ def run(world,u,p,now):
             mins=min(360,int((now-me['lastActiveAt'])//60))
             amt=round(min(360.0,max(30.0,mins*(8+s['level']*4+len(s.get('staff',[]))*5))),1)
             me['offlinePending']=dict(amount=amt,minutes=mins,at=now)
+        budget['quotes']=ad_quotes(s,me,budget['cashLeft'])
         wh_used=sum(s['stock'])+sum(s.get('extStock',{}).values())+sum(q['qty'] for q in s.get('orders',[]))
         trial=me.get('flagshipTrial')
         trial_view=None
@@ -2166,19 +2181,14 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取周转补贴','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(me['cash']<100,'当前资金充足，无需应急周转补贴')
-        relief_cap=float(BALANCE.get('adRewards',{}).get('reliefCap',85))
-        ad_cash=min(relief_cap,cash_left)
+        ad_cash=ad_quotes(s,me,cash_left)[a]
         me['cash']=round(me['cash']+ad_cash,1)
         s['last']=f'应急周转补贴已到账 +¥{ad_cash}（今日 {me["adReliefCountToday"]}/2）'
     elif a=='ad_daily_bonus':
         check(not fi and not w,'仅店主本人可领取日结补贴','E_PERMISSION')
         check(s['closed'] and s.get('bill'),'请先打烊生成营业日报后再领取')
         check(not s['bill'].get('adBonusClaimed'),'本日营业补贴已领取','E_DUPLICATE')
-        rw=BALANCE.get('adRewards',{})
-        rate=float(rw.get('dailyBonusRate',0.15))
-        bmin=float(rw.get('dailyBonusMin',35))
-        bcap=float(rw.get('dailyBonusCap',110))
-        ad_cash=bonus=round(min(cash_left,bcap,max(bmin,s['bill'].get('sales',0)*rate)),1)
+        ad_cash=bonus=ad_quotes(s,me,cash_left)[a]
         s['bill']['adBonusClaimed']=True
         s['bill']['adBonus']=bonus
         me['cash']=round(me['cash']+bonus,1)
@@ -2243,7 +2253,7 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取面料补给','E_PERMISSION')
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2 or len(s['designs'])>floor.BASE_COUNT or 'W12' in s.get('wholesalers',[]),'需达 Lv.2、创作原创或签约面料商后解锁')
-        rolls=int(BALANCE.get('adRewards',{}).get('fabricRollsPerAd',1))
+        rolls=ad_quotes(s,me,cash_left)[a]
         s['fabricRolls']=s.get('fabricRolls',0)+rolls
         s['last']=f'🧵 免费高定面料补给到账 +{rolls} 卷（当前 {s["fabricRolls"]} 卷 · 今日 {me["adFabricCountToday"]}/{AD_SLOTS["ad_fabric"]["limit"]}）'
     elif a=='ad_vip_visit':
@@ -2251,11 +2261,9 @@ def run(world,u,p,now):
         check(not s.get('ticket'),'请先完成当前收银单','E_IN_TRANSIT')
         check(s['level']>=2,'需店铺达 Lv.2 后开放时尚博主探店邀约')
         rw=BALANCE.get('adRewards',{})
-        tiers=rw.get('vipTiers',[90,130,160])
         vip_rev=int(rw.get('vipReviews',1))
         vip_sec=int(rw.get('vipPromoSeconds',45))
-        raw_amt=float(tiers[2] if s['level']>=6 else tiers[1] if s['level']>=4 else tiers[0])
-        ad_cash=amt=min(cash_left,raw_amt)
+        ad_cash=amt=ad_quotes(s,me,cash_left)[a]
         me['cash']=round(me['cash']+amt,1)
         s['sales']=round(s['sales']+amt,1);s['totalSales']=round(s['totalSales']+amt,1);s['profit']=round(s['profit']+amt,1)
         s['vipCount']=s.get('vipCount',0)+1
@@ -2327,7 +2335,7 @@ def run(world,u,p,now):
         check(not fi and not w,'仅店主本人可领取托管收益','E_PERMISSION')
         pend=me.get('offlinePending')
         check(pend and pend.get('amount',0)>0,'当前没有待领取的托管收益')
-        ad_cash=min(cash_left,pend['amount']) if a=='ad_offline_double' else 0
+        ad_cash=ad_quotes(s,me,cash_left)[a] if a=='ad_offline_double' else 0
         gain=round(pend['amount']+ad_cash,1)
         me['offlinePending']=None;me['lastActiveAt']=now
         me['cash']=round(me['cash']+gain,1);s['profit']=round(s['profit']+gain,1)

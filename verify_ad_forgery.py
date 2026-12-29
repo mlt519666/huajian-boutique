@@ -178,7 +178,9 @@ def check_awards():
         if a=='ad_relief':user['cash']=20
         if a=='ad_offline_double':user['offlinePending']=dict(amount=360,minutes=60,at=NOW)
         if a=='ad_restock_size':s['shelf'][0]=s['ledgerIn'][0]=0
-        baseline=game.run(deepcopy(state),'owner',None,NOW)['shop']
+        view=game.run(deepcopy(state),'owner',None,NOW)
+        baseline=view['shop']
+        quotes=view['adBudget']['quotes']
         d=claim(state,a,floor=2)
         t=d['shop']
         assert d['adBudget']['globalLeft']==9
@@ -200,6 +202,11 @@ def check_awards():
             print(a,'OK')
             continue
         cash=round(d['cash']-user['cash'],1)
+        if a=='ad_fabric':
+            assert quotes[a]==t['fabricRolls']-baseline['fabricRolls']
+        elif a in quotes:
+            base=view['offlinePending']['amount'] if a=='ad_offline_double' else 0
+            assert quotes[a]==round(cash-base,1),(a,quotes[a],cash,base)
         assert cash==dict(ad_vip_visit=160,ad_daily_bonus=110,ad_relief=85,ad_offline_double=520).get(a,0),(a,cash)
         if a=='skip_build':assert t['floorMeta']['2']['readyAt']==NOW
         if a=='ad_daily_bonus':assert t['bill']['adBonusClaimed']

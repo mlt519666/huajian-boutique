@@ -419,3 +419,7 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 [珠宝检视台制作笔记与同角度实拍](docs/JEWELRY_OPTICS.md) · [设计知识库技术记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-optics-field-notes.md)
 
 [暗场火彩、展墙焦散与模拟佩戴](docs/JEWELRY_FIRE.md) · [设计知识库同步记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-fire-field-notes.md)
+
+## 激励福利验收
+
+运行 `python verify_ad_forgery.py` 核对开放阶段、领取限制、奖励预览与实际入账。安装 Playwright 和 Edge 后运行 `python verify_ad_ui.py`，使用临时数据库和本地试玩凭证检查第 1–3 天的入口、退出、到账与冷却。截图保存到 `.local/phase_d/perks-day*.png`。试玩验证不覆盖 TapTap 正式广告回调。参见[预览与结算案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)。
