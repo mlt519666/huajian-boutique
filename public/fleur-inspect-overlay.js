@@ -1,4 +1,4 @@
-import {buildJewel} from './jewelry-studio.js?v=1'
+import {buildJewel,polishMap} from './jewelry-studio.js?v=2'
 // FLEUR · Dual-Mode 360° Atelier Inspect Studio
 // Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
@@ -466,6 +466,11 @@ function mountJade(){
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const jade=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.21,clearcoat:1,clearcoatRoughness:.105,ior:1.52,envMapIntensity:1.15})
+  const polish=polishMap(lowMemory)
+  jade.clearcoatRoughnessMap=polish
+  jade.clearcoatRoughness=.20
+  jade.ior=1.62
+  if(!lowMemory)Object.assign(jade,{transmission:.17,thickness:.105,attenuationDistance:.2,attenuationColor:new T.Color(0x82dbab)})
   jade.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
@@ -496,6 +501,7 @@ function mountJade(){
   }
   return ()=>{
     stageHolder.children.forEach(o=>o.geometry.dispose())
+    polish.dispose()
     for(const mat of [jade,lacquer,brass,velvet])mat.dispose()
   }
 }

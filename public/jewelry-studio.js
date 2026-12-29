@@ -1,5 +1,108 @@
 import * as T from './three.module.min.js'
 
+// A seeded polish map keeps scuffs fixed to the UVs as the light moves.
+// The green channel modulates roughness. Bump uses the same height field.
+export function polishMap(low){
+  const canvas=document.createElement('canvas'),n=low?256:512
+  canvas.width=canvas.height=n
+  const ctx=canvas.getContext('2d')
+  let seed=8191
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  ctx.fillStyle='#999'
+  ctx.fillRect(0,0,n,n)
+  ctx.scale(n/512,n/512)
+  for(let i=0;i<3200;i++){
+    const x=rand()*512,y=rand()*512,len=3+rand()**3*70
+    const slope=i%10?rand()*.22-.11:rand()*1.8-.9
+    ctx.strokeStyle=i%10?'#ffffff52':'#ffffffff'
+    ctx.lineWidth=.65+rand()*.92
+    for(const u of [x,x-512])for(const v of [y,y-512,y+512]){
+      ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u+len,v+len*slope);ctx.stroke()
+    }
+  }
+  const tex=new T.CanvasTexture(canvas)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.repeat.set(2,1)
+  return tex
+}
+
+// Closed convex brilliant. Each plane uses the actual facet winding.
+// All instances of this cut have uniform scale, so a rotation suffices.
+function brilliant(cut,low){
+  const attr=cut.attributes.position, planes=[]
+  const at=i=>new T.Vector3().fromBufferAttribute(attr,i)
+  for(let i=0;i<attr.count;i+=3){
+    const a=at(i),n=at(i+1).sub(a).cross(at(i+2).sub(a)).normalize()
+    const p=new T.Vector4(n.x,n.y,n.z,n.dot(a))
+    if(!planes.some(q=>q.clone().sub(p).lengthSq()<1e-10))planes.push(p)
+  }
+  return new T.ShaderMaterial({
+    uniforms:{faces:{value:planes}},
+    defines:{FACETS:planes.length,BOUNCES:low?2:5,ECONOMY:low?1:0},
+    vertexShader:`
+      varying vec3 pos,eye;
+      varying mat3 basis;
+      void main(){
+        mat4 world=modelMatrix*instanceMatrix;
+        basis=mat3(world)/length(world[0].xyz);
+        pos=position;
+        vec4 wp=world*vec4(position,1.);
+        eye=transpose(basis)*(cameraPosition-wp.xyz);
+        gl_Position=projectionMatrix*viewMatrix*wp;
+      }`,
+    fragmentShader:`
+      uniform vec4 faces[FACETS];
+      varying vec3 pos,eye;
+      varying mat3 basis;
+      // Analytic softboxes, dark flags, and two small lights in world space.
+      vec3 studio(vec3 v){
+        vec3 c=mix(vec3(.12,.075,.05),vec3(.51,.64,.81),.5+.5*v.y);
+        c*=.32+.68*smoothstep(.08,.21,abs(v.x+.45*v.z));
+        float edgeFlag=abs(v.z-.17*v.x-.23*v.y);
+        c+=vec3(1.8,1.65,1.4)*(1.-smoothstep(.035,.08,edgeFlag));
+        float strip=abs(v.x-.29*v.y+.42*v.z);
+        c+=vec3(2.7,3.,3.5)*(1.-smoothstep(.055,.105,strip));
+        c+=vec3(3.5,2.9,2.4)*smoothstep(.78,.87,dot(v,normalize(vec3(-1.,1.,.6))));
+        c+=vec3(14.)*pow(max(0.,dot(v,normalize(vec3(.78,.44,.4)))),320.);
+        c+=vec3(9.)*pow(max(0.,dot(v,normalize(vec3(-.32,.68,-.64)))),210.);
+        return c;
+      }
+      vec3 traceStone(vec3 incoming,vec3 normalIn,float eta){
+        vec3 d=refract(incoming,normalIn,1./eta),p=pos;
+        for(int b=0;b<BOUNCES;b++){
+          float t=1e4;
+          vec3 hit=normalIn;
+          for(int i=0;i<FACETS;i++){
+            vec4 f=faces[i];
+            float den=dot(d,f.xyz);
+            if(den>.00001){
+              float h=(f.w-dot(p,f.xyz))/den;
+              if(h>.00001 && h<t){t=h;hit=f.xyz;}
+            }
+          }
+          if(t>3.)break;
+          p+=d*t;
+          vec3 outRay=refract(d,-hit,eta);
+          if(dot(outRay,outRay)>.5)return studio(basis*outRay);
+          d=reflect(d,hit);
+        }
+        return .42*studio(basis*d);
+      }
+      void main(){
+        vec3 n=normalize(cross(dFdx(pos),dFdy(pos))),v=normalize(eye);
+        vec3 internal=traceStone(-v,n,2.417);
+        #if ECONOMY == 0
+          vec3 split=vec3(traceStone(-v,n,2.407).r,internal.g,traceStone(-v,n,2.451).b);
+          internal=mix(internal,split,.72);
+        #endif
+        float fresnel=.172+.828*pow(clamp(1.-dot(n,v),0.,1.),5.);
+        gl_FragColor=vec4(mix(internal,studio(basis*reflect(-v,n)),fresnel),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+}
+
 // All coordinates are in the piece's local XY plane. The two landmarks
 // are fitted with the same transform as the object, including its depth.
 export function buildJewel(holder, code, low) {
@@ -16,6 +119,17 @@ export function buildJewel(holder, code, low) {
   const ivory=mat(0xe2efcc,.04,.25,{clearcoat:.86}),jade=mat(0x268763,.1,.22,{clearcoat:1})
   const black=mat(0x151720,.3,.15,{clearcoat:1}),leather=mat(0x46271e,0,.64)
   const stone=mat(0xcde7ff,.52,.085,{clearcoat:1,flatShading:true})
+  const polish=own(polishMap(low))
+  for(const metal of [gold,rose,silver]){
+    metal.roughness*=1.55
+    metal.roughnessMap=polish
+    if(!low){metal.bumpMap=polish;metal.bumpScale=.0022}
+  }
+  for(const m of [ivory,jade,pearl,black,enamel]){
+    m.clearcoatRoughness=.24
+    m.clearcoatRoughnessMap=polish
+  }
+  if(!low)Object.assign(jade,{ior:1.62,transmission:.16,thickness:.075,attenuationDistance:.18,attenuationColor:new T.Color(0x6acce0)})
   const sphere=own(new T.SphereGeometry(1,low?16:28,low?12:20))
   const cylinder=own(new T.CylinderGeometry(1,1,1,48))
   const cone=own(new T.CylinderGeometry(.065,1,1,24))
@@ -43,28 +157,20 @@ export function buildJewel(holder, code, low) {
   function disc(m,x,y,z,r,h){bar(m,[x,y,z-h/2],[x,y,z+h/2],r)}
   function circle(n,fn){for(let i=0;i<n;i++)fn(i*tau/n,i)}
   // Table, alternating crown facets, girdle and pavilion.
-  const cut=own(new T.BufferGeometry()),points=[],colors=[]
-  const fire=[0xf7fbff,0x8caccd,0xffefd7,0x526987,0xd8ecff]
-  function facet(a,b,c,i){
-    points.push(...a,...b,...c)
-    const tint=new T.Color(fire[i%fire.length]).multiplyScalar(1.8)
-    for(let k=0;k<3;k++)colors.push(...tint.toArray())
-  }
+  const cut=own(new T.BufferGeometry()),points=[]
+  function facet(a,b,c){points.push(...a,...b,...c)}
   const edge=(i,r,y)=>[r*Math.cos(i*pi/8),y,r*Math.sin(i*pi/8)]
   for(let i=0;i<16;i++){
     const top=j=>edge(j+.5,.54,.48),rim=j=>edge(j,1,.055),base=j=>edge(j,1,0)
-    facet([0,.48,0],top(i+1),top(i),i%2?0:4)
-    facet(top(i),rim(i+1),rim(i),i)
-    facet(top(i),top(i+1),rim(i+1),i+2)
-    facet(rim(i),rim(i+1),base(i),0)
-    facet(base(i),rim(i+1),base(i+1),0)
-    facet(base(i),base(i+1),[0,-.76,0],i+1)
+    facet([0,.48,0],top(i+1),top(i))
+    facet(top(i),rim(i+1),rim(i))
+    facet(top(i),top(i+1),rim(i+1))
+    facet(rim(i),rim(i+1),base(i))
+    facet(base(i),rim(i+1),base(i+1))
+    facet(base(i),base(i+1),[0,-.86,0])
   }
   cut.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  cut.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const diamond=own(stone.clone())
-  diamond.vertexColors=true
-  cut.computeVertexNormals()
+  const diamond=[1,3,4,6,7,9,17].includes(id)?own(brilliant(cut,low)):null
   function gem(p,r,m=diamond,setting=gold){
     const [x,y,z]=p
     add(cut,m,p,[r,r,r],[pi/2,0,0])
@@ -148,7 +254,7 @@ export function buildJewel(holder, code, low) {
       add(loop,m,polar(radius,a),[.015,.009,.013],[0,0,a+pi/2])
       if(i%12===3){
         const [x,y]=polar(radius,a)
-        if(id===7)gem([x,y,.008],.027,stone,gold)
+        if(id===7)gem([x,y,.008],.027,diamond,gold)
         else{
           ball(pearl,[x,y,0],.036,.025,.011,a)
           ring(rose,[x,y,0],.029,.004,[0,0,a],1.28,.9)
@@ -165,7 +271,7 @@ export function buildJewel(holder, code, low) {
       wire(silver,[[s*.20,.083,0],[s*.155,.148,0],[s*.066,.237,0]],.013)
       for(let i=0;i<6;i++){
         const a=.68+i*.122
-        ball(stone,[s*.255*Math.cos(a),-.065+.255*Math.sin(a),.023],.013)
+        add(cut,diamond,[s*.255*Math.cos(a),-.065+.255*Math.sin(a),.023],[.013,.013,.013],[pi/2,0,0])
       }
     }
     add(cut,diamond,[0,.267,0],[.128,.128,.128])

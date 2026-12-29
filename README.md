@@ -415,3 +415,5 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 新店引导点击「珍宝 360°」，或在一楼章节卡打开免费鉴赏。以 JWL08 为首展，六组共 18 件，展览数据独立于店铺解锁。手镯在检视台使用高细分网格与物体空间玉纹，卖场继续使用原资产。运行 python verify_phase_c.py 验证展览切换、退出和新手收银。参见[鉴赏权限案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)。
 
 另外 17 件展品由 `public/jewelry-studio.js` 在检视时构建。每件提供整体、两处专属特写和背面视角。链节、珠粒等重复部件通过实例绘制复用，切换款式时释放。回归脚本使用桌面 Edge 软件渲染并留存各款截图，844 × 390 为模拟视口，真机帧率与显存需另测。
+
+[珠宝检视台制作笔记与同角度实拍](docs/JEWELRY_OPTICS.md) · [设计知识库技术记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-optics-field-notes.md)

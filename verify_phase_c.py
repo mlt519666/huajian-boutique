@@ -14,6 +14,7 @@ def verify():
             page=browser.new_page(viewport={'width':1280,'height':720})
             errors=[]
             page.on('pageerror',lambda e:errors.append(str(e)))
+            page.on('console',lambda m:errors.append(m.text) if 'Shader Error' in m.text or 'GL_INVALID' in m.text else None)
             samples=set()
             page.on('response',lambda r:samples.add(r.url) if '/sfx/' in r.url and r.status==200 else None)
             page.goto(f'http://127.0.0.1:{port}/')
