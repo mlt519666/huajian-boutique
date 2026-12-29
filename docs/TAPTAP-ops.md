@@ -47,3 +47,7 @@
 
 - `python -X utf8 verify_ops.py` 输出 5 tests OK。覆盖默认停收、13 个广告事件动作、拒绝额外字段、模拟突发 429、来源校验、认证幂等、四路竞争、备份、健康 200/503 和模拟日志告警。
 - `python -X utf8 verify_ops_browser.py` 输出 PASS 1280 与 PASS 390。Edge Playwright 模拟两个视口，启动、游客开店、主动注入测试异常三类报文实收 202。未连接真实 TapTap。
+
+## Phase D 补充
+
+[测试入口、复现方法与诊断口径](PHASE_D.md)。原 fps_sample 为短时 RAF 频率，新增 store_fps_60s 统计连续卖场渲染。

@@ -130,6 +130,22 @@ function shopEvent(event,action,value){
  const path=event==='client_error'?'/api/client_error':'/api/events'
  fetch(path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
   headers:{'Content-Type':'application/json'},body:JSON.stringify({event,host:tap?'tap':'web',action,value})}).catch(()=>{})
+ return true
+}
+const sessionSteps=new Set()
+function reportOnce(name){
+ if(!sessionSteps.has(name)&&shopEvent(name))sessionSteps.add(name)
+}
+let rewardClock=null
+function updateRewardClock(){
+ if(!rewardClock)return
+ const now=performance.now()
+ if(rewardClock.start!==null)rewardClock.elapsed+=now-rewardClock.start
+ rewardClock.start=document.hidden?null:now
+ if(rewardClock.elapsed>=600000&&!document.hidden){
+  reportOnce('reward_active_10m')
+  rewardClock=null
+ }
 }
 function startDiagnostics(){
  if(!diagnostics||sessionReported||window.singlePreview)return
@@ -1222,6 +1238,7 @@ async function submitAuth(mode){
  const password=$('#'+prefix+'Pass')?.value||''
  const displayName=($('#'+prefix+'Nick')?.value||'').trim()
  const bindCurrent=isAccountPage&&!authUser?($('#'+prefix+'Bind')?.checked??true):false
+ if(!authUser&&s?.setup&&(mode==='login'||!bindCurrent)&&username&&password&&!confirm('切换账号后可能无法找回当前游客店铺。建议先注册并绑定当前进度。仍要切换吗？'))return
  if(!username||!password){showAuthInlineError(prefix,'请输入账号和密码');return}
  authPending=true
  await waitIdle()
@@ -1301,7 +1318,7 @@ async function submitTapTapLogin(bindCurrent=true){
    try{
     pvId=localStorage.getItem('fleur-tap-preview-id')||''
     if(!pvId){pvId='pv'+Array.from(crypto.getRandomValues(new Uint32Array(2))).map(n=>n.toString(36)).join('');localStorage.setItem('fleur-tap-preview-id',pvId)}
-   }catch{pvId='pvguest'}
+   }catch{toast('无法保存体验账号，请允许浏览器存储或继续游客经营');return}
    payload={mode:'preview',previewId:pvId,displayName:'TapTap 体验官',bindCurrent}
   }else{
    toast('当前浏览器未检测到 TapTap 宿主，请使用账号或游客模式')
@@ -2169,14 +2186,16 @@ function renderStoryHud(){
  track.hidden=!storyFree()||!!(coach&&!onboardDismissed&&!(coach.quick&&coach.step>=3&&coach.fold))
  if(!track.hidden){
   const commTotal=(window.BOUTIQUE_DATA?.COMMISSIONS||[]).length,commDone=(s.commissions||[]).length,commReady=readyCommissions()
-  const key=[s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady].join('/')
+  const compact=innerHeight<=560||innerWidth<=700
+  track.classList.toggle('belowCoach',!!coach?.fold)
+  const key=[compact,coach?.fold,s.currentFloor,chapter,steps.map(st=>+!!st.ok),guideCollapsed,commDone,commReady].join('/')
   if(track.dataset.key!==key){
    track.dataset.key=key
    const commBtn=!story&&!guideCollapsed&&commTotal&&commDone<commTotal?'<button class="commRow'+(commReady?' ready':'')+'" data-a="commissions">'+(commReady?'VIP 委托 · 可领 '+commReady+' 项赏金 ›':'VIP 委托 '+commDone+'/'+commTotal+' ›')+'</button>':''
-   track.innerHTML='<button data-a="剧情">'+(story?story.title+' · ¥'+story.rewardCash+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'七章完结 · 剧情回顾')+'</button>'+
+   track.innerHTML='<button data-a="剧情">'+(story?(compact?story.title.split(' · ').pop()+'<br>¥':story.title+' · ¥')+story.rewardCash+'　'+steps.filter(st=>st.ok).length+'/'+steps.length:'七章完结 · 剧情回顾')+'</button>'+
     (story?'<button data-a="toggleGuide" aria-label="展开或收起任务">'+(guideCollapsed?'＋':'−')+'</button>':'')+
     (story&&!guideCollapsed?'<button data-a="'+(next?'guideNext':'剧情')+'">'+(next?next.text+' ›':'本章目标达成 · 查看奖励')+'</button>':'')+
-    commBtn+((s.currentFloor??1)===1&&!guideCollapsed?'<button class="commRow" data-a="heirloom">外婆的传家珍宝 · 免费 360°</button>':'')
+    commBtn+((s.currentFloor??1)===1&&!guideCollapsed&&!(compact&&coach?.fold)?'<button class="commRow" data-a="heirloom">'+(compact?'传家珍宝 · 免费 360°':'外婆的传家珍宝 · 免费 360°')+'</button>':'')
   }
  }
  const shop=[invite,d.at].join('.')
@@ -2275,6 +2294,7 @@ function draw(){
  }
  if(!window.fullShopReady){
   window.fullShopReady=true
+  shopEvent('store_ready_ms',undefined,Math.min(600000,Math.round(performance.now())))
   $('#load').style.display='none'
   window.dispatchEvent(new Event('shopready'))
  }
@@ -2981,7 +3001,43 @@ function openPage(a){
 }
 window.offerCommand=fields=>sync({...jobContext(),action:'推销',...fields})
 window.dutyCommand=fields=>sync({...jobContext(),action:'staff_duty',...fields})
+// Keep the exact serialized command across one transport retry. Never queue offline spending.
+let retryAt=0,networkFailures=0
+function noteDisconnected(){
+ retryAt=Date.now()+Math.min(8000,500*2**Math.min(4,networkFailures++))
+ if(networkFailures===1&&d)toast('连接中断，已暂停操作。联网后将核对店铺进度。')
+}
+async function shopRequest(url,p){
+ const opts=p?{method:'POST',priority:'high',headers:{...demoHeaders,'Content-Type':'application/json'},
+  body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],
+   key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high'}
+ if(!p&&window.gameStartup&&!d){
+  const res=await window.gameStartup.read(url,'读取存档',demoHeaders)
+  return [res,await res.json()]
+ }
+ for(let attempt=0;;attempt++){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),p?12000:8000)
+  try{
+   const res=window.singlePreview?await window.previewRequest(url,opts):await fetch(url,{...opts,signal:controller.signal})
+   if(res.status>=500)throw Error('service unavailable')
+   return [res,await res.json()]
+  }catch(err){
+   if(attempt||!p?.expectedShopper||window.singlePreview||document.hidden||navigator.onLine===false)throw err
+   await new Promise(resolve=>setTimeout(resolve,350))
+   if(document.hidden||navigator.onLine===false)throw err
+  }finally{clearTimeout(timer)}
+ }
+}
 async function sync(p,force=false){
+ if(!window.singlePreview&&d){
+  if(p&&(!navigator.onLine||networkFailures)){
+   if(!p.automatic)toast('正在核对存档，本次操作未提交，请稍后再试')
+   return false
+  }
+  if(!p&&!force&&(!navigator.onLine||Date.now()<retryAt))return
+  if(p&&!p.expectedShopper)p={...p,expectedShopper:d.adSubject}
+ }
  if(p&&d?.flagshipTrial?.active&&p.trialStartedAt==null)p={...p,trialStartedAt:d.flagshipTrial.startedAt}
  if(coachSpendBlocked(p)){
   toast('新手引导中已锁定无关消费，请按高亮指引完成当前步骤（或点「跳过教学」）')
@@ -2995,9 +3051,13 @@ async function sync(p,force=false){
  const [x,z,yaw]=floor3d.pose()
  url+='?room='+d.room+'&x='+x+'&z='+z+'&yaw='+yaw
  }
- let r=!p&&window.gameStartup&&!d?await window.gameStartup.read(url,'读取存档',demoHeaders):await (window.singlePreview?window.previewRequest:fetch)(url,p?{method:'POST',priority:'high',headers:{...demoHeaders,'Content-Type':'application/json'},body:JSON.stringify({...p,pos:window.floor3d?floor3d.pose().slice(0,2).map(Number):[window.firstFloor?.pose.x??0,window.firstFloor?.pose.z??4.27],key:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')})}:{headers:demoHeaders,priority:d?'auto':'high',...(window.gameStartup?{signal:AbortSignal.timeout(16000)}:{})})
+ let r,data
+ try{[r,data]=await shopRequest(url,p)}catch(err){
+  noteDisconnected()
+  if(p&&!p.automatic)toast('尚未确认结果，请联网核对余额和库存后再操作')
+  return false
+ }
  if(!r.ok&&(p?.action==='skip_build'||p?.action?.startsWith('ad_')))shopEvent('ad_reject',p.action)
- let data=await r.json()
  diagnostics=r.headers?.get?.('X-Shop-Diagnostics')==='1'
  startDiagnostics()
  if(r.status===401){
@@ -3007,15 +3067,40 @@ async function sync(p,force=false){
   else toast('登录已失效，请刷新后重新登录')
   return
  }
+ if(data.code==='E_SHOPPER_CHANGED'||(!force&&d&&data.shop&&data.adSubject!==d.adSubject)){
+  location.reload()
+  return false
+ }
  if(data.error){if(!p?.automatic||!p.employee)toast((data.code?'['+data.code+'] ':'')+data.error);return}
+ if(networkFailures){
+  networkFailures=retryAt=0
+  shopEvent('connection_restored')
+  toast('连接已恢复，已读取最新店铺进度')
+ }
+ if(d&&data.adSubject!==d.adSubject){
+  rewardClock=null
+  firstOrderReported=false
+ }
  const returned=d?.flagshipTrial?.active&&!data.flagshipTrial?.active&&data.flagshipTrialDone
  const resumed=!d&&data.flagshipTrialDone?.automatic&&data.now-data.flagshipTrialDone.finishedAt<3
  const changed=d&&((data.work?.id!==d.work?.id)||(data.activeInvite?.id!==d.activeInvite?.id))
  let settled=!s?.closed&&data.shop.closed&&!data.work&&!data.activeInvite
  if(!authUser&&['setup','starter'].includes(p?.action)&&data.shop.setup)shopEvent('guest_start')
- if(p?.action==='skip_build'||p?.action?.startsWith('ad_'))shopEvent('ad_reward',p.action)
- if(settled&&s?.setup)shopEvent('day_close')
- if(!firstOrderReported&&!data.work&&!data.activeInvite&&s?.setup&&s.day===1&&s.sold===0&&
+ if(p?.action==='skip_build'||p?.action?.startsWith('ad_')){
+  shopEvent('ad_reward',p.action)
+  reportOnce('reward_session')
+  if(!rewardClock&&sessionSteps.has('reward_session')&&!sessionSteps.has('reward_active_10m'))
+   rewardClock={start:document.hidden?null:performance.now(),elapsed:0}
+ }
+ updateRewardClock()
+ if(!data.work&&!data.activeInvite&&!data.flagshipTrial?.active&&data.shop.day===1){
+  if(p?.action==='buy')reportOnce('first_purchase')
+  if(p?.action==='补货'||p?.action==='restock_shelf')reportOnce('first_restock')
+ }
+ if(!d?.flagshipTrial?.active&&data.flagshipTrial?.active&&p)reportOnce('trial_start')
+ if(returned)reportOnce('trial_return')
+ if(settled&&s?.setup&&s.day===1&&!d.flagshipTrial?.active&&!data.work&&!data.activeInvite)reportOnce('day_close')
+ if(!firstOrderReported&&!d?.flagshipTrial?.active&&!data.flagshipTrial?.active&&!data.work&&!data.activeInvite&&s?.setup&&s.day===1&&s.sold===0&&
     d.at===data.at&&s.day===data.shop.day&&data.shop.sold>0&&['收银','self_checkout','staff_duty'].includes(p?.action)){
   firstOrderReported=true
   shopEvent('first_order_done',undefined,Math.min(86400,Math.round(performance.now()/1000)))
@@ -3377,7 +3462,10 @@ const demoHeaders=wantShowcase?{'X-Boutique':invite,'X-Showcase-Preview':'1'}:{'
  }
  setInterval(()=>{if(!document.hidden&&(!window.singlePreview||window.previewRequest))sync()},isRemoteHost?950:360)
 })()
+addEventListener('offline',()=>{if(d&&!window.singlePreview)noteDisconnected()})
+addEventListener('online',()=>{retryAt=0;if(d&&!document.hidden&&!window.singlePreview)sync()})
 document.addEventListener('visibilitychange',()=>{
+ updateRewardClock()
  window.sfx?.setPaused?.(document.hidden)
  if(!document.hidden&&(!window.gameStartup||d))sync()
 })

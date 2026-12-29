@@ -2251,3 +2251,17 @@ img.npcArt{object-fit:cover;object-position:center top;border-radius:50%;border:
 .hireTile:hover{transform:none;border-color:#1a4b3f;background:#f7f2e7}
 .perkFold{border-radius:var(--r-md);border:1px dashed var(--border-brass);background:#f6efe2}
 .perkTip{margin:4px 0 0;padding-top:6px;border-top:1px dashed var(--stitch);font-size:11.5px;color:#5d4f3d;line-height:1.45}
+
+/* Landscape touch controls and opt-in shop measurement. */
+@media (pointer:coarse), (orientation:landscape) and (max-height:560px){
+ #onboardPopup .coachActions button,#onboardPopup .coachTop button,
+ #chapterTrack button,#leaveDesk,#assistWork{min-height:44px;min-width:44px}
+ #onboardPopup .coachActions{gap:4px}
+ #onboardPopup .coachActions button{padding-inline:5px}
+ #onboardPopup.folded{max-width:min(340px,48vw)}
+ #chapterTrack:not([hidden]){grid-template-columns:minmax(0,1fr) auto;max-width:min(38vw,180px)}
+ #chapterTrack button{white-space:normal;min-width:0}
+ #chapterTrack button[data-a="toggleGuide"]{min-width:44px}
+ #chapterTrack.belowCoach:not([hidden]){top:calc(132px + env(safe-area-inset-top))}
+}
+#storeBench{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:65vw;padding:5px 10px;background:#243c34;color:#fff9e9;font:12px/1.4 monospace;z-index:60;pointer-events:none;text-align:center}

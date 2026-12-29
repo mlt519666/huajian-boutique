@@ -748,6 +748,8 @@ def run(world,u,p,now):
     friend_invites=world.setdefault('friendInvites',[])
     invite_links=world.setdefault('inviteLinks',{})
     me=ensure_user(users, u)
+    if p and 'expectedShopper' in p:
+        check(p['expectedShopper']==me['adSubject'],'账号已切换，请刷新后操作','E_SHOPPER_CHANGED')
     for uid in list(users.keys()):
         ensure_user(users, uid)
     active_trial=me.get('flagshipTrial')
@@ -2933,6 +2935,12 @@ class Handler(SimpleHTTPRequestHandler):
                 is_new=False
                 if existing:
                     uid, saved_name = existing[0], existing[1]
+                    guest=world.get('users',{}).get(guest_u)
+                    if (bind_cur and guest and guest_u!=uid and
+                            any(shop.get('setup') for shop in guest.get('shops',[])) and
+                            not conn.execute('SELECT 1 FROM accounts WHERE uid=?',(guest_u,)).fetchone()):
+                        conn.rollback()
+                        return self._send_json({'code':'E_SAVE_CONFLICT','error':'该账号已有云存档，已保留当前游客店铺。请先用新账号绑定游客进度，再切换账号。'},409)
                     display_name=saved_name or display_name
                     if not reserve_auth(conn,uid,'taptap_login',self.headers.get('Idempotency-Key')):
                         conn.rollback()
@@ -3119,12 +3127,14 @@ class Handler(SimpleHTTPRequestHandler):
                 if body['action'] not in AD_ACTIONS:
                     raise ValueError
                 row['action']=body['action']
-            elif event in ('fps_sample','first_order_done','client_error'):
-                cap={'fps_sample':360,'first_order_done':86400,'client_error':3}[event]
+            elif event in ('fps_sample','first_order_done','client_error','store_ready_ms','store_fps_60s'):
+                cap={'fps_sample':360,'first_order_done':86400,'client_error':3,'store_ready_ms':600000,'store_fps_60s':360}[event]
                 if type(body['value'])!=int or not 0<=body['value']<=cap:
                     raise ValueError
                 row['value']=body['value']
-            elif event not in ('session_start','login_success','guest_start','day_close'):
+            elif event not in ('session_start','login_success','guest_start','day_close',
+                               'first_purchase','first_restock','trial_start','trial_return',
+                               'connection_restored','reward_session','reward_active_10m'):
                 raise ValueError
         except (KeyError, TypeError, ValueError, RecursionError):
             self.close_connection=True
@@ -3150,15 +3160,24 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         with state_lock:
             conn,_=_load_state_locked()
-            rows=conn.execute('SELECT day,event,host,action,count,value_sum FROM telemetry_daily ORDER BY day DESC, event ASC LIMIT 200').fetchall()
+            rows=conn.execute('SELECT day,event,host,action,count,value_sum FROM telemetry_daily WHERE day IN (SELECT DISTINCT day FROM telemetry_daily ORDER BY day DESC LIMIT 7) ORDER BY day DESC, event ASC').fetchall()
         out=[]
         for day,ev,host,act,cnt,vsum in rows:
             item=dict(day=day,event=ev,host=host,count=cnt)
             if act:item['action']=act
-            if ev in ('fps_sample','first_order_done') and cnt>0:item['avg']=round(vsum/cnt,1)
+            if ev in ('fps_sample','first_order_done','store_ready_ms','store_fps_60s') and cnt>0:item['avg']=round(vsum/cnt,1)
             elif vsum:item['valueSum']=round(vsum,1)
             out.append(item)
-        return self._send_json({'ok':True,'diagnostics':True,'rows':out})
+        groups={}
+        for row in out:
+            bucket=groups.setdefault((row['day'],row['host']),{})
+            bucket[row['event']]=bucket.get(row['event'],0)+row['count']
+        funnel=[]
+        for (day,host),counts in groups.items():
+            requests=counts.get('ad_request',0)
+            funnel.append(dict(day=day,host=host,counts=counts,
+                adCompletionRatio=round(counts.get('ad_complete',0)/requests,4) if requests else None))
+        return self._send_json({'ok':True,'diagnostics':True,'rows':out,'daily':funnel})
     def _preview_ad_receipt(self):
         """Opt-in preview-only HMAC receipt issuer when SHOP_PREVIEW_SANDBOX=1.
         Returns 404 in production. Exercises the exact same verify_ad_receipt path."""

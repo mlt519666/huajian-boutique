@@ -407,3 +407,5 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 ## Phase C 经营与新手体验
 
 [实现与验证范围](docs/PHASE_C.md) · [迭代记录](docs/ITERATION_PLAN_AND_LOG.md) · [脱敏案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/preview-and-settlement.md)
+
+[Phase D 测试与真机验收](docs/PHASE_D.md) · [弱网与游客绑定案例](https://github.com/mlt519666/engineering-playbook/blob/main/cases/lost-reply-and-guest-save.md)

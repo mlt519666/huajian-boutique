@@ -142,7 +142,7 @@ let contextLost=false,contextRestores=0,pendingRestoreAck=false,renderFrame=0
 const frameTimes=[]
 const RESTORE_TEX_KEYS=['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap','alphaMap','emissiveMap']
 canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault();contextLost=true;pendingRestoreAck=false;cancelAnimationFrame(renderFrame)
+ e.preventDefault();resetStoreSample();contextLost=true;pendingRestoreAck=false;cancelAnimationFrame(renderFrame)
  window.feedback?.('⏳ 正在恢复 3D 画面…')
 },false)
 canvas.addEventListener('webglcontextrestored',()=>{
@@ -5580,7 +5580,18 @@ addEventListener('keydown',e=>{
  keys.add(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{if(stickPointer!==null)pad.onpointercancel({pointerId:stickPointer});keys.clear();putDown();pointer=null;multiTouch.clear();stopMotion()})
+function clearStoreInput(){
+ if(stickPointer!==null)pad.onpointercancel({pointerId:stickPointer})
+ keys.clear();putDown();pointer=null;multiTouch.clear();stopMotion()
+}
+addEventListener('blur',clearStoreInput)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clearStoreInput()
+ last=performance.now()
+ adaptFrames=adaptSum=0
+ frameTimes.length=0
+ resetStoreSample()
+})
 let pad=document.querySelector('#pad')
 let stickPointer=null
 pad.onpointerdown=e=>{
@@ -6276,10 +6287,63 @@ function updateVisits(dt,floor){
 
 const _renderLastPlayer=new V(),_renderKnees=new V(),_renderNdc=new V(),_renderWp=new V()
 let _cachedThought=null,_cachedInspect=null,_cachedCast=null
+// Count actual shop renders. Interruptions restart the contiguous 60 s window.
+let warmStart=null,sampleStart=null,sampleFrames=0,sampled=false,lastBenchPaint=0
+const bench=new URLSearchParams(location.search).get('bench')==='1'?document.createElement('output'):null
+if(bench){
+ bench.id='storeBench'
+ bench.textContent='进入卖场后开始测量'
+ document.body.append(bench)
+}
+function resetStoreSample(){
+ warmStart=sampleStart=null
+ sampleFrames=0
+ if(bench&&!sampled)bench.textContent='回到卖场后重新测量'
+}
+addEventListener('resize',resetStoreSample)
+function countStoreFrame(t){
+ if(sampled||!window.fullShopReady)return
+ if(!data?.shop?.setup){resetStoreSample();return}
+ if(warmStart===null)warmStart=t
+ if(t-warmStart<10000){
+  if(bench&&t-lastBenchPaint>=1000){
+   lastBenchPaint=t
+   bench.textContent='卖场预热 · '+Math.ceil((10000-t+warmStart)/1000)+' 秒后开始测量'
+  }
+  return
+ }
+ if(sampleStart===null){sampleStart=t;return}
+ const elapsed=t-sampleStart
+ const fps=Math.min(360,Math.round(++sampleFrames*10000/Math.max(1,elapsed))/10)
+ if(bench&&(t-lastBenchPaint>=1000||elapsed>=60000)){
+  lastBenchPaint=t
+  bench.textContent=[elapsed>=60000?'测量完成':Math.floor(elapsed/1000)+' / 60 秒',fps+' FPS',
+   R.domElement.width+'×'+R.domElement.height,R.info.memory.textures+' 张纹理',useBC1?'BC1':'普通纹理'].join(' · ')
+ }
+ if(elapsed>=60000){
+  sampled=true
+  window.shopEvent?.('store_fps_60s',undefined,Math.round(fps))
+ }
+}
 function render(t){
  if(contextLost)return
+ if(document.hidden){
+  resetStoreSample()
+  renderFrame=requestAnimationFrame(render)
+  return
+ }
+ _cachedInspect||=document.querySelector('#fleurInspectOverlay')
+ _cachedCast||=document.querySelector('#fleurCastOverlay')
+ const covered=_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open')
+ if(covered){
+  resetStoreSample()
+  if(!pendingRestoreAck&&t-last<100){
+   renderFrame=requestAnimationFrame(render)
+   return
+  }
+ }
  const rawMs=t-last
- if(rawMs>0&&rawMs<250){
+ if(!covered&&rawMs>0&&rawMs<250){
   frameTimes.push(rawMs);if(frameTimes.length>60)frameTimes.shift()
   adaptSum+=rawMs;adaptFrames++
   if(adaptFrames>=24){
@@ -6955,11 +7019,10 @@ function render(t){
   }
  }
  camera.visible=!watching
- if(!_cachedInspect)_cachedInspect=document.querySelector('#fleurInspectOverlay')
- if(!_cachedCast)_cachedCast=document.querySelector('#fleurCastOverlay')
- if(!(_cachedInspect?.classList.contains('open')||_cachedCast?.classList.contains('open'))){
+ if(!covered){
   if(++shadowFrameTick%(lowMemory?8:4)===0)R.shadowMap.needsUpdate=true
   reflectShop(view,t);renderStore(view)
+  countStoreFrame(t)
  }
  if(pendingRestoreAck){pendingRestoreAck=false;contextRestores++}
  camera.visible=true
