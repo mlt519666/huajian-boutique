@@ -1,3 +1,4 @@
+import {buildJewel} from './jewelry-studio.js?v=1'
 // FLEUR · Dual-Mode 360° Atelier Inspect Studio
 // Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
@@ -235,6 +236,7 @@ let renderer, scene, camera, pbr, stageEnv, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
+let jewelViews=null
 let exhibitIndex = -1, exhibits = [], jadeActive = false
 const exhibitList = document.getElementById('fiExhibits')
 let masterItems = [], masterDept = -1, masterQuery = '', activeMasterUid = ''
@@ -390,7 +392,7 @@ function renderDetailCard(tgt) {
   const card = document.getElementById('fiDetailCard')
   const catItem = tgt.catalogItem || { id: tgt.sku >= 0 ? tgt.sku : 0, name: tgt.name, color: tgt.color || '#b89f86' }
   const jewelry = catItem.dept === 4
-  const views = jadeActive ? ['整镯','玉纹特写','内圈弧面','背面'] : jewelry ? ['整体造型','上部细节','工艺特写','背面结构'] : ['全身轮廓','领口 / 五金细节','面料织纹特写','背面剪裁']
+  const views = jewelViews ? ['整体造型',jewelViews[0][0],jewelViews[1][0],'背面结构'] : jadeActive ? ['整镯','玉纹特写','内圈弧面','背面'] : jewelry ? ['整体造型','上部细节','工艺特写','背面结构'] : ['全身轮廓','领口 / 五金细节','面料织纹特写','背面剪裁']
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach((button,i)=>{ button.textContent=views[i] })
   const note=jewelNotes[tgt.code || catItem.code]
   const craft=note?{fabric:note[0],craft:note[1]}:describeItemCraft(catItem,tgt.spec)
@@ -507,11 +509,23 @@ function mountTarget(tgt) {
   targetY = 0.0
   yaw = 0.16; pitch = 0.05; dist = 1.4
 
+  jewelViews=null
+  pivot.position.x=0
   jadeActive=tgt.catalogItem?.code==='JWL08'||tgt.code==='JWL08'
   for(const b of overlay.querySelectorAll('[data-cam]'))b.classList.toggle('on',b.dataset.cam==='full')
   if(jadeActive){
     releaseCurrent=mountJade()
     yaw=.16; pitch=.09
+    pivot.rotation.set(pitch,yaw,0)
+    renderDetailCard(tgt)
+    return
+  }
+  const jewelCode=tgt.code||tgt.catalogItem?.code
+  if(Object.hasOwn(jewelNotes,jewelCode)){
+    const jewel=buildJewel(stageHolder,jewelCode,lowMemory)
+    releaseCurrent=jewel.dispose
+    jewelViews=jewel.views
+    yaw=.12;pitch=jewelCode==='JWL09'?.29:.04
     pivot.rotation.set(pitch,yaw,0)
     renderDetailCard(tgt)
     return
@@ -611,7 +625,7 @@ function loop(now) {
     pivot.rotation.x += (pitch - pivot.rotation.x) * Math.min(1, dt * 8)
     pivot.position.x += (targetX - pivot.position.x) * Math.min(1, dt * 8)
   }
-  const zoom=(jadeActive||exhibitIndex>=0)?Math.min(1,camera.aspect):1
+  const zoom=(jadeActive||jewelViews||exhibitIndex>=0)?Math.min(1,camera.aspect):1
   if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   camera.position.set(0, targetY + 0.02, dist)
   camera.lookAt(0, targetY, 0)
@@ -673,7 +687,7 @@ window.inspectHeirloom=async()=>{
       button.innerHTML='<span>'+item.code.slice(-2)+'</span>'
       button.append(item.name)
       exhibitList.append(button)
-      exhibits.push({...item,exhibit:true,heirloom:id===8,fixtureHint:id===8?'乌木描金镯座':'绒面展台'})
+      exhibits.push({...item,exhibit:true,heirloom:id===8,fixtureHint:id===8?'乌木描金镯座':''})
     }
   }
   if(!exhibits.length)return
@@ -729,6 +743,7 @@ function closeInspect() {
   exhibitIndex=-1
   exhibits=[]
   jadeActive=false
+  jewelViews=null
 }
 
 // Responsive 100ms aim + proximity polling with 300ms lock hysteresis so clicking the button NEVER drops the target!
@@ -791,6 +806,7 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
   const cam = btn.dataset.cam
   if (!cam) return
   document.querySelectorAll('#fiViewDock button[data-cam]').forEach(b => b.classList.toggle('on', b === btn))
+  targetX=0
   if (cam === 'full') { yaw = 0.16; pitch = 0.05; dist = 1.4; targetY = 0.0 }
   else if (cam === 'collar') { autoSpin = false; yaw = 0.06; pitch = 0.10; dist = 0.52; targetY = 0.16 }
   else if (cam === 'fabric') { autoSpin = false; yaw = -0.18; pitch = 0.02; dist = 0.42; targetY = -0.04 }
@@ -798,6 +814,10 @@ document.getElementById('fiViewDock').addEventListener('click', e => {
   if(jadeActive){
     if(cam==='collar'){targetY=.347;dist=.46;pitch=.08}
     if(cam==='fabric'){targetY=-.241;dist=.52;pitch=-.26}
+  }
+  if(jewelViews&&(cam==='collar'||cam==='fabric')){
+    const [,x,y]=jewelViews[cam==='collar'?0:1]
+    targetX=-x;targetY=y;yaw=.04;pitch=.045;dist=.55
   }
   const sp = document.getElementById('fiSpinBtn')
   sp.textContent = autoSpin ? '缓转: 开' : '缓转: 关'

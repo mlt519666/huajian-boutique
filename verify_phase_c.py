@@ -44,9 +44,15 @@ def verify():
                 rows.nth(i).click()
                 assert rows.nth(i).inner_text().split()[-1] in page.inner_text('#fiDetailCard')
                 if i==9:assert '戒圈' in page.inner_text('#fiDetailCard')
-                if i in (4,8,9,17):
+                if i!=0:
                     page.wait_for_timeout(500)
                     page.screenshot(path=out/f'jewel-{i}.png')
+                    if i in (6,9,17):
+                        for cam in ('collar','fabric'):
+                            page.click(f'#fiViewDock [data-cam={cam}]')
+                            page.wait_for_timeout(750)
+                            assert page.locator(f'#fiViewDock [data-cam={cam}].on').count()==1
+                            page.screenshot(path=out/f'jewel-{i}-{cam}.png')
             page.set_viewport_size({'width':844,'height':390})
             rows.first.click()
             page.wait_for_timeout(450)
