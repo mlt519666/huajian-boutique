@@ -294,7 +294,7 @@ const STORY_ARCS=[
   conflict:'神秘黑袍鉴赏家「墨兰」递来黑金请柬，已开始留意本店橱窗。',
   heirloomCode:'JWL02',heirloomName:'海水珍珠项链',
   grandmaNote:'外婆手札：“珍珠靠柔光衬衣领，橱窗有呼吸感，路人才肯停步。”',
-  nextHook:'墨兰黑金请柬送达：她已开启随机暗访（不立即到店，到店时心理预算 +¥45），期待在第三章看到你亲手设计的首款原创成衣。',
+  nextHook:'墨兰黑金请柬送达：她已开启随机暗访（不立即到店，仅她本人到店成交时心理预算与「神秘鉴赏」各 +¥45），期待在第三章看到你亲手设计的首款原创成衣。',
   cast:{src:'/portraits/cust_qipao_browse.webp',name:'林婉清',role:'新中式高定贵宾 · 艺术收藏家'},
   dilemma:{prompt:'林婉清明晚画廊酒会急需收半寸真丝旗袍腰线，但晚高峰收银台正在排队。',
    a:{title:'接下加急改衣',sub:'优先兑现 VIP 承诺 · 赢得策展圈口碑',tag:'高定口碑',reply:'林婉清：“太贴心了！周末我一定带画廊的朋友们来选春装。”'},
@@ -309,7 +309,7 @@ const STORY_ARCS=[
   conflict:'用首款原创成衣接下墨兰的暗访考题，立住设计师招牌。',
   heirloomCode:'JWL12',heirloomName:'点翠步摇发簪',
   grandmaNote:'外婆手札：“老工艺不是供在柜里的标本，做进新衣里才算活过来。”',
-  nextHook:'首款原创获墨兰认可（随机暗访持续生效，到店心理预算 +¥45）；顾清韵已留意到你，下一章冲刺盛名满街！',
+  nextHook:'首款原创获墨兰认可（随机暗访持续生效，仅她本人订单享「神秘鉴赏」+¥45）；顾清韵已留意到你，下一章冲刺盛名满街！',
   cast:{src:'/portraits/staff_male_ready.webp',name:'程慕远',role:'织造工坊主理人 · 面料顾问'},
   dilemma:{prompt:'原创设计台首款成衣出样，工坊问你要走限量小批还是大众走量？',
    a:{title:'限量重工真丝',sub:'单件高溢价 · 塑造设计师名片',tag:'高定路线',reply:'程慕远：“重工暗纹在自然光下最有记忆点，适合放在主橱窗。”'},
@@ -2025,10 +2025,10 @@ function streetJournal(){
  if(!c||!w)return ''
  const days=c.rewards.map((v,i)=>'<span class="'+(i<c.count?'signed':i===c.count&&!c.claimed?'today':'')+'">第'+(i+1)+'天<b>'+(i<c.count?'已领':'¥'+v)+'</b></span>').join('')
  const mysteryOpen=mysteryUnlockedLocal(s)
- const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 心理预算 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
-  '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」已开启随机暗访（不保证立即到店），她本人到店时心理预算 +¥45，更愿接受高定与原创高价款。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可开启她的随机暗访。')+'</small>'+
+ const mysteryCard='<div class="cleanCard'+(mysteryOpen?' accent':'')+'"><div class="row"><b>'+(mysteryOpen?'特殊顾客已解锁 · 墨兰（黑袍鉴赏家）':'神秘顾客传闻 · 待解锁')+'</b><span class="pillTag'+(mysteryOpen?' gold':'')+'">'+(mysteryOpen?'已解锁 · 本人单 +¥45':'Lv.3 或第 2 章解锁')+'</span></div>'+
+  '<small>'+(mysteryOpen?'神秘黑袍高定鉴赏家「墨兰」已开启随机暗访（不保证立即到店），仅她本人到店成交时享心理预算 +¥45 与「神秘鉴赏」+¥45（非全部订单）。':'传闻春日街有一位身着黑金刺绣长袍的匿名鉴赏家。将店铺升至 Lv.3、扩建至 2F 或完成剧情第 2 章即可开启她的随机暗访。')+'</small>'+
   '<div class="row">'+castLink(10)+'</div></div>'
- const ch1Note=s.ch1?('<div class="cleanCard'+(s.ch1.result==='success'?' accent':'')+'"><div class="row"><b>首章回访记录 · 林婉清</b><span class="pillTag'+(s.ch1.result==='success'?' gold':'')+'">'+(s.ch1.result==='success'?'已履约（第'+s.ch1.completedDay+'天）':s.ch1.result==='missed'?'已错过 · 下回再约':'待履约 · 第'+s.ch1.promiseDay+'天')+'</span></div><small>'+(s.ch1.choice==='a'?'A 路线 · 桃花短衫暗针收腰（画廊酒会）':'B 路线 · 同事团购桃花短衫 M 码 × 2')+(s.ch1.autoDefault?'（打烊默认）':'')+'</small></div>'):''
+ const ch1Note=s.ch1?('<div class="cleanCard'+(s.ch1.result==='success'?' accent':'')+'"><div class="row"><b>首章回访记录 · 林婉清</b><span class="pillTag'+(s.ch1.result==='success'?' gold':'')+'">'+(s.ch1.result==='success'?'已履约（第'+s.ch1.completedDay+'天）':s.ch1.result==='missed'?'已错过 · 下回再约':'待履约 · 第'+s.ch1.promiseDay+'天')+'</span></div><small>'+(s.ch1.choice==='a'?'A 路线 · 桃花短衫暗针收腰（画廊酒会）':'B 路线 · 同事团购桃花短衫 M 码 × 2')+(s.ch1.autoDefault?'（未选 · 按常规备货默认，无专属奖）':'')+'</small></div>'):''
  return shopNotes()+ch1Note+'<div class="cleanCard"><div class="row"><b>春日街 · 七日签到</b>'+(c.claimed?'<b>今日已领 · 明日 ¥'+c.rewards[c.count%7]+'</b>':btn('签到领 ¥'+c.rewards[c.count],'daily_checkin','gold'))+'</div><div class="stampRow">'+days+'</div><small>北京时间零点更新，漏签或满七天后从第一天开始。第 3 天加赠高定面料，第 7 天加赠本店免费特训券。</small></div>'+
  '<div class="split2"><div class="splitCol">'+(dailyOrderHtml()||'<div class="cleanCard">明日开门收到第一封订单。开门后 3 分钟内成交，加送面料。</div>')+
  '<div class="cleanCard"><b>本周流行 · '+w.label+'</b><div class="row">'+productIcon(w.sku)+'<span>'+lineName(w.sku)+' · 在架 '+(s.shelf[w.sku]||0)+' 件</span>'+btn('查看库存','经营','btnSoft')+'</div><small>第 2 个营业日起，主选这款或同版原创时，预算增加 ¥'+w.bonus+'。每周一换款，下周是'+w.next+'。</small></div></div>'+
@@ -2422,7 +2422,7 @@ function renderStoryHud(){
  const beatSeen=k=>{try{return !!localStorage.getItem(beatKey(k))}catch{return false}}
  const markBeat=k=>{try{localStorage.setItem(beatKey(k),'1')}catch{}}
  const celOpen=!$('#storyCelebrate')?.hidden
- if(!celOpen&&(s.stories.includes(0)||(s.day||1)>=2)&&!beatSeen('inspect360')){
+ if(!celOpen&&(s.stories.includes(0)||(s.day||1)>=2)&&!s.stories.includes(1)&&!beatSeen('inspect360')){
   markBeat('inspect360')
   showMilestoneCard({
    ribbon:'💎 剧情切入 · 传家珍宝与 360° 工艺检视',
@@ -2435,7 +2435,7 @@ function renderStoryHud(){
   })
   return
  }
- if(!celOpen&&s.level>=2&&!(s.staff?.length)&&beatSeen('inspect360')&&!beatSeen('staffHire')){
+ if(!celOpen&&s.level>=2&&!(s.staff?.length)&&!s.stories.includes(2)&&beatSeen('inspect360')&&!beatSeen('staffHire')){
   markBeat('staffHire')
   showMilestoneCard({
    ribbon:'👥 剧情切入 · 组建你的第一支班底',

@@ -327,6 +327,27 @@ def sale_detail(s,n,items,subtotal,pair=0,staff=0,display=0):
     s['saleDetail']=dict(day=s['day'],n=n,subtotal=subtotal,extras=extras,total=total)
     return total
 
+HEIRLOOM_CODES=frozenset(f'JWL{i:02d}' for i in range(1,19))
+STORY_TELEMETRY_EVENTS=frozenset({'ch1_choice_a','ch1_choice_b','ch1_auto_default','ch1_success_a','ch1_success_b','ch1_missed','comm0_claim'})
+
+def queue_telemetry(world, event, action=''):
+    if isinstance(world, dict):
+        world.setdefault('_telemetry_pending', []).append((event, str(action or '')))
+
+def flush_telemetry(conn, pending, host='server'):
+    if not pending:
+        return
+    try:
+        day_k=time.strftime('%Y-%m-%d', time.gmtime())
+        for ev, act in pending:
+            conn.execute(
+                'INSERT INTO telemetry_daily(day,event,host,action,count,value_sum) VALUES(?,?,?,?,1,0) '
+                'ON CONFLICT(day,event,host,action) DO UPDATE SET count=count+1',
+                (day_k, ev, host, act)
+            )
+    except Exception:
+        pass
+
 def ch1_promise_on():
     return bool(BALANCE.get('ch1PromiseEnabled', True))
 
@@ -884,12 +905,14 @@ def run(world,u,p,now):
                     relationship_level=1,service_choice='b',last_purchase_sku=0,
                     next_event='EVENT_LIN_COLLEAGUE_GROUP',next_visit_day=t['day']+1,
                     vip_potential=True,target_sku=0,size='M',qty=2,
-                    forecast='林婉清明天打算带同事回头团购 2 件桃花短衫（M 码）现货。',
-                    reply='林婉清：“明天留两件桃花短衫（M 码），我带同事来试。”'
+                    forecast='未主动抉择，首章已按常规备货（默认 B）推进：林婉清明日前来选购 2 件桃花短衫（M 码）现货（无专属选项奖）。',
+                    reply='系统记录：首日未确认抉择，已按常规现货路线推进。'
                 )
                 t['nextRegular']=dict(sku=0,profile=0,segmentIndex=1,size='M',qty=2,name='林婉清',route='b',note=t['npcRelations']['lin_wanqing']['forecast'])
+                queue_telemetry(world,'ch1_auto_default')
             elif isinstance(t.get('ch1'),dict) and t['ch1'].get('result')=='pending' and t['day']>=t['ch1'].get('promiseDay',2):
                 t['ch1']['result']='missed'
+                queue_telemetry(world,'ch1_missed')
         t['streak']=t['streak']+1 if net<0 else 0
         reset=t['streak']>=3
         if reset:t.update(price=[BASE[i if i<floor.BASE_COUNT else t['designs'][i]['kind']] for i in range(len(t['price']))],streak=0)
@@ -1816,6 +1839,8 @@ def run(world,u,p,now):
         s['satisfaction']=min(100,s['satisfaction']+spec['rewardSat'])
         add_brand_reviews(me,1)
         add_staff_xp(s,spec['rewardXp'])
+        if cid==0:
+            queue_telemetry(world,'comm0_claim')
         s['last']=f'📜 完成「{spec["title"]}」· +¥{spec["rewardCash"]} · 全员熟练度 +{spec["rewardXp"]}'
     elif a=='fashion_show':
         check(now>=s.get('showUntil',0)-4,'T 台大秀正在进行中，请稍候')
@@ -2020,6 +2045,7 @@ def run(world,u,p,now):
             if ch1_active(s,'b') and g.get('reservationId')=='CH1_LIN_B' and sold_now.count(0)>=2 and pre_m>=2:
                 s['ch1'].update(result='success',completedSource='sale',completedDay=s['day'])
                 s.setdefault('npcRelations',{}).setdefault('lin_wanqing',{})['relationship_level']=2
+                queue_telemetry(world,'ch1_success_b')
                 ch1_b_done=True
             add_vip_points(s,25 if pair_bonus else 15)
             maybe_spawn_after_sales(s,g['i'],g['size'],s['price'][g['i']])
@@ -2049,6 +2075,7 @@ def run(world,u,p,now):
         if ch1_active(s,'a'):
             s['ch1'].update(result='success',completedSource='alter',completedDay=s['day'])
             s.setdefault('npcRelations',{}).setdefault('lin_wanqing',{})['relationship_level']=3
+            queue_telemetry(world,'ch1_success_a')
             s['last']='林婉清暗针收腰完成 +¥55 · 好评 +1 · “肩线腰型都刚好，画廊的朋友问起我就推荐你家！”'
         else:
             s['last']='改衣 +55 · 好评 +1 · 店铺 Lv.'+str(s['level'])
@@ -2453,6 +2480,7 @@ def run(world,u,p,now):
             rels=s.setdefault('npcRelations',{})
             if side=='a':
                 s['ch1']=dict(choice='a',autoDefault=False,promiseDay=s.get('day',1)+1,result='pending',completedSource=None,completedDay=None)
+                queue_telemetry(world,'ch1_choice_a')
                 rels['lin_wanqing']=dict(
                     relationship_level=2,service_choice='a',last_purchase_sku=0,
                     next_event='EVENT_LIN_GALLERY_DINNER',next_visit_day=s.get('day',1)+1,
@@ -2463,6 +2491,7 @@ def run(world,u,p,now):
                 s['nextRegular']=dict(sku=0,profile=0,segmentIndex=5,size='M',name='林婉清',route='a',note=rels['lin_wanqing']['forecast'])
             else:
                 s['ch1']=dict(choice='b',autoDefault=False,promiseDay=s.get('day',1)+1,result='pending',completedSource=None,completedDay=None)
+                queue_telemetry(world,'ch1_choice_b')
                 rels['lin_wanqing']=dict(
                     relationship_level=1,service_choice='b',last_purchase_sku=0,
                     next_event='EVENT_LIN_COLLEAGUE_GROUP',next_visit_day=s.get('day',1)+1,
@@ -2684,8 +2713,10 @@ def request(u,p,pose=None,session_token=None,_as_json=False):
                 result['peers']=[dict(role=members[m],pos=positions[m][2]) for m in members
                                  if m!=u and m in positions and positions[m][0]==room
                                  and time.monotonic()-positions[m][1]<4]
+            pending_tel=world.pop('_telemetry_pending',None)
             data=json.dumps(world,ensure_ascii=False)
             db.execute('update state set data=? where data<>?',(data,data))
+            flush_telemetry(db,pending_tel)
             db.commit()
             return json.dumps(result).encode() if _as_json else result
         finally:
@@ -2713,10 +2744,12 @@ def request(u,p,pose=None,session_token=None,_as_json=False):
                 conn.execute('BEGIN IMMEDIATE')
                 conn.execute('insert into receipts values(?,?,?)',(u,key,raw))
                 result=run(world,u,p,time.time())
+                pending_tel=world.pop('_telemetry_pending',None)
                 data=json.dumps(world,ensure_ascii=False)
                 if data!=_state_cache['saved_json']:
                     conn.execute('update state set data=?',(data,))
                     _state_cache['saved_json']=data
+                flush_telemetry(conn,pending_tel)
                 conn.commit()
                 _state_cache['dirty']=False
                 _state_cache['last_flush']=time.monotonic()
@@ -3215,6 +3248,12 @@ class Handler(SimpleHTTPRequestHandler):
                 if body['action'] not in AD_ACTIONS:
                     raise ValueError
                 row['action']=body['action']
+            elif event=='heirloom_from_story':
+                act_h=body.get('action','')
+                if act_h and act_h not in HEIRLOOM_CODES:
+                    raise ValueError
+                if act_h:
+                    row['action']=act_h
             elif event in ('fps_sample','first_order_done','client_error','store_ready_ms','store_fps_60s'):
                 cap={'fps_sample':360,'first_order_done':86400,'client_error':3,'store_ready_ms':600000,'store_fps_60s':360}[event]
                 if type(body['value'])!=int or not 0<=body['value']<=cap:

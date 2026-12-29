@@ -31,6 +31,7 @@ function workPanel(title,body,subpage=''){
  $('#panel').innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+body+'<div id="warn"></div>'
  if(!modal.open)modal.showModal()
 }
+let ch1ShortWarnedKey=''
 function atTask(a){
  frame=jobContext()
  if(s.closed)return openPage('时间')
@@ -41,6 +42,13 @@ function atTask(a){
   return openPage('经营')
  }
  if(a==='收银'&&(s.arrivals[g.n]+24>d.now||!g.ok))return toast(!g.ok?'请核对货架和顾客预算':'暂无顾客等候结账 · 可先补货、去「持衣推销」招揽或摇高峰铃迎客')
+ if(a==='收银'&&g?.reservationId==='CH1_LIN_B'&&g?.sizeShortage){
+  const mNow=s.sizes?.['0']?.M??0,wk=s.day+':'+g.n+':'+mNow
+  if(ch1ShortWarnedKey!==wk){
+   ch1ShortWarnedKey=wk
+   return toast('提示：林婉清团购预约需 2 件桃花短衫 M 码（当前仅 '+mNow+' 件）；先去电脑补货再结账可达成预约，再次点击「收银」可按普通单结账')
+  }
+ }
  if(a==='扩建'&&(s.expanded||d.cash<200))return toast(s.expanded?'已完成扩建':'扩建需要 200 金币（开业补贴价）')
  if(a==='宣传'&&s.posted)return toast('今天已经宣传过了')
  if(a==='补货'){

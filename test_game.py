@@ -1057,11 +1057,14 @@ class ShopTest(unittest.TestCase):
         self.clock.return_value=300.0
         edit_db(lambda w: w['users']['CB']['shops'][0].update(sold=1,cut=1,reviews=1,fabricRolls=0))
         command('CB','story',chapter=0)
-        # Settle Day 1 without picking A/B -> auto-defaults to Route B with autoDefault=True and NO fabric roll bonus
+        # Settle Day 1 without picking A/B -> auto-defaults to Route B with autoDefault=True and NO exclusive choice bonus (fabricRolls & vipPoints unchanged)
+        vip_before=view('CB')['shop'].get('vipPoints',0)
         closed_b=command('CB','close')
         self.assertEqual(closed_b['shop']['storyChoices']['0'],'b')
         self.assertTrue(closed_b['shop']['ch1']['autoDefault'])
         self.assertEqual(closed_b['shop']['fabricRolls'],0)
+        self.assertEqual(closed_b['shop'].get('vipPoints',0),vip_before)
+        self.assertIn('常规备货',closed_b['shop']['nextRegular']['note'])
         d2b=command('CB','open',day=1)
         g0=d2b['guest']
         self.assertEqual(g0['reservationId'],'CH1_LIN_B')
@@ -1079,9 +1082,14 @@ class ShopTest(unittest.TestCase):
         command('CB','pack',n=0,slot=0,sku=0,gesture='insert',batch=True,token=tk1['token'],**pf1)
         after_short=command('CB','收银',n=0,gesture='bag',token=tk1['token'],**pf1)
         self.assertEqual(after_short['shop']['ch1']['result'],'pending')
-        # Closing Day 2 without fulfilling softly marks missed
+        # Closing Day 2 without fulfilling softly marks missed, preserves base chapter reward, and leaves Commission 0 completable via natural women's wear sale
+        cash_before_missed=view('CB')['cash']
         missed_b=command('CB','close')
         self.assertEqual(missed_b['shop']['ch1']['result'],'missed')
+        self.assertGreaterEqual(missed_b['cash'],cash_before_missed-100) # base ¥120 never clawed back
+        self._edit_db(lambda w: w['users']['CB']['shops'][0].update(extUnlocked=[6],sold=2))
+        c0_nat=command('CB','claim_commission',id=0)
+        self.assertIn(0,c0_nat['shop']['commissions'])
 
         # 3) Route B strict success when M >= 2 (shelf=6 -> M=2) + downgrade switch check
         command('CC','setup',i=0,x=-3,z=1,r=0,theme=0)
@@ -1155,5 +1163,140 @@ class ShopTest(unittest.TestCase):
                 command('OS4','story',chapter=ch)
         self.assertEqual(view('OS4')['shop']['stories'],[0,1,2,3,4,5,6])
         self.assertEqual(view('OS4')['cash'],cash_os4)
+
+    def test_b0_molan_and_telemetry_boundaries(self):
+        # 1) Mo Lan (+¥45 budget-only) boundary verification across order types
+        command('ML','setup',i=0,x=-3,z=1,r=0,theme=0)
+        # Before Lv.3 / Ch2 / 2F: Mo Lan locked even at n=2
+        with game.closing(sqlite3.connect(game.DB)) as db:
+            w=json.loads(db.execute('select data from state').fetchone()[0])
+        sh=w['users']['ML']['shops'][0]
+        g_locked=game.visitor(sh,100.0,n=2)
+        self.assertFalse(g_locked['mysteryGuest'])
+        self.assertEqual(g_locked['mysteryBonus'],0)
+        # Unlock via Ch2 completion (1 in stories): n=2 -> mysteryGuest=True (+45 budget ONLY); n=1 -> False (0)
+        self._edit_db(lambda d: d['users']['ML']['shops'][0].update(stories=[0,1],shelf=[6,0,0,0,0,0],price=[68,88,118,142,168,208]))
+        with game.closing(sqlite3.connect(game.DB)) as db:
+            w2=json.loads(db.execute('select data from state').fetchone()[0])
+        sh2=w2['users']['ML']['shops'][0]
+        g_non=game.visitor(sh2,100.0,n=1)
+        self.assertFalse(g_non['mysteryGuest'])
+        self.assertEqual(g_non['mysteryBonus'],0)
+        g_ml=game.visitor(sh2,100.0,n=2)
+        self.assertTrue(g_ml['mysteryGuest'])
+        self.assertEqual(g_ml['mysteryBonus'],45)
+        # Normal guest (n=1, n%5!=2) gets NO mystery bonus in cash or saleDetail
+        self._edit_db(lambda d: d['users']['ML']['shops'][0].update(arrivals=[0,0,0,0]))
+        self.clock.return_value=120.0
+        command('ML','skip',n=0)
+        self.assertEqual(view('ML')['guest']['n'],1)
+        cash_n1=view('ML')['cash']
+        tk1=command('ML','scan',n=1,slot=0,sku=0,gesture='barcode',batch=True)['shop']['ticket']
+        pf1=dict(method=tk1['method'],amount=tk1['value'],change=round(tk1['tender']-tk1['value'],1) if tk1['method']=='cash' else 0)
+        command('ML','pack',n=1,slot=0,sku=0,gesture='insert',batch=True,token=tk1['token'],**pf1)
+        after_n1=command('ML','收银',n=1,gesture='bag',token=tk1['token'],**pf1)
+        self.assertEqual(round(after_n1['cash']-cash_n1,1),round(tk1['value'],1))
+        self.assertNotIn('神秘鉴赏',after_n1['shop']['saleDetail']['extras'])
+        # Mo Lan herself (n=2, n%5==2) adds realized +¥45 '神秘鉴赏' ONLY on her own order; adCashToday unaffected
+        self.assertEqual(view('ML')['guest']['n'],2)
+        self.assertTrue(view('ML')['guest']['mysteryGuest'])
+        cash0=view('ML')['cash']
+        tk=command('ML','scan',n=2,slot=0,sku=0,gesture='barcode',batch=True)['shop']['ticket']
+        pf=dict(method=tk['method'],amount=tk['value'],change=round(tk['tender']-tk['value'],1) if tk['method']=='cash' else 0)
+        command('ML','pack',n=2,slot=0,sku=0,gesture='insert',batch=True,token=tk['token'],**pf)
+        after_ml=command('ML','收银',n=2,gesture='bag',token=tk['token'],**pf)
+        self.assertEqual(after_ml['shop']['saleDetail']['extras'].get('神秘鉴赏'),45)
+        self.assertEqual(round(after_ml['cash']-cash0,1),round(tk['value']+45,1))
+        self.assertEqual(after_ml.get('adCashToday',0),0)
+        # Refund uses actual selling price * 0.8 (no mystery_bonus inflation)
+        self._edit_db(lambda d: d['users']['ML']['shops'][0].update(afterSales=dict(sku=0,size='M',swapTo='L',price=68,guest='墨兰')))
+        c_pre_ref=view('ML')['cash']
+        after_ref=command('ML','resolve_after_sales',mode='refund')
+        self.assertEqual(round(c_pre_ref-after_ref['cash'],1),round(68*0.8,1))
+        # Original design order at n=7 (7%5==2) also gets budget +45 without altering deterministic n%5==2 rule
+        self._edit_db(lambda d: (d['users']['ML']['shops'][0]['designs'].append(dict(name='春日真丝',kind=0,color='#d77d68')),
+                                 d['users']['ML']['shops'][0]['shelf'].append(4),
+                                 d['users']['ML']['shops'][0]['stock'].append(0),
+                                 d['users']['ML']['shops'][0]['price'].append(120),
+                                 d['users']['ML']['shops'][0]['ledgerIn'].append(4),
+                                 d['users']['ML']['shops'][0]['ledgerSold'].append(0),
+                                 d['users']['ML']['shops'][0].update(day=2)))
+        with game.closing(sqlite3.connect(game.DB)) as db:
+            w3=json.loads(db.execute('select data from state').fetchone()[0])
+        g_cross=game.visitor(w3['users']['ML']['shops'][0],200.0,n=7)
+        self.assertTrue(g_cross['mysteryGuest'])
+        self.assertEqual(g_cross['mysteryBonus'],45)
+
+        # 2) Telemetry verification: all 7 server state events recorded in telemetry_daily + idempotent on duplicate rejection
+        with game.closing(sqlite3.connect(game.DB)) as db:
+            db.execute('DELETE FROM telemetry_daily')
+            db.commit()
+        # Trigger ch1_choice_a + ch1_success_a + comm0_claim (and duplicate story_choice rejected without extra count)
+        command('TM1','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self.clock.return_value=300.0
+        self._edit_db(lambda d: d['users']['TM1']['shops'][0].update(sold=1,cut=1,reviews=1))
+        command('TM1','story',chapter=0)
+        command('TM1','story_choice',chapter=0,side='a')
+        with self.assertRaises(ValueError):
+            command('TM1','story_choice',chapter=0,side='b')
+        command('TM1','close')
+        command('TM1','open',day=1)
+        self.clock.return_value=400.0
+        pos_t=[-3.65,-2.5]
+        command('TM1','receive',pos=pos_t)
+        command('TM1','place',pos=pos_t)
+        command('TM1','stitch',kind=1,pos=pos_t)
+        self.clock.return_value=410.0
+        command('TM1','裁剪',pos=pos_t)
+        command('TM1','claim_commission',id=0)
+        with self.assertRaises(ValueError):
+            command('TM1','claim_commission',id=0)
+        # Trigger ch1_auto_default + ch1_missed
+        command('TM2','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self._edit_db(lambda d: d['users']['TM2']['shops'][0].update(sold=1,cut=1,reviews=1))
+        command('TM2','story',chapter=0)
+        command('TM2','close')
+        command('TM2','open',day=1)
+        command('TM2','close')
+        # Trigger ch1_choice_b + ch1_success_b
+        command('TM3','setup',i=0,x=-3,z=1,r=0,theme=0)
+        self._edit_db(lambda d: d['users']['TM3']['shops'][0].update(sold=1,cut=1,reviews=1))
+        command('TM3','story',chapter=0)
+        command('TM3','story_choice',chapter=0,side='b')
+        command('TM3','close')
+        command('TM3','open',day=1)
+        self._edit_db(lambda d: d['users']['TM3']['shops'][0].update(shelf=[6,0,0,0,0,0],sizes={'0':{'S':2,'M':2,'L':2}}))
+        self.clock.return_value=500.0
+        tk_b=command('TM3','scan',n=0,slot=0,sku=0,gesture='barcode',batch=True)['shop']['ticket']
+        pf_b=dict(method=tk_b['method'],amount=tk_b['value'],change=round(tk_b['tender']-tk_b['value'],1) if tk_b['method']=='cash' else 0)
+        command('TM3','pack',n=0,slot=0,sku=0,gesture='insert',batch=True,token=tk_b['token'],**pf_b)
+        command('TM3','收银',n=0,gesture='bag',token=tk_b['token'],**pf_b)
+        with game.closing(sqlite3.connect(game.DB)) as db:
+            counts={r[0]:r[1] for r in db.execute('SELECT event, SUM(count) FROM telemetry_daily GROUP BY event').fetchall()}
+        for ev in ('ch1_choice_a','ch1_choice_b','ch1_auto_default','ch1_success_a','ch1_success_b','ch1_missed','comm0_claim'):
+            self.assertEqual(counts.get(ev),1,f'telemetry event {ev} expected 1, got {counts}')
+        # Verify heirloom_from_story HTTP allowlist (202 on JWL08, 400 on invalid JWL99, 400 on unknown event)
+        import os, http.client, threading
+        old_diag=os.environ.get('SHOP_DIAGNOSTICS')
+        os.environ['SHOP_DIAGNOSTICS']='1'
+        srv=game.BoutiqueHTTPServer(('127.0.0.1',0),game.Handler)
+        port=srv.server_address[1]
+        th=threading.Thread(target=srv.serve_forever,daemon=True)
+        th.start()
+        try:
+            def post_ev(payload):
+                c=http.client.HTTPConnection('127.0.0.1',port,timeout=3)
+                body=json.dumps(payload).encode()
+                c.request('POST','/api/events',body,{'Content-Type':'application/json','Origin':f'http://127.0.0.1:{port}'})
+                resp=c.getresponse(); resp.read(); st=resp.status; c.close(); return st
+            self.assertEqual(post_ev({'event':'heirloom_from_story','host':'web','action':'JWL08'}),202)
+            self.assertEqual(post_ev({'event':'heirloom_from_story','host':'web','action':'JWL99'}),400)
+            self.assertEqual(post_ev({'event':'unknown_story_evt','host':'web'}),400)
+        finally:
+            srv.shutdown(); srv.server_close()
+            with game.state_lock:
+                game._close_cache_locked()
+            if old_diag is None: os.environ.pop('SHOP_DIAGNOSTICS',None)
+            else: os.environ['SHOP_DIAGNOSTICS']=old_diag
 
 if __name__=='__main__':unittest.main()
