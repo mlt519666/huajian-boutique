@@ -47,3 +47,5 @@
 再运行 `python -X utf8 verify_phase_c.py`，用临时存档逐件切换 18 项，检查展签、解锁集合、退出和首单。2026-12-29 在桌面 Edge 软件渲染通过。低配参数模拟与 844 × 390 视口均不代表手机实测。未测真机显存、温升和帧率。要验证性能，固定机型和分辨率，分别测小面积整件与满屏主石，分开记录首次编译、持续旋转和多轮切换后的资源。
 
 [建模和光学源码](../public/jewelry-studio.js) · [手镯与镜头](../public/fleur-inspect-overlay.js) · [光学复验脚本](../verify_jewelry.py) · [展览回归脚本](../verify_phase_c.py)
+
+后续实验见[暗场火彩与动态磨损](JEWELRY_FIRE.md)。新版复验额外输出暗场与低配暗场两帧。

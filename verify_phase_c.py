@@ -38,12 +38,36 @@ def verify():
             assert '冰种翡翠手镯' in page.inner_text('#fiDetailCard')
             rows=page.locator('#fiExhibits button')
             assert rows.count()==18
+            lab=page.locator('#fiDetailCard .fiLab')
+            buttons=lab.locator('button')
+            buttons.first.click()
+            assert page.locator('#fleurInspectOverlay.fiNight').count()==1
+            page.wait_for_timeout(700)
+            page.screenshot(path=out/'night-jade.png')
+            buttons.nth(2).click()
+            page.wait_for_function("+document.querySelector('.fiLab input').value>0")
+            buttons.nth(2).click()
+            lab.locator('input').fill('300')
+            assert '300' in lab.locator('output').inner_text()
+            buttons.nth(1).click()
+            assert buttons.nth(1).get_attribute('aria-pressed')=='false'
+            buttons.nth(1).click()
             page.click('#fiViewDock [data-cam=collar]')
             page.wait_for_timeout(750)
             page.screenshot(path=out/'jade-close.png')
             for i in range(18):
                 rows.nth(i).click()
                 assert rows.nth(i).inner_text().split()[-1] in page.inner_text('#fiDetailCard')
+                if i==0:
+                    assert lab.locator('input').input_value()=='300'
+                    buttons.last.click()
+                    assert lab.locator('input').input_value()=='0'
+                if i==1: assert lab.locator('input').input_value()=='0'
+                if i==4:
+                    page.click('#fiViewDock [data-cam=fabric]')
+                    page.wait_for_timeout(1200)
+                    page.screenshot(path=out/'night-pearl.png')
+                    page.click('#fiViewDock [data-cam=full]')
                 if i==9:assert '戒圈' in page.inner_text('#fiDetailCard')
                 if i!=0:
                     page.wait_for_timeout(500)
@@ -54,6 +78,15 @@ def verify():
                             page.wait_for_timeout(750)
                             assert page.locator(f'#fiViewDock [data-cam={cam}].on').count()==1
                             page.screenshot(path=out/f'jewel-{i}-{cam}.png')
+            rows.nth(6).click()
+            page.click('#fiViewDock [data-cam=collar]')
+            page.wait_for_timeout(1600)
+            page.screenshot(path=out/'night-cut.png')
+            for frame in range(3):
+                page.wait_for_timeout(450)
+                page.screenshot(path=out/f'fire-{frame}.png',clip={'x':312,'y':52,'width':656,'height':601})
+            buttons.first.click()
+            assert page.locator('#fleurInspectOverlay.fiNight').count()==0
             page.set_viewport_size({'width':844,'height':390})
             rows.first.click()
             page.wait_for_timeout(450)

@@ -417,3 +417,5 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 另外 17 件展品由 `public/jewelry-studio.js` 在检视时构建。每件提供整体、两处专属特写和背面视角。链节、珠粒等重复部件通过实例绘制复用，切换款式时释放。回归脚本使用桌面 Edge 软件渲染并留存各款截图，844 × 390 为模拟视口，真机帧率与显存需另测。
 
 [珠宝检视台制作笔记与同角度实拍](docs/JEWELRY_OPTICS.md) · [设计知识库技术记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-optics-field-notes.md)
+
+[暗场火彩、展墙焦散与佩戴模拟](docs/JEWELRY_FIRE.md) · [设计知识库同步记录](https://github.com/Mriya0306/remove-ai-design/blob/main/docs/jewelry-fire-field-notes.md)

@@ -47,11 +47,12 @@ with sync_playwright() as pw:
         const group=new T.Group()
         scene.add(group)
         const {buildJewel}=await import(name==='before'?'./baseline.js':'./jewelry-studio.js')
-        const jewel=buildJewel(group,sku,name==='low')
+        const jewel=buildJewel(group,sku,name.startsWith('low'))
         let count=0
         group.traverse(mesh=>{
           const faces=mesh.material?.uniforms?.faces?.value
           if(!faces)return
+          if(name.includes('night'))mesh.material.uniforms.night.value=1
           count=faces.length
           const p=mesh.geometry.attributes.position
           for(const plane of faces)for(let i=0;i<p.count;i++){
@@ -73,7 +74,7 @@ with sync_playwright() as pw:
       }
     }""")
     for sku in ['JWL04','JWL09','JWL18']:
-        for name,angle in [('before',.06),('after',.06),('turn',.36),('low',.06)]:
+        for name,angle in [('before',.06),('after',.06),('turn',.36),('low',.06),('night',.06),('low-night',.06)]:
             count=page.evaluate('args=>draw(args)',[name,sku,angle])
             assert not errors,errors
             if name!='before' and sku!='JWL18':

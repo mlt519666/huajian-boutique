@@ -1,4 +1,5 @@
-import {buildJewel,polishMap} from './jewelry-studio.js?v=2'
+import {studioEffects} from './jewel-light.js?v=1'
+import {buildJewel,polishMap} from './jewelry-studio.js?v=3'
 // FLEUR · Dual-Mode 360° Atelier Inspect Studio
 // Mode 1 (Walk-up Single-Item, V): Appears when aiming/near a rack — inspects ONLY THAT ONE ITEM!
 // Mode 2 (All-Store Master Inspect Station, 🏛 全店检视台 / B): Browse & 360° inspect ALL 280+ store items & original designs!
@@ -50,6 +51,17 @@ body.editing #fleurMasterStationBtn, body.working #fleurMasterStationBtn { displ
   background: radial-gradient(circle at 46% 48%, rgba(56, 48, 41, 0.80), rgba(24, 20, 16, 0.94));
   backdrop-filter: blur(14px);
 }
+#fleurInspectOverlay.open.fiNight {background:radial-gradient(ellipse at center,#11252b,#05090f 67%);backdrop-filter:none}
+#fleurInspectOverlay.fiNight .fi-card,#fleurInspectOverlay.fiNight .fi-master-drawer {filter:brightness(.81)}
+.fiLab{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin:10px 0 14px;align-items:center}
+.fiLab button{font:inherit;font-size:12px;font-weight:600;cursor:pointer;color:#453a2b;background:#f8f4eb;border:1px solid #bbab90;border-radius:5px;padding:6px 4px}
+.fiLab button[aria-pressed=true]{background:#164839;color:#fff;border-color:#164839}
+.fiLab button:disabled{opacity:.55}
+.fiLab>div{display:flex;gap:4px}
+.fiLab label{grid-column:1/3;font-size:12px;color:#66553d}
+.fiLab button:nth-child(2){grid-column:2/4}
+.fiLab output{float:right;font-variant-numeric:tabular-nums}
+.fiLab input{display:block;width:100%;accent-color:#164839;margin:4px 0}
 #fleurInspectOverlay.open { display: block; }
 #fleurInspectCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 #fleurInspectCanvas{touch-action:none}
@@ -236,7 +248,7 @@ let renderer, scene, camera, pbr, stageEnv, pivot, stageHolder
 let releaseCurrent = null, heroHanger = null, heroBlouse = null
 let yaw = 0.16, pitch = 0.05, dist = 1.08, targetY = 0.0, targetX = 0.0
 let autoSpin = true, cachedNearTarget = null
-let jewelViews=null
+let jewelViews=null,lightLab=null
 let exhibitIndex = -1, exhibits = [], jadeActive = false
 const exhibitList = document.getElementById('fiExhibits')
 let masterItems = [], masterDept = -1, masterQuery = '', activeMasterUid = ''
@@ -471,6 +483,8 @@ function mountJade(){
   jade.clearcoatRoughness=.20
   jade.ior=1.62
   if(!lowMemory)Object.assign(jade,{transmission:.17,thickness:.105,attenuationDistance:.2,attenuationColor:new T.Color(0x82dbab)})
+  jade.userData.optic="jade"
+  jade.userData.ring=[.306,.059,.059]
   jade.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
@@ -506,6 +520,13 @@ function mountJade(){
   }
 }
 
+function fitLightLab(code){
+  lightLab=studioEffects(scene,stageHolder,camera,code,lowMemory,overlay)
+  const release=releaseCurrent
+  releaseCurrent=()=>{lightLab.dispose();lightLab=null;release()}
+  lightLab.controls(document.getElementById('fiDetailCard'))
+}
+
 function mountTarget(tgt) {
   if (releaseCurrent) { releaseCurrent(); releaseCurrent = null }
   stageHolder.clear()
@@ -524,6 +545,7 @@ function mountTarget(tgt) {
     yaw=.16; pitch=.09
     pivot.rotation.set(pitch,yaw,0)
     renderDetailCard(tgt)
+    fitLightLab("JWL08")
     return
   }
   const jewelCode=tgt.code||tgt.catalogItem?.code
@@ -534,6 +556,7 @@ function mountTarget(tgt) {
     yaw=.12;pitch=jewelCode==='JWL09'?.29:.04
     pivot.rotation.set(pitch,yaw,0)
     renderDetailCard(tgt)
+    fitLightLab(jewelCode)
     return
   }
   const upgradedFallback = resolveSculptedFallback(tgt)
@@ -635,6 +658,7 @@ function loop(now) {
   if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   camera.position.set(0, targetY + 0.02, dist)
   camera.lookAt(0, targetY, 0)
+  lightLab?.tick(dt,renderer)
   renderer.render(scene, camera)
 }
 

@@ -37,7 +37,7 @@ function brilliant(cut,low){
     if(!planes.some(q=>q.clone().sub(p).lengthSq()<1e-10))planes.push(p)
   }
   return new T.ShaderMaterial({
-    uniforms:{faces:{value:planes}},
+    uniforms:{night:{value:0},faces:{value:planes}},
     defines:{FACETS:planes.length,BOUNCES:low?2:5,ECONOMY:low?1:0},
     vertexShader:`
       varying vec3 pos,eye;
@@ -51,6 +51,7 @@ function brilliant(cut,low){
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
     fragmentShader:`
+      uniform float night;
       uniform vec4 faces[FACETS];
       varying vec3 pos,eye;
       varying mat3 basis;
@@ -65,6 +66,12 @@ function brilliant(cut,low){
         c+=vec3(3.5,2.9,2.4)*smoothstep(.78,.87,dot(v,normalize(vec3(-1.,1.,.6))));
         c+=vec3(14.)*pow(max(0.,dot(v,normalize(vec3(.78,.44,.4)))),320.);
         c+=vec3(9.)*pow(max(0.,dot(v,normalize(vec3(-.32,.68,-.64)))),210.);
+        if(night>.5){
+          float slit=abs(v.x+.31*v.y-.61*v.z);
+          float rim=abs(v.y+.41*v.z+.22*v.x);
+          c=.08*c+vec3(5.)*(1.-smoothstep(.012,.044,slit))
+            +vec3(3.)*(1.-smoothstep(.018,.052,rim));
+        }
         return c;
       }
       vec3 traceStone(vec3 incoming,vec3 normalIn,float eta){
@@ -92,9 +99,26 @@ function brilliant(cut,low){
         vec3 n=normalize(cross(dFdx(pos),dFdy(pos))),v=normalize(eye);
         vec3 internal=traceStone(-v,n,2.417);
         #if ECONOMY == 0
+        if(night<.5){
           vec3 split=vec3(traceStone(-v,n,2.407).r,internal.g,traceStone(-v,n,2.451).b);
           internal=mix(internal,split,.72);
+        }
         #endif
+        if(night>.5){
+          // Seven display bands with expanded dispersion for a dark-field demonstration.
+          #if ECONOMY == 0
+            vec3 fire=vec3(.88,.01,.01)*traceStone(-v,n,2.374).r
+              +vec3(.74,.19,.01)*traceStone(-v,n,2.387).r
+              +vec3(.55,.53,.01)*traceStone(-v,n,2.402).g
+              +vec3(.02,.80,.06)*traceStone(-v,n,2.421).g
+              +vec3(.01,.59,.65)*traceStone(-v,n,2.442).b
+              +vec3(.01,.09,.95)*traceStone(-v,n,2.468).b
+              +vec3(.44,.01,.81)*traceStone(-v,n,2.496).b;
+            internal=.59*fire+.10*internal;
+          #else
+            internal=vec3(traceStone(-v,n,2.38).r,internal.g,traceStone(-v,n,2.49).b);
+          #endif
+        }
         float fresnel=.172+.828*pow(clamp(1.-dot(n,v),0.,1.),5.);
         gl_FragColor=vec4(mix(internal,studio(basis*reflect(-v,n)),fresnel),1.);
         #include <tonemapping_fragment>
@@ -119,6 +143,19 @@ export function buildJewel(holder, code, low) {
   const ivory=mat(0xe2efcc,.04,.25,{clearcoat:.86}),jade=mat(0x268763,.1,.22,{clearcoat:1})
   const black=mat(0x151720,.3,.15,{clearcoat:1}),leather=mat(0x46271e,0,.64)
   const stone=mat(0xcde7ff,.52,.085,{clearcoat:1,flatShading:true})
+  for(const m of [gold,rose,silver])m.userData.optic='metal'
+  for(const m of [jade,ivory])m.userData.optic='jade'
+  for(const m of [pearl,enamel,black])m.userData.optic='pearl'
+  jade.userData.ring=[.157,.109,.063]
+  pearl.iridescence=.46
+  pearl.iridescenceThicknessRange=[245,490]
+  pearl.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+      vec3 layers=.5+.5*cos(vec3(0.,2.1,4.2)+grazing*10.);
+      outgoingLight+=layers*(.04+.125*grazing);
+      #include <opaque_fragment>`)
+  }
   const polish=own(polishMap(low))
   for(const metal of [gold,rose,silver]){
     metal.roughness*=1.55
@@ -171,6 +208,7 @@ export function buildJewel(holder, code, low) {
   }
   cut.setAttribute('position',new T.Float32BufferAttribute(points,3))
   const diamond=[1,3,4,6,7,9,17].includes(id)?own(brilliant(cut,low)):null
+  if(diamond)diamond.userData.optic="cut"
   function gem(p,r,m=diamond,setting=gold){
     const [x,y,z]=p
     add(cut,m,p,[r,r,r],[pi/2,0,0])
