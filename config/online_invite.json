@@ -1,0 +1,18 @@
+{
+  "schema_version": "2.0.0",
+  "stranger_lobby_enabled": false,
+  "friend_add_modes": ["pid", "invite_link"],
+  "allowed_jobs": ["收银", "推销宣传", "服务台服务", "理货"],
+  "one_job_per_friend": true,
+  "multi_friends_allowed": true,
+  "max_collaborators": 4,
+  "invite_link_ttl_sec": 1800,
+  "pending_timeout_sec": 300,
+  "wage_min": 10,
+  "wage_max": 120,
+  "durations": [180, 300, 600],
+  "escrow_enabled": true,
+  "reject_refund": true,
+  "subsidy_daily_cap": 5,
+  "preset_phrases": ["缺M码", "请调价", "准备下班", "补货", "求救", "谢谢", "稍等"]
+}

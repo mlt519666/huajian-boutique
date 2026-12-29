@@ -1,0 +1,260 @@
+{
+  "schema_version": "2.0.0",
+  "max_floors_total": 8,
+  "max_above_ground": 7,
+  "max_basement": 1,
+  "ad_skip_daily_limit": 5,
+  "templates": [
+    {
+      "template_id": "T01",
+      "name": "标准矩形",
+      "shape": "对称双列主轴",
+      "rack_ratio": 0.6,
+      "shaft_coords": {
+        "escalator": [
+          -4.25,
+          2.3
+        ],
+        "elevator": [
+          2.45,
+          3
+        ]
+      }
+    },
+    {
+      "template_id": "T02",
+      "name": "纵深长廊",
+      "shape": "纵向导流回廊",
+      "rack_ratio": 0.6,
+      "shaft_coords": {
+        "escalator": [
+          -4.25,
+          2.3
+        ],
+        "elevator": [
+          2.45,
+          3
+        ]
+      }
+    },
+    {
+      "template_id": "T03",
+      "name": "中岛大厅",
+      "shape": "高密中岛矩阵",
+      "rack_ratio": 0.6,
+      "shaft_coords": {
+        "escalator": [
+          -4.25,
+          2.3
+        ],
+        "elevator": [
+          2.45,
+          3
+        ]
+      }
+    },
+    {
+      "template_id": "T04",
+      "name": "双区隔断",
+      "shape": "动静双翼分区",
+      "rack_ratio": 0.6,
+      "shaft_coords": {
+        "escalator": [
+          -4.25,
+          2.3
+        ],
+        "elevator": [
+          2.45,
+          3
+        ]
+      }
+    },
+    {
+      "template_id": "T05",
+      "name": "活动展厅",
+      "shape": "中央展演留白",
+      "rack_ratio": 0.6,
+      "shaft_coords": {
+        "escalator": [
+          -4.25,
+          2.3
+        ],
+        "elevator": [
+          2.45,
+          3
+        ]
+      }
+    }
+  ],
+  "b1_styles": [
+    {
+      "style_id": "b1_runway",
+      "name": "霓裳红毯纵深秀场",
+      "floor_type": "B1",
+      "zone_binding": "basement",
+      "max_count_global": 1,
+      "area": "180㎡",
+      "luxury": "★★★★★",
+      "rack_cap": 12,
+      "cost": 1280,
+      "build_time_sec": 120,
+      "default_template": "T05",
+      "reputation_bonus": 4,
+      "budget_bonus": 6,
+      "irreversible": true
+    },
+    {
+      "style_id": "b1_launch",
+      "name": "先锋新品发布艺廊",
+      "floor_type": "B1",
+      "zone_binding": "basement",
+      "max_count_global": 1,
+      "area": "210㎡",
+      "luxury": "★★★★☆",
+      "rack_cap": 16,
+      "cost": 1420,
+      "build_time_sec": 130,
+      "default_template": "T05",
+      "reputation_bonus": 5,
+      "budget_bonus": 8,
+      "irreversible": true
+    },
+    {
+      "style_id": "b1_celebrity",
+      "name": "鎏金名人星光殿堂",
+      "floor_type": "B1",
+      "zone_binding": "basement",
+      "max_count_global": 1,
+      "area": "240㎡",
+      "luxury": "★★★★★",
+      "rack_cap": 18,
+      "cost": 1680,
+      "build_time_sec": 150,
+      "default_template": "T04",
+      "reputation_bonus": 6,
+      "budget_bonus": 18,
+      "irreversible": true
+    }
+  ],
+  "upper_styles": [
+    {
+      "style_id": "f_women_french",
+      "name": "法式高定女装回廊",
+      "floor_type": "ground_1_7",
+      "zone_binding": "women",
+      "exclusive": true,
+      "max_count_global": 1,
+      "area": "180㎡",
+      "luxury": "★★★★★",
+      "rack_cap": 22,
+      "cost": 960,
+      "build_time_sec": 90,
+      "default_template": "T01",
+      "reputation_bonus": 4,
+      "budget_bonus": 6,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_men_british",
+      "name": "英伦绅士商务长廊",
+      "floor_type": "ground_1_7",
+      "zone_binding": "men",
+      "exclusive": true,
+      "max_count_global": 1,
+      "area": "180㎡",
+      "luxury": "★★★★☆",
+      "rack_cap": 20,
+      "cost": 1060,
+      "build_time_sec": 100,
+      "default_template": "T02",
+      "reputation_bonus": 2,
+      "budget_bonus": 8,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_kids_cloud",
+      "name": "云朵童趣亲子乐园",
+      "floor_type": "ground_1_7",
+      "zone_binding": "kids",
+      "exclusive": true,
+      "max_count_global": 1,
+      "area": "170㎡",
+      "luxury": "★★★★☆",
+      "rack_cap": 20,
+      "cost": 1120,
+      "build_time_sec": 100,
+      "default_template": "T04",
+      "reputation_bonus": 6,
+      "budget_bonus": 4,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_jewel_versailles",
+      "name": "凡尔赛鎏金珍宝殿",
+      "floor_type": "ground_1_7",
+      "zone_binding": "jewelry",
+      "exclusive": true,
+      "max_count_global": 1,
+      "area": "200㎡",
+      "luxury": "★★★★★",
+      "rack_cap": 16,
+      "cost": 1580,
+      "build_time_sec": 140,
+      "default_template": "T04",
+      "reputation_bonus": 6,
+      "budget_bonus": 14,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_acc_buyer",
+      "name": "买手衣帽鞋配饰廊",
+      "floor_type": "ground_1_7",
+      "zone_binding": "accessories",
+      "exclusive": true,
+      "max_count_global": 1,
+      "area": "186㎡",
+      "luxury": "★★★★☆",
+      "rack_cap": 24,
+      "cost": 1260,
+      "build_time_sec": 110,
+      "default_template": "T03",
+      "reputation_bonus": 4,
+      "budget_bonus": 6,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_general_milan",
+      "name": "米兰极简高密买手厅",
+      "floor_type": "ground_1_7",
+      "zone_binding": "omni",
+      "exclusive": false,
+      "max_count_global": 1,
+      "area": "220㎡",
+      "luxury": "★★★★☆",
+      "rack_cap": 26,
+      "cost": 1380,
+      "build_time_sec": 120,
+      "default_template": "T03",
+      "reputation_bonus": 2,
+      "budget_bonus": 6,
+      "irreversible": true
+    },
+    {
+      "style_id": "f_general_liuli",
+      "name": "琉璃新中式综合雅阁",
+      "floor_type": "ground_1_7",
+      "zone_binding": "omni",
+      "exclusive": false,
+      "max_count_global": 1,
+      "area": "200㎡",
+      "luxury": "★★★★★",
+      "rack_cap": 22,
+      "cost": 1460,
+      "build_time_sec": 125,
+      "default_template": "T01",
+      "reputation_bonus": 6,
+      "budget_bonus": 10,
+      "irreversible": true
+    }
+  ]
+}

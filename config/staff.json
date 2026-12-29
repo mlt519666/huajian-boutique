@@ -1,0 +1,59 @@
+{
+  "schema_version": "2.0.0",
+  "max_per_shop": 12,
+  "max_level": 10,
+  "forbidden_actions": [
+    "buy",
+    "buy_ext",
+    "price",
+    "branch",
+    "sell_branch",
+    "build_floor",
+    "transfer_stock",
+    "accept_delivery"
+  ],
+  "roles": [
+    {
+      "staff_role_id": "cashier",
+      "name": "收银专员",
+      "recruit_fee": 180,
+      "daily_wage": 80,
+      "core_duty": "日薪 ¥80 · 收银收益加成 +3%/级 · 自动提速"
+    },
+    {
+      "staff_role_id": "merchandiser",
+      "name": "陈列理货员",
+      "recruit_fee": 160,
+      "daily_wage": 80,
+      "core_duty": "日薪 ¥80 · 自动整理理货 · 货架人气加成"
+    },
+    {
+      "staff_role_id": "tailor",
+      "name": "高级裁缝师",
+      "recruit_fee": 220,
+      "daily_wage": 100,
+      "core_duty": "日薪 ¥100 · 改衣与高定奖励 +¥8/级"
+    },
+    {
+      "staff_role_id": "stylist",
+      "name": "导购造型师",
+      "recruit_fee": 200,
+      "daily_wage": 100,
+      "core_duty": "日薪 ¥100 · 全店顾客消费预算 +2/级"
+    },
+    {
+      "staff_role_id": "promoter",
+      "name": "迎宾宣传员",
+      "recruit_fee": 150,
+      "daily_wage": 80,
+      "core_duty": "日薪 ¥80 · 街区客流与排队耐心 +3s/级"
+    },
+    {
+      "staff_role_id": "barista",
+      "name": "茶歇咖啡师",
+      "recruit_fee": 190,
+      "daily_wage": 90,
+      "core_duty": "日薪 ¥90 · 全店满意度维持与茶歇加成"
+    }
+  ]
+}

@@ -36,7 +36,7 @@ export class Boutique extends DurableObject{
  const world=before?JSON.parse(before):{users:{},jobs:[]}
  if(p){
  const old=this.sql.exec('SELECT body FROM receipt WHERE actor=? AND nonce=?',u,p.key).toArray()[0]
- if(old){if(old.body!==raw)throw Error('操作编号冲突');p=null}
+ if(old){if(old.body!==raw){const err=Error('操作编号冲突');err.code='E_REPLAY';throw err}p=null}
  else this.sql.exec('INSERT INTO receipt VALUES (?,?,?)',u,p.key,raw)
  }
  const result=play(world,u,p,now,this.live,pose)
@@ -47,6 +47,6 @@ export class Boutique extends DurableObject{
  this.limit.set(u,now+.025)
  if(!match)res.headers.set('Set-Cookie','boutique='+u+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000')
  return res
- }catch(e){return reply({error:/^[\u3400-\u9fff]/.test(e.message)?e.message:'操作已失效，请重试'},409)}
+ }catch(e){const out={error:/^[\u3400-\u9fff]/.test(e.message)?e.message:'操作已失效，请重试'};if(e.code)out.code=e.code;return reply(out,409)}
  }
 }

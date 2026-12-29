@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>花间衣舍 · 真实写实 GLB 人物资产管线验证台（占位模型 · 待替换 CC4/MD 定制高模）</title>
+<style>
+  :root {
+    --bg:#ebe4d7; --panel:rgba(252,249,243,.94); --ink:#1f1b17; --muted:#635a4f;
+    --line:rgba(128,106,80,.26); --accent:#18473c; --warn:#9a5b13; --warn-bg:#fdf3e3;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; }
+  #viewport { width:100vw; height:100vh; display:block; }
+
+  .hud-top { position:fixed; top:14px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; pointer-events:none; z-index:10; }
+  .brand,.stats { pointer-events:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; backdrop-filter:blur(8px); box-shadow:0 4px 18px rgba(35,28,20,.08); }
+  .brand h1 { margin:0; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .badge-warn { font-size:11px; font-weight:700; color:var(--warn); background:var(--warn-bg); border:1px solid rgba(154,91,19,.35); padding:2px 7px; border-radius:4px; }
+  .badge-ok { font-size:11px; font-weight:700; color:#18473c; background:#e4f2ec; border:1px solid rgba(24,71,60,.3); padding:2px 7px; border-radius:4px; }
+  .brand p { margin:4px 0 0; font-size:11.6px; color:var(--muted); max-width:740px; line-height:1.45; }
+  .stats { font-size:11.8px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; line-height:1.55; }
+  .stats strong { color:var(--accent); }
+
+  .hud-bottom {
+    position:fixed; left:50%; bottom:14px; transform:translateX(-50%); display:flex; flex-wrap:wrap; justify-content:center; gap:6px;
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; backdrop-filter:blur(8px); z-index:10;
+    box-shadow:0 6px 24px rgba(35,28,20,.12); max-width:96vw;
+  }
+  button, label.upload-btn {
+    border:1px solid var(--line); background:#f8f4ec; color:var(--ink); padding:6px 11px; border-radius:6px;
+    font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px;
+  }
+  button.active { background:var(--accent); color:#fbf8f1; border-color:var(--accent); }
+  label.upload-btn { background:#eef5f2; border-color:rgba(24,71,60,.35); color:var(--accent); }
+  label.upload-btn input { display:none; }
+  .sep { width:1px; background:var(--line); margin:2px 4px; }
+
+  /* Bottom-right Cinema Portrait Close-Up Panel (Hybrid Photoreal Layer) */
+  #portraitCard {
+    position:fixed; right:18px; bottom:74px; width:244px; background:rgba(252,249,243,.96);
+    border:1px solid rgba(155,122,74,.45); border-radius:10px; overflow:hidden; z-index:12;
+    box-shadow:0 14px 36px rgba(24,18,12,.22); transition:opacity .25s ease, transform .25s ease;
+  }
+  #portraitCard.hide { opacity:0; transform:translateY(14px); pointer-events:none; }
+  #portraitCard .pic-wrap { position:relative; width:100%; height:268px; background:#d8cfc2; overflow:hidden; }
+  #portraitCard img { width:100%; height:100%; object-fit:cover; object-position:top center; display:block; }
+  #portraitCard .tag { position:absolute; top:8px; left:8px; background:rgba(24,71,60,.88); color:#faf6ee; font-size:10.5px; padding:2px 7px; border-radius:4px; font-weight:600; }
+  #portraitCard .meta { padding:10px 12px; }
+  #portraitCard .meta h3 { margin:0; font-size:13.5px; color:var(--ink); }
+  #portraitCard .meta p { margin:3px 0 0; font-size:11.2px; color:var(--muted); line-height:1.4; }
+
+  #dropOverlay {
+    position:fixed; inset:0; background:rgba(24,71,60,.82); color:#faf6ee; display:none;
+    place-items:center; font-size:20px; font-weight:700; z-index:30; border:4px dashed #e6c98b;
+  }
+  #dropOverlay.show { display:grid; }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); color:var(--accent); font-weight:600; z-index:20; }
+  #loading.hide { display:none; }
+</style>
+</head>
+<body>
+<div id="loading">正在从 character_manifest.json 加载真实人形 GLB 占位资产与光学动捕骨骼…</div>
+<div id="dropOverlay">松开鼠标即可实时加载你的 CC4 / Marvelous Designer / Mixamo .glb 替换槽位 1 并自动重定向动捕</div>
+<canvas id="viewport"></canvas>
+
+<div class="hud-top">
+  <div class="brand">
+    <h1>
+      真实写实 GLB 人物管线验证台
+      <span class="badge-warn" id="assetStatusBadge">资产占位 · 待替换 CC4/MD 定制高精 GLB</span>
+    </h1>
+    <p>
+      已彻底废弃程序化几何假人（0 球体/圆柱捏人）。当前加载 Three.js / Mixamo 官方开源真实人形（Michelle / Soldier / Xbot）+ 真实光学动捕，
+      验证 <strong>GLTFLoader + SkeletonUtils + 跨骨架动捕重定向 + 真实手提包/扫码枪骨骼插槽 + LookAt IK + 右下角电影级半身特写框</strong>。
+      直接拖拽你的 CC4/MD/Mixamo <code>.glb</code> 到窗口即可零代码热替换验证。
+    </p>
+  </div>
+  <div class="stats" id="stats">加载清单中…</div>
+</div>
+
+<div id="portraitCard">
+  <div class="pic-wrap">
+    <img id="portraitImg" src="/assets/portraits/clerk_female_closeup.webp" alt="半身特写" />
+    <span class="tag">近景照片级半身特写层</span>
+  </div>
+  <div class="meta">
+    <h3 id="portraitTitle">女店员 · 精品店长</h3>
+    <p id="portraitDesc">3D 全身 GLB 负责走动与交互，近身对话/收银切预渲染高精特写，省显存且保持照片级观感。</p>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <button class="active" data-anim="idle">真实动捕站姿 (Idle)</button>
+  <button data-anim="walk">真实动捕走路 (Walk)</button>
+  <button data-anim="run">小跑 (Run)</button>
+  <button data-anim="talk">对话点头 (Talk)</button>
+  <button data-anim="head_shake">巡店环顾 (Browse)</button>
+  <span class="sep"></span>
+  <button class="active" data-cam="lineup">全员验证视角</button>
+  <button data-cam="walk34">3/4 步态核验</button>
+  <button data-cam="closeup">近身特写推镜</button>
+  <span class="sep"></span>
+  <button class="active" id="btnPresetEB">方案 E+B 温润素瓷</button>
+  <button id="btnPresetRaw">标准写实 PBR</button>
+  <span class="sep"></span>
+  <button class="active" id="btnIK">LookAt 视线 IK</button>
+  <button class="active" id="btnSockets">手部实景挂件</button>
+  <button class="active" id="btnPortrait">右下角特写框</button>
+  <label class="upload-btn">热替换 .glb 测试<input id="fileInput" type="file" accept=".glb,.gltf" /></label>
+</div>
+
+<script type="module">
+import * as T from './three.module.min.js';
+import { OrbitControls } from './OrbitControls.js';
+import { RoomEnvironment } from './RoomEnvironment.js';
+import {
+  RealCharacterPipeline,
+  RealCharacterController,
+  attachModularSocket,
+  applyCharacterMaterialPreset,
+} from './char-asset-pipeline.js';
+
+const canvas = document.getElementById('viewport');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+const scene = new T.Scene();
+scene.background = new T.Color('#e8e1d5');
+const pmrem = new T.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.62;
+
+const camera = new T.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.05, 50);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+// Parisian boutique studio lighting (warm key + cool sky fill + subtle rim + soft contact shadow floor)
+scene.add(new T.HemisphereLight('#fffaf2', '#9d8b74', 0.65));
+const key = new T.DirectionalLight('#ffedd4', 2.2);
+key.position.set(3.2, 4.8, 3.8);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -4.5; key.shadow.camera.right = 4.5;
+key.shadow.camera.top = 3.2; key.shadow.camera.bottom = -1.2;
+key.shadow.bias = -0.0004;
+scene.add(key);
+const fill = new T.DirectionalLight('#dce9f5', 0.62);
+fill.position.set(-4.0, 2.6, 2.4);
+scene.add(fill);
+const rim = new T.DirectionalLight('#fff2dc', 0.68);
+rim.position.set(0.2, 3.2, -4.4);
+scene.add(rim);
+
+const floor = new T.Mesh(
+  new T.PlaneGeometry(20, 14),
+  new T.MeshStandardMaterial({ color: '#ddd3c4', roughness: 0.78, metalness: 0.0 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Height reference ruler lines (1.2m / 1.6m / 1.8m)
+const rulerMat = new T.LineBasicMaterial({ color: 0x9c886a, transparent: true, opacity: 0.42 });
+for (const h of [1.20, 1.60, 1.80]) {
+  const g = new T.BufferGeometry().setFromPoints([new T.Vector3(-3.8, h, -1.0), new T.Vector3(3.8, h, -1.0)]);
+  scene.add(new T.Line(g, rulerMat));
+}
+
+function makePlinthLabel(line1, line2, isPlaceholder) {
+  const c = document.createElement('canvas'); c.width = 480; c.height = 136;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(252,249,243,0.94)'; ctx.fillRect(4, 4, 472, 128);
+  ctx.strokeStyle = isPlaceholder ? 'rgba(154,91,19,0.55)' : 'rgba(24,71,60,0.65)';
+  ctx.lineWidth = 3; ctx.strokeRect(4, 4, 472, 128);
+  ctx.fillStyle = '#18473c'; ctx.font = 'bold 26px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(line1, 240, 44);
+  ctx.fillStyle = '#5c5247'; ctx.font = '20px "Microsoft YaHei",sans-serif';
+  ctx.fillText(line2, 240, 80);
+  ctx.fillStyle = isPlaceholder ? '#9a5b13' : '#18473c'; ctx.font = 'bold 19px "Microsoft YaHei",sans-serif';
+  ctx.fillText(isPlaceholder ? '[占位验证 · 待替换外部高精 GLB]' : '[已加载定制外部 GLB]', 240, 114);
+  const m = new T.Mesh(
+    new T.PlaneGeometry(0.96, 0.27),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true })
+  );
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.008;
+  return m;
+}
+
+const PRESETS = {
+  lineup:  { pos: [0.0, 1.28, 4.95],  target: [0.0, 0.96, 0.0] },
+  walk34:  { pos: [-2.85, 1.22, 3.65], target: [0.0, 0.95, 0.0] },
+  closeup: { pos: [-1.10, 1.54, 1.62], target: [-1.10, 1.46, 0.0] },
+};
+
+function setCam(name) {
+  const p = PRESETS[name] || PRESETS.lineup;
+  document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === name));
+  camera.position.set(...p.pos);
+  controls.target.set(...p.target);
+  controls.update();
+}
+window.__setPreset = setCam;
+setCam('lineup');
+
+const pipeline = new RealCharacterPipeline();
+const actors = [];
+const socketMeshes = [];
+let ikEnabled = true;
+let socketsEnabled = true;
+let activeAnim = 'idle';
+let activeMatPreset = 'atelier_eb';
+let manifest = null;
+
+function updateStatsPanel() {
+  let totalTris = 0, totalVram = 0, totalBones = 0, prodCount = 0;
+  for (const a of actors) {
+    totalTris += a.rig.stats.tris;
+    totalVram += a.rig.stats.vramMB;
+    totalBones = Math.max(totalBones, a.rig.boneCount);
+    if (!a.rig.isPlaceholder) prodCount++;
+  }
+  const badge = document.getElementById('assetStatusBadge');
+  if (prodCount === actors.length && actors.length > 0) {
+    badge.className = 'badge-ok';
+    badge.textContent = '已全部接入定制高精 GLB';
+  } else if (prodCount > 0) {
+    badge.className = 'badge-warn';
+    badge.textContent = `部分替换 (${prodCount}/${actors.length}) · 其余占位`;
+  }
+  document.getElementById('stats').innerHTML =
+    `已加载真实人形 <strong>${actors.length}</strong> 位 · 最大骨架 <strong>${totalBones}</strong> 骨<br>` +
+    `总面数 <strong>${totalTris.toLocaleString()}</strong> tris · 估算显存 <strong>${totalVram.toFixed(1)} MB</strong> / 64MB 预算 · <strong id="fps">60</strong> FPS`;
+}
+
+function showPortrait(actor) {
+  if (!actor) return;
+  const img = document.getElementById('portraitImg');
+  if (actor.spec.portrait) img.src = actor.spec.portrait;
+  document.getElementById('portraitTitle').textContent = actor.spec.label;
+  document.getElementById('portraitDesc').textContent =
+    `${actor.spec.outfitSpec}（当前 3D 槽位：${actor.rig.isPlaceholder ? 'Mixamo 官方占位' : '自定义 GLB'}，${actor.rig.stats.tris.toLocaleString()} tris / ${actor.rig.boneCount} 骨）`;
+}
+
+async function init() {
+  manifest = await (await fetch('/assets/characters/character_manifest.json')).json();
+  // Load genuine studio optical motion-capture packs from /assets/animations/*.glb!
+  await pipeline.registerSharedMotionPack('/assets/animations/idle.glb', { idle: '*' });
+  await pipeline.registerSharedMotionPack('/assets/animations/walk_female.glb', { walk: '*' });
+  await pipeline.registerSharedMotionPack('/assets/animations/run.glb', { run: '*' });
+  await pipeline.registerSharedMotionPack('/assets/animations/talk.glb', { talk: '*' });
+  await pipeline.registerSharedMotionPack('/assets/animations/browse.glb', { head_shake: '*', browse: '*' });
+
+  const slots = [
+    { key: 'clerk_female', x: -1.65 },
+    { key: 'clerk_male', x: -0.55 },
+    { key: 'customer_female_qipao', x: 0.55 },
+    { key: 'customer_variant_base', x: 1.65 },
+  ];
+
+  for (const s of slots) {
+    const spec = manifest.characters[s.key];
+    const rig = await pipeline.spawnCharacter(
+      {
+        ...spec,
+        productionPath: { lod0: spec.model },
+        placeholderPath: spec.placeholderModel,
+        targetHeightM: spec.heightMeters,
+      },
+      window.location.origin
+    );
+    const holder = new T.Group();
+    holder.position.set(s.x, 0, 0);
+    // Soldier.glb faces -Z by default in Three.js examples; orient all characters cleanly toward camera (+Z)!
+    if (rig.loadedUrl.includes('Soldier.glb')) rig.root.rotation.y = Math.PI;
+    holder.add(rig.root);
+
+    const lbl = makePlinthLabel(spec.label, `${spec.heightMeters}m · ${rig.stats.tris.toLocaleString()} tris · ${rig.boneCount}骨`, rig.isPlaceholder);
+    lbl.position.set(0, 0.008, 0.62);
+    holder.add(lbl);
+    scene.add(holder);
+
+    // Attach real high-precision boutique props (handbag / scanner) onto Mixamo/CC4 hand bone sockets!
+    for (const [sockSlot, sockCfg] of Object.entries(spec.sockets || {})) {
+      try {
+        const propGltf = await pipeline.loadRawGLB(sockCfg.prop);
+        const propClone = propGltf.scene.clone(true);
+        propClone.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const anchor = attachModularSocket(rig, sockSlot, propClone, sockCfg.pos, sockCfg.rot, sockCfg.scale);
+        if (anchor) socketMeshes.push(anchor);
+      } catch (e) { console.warn('Socket prop skipped:', sockCfg.prop, e); }
+    }
+
+    const ctrl = new RealCharacterController(rig);
+    ctrl.play('idle', 0);
+    actors.push({ key: s.key, x: s.x, spec, rig, ctrl, holder, lbl });
+  }
+
+  showPortrait(actors[0]);
+  updateStatsPanel();
+  document.getElementById('loading').classList.add('hide');
+  window.__ready = true;
+}
+
+function setAllAnim(name, freezeTime = null) {
+  activeAnim = name;
+  document.querySelectorAll('[data-anim]').forEach(b => b.classList.toggle('active', b.dataset.anim === name));
+  for (const a of actors) {
+    a.ctrl.play(name, freezeTime !== null ? 0 : 0.25);
+    const act = a.rig.actions[a.ctrl.current];
+    if (act) {
+      act.paused = (freezeTime !== null);
+      if (freezeTime !== null) { act.time = freezeTime; a.rig.mixer.update(0); }
+    }
+  }
+  if (freezeTime !== null) renderer.render(scene, camera);
+}
+window.__setAnim = setAllAnim;
+
+// Drag-and-drop / File picker live CC4 / MD / Mixamo .glb hot-swap into Slot 1 (clerk_female)
+async function hotSwapFile(file) {
+  if (!file || !actors.length) return;
+  const target = actors[0];
+  const gltf = await pipeline.loadRawFromFile(file);
+  const newRig = pipeline.buildRigInstance(gltf, {
+    ...target.spec,
+    targetHeightM: target.spec.heightMeters,
+    materialPreset: activeMatPreset,
+    isPlaceholder: false,
+    loadedUrl: file.name,
+  });
+  target.holder.remove(target.rig.root);
+  target.holder.remove(target.lbl);
+  target.rig = newRig;
+  target.ctrl = new RealCharacterController(newRig);
+  target.ctrl.play(activeAnim, 0);
+  target.holder.add(newRig.root);
+  const newLbl = makePlinthLabel(target.spec.label, `${file.name} · ${newRig.stats.tris.toLocaleString()} tris · ${newRig.boneCount}骨`, false);
+  newLbl.position.set(0, 0.008, 0.62);
+  target.lbl = newLbl;
+  target.holder.add(newLbl);
+  showPortrait(target);
+  updateStatsPanel();
+}
+
+const dropOverlay = document.getElementById('dropOverlay');
+window.addEventListener('dragover', e => { e.preventDefault(); dropOverlay.classList.add('show'); });
+window.addEventListener('dragleave', e => { if (e.target === dropOverlay) dropOverlay.classList.remove('show'); });
+window.addEventListener('drop', e => {
+  e.preventDefault(); dropOverlay.classList.remove('show');
+  const f = e.dataTransfer?.files?.[0];
+  if (f) hotSwapFile(f);
+});
+document.getElementById('fileInput').onchange = e => { if (e.target.files?.[0]) hotSwapFile(e.target.files[0]); };
+
+// Click character to switch bottom-right cinema portrait
+const raycaster = new T.Raycaster(), pointer = new T.Vector2();
+canvas.addEventListener('pointerdown', (e) => {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  for (const a of actors) {
+    if (raycaster.intersectObject(a.rig.root, true).length > 0) { showPortrait(a); break; }
+  }
+});
+
+function setMaterialPreset(preset) {
+  activeMatPreset = preset;
+  document.getElementById('btnPresetEB').classList.toggle('active', preset === 'atelier_eb');
+  document.getElementById('btnPresetRaw').classList.toggle('active', preset === 'photoreal');
+  for (const a of actors) {
+    applyCharacterMaterialPreset(a.rig.root, preset, a.spec.tier || 'hero');
+  }
+  renderer.render(scene, camera);
+}
+window.__setMatPreset = setMaterialPreset;
+
+document.getElementById('btnPresetEB').onclick = () => setMaterialPreset('atelier_eb');
+document.getElementById('btnPresetRaw').onclick = () => setMaterialPreset('photoreal');
+document.querySelectorAll('[data-anim]').forEach(b => b.onclick = () => setAllAnim(b.dataset.anim));
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+document.getElementById('btnIK').onclick = e => { ikEnabled = !ikEnabled; e.target.classList.toggle('active', ikEnabled); };
+document.getElementById('btnSockets').onclick = e => {
+  socketsEnabled = !socketsEnabled; e.target.classList.toggle('active', socketsEnabled);
+  for (const sm of socketMeshes) sm.visible = socketsEnabled;
+};
+document.getElementById('btnPortrait').onclick = e => {
+  const card = document.getElementById('portraitCard');
+  const show = card.classList.toggle('hide');
+  e.target.classList.toggle('active', !show);
+};
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new T.Clock();
+let frames = 0, acc = 0;
+(function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  for (const a of actors) a.ctrl.update(dt, ikEnabled ? camera.position : null);
+  controls.update();
+  renderer.render(scene, camera);
+  frames++; acc += dt;
+  if (acc >= 0.5) {
+    const el = document.getElementById('fps');
+    if (el) el.textContent = Math.round(frames / acc);
+    frames = 0; acc = 0;
+  }
+})();
+
+init().catch(err => {
+  document.getElementById('loading').textContent = '加载失败：' + err.message;
+  console.error(err);
+});
+</script>
+</body>
+</html>

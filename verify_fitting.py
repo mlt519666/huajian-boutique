@@ -13,7 +13,9 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
     a.wait_for_function("window.floor3d && d && floor3d.debug().walkers>0")
     start=time.monotonic()
     seen={}
-    while time.monotonic()-start<23:
+    states=set()
+    while time.monotonic()-start<28:
+        states.update(a.evaluate("Object.values(s.trials).map(t=>t.state)"))
         for guest in a.evaluate('floor3d.debug().outfits'):
             i=guest['id']
             record=seen.setdefault(i,[])
@@ -23,7 +25,8 @@ with tempfile.TemporaryDirectory() as t,sync_playwright() as pw:
                     if k=='worn' and 'held' in record:
                         a.screenshot(path='fitting.png')
         a.wait_for_timeout(240)
-    print('outfits',seen)
+    print('outfits',seen,states)
+    assert {'left','returning','back'}<=states
     assert any(v==['held','entered','worn'] for v in seen.values())
     browser.close()
  finally:
