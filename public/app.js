@@ -1615,7 +1615,7 @@ function storeLesson(el){
  const lessons={
   10:['核对订单再打烊','已成交 '+s.sold+' 单，且开业首日免租！核对在手订单后即可打烊结算。','clock','关店','查看打烊'],
   11:['查看日结小票','读收入、成本、首日免租和净利润，检查五账平衡，再开门进入第 2 天。','receipt','日报','看日报'],
-  12:['招聘第一位员工','现有 ¥'+fmt(d.cash)+'。收银专员招募 ¥180，日薪 ¥80。选择岗位会实际扣款。','staff','staff','员工管理'],
+  12:['招聘第一位员工','现有 ¥'+fmt(d.cash)+'。收银专员招募 ¥180，日薪 ¥80。点击招募会实际扣款。','staff','staff','员工管理'],
   13:['扩大营业面积','先看可用资金和明日开支。首扩享开业补贴价 ¥'+fee+'，确认后不能撤销。','floor','floors','查看扩建'],
   14:['店长上手了 · 菜单与 360° 检视','已完成开店全流程！顶部栏支持「回正」「瞬切」，走近货架按 V（或左下角按钮）可 360° 单品工艺检视，店务菜单还藏有全店检视总台（B）与 3D 人物图鉴（C）。','layout','finish','完成教学']
  }
@@ -1633,7 +1633,7 @@ function storeLesson(el){
   if(step===10&&page==='关店'){tip='核对营业额与首日免租。确定今天不再接单，再拉下卷帘门。';focus='close'}
   if(step===11&&page==='日报'){tip='净利润 ¥'+fmt(s.bill?.net??0)+'。检查五账与余额，点开门进入第 2 天。';focus='open'}
   if(step===12&&page==='staff'){
-   tip=d.cash<180?'资金紧张，关闭面板继续赚钱。':'下滑到招募岗位，点收银专员立即入职当前楼层。招募 ¥180，另计日薪 ¥80。'
+   tip=d.cash<180?'资金紧张，关闭面板继续赚钱。':'选择收银专员，点档案中的招募按钮入职。招募 ¥180，另计日薪 ¥80。'
    if(d.cash>=180)focus='hireStaff:cashier'
   }
   if(step===13&&page==='staff')tip='已入职 '+members.length+' 人。核对楼层和日薪，关闭面板去扩建。'
@@ -3069,7 +3069,7 @@ function openPage(a){
   '<div class="actRow">'+(st.level<10?btn(s.trainingPass?'免费特训 · 余 '+s.trainingPass+' 券':'特训 ¥90','trainStaff:'+st.id,'gold'):'<span class="pillTag">满级</span>')+
   btn('3D 档案','castId:'+(STAFF_ROLE_CAST_ID[st.role]||'user_custom_04'),'btnSoft')+
   ((st.floor??1)===curF?btn('看服务','observe:'+st.id,'green'):'')+btn('解雇','fireStaff:'+st.id,'btnDanger')+'</div></div></div>'
- }).join('')+'</div>':'<div class="taskGuideBar"><div><b>👥 员工招募 3 步指引</b><small>① 点击右侧任意岗位卡片立即招募（推荐首招「收银专员」或「陈列理货员」）→ ② 员工会自动巡店结账/补架创收 → ③ 入职后点「看服务」可切换 3D 镜头跟拍，未来开分店也需员工托管本店！</small></div></div>'
+ }).join('')+'</div>':''
  const hireShort={
   cashier:'空闲时替补收银结账，提升单笔收益',
   merchandiser:'自动整理试衣留件，并从仓库补架上新',
@@ -3078,10 +3078,13 @@ function openPage(a){
   promoter:'门口礼宾迎客，延长排队耐心并助推成交',
   barista:'主动奉茶安抚顾客，稳住满意度与推荐率'
  }
- const hireHtml='<div class="hireGrid2">'+(BD?.STAFF_ROLES||[]).map(r=>{const rec=!roster.length&&(r.id==='cashier'||r.id==='merchandiser');return '<button type="button" class="hireTile'+(rec?' taskTarget':'')+'" data-a="hireStaff:'+r.id+'">'+staffPortrait(r.id)+'<div class="hireBody"><div class="hireTop"><b>'+r.name+'</b>'+(rec?'<span class="pillTag gold">推荐首招</span>':'')+'</div><small>'+(hireShort[r.id]||r.perk)+'</small><div class="hireCost">招募 ¥'+r.hireCost+' <span>日薪 ¥'+r.dailyWage+'</span></div></div></button>'}).join('')+'</div>'
+ const hireHtml='<div class="hireGrid2">'+(BD?.STAFF_ROLES||[]).map(r=>{const rec=!roster.length&&(r.id==='cashier'||r.id==='merchandiser');return '<div class="hireTile'+(rec?' taskTarget':'')+'">'+staffPortrait(r.id)+'<div class="hireBody"><div class="hireTop"><b>'+r.name+'</b>'+(rec?'<span class="pillTag gold">推荐首招</span>':'')+'</div><small>'+(hireShort[r.id]||r.perk)+'</small><button type="button" data-a="hireStaff:'+r.id+'" class="hireCost">确认招募 ¥'+r.hireCost+' <span>日薪 ¥'+r.dailyWage+'</span></button></div></div>'}).join('')+'</div>'
  const boostLeft=Math.max(0,Math.ceil((s.staffBoostUntil||0)-d.now))
  const staffAdCard=roster.length?(boostLeft>0?'<div class="cleanCard accent"><div class="row"><b>全员双倍服务提速生效中</b><span class="pillTag gold">剩余 '+boostLeft+'s</span></div><small>所有在岗员工服务冷却减半，加速收银、补架与改衣收益！</small></div>':adAvailable()&&!s.closed&&!s.ticket&&!d.activeInvite&&(d.adStaffLeftToday??1)>0?'<div class="cleanCard accent"><div class="row"><div><b>员工特训晋升 + 全员 3 分钟双倍提速</b><small>为最低级在岗员工免费升 1 级，并开启全员 180 秒双倍服务效率</small></div>'+adBtn('立即开启（余 '+(d.adStaffLeftToday??1)+'）','openAdStaffBoost','gold')+'</div></div>':''):''
- html='<div class="split2"><div class="splitCol"><div class="secHead"><b>在岗团队</b><small>'+roster.length+'/12 人 · 日薪合计 ¥'+totalDailyWage+'</small></div>'+staffAdCard+rosterHtml+'</div><div class="splitCol"><div class="secHead"><b>招募岗位</b><small>点击卡片立即派驻 '+curLbl+'</small></div>'+hireHtml+'</div></div>'
+ const members=roster.map(st=>[st.id,st.role,st.name,'Lv.'+st.level])
+ const roles=BD.STAFF_ROLES.map(r=>['job-'+r.id,r.id,r.name,'¥'+r.hireCost])
+ const list=rows=>rows.map(([key,role,name,meta])=>'<button type="button" data-profile="'+key+'">'+staffPortrait(role,'sm',name)+'<b>'+name+'</b><small>'+meta+'</small></button>').join('')
+ html='<div class="teamBook"><div class="teamRows" role="group" aria-label="员工与岗位"><b>在岗 '+roster.length+'/12 · 日薪 ¥'+totalDailyWage+'</b>'+list(members)+'<b>招募岗位 · '+curLbl+'</b>'+list(roles)+'</div><section><div class="row"><b>档案详情</b><button type="button" class="btnSoft" id="seeJobs">查看招募岗位</button></div>'+rosterHtml+hireHtml+staffAdCard+'</section></div>'
  }else if(a==='journal'){
  title='街区手账'
  html=streetJournal()
@@ -3274,8 +3277,30 @@ function openPage(a){
  const trHtml=trList.length?('<div class="secHead"><b>在途调货单</b><small>'+trList.length+' 笔</small></div>'+trList.map(tr=>'<div class="cleanCard"><div class="row"><div><b>'+names[tr.sku]+' ×'+tr.qty+'</b><small>'+(specs[tr.fromIdx]?.name||'源店')+' → '+(specs[tr.toIdx]?.name||'目标店')+' · #'+tr.id.slice(-6)+'</small></div><div class="actRow">'+btn('签收入库','receiveTransfer:'+tr.id,'green')+btn('取消退仓','cancelTransfer:'+tr.id,'btnDanger')+'</div></div></div>').join('')):''
  html=sellOverlay+'<div class="split2"><div class="splitCol">'+kpiBar+custBar+mapCards+'</div><div class="splitCol">'+openBox+tfBox+trHtml+'</div></div>'
  }
+ const previousProfile=modal.open&&$('.teamBook')?.dataset.selected
  $('#panel').dataset.view=a
  $('#panel').innerHTML='<div class="row panelTitle"><h2>'+title+'</h2>'+btn('×','exit')+'</div>'+html+'<div id="warn"></div>'
+ if(a==='staff'){
+  const book=$('.teamBook')
+  const rows=[...book.querySelectorAll('[data-profile]')]
+  const details=book.querySelectorAll('.staffItem,.hireTile')
+  function showProfile(row){
+   book.dataset.selected=row.dataset.profile
+   rows.forEach((el,i)=>{
+    el.setAttribute('aria-pressed',String(el===row))
+    details[i].hidden=el!==row
+   })
+   book.querySelector('.staffRoster')?.toggleAttribute('hidden',row.dataset.profile.startsWith('job-'))
+   book.querySelector('.hireGrid2').hidden=!row.dataset.profile.startsWith('job-')
+  }
+  rows.forEach(row=>row.onclick=()=>showProfile(row))
+  book.querySelector('#seeJobs').onclick=()=>{
+   const first=book.querySelector('[data-profile^="job-"]')
+   showProfile(first)
+   first.focus()
+  }
+  showProfile(rows.find(row=>row.dataset.profile===previousProfile)||rows[0])
+ }
  if($('#onboardPopup'))$('#onboardPopup').hidden=true
  if(!modal.open)modal.showModal()
  const wideScreens=['journal','floors','staff','联机','分店','经营','ambiance','fashion_show','commissions','剧情','帮助','guide','menuTour','account','fixture_detail','日报','时间','perks']

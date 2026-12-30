@@ -2315,3 +2315,39 @@ img.npcArt{object-fit:cover;object-position:center top;border-radius:50%;border:
  #storyCelebrate{top:52px;padding:0 12px 12px;max-height:calc(100vh - 64px)}
  .celDilBtns{grid-template-columns:1fr}
 }
+
+/* R4 · keep projected pins in viewport coordinates */
+#deskTray,#buildTray{display:contents}
+#work.sideDesk #deskTray,.editing #buildTray{
+ position:fixed;z-index:12;right:max(10px,env(safe-area-inset-right));top:10px;
+ display:flex;flex-direction:column;gap:10px;width:clamp(176px,22vw,274px);
+ max-height:calc(100dvh - 20px);overflow:auto;padding:12px;border-radius:9px;
+ background:#153c34f5;color:#fff5dc;pointer-events:auto;touch-action:pan-y
+}
+.sideDesk #deskTray :is(#cue,#leaveDesk,#assistWork,#choices),#buildTray .bar{
+ position:static;translate:none;transform:none;width:100%;max-width:none;margin:0;
+ flex-wrap:wrap;justify-content:flex-start;touch-action:manipulation
+}
+.sideDesk #deskTray #cue{padding:8px 0;text-align:left;line-height:1.5;border:0;border-top:1px solid #ffffff38;background:none;border-radius:0;white-space:normal}
+.sideDesk #choices{order:1}
+.sideDesk #assistWork{order:2}
+.sideDesk #deskTray #leaveDesk{order:3;font-size:14px;height:auto;border-radius:6px}
+.sideDesk #leaveDesk:after{content:none}
+.sideDesk #choices button,#buildTray .bar button{min-height:38px;white-space:normal}
+.sideDesk :is(#patterns,#inkStudio){top:10px;bottom:auto;right:calc(clamp(176px,22vw,274px) + 28px);max-height:94dvh;overflow:auto}
+#buildTray .bar{display:flex;gap:5px;padding:0;background:none;box-shadow:none;border:none}
+#buildTray :is(#fixtures,#goods){flex-wrap:wrap;max-width:100%;overflow:visible;justify-content:start}
+#buildTray #fixtures button{min-width:42px}
+.teamBook{display:grid;grid-template-columns:minmax(190px,34%) minmax(0,1fr);gap:16px}
+.teamBook .teamRows,.teamBook section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.teamBook .teamRows{max-height:58dvh;overflow:auto;padding-right:6px}
+.teamBook .teamRows button{flex:none;display:flex;align-items:center;justify-content:start;text-align:left;gap:6px;background:#f3eee2;color:#25453c;padding:7px}
+.teamBook .teamRows button small{margin-left:auto;color:inherit}
+.teamBook .teamRows button[aria-pressed=true]{background:#214c40;color:#fff9e8}
+.teamBook .hireGrid2{grid-template-columns:1fr}
+.teamBook .hireCost{padding:10px;background:#214c40;color:white;border-radius:5px}
+.teamBook .hireCost span{color:#ffe7bc}
+@media(max-width:560px){.teamBook{grid-template-columns:1fr}.teamBook .teamRows{max-height:29dvh}}
+
+.sideDesk #deskTray #cue{color:#fff5dc;box-shadow:none}
+.editing #head{display:none!important}
