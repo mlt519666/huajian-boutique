@@ -1971,6 +1971,7 @@ function flagshipTrialOfferHtml(){
   (adBtn('开始限时体验','openAdFlagshipTrial','gold wide',false)||'<small>视频暂不可用，可以继续经营原店。</small>')+'</div>'
 }
 
+let entryView='cover'
 function opening(){
  page='开店'
  modal.dataset.screen='开店'
@@ -2011,11 +2012,11 @@ function opening(){
   '<div class="openFootA">'+(!window.singlePreview&&!authUser?'<button type="button" class="btnA1Link" data-a="openStep:1">← 返回账号入口</button>':'<span>首日免租 · 随时可重装</span>')+
   '<div class="openFootActs"><button type="button" class="btnA1Link" data-a="openGuideFromOpen">玩法说明</button><button type="button" class="btnA1Link" data-a="legal">隐私协议</button></div></div>'+
  '</div>'
- const prologue='<aside class="prologue"><div class="shopWindow" role="img" aria-label="春日街服装店橱窗与礼服陈列"></div>'+
-  '<div class="letter"><small>春日街　·　开店前夜</small><h3>外婆留下的最后一把钥匙</h3>'+
-  '<p>裁缝铺歇业三个月了。柜台上还压着一封信。</p><blockquote>“明早，橱窗里挂上你挑的第一件衣服。等店里有了自己的招牌，咱们就去春日街办一场秀。”</blockquote>'+
-  '<small>苏掌柜的便签　/　先卖出第一件，再为时装秀攒人气。</small></div></aside>'
- $('#panel').innerHTML=hiddenSelects+'<div class="openingScene">'+prologue+(isStep2?step2Html:step1Html)+'</div><div id="warn"></div>'
+ const front=!isStep2&&entryView!=='form'
+ const welcome='<section class="storeEntry"><div><strong>F L E U R</strong><h1>人靠衣装</h1>'+
+  (entryView==='cover'?btn('开始游戏　→','entryMenu','green'):
+   btn('登录账号','entryLogin')+btn('注册账号','entryRegister')+btn('以游客身份继续','openStep:2'))+'</div></section>'
+ $('#panel').innerHTML=hiddenSelects+(front?welcome:'<div class="openingScene entryForm">'+(isStep2?step2Html:step1Html+btn('返回入口','entryMenu','btnSoft'))+'</div>')+'<div id="warn"></div>'
  modal.classList.remove('wideModal')
  modal.classList.add('authNarrow')
  if(!modal.open)modal.showModal()
@@ -2440,7 +2441,21 @@ function showMilestoneCard(cfg){
  if(cfg.autoCloseMs)celTimer=setTimeout(closeMilestoneCard,cfg.autoCloseMs)
 }
 window.showMilestoneCard=showMilestoneCard
+function renderServiceHint(){
+ const host=$('.play')
+ if(!host)return
+ const need=s?.setup&&!s.closed&&!coach&&!d.activeInvite&&s.afterSales
+ let hint=$('#serviceHint')
+ if(!need){hint?.remove();return}
+ if(!hint){
+  hint=document.createElement('button')
+  hint.id='serviceHint';hint.dataset.a='service_desk'
+  hint.innerHTML=staffPortrait('cashier','sm')+'<span>有顾客需要售后　›</span>'
+  host.append(hint)
+ }
+}
 function renderStoryHud(){
+ renderServiceHint()
  const el=$('#storyGuide'),now=performance.now()
  if(!el||!s||!window.floor3d)return
  const track=$('#chapterTrack')
@@ -2797,7 +2812,7 @@ window.inspectFixture=(fk,skuId=-1)=>{
  inspectedFixture={fk,fx,skuId}
  openPage('fixture_detail')
 }
-function openPage(a){
+function openPage(a,showOffers=modal.open&&page==='perks'&&!!$('.perkGrid')){
  if(window.singlePreview&&['联机','showcaseConfirm'].includes(a)){
   toast('联机功能需在云端联机版使用，当前为本机单人小游戏')
   return
@@ -2987,7 +3002,7 @@ function openPage(a){
   '<div class="elvInfo"><b>'+(stSpec?.name||m.label+' 展厅')+'</b><small><i class="miniSwatch" style="background:'+th.wall+';border-color:'+th.trim+'"></i>'+(stSpec?.zoneName||'活动层')+' · '+(m.area||'180㎡')+' · 最多 '+m.rackLimit+' 架</small></div>'+
   (here?'<span class="pillTag gold">当前</span>':building?'<div class="buildAct"><span class="waitBadge">'+rem+'s</span>'+(adAvailable()&&!d.activeInvite&&!s.ticket?adBtn('立即完工，节省 '+Math.ceil((m.readyAt-d.now)/60)+' 分钟','openAdSkip:'+m.floor,'gold'):'')+'</div>':btn('前往','switchFloor:'+m.floor,'green','door'))+'</div>'
  }).join('')+'</div>'
- let buildBox='',actionCard=''
+ let buildBox='',actionCard='',planStyle=null
  const stepBar='<div class="floorStepBar"><span class="done">① 选格局与风格</span><span class="'+(floorLockConfirm?'done':'active')+'">② 勾选锁定确认</span><span class="'+(floorLockConfirm?'active':'')+'">③ 点击建造动工</span></div>'
  if(fmList.length<8){
   const tabsHtml='<div class="floorModeTabs"><button type="button" data-a="pickFloorTab:upper" class="'+(floorBuildTab==='upper'?'picked':'')+'">楼上展厅 '+upperCount+'/7</button><button type="button" data-a="pickFloorTab:b1" class="'+(floorBuildTab==='b1'?'picked':'')+'">地下活动层 B1 '+(hasB1?'已建':'待建')+'</button></div>'
@@ -2996,6 +3011,7 @@ function openPage(a){
     buildBox=tabsHtml+'<div class="cleanCard accent"><div class="row"><b>地下活动层 B1 已建成</b>'+btn('前往主题活动','fashion_show','gold')+'</div></div>'
    }else{
     const sel=b1Styles.find(x=>x.id===floorB1Pick)||b1Styles[0]
+    planStyle=sel
     buildBox=tabsHtml+tplBar+'<div class="bpGrid compactBpGrid">'+
     b1Styles.map(st=>{
      const bth=themes[st.theme%10]||themes[0]
@@ -3013,6 +3029,7 @@ function openPage(a){
     buildBox=tabsHtml+'<div class="cleanCard"><small>1F–7F 已全部建成，可切换至 B1 建设地下活动层。</small></div>'
    }else{
     const sel=upStyles.find(x=>x.id===floorStylePick&&!usedUpper.has(x.id))||upStyles.find(x=>!usedUpper.has(x.id))||upStyles[0]
+    planStyle=sel
     const zonePicker=!sel.exclusive?('<div class="zonePickRow"><span>主营品类</span>'+[['women','女装'],['men','男装'],['kids','童装'],['omni','综合']].map(([zk,zn])=>'<button type="button" data-a="pickTargetZone:'+zk+'" class="'+(floorTargetZone===zk?'picked':'')+'">'+zn+'</button>').join('')+'</div>'):''
     buildBox=tabsHtml+tplBar+zonePicker+'<div class="bpGrid compactBpGrid">'+
     upStyles.map(st=>{
@@ -3037,7 +3054,17 @@ function openPage(a){
  })():''
  const transitRow=(!tr.escalator||!tr.elevator)?'<div class="actRow left" style="margin-top:6px">'+(tr.escalator?'':btn('安装观光扶梯 · ¥420','buildTransit:escalator','btnSoft'))+(tr.elevator?'':btn('安装全景电梯 · ¥680','buildTransit:elevator','gold'))+'</div>':''
  const scaleBtns=sc===0?('<div class="actRow">'+(cur===1?btn('📐 3D 透视放线扩建 · ¥200','startExpand3d','gold'+(floorGuide==='ch5'?' taskTarget':'')):'')+btn('一键扩建 156㎡ · ¥200','expandScale',cur===1?'btnSoft':'gold')+'</div>'):sc===1?btn('扩建至 220㎡ · ¥680','expandScale','gold'):''
- html='<div class="split2"><div class="splitCol"><div class="scaleBar"><div><span class="heroCrest">门店建筑规模</span><b>'+areas[Math.min(2,sc)]+' · '+fmList.length+'/8 层</b></div>'+scaleBtns+'</div>'+builtHtml+transitRow+previewInfo+actionCard+'</div><div class="splitCol"><div class="secHead boutiqueSecHead"><b>第 1 步 · 选择新楼层风格与格局</b><small>选完后在左侧勾选并建造</small></div>'+buildBox+'</div></div>'
+ const floorPlan=(added)=>{
+  const levels=fmList.map(f=>({label:f.label,theme:f.theme,floor:f.floor}))
+  if(added&&planStyle)levels.push({floor:b1Styles.includes(planStyle)?0:upperCount+1,label:b1Styles.includes(planStyle)?'B1':(upperCount+1)+'F',theme:planStyle.theme,newFloor:true})
+  return '<div class="tower">'+levels.sort((a,b)=>b.floor-a.floor).map(f=>{
+   const color=themes[f.theme%10]?.wall||'#d8bc8f'
+   return '<div class="storeLevel'+(f.newFloor?' proposed':'')+'" style="--wall:'+color+'"><b>'+f.label+'</b><i></i><i></i><i></i><span>'+(f.newFloor?'新增':f.floor===cur?'当前':'')+'</span></div>'
+  }).join('')+'</div>'
+ }
+ const comparison=planStyle?'<div class="floorPair"><div>扩建前 · '+fmList.length+' 层'+floorPlan(false)+'</div><div>扩建后 · '+planStyle.name+floorPlan(true)+'</div></div>':''
+ const scalePair=sc<2?'<div class="scalePair"><span>'+areas[sc]+'</span><i style="width:'+([96,156][sc]/220*100)+'%"></i><span>'+areas[sc+1]+'</span><i style="width:'+([156,220][sc]/220*100)+'%"></i></div>':''
+ html='<div class="split2"><div class="splitCol">'+comparison+previewInfo+'<details open><summary>楼层切换与门店面积 · '+areas[Math.min(2,sc)]+'</summary>'+builtHtml+transitRow+scalePair+scaleBtns+'</details></div><div class="splitCol"><div class="secHead boutiqueSecHead"><b>选择新楼层风格与格局</b><small>在下方确认费用</small></div>'+buildBox+'</div></div>'+actionCard
  }else if(a==='staff'){
  title='员工管理'
  const BD=window.BOUTIQUE_DATA,roster=s.staff||[]
@@ -3147,6 +3174,9 @@ function openPage(a){
  }else if(a==='trialDetails'){
   title='旗舰店体验邀请'
   html=flagshipTrialOfferHtml()
+ }else if(a==='perks'&&!showOffers){
+ title='店铺福利站'
+ html='<div class="offerCover"><h2>春日街 · 旗舰店</h2>'+btn('查看店铺福利　→','perkList','gold')+'</div>'
  }else if(a==='perks'){
  title='店铺福利站'
  const consented=window.taptapBridge?.isPrivacyConsented?.()||false
@@ -3566,7 +3596,13 @@ if(a.startsWith('streetCast:')){
   if(wm){wm.hidden=false;wb?.setAttribute('aria-expanded','true')}
   return
  }
- if(a.startsWith('openStep:')){openStep=+a.slice(9);authMsg='';authErr=false;opening();return}
+ if(['entryMenu','entryLogin','entryRegister'].includes(a)){
+  entryView=a==='entryMenu'?'menu':'form'
+  authMode=a==='entryRegister'?'register':'login'
+  openStep=1;authMsg='';authErr=false;opening();return
+ }
+ if(a==='perkList'){openPage('perks',true);return}
+ if(a.startsWith('openStep:')){entryView='menu';openStep=+a.slice(9);authMsg='';authErr=false;opening();return}
  if(a.startsWith('accTab:')){accAuthTab=a.slice(7);authMsg='';authErr=false;openPage('account');return}
  if(a.startsWith('clearInput:')){
   const inp=$('#'+a.slice(11))

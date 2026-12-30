@@ -2351,3 +2351,54 @@ img.npcArt{object-fit:cover;object-position:center top;border-radius:50%;border:
 
 .sideDesk #deskTray #cue{color:#fff5dc;box-shadow:none}
 .editing #head{display:none!important}
+
+/* R6 approved entry, service, benefits and floor comparison */
+body dialog.authNarrow:has(.storeEntry){
+ inset:0;margin:0;padding:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;
+ border:0;border-radius:0;background:#efe6d7 url(assets/storefront_m43r6.jpg) center/cover!important
+}
+.storeEntry{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:5vh 9vw;color:#173e35;background:linear-gradient(90deg,#f5eddf 0%,#f5eddfdf 21%,transparent 62%)}
+.storeEntry strong{letter-spacing:.45em}
+.storeEntry h1{font:600 clamp(38px,5vw,76px)/1.25 serif;letter-spacing:.12em;margin:12px 0 30px}
+#panel .storeEntry button{display:block;margin:6px 0;padding:12px 0;min-height:44px;font-size:clamp(18px,1.6vw,25px);background:none;color:#1b4037;border:0;box-shadow:none;border-radius:0}
+#panel .storeEntry button:hover{color:#8e5327;text-decoration:underline;text-underline-offset:6px}
+#panel .storeEntry button.green{padding:14px 42px;color:white;background:#18483b;border-radius:5px}
+dialog:has(.storeEntry) #panel{max-height:none!important;padding:0!important}
+dialog.authNarrow:has(.entryForm){width:min(94vw,570px)!important}
+.openingScene.entryForm{display:block!important}
+.offerCover{min-height:min(65vh,530px);padding:36px;display:flex;flex-direction:column;justify-content:end;align-items:flex-start;gap:18px;background:linear-gradient(transparent 35%,#14281ef2),url(assets/flagship-day-v1.jpg) center/cover;border-radius:8px}
+#panel .offerCover h2{font:600 clamp(26px,3vw,44px) serif;color:#fff9e7;margin:0}
+dialog:has(.offerCover){width:min(92vw,950px)!important}
+#serviceHint{position:fixed;right:3vw;bottom:15vh;display:flex;align-items:center;gap:10px;pointer-events:auto;background:#fff8e8;color:#163c33;z-index:12;border:1px solid #cab88c;border-radius:8px;padding:8px 14px}
+body:is(.editing,.working,.observing) #serviceHint,body:has(dialog[open]) #serviceHint{display:none!important}
+.floorPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center;font-size:13px;font-weight:600}
+.floorPair>div{display:flex;flex-direction:column;background:#eee5d3;padding:12px 6px;border-radius:6px;gap:12px}
+.tower{margin-top:auto;padding-top:14px;border-bottom:4px solid #887960}
+.storeLevel{display:flex;align-items:center;gap:4px;background:var(--wall);border-top:3px solid #957857;padding:5px 3px;font-size:11px}
+.storeLevel b,.storeLevel span{width:25%;background:#fff8e8;color:#254a41}
+.storeLevel i{height:26px;flex:1;background:linear-gradient(125deg,#507568,#aec7bb 46%,#e6e6d5 48%,#547265);border:2px solid #fff1ce}
+.storeLevel.proposed{outline:3px dashed #b07220;outline-offset:1px}
+.scalePair{display:grid;gap:4px;padding:12px}
+.scalePair i{height:10px;background:#22604c}
+#panel[data-view="floors"]>.lockWarnBox{margin-top:12px}
+@media(max-height:500px){.storeEntry h1{margin:4px 0 10px}.storeEntry{padding:4vh 7vw}.offerCover{padding:20px}}
+
+#panel[data-view="floors"] .compactBpGrid{max-height:clamp(170px,31vh,310px);overflow:auto}
+#panel[data-view="floors"] .floorPair .storeLevel{padding:3px}
+#panel[data-view="floors"] .floorPair .storeLevel i{height:22px}
+#panel[data-view="floors"] details summary{cursor:pointer;padding:10px 0}
+
+#panel[data-view="floors"] .compactBpGrid{max-height:clamp(160px,23vh,224px)!important}
+#panel[data-view="floors"] .floorPair .storeLevel i{height:18px}
+@media(max-height:540px){
+ #panel[data-view="floors"] .floorPair .storeLevel i{height:11px}
+ #panel[data-view="floors"] .floorPair .storeLevel{padding:1px}
+ #panel[data-view="floors"]>.lockWarnBox>.row{padding-bottom:8px}
+}
+
+#panel[data-view="floors"] .floorPair~details .elvPanel{max-height:135px;overflow:auto}
+#panel[data-view="floors"] .floorPair~details .elvRow{min-height:44px}
+@media(max-height:550px){
+ #panel[data-view="floors"] .floorPair~details .elvPanel{max-height:100px}
+ #panel[data-view="floors"]>.lockWarnBox>.row{flex-wrap:wrap}
+}
