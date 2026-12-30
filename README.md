@@ -427,3 +427,11 @@ Pages 构建将样式、客户端与场景压缩为独立分片，启动时逐�
 本轮广告预留、跨日结算、施工暂停及离线收益范围见 [广告验证记录](docs/ad-validation.md)。`python -m unittest test_ad_reservations` 覆盖事务竞争与无广告改衣路径。
 
 当前在线版本与前端评审基线见 [2026-12-29 交付记录](docs/DELIVERY_2026-12-29.md)，重构决策与交付规则见 [项目手则](AGENTS.md)。
+
+## R4 双人前端评审
+
+[查看四案对照](https://mlt519666.github.io/huajian-boutique/frontend-review-2026-12-29/R4.html) · [验证经验](https://github.com/mlt519666/engineering-playbook/blob/main/cases/scoped-ui-review.md)
+
+基线 e7b6399。仅 G3 单侧工位抽屉、O2 名单与档案进入评审分支代码。其余 14 项各展示两名评审的方向和两个折中稿。评审页仅保存在当前浏览器，导出后可分享。两人分别评审请使用独立浏览器配置。
+
+运行 python verify_r4.py 使用 Edge 和临时数据库，在 844×390、1280×720 模拟横屏切换员工档案、招聘和四个工位，更新五张评审截图。通过测试接口定位镜头和打开工位，未覆盖完整交易、真机与正式环境。回退时单独撤回工位与员工界面提交，保留评审记录。
