@@ -468,30 +468,40 @@ const readyStoryIdx=()=>storiesData.findIndex((_,i)=>!s.stories.includes(i)&&sto
 const pendingStories=()=>storiesData.filter((_,i)=>!s.stories.includes(i)&&storyReadyLocal(i)).length
 let guideCollapsed=false,celebrateDismissed=-1,lastGuideChapter=-1
 const moodFace=v=>v>=75?'口碑极佳':v>=45?'口碑良好':'口碑偏低'
+let mapTaskKey='收银'
+const MAP_TASKS=[
+ ['收银','给顾客结账','前往收银台'],
+ ['裁剪','修改衣服','前往改衣台'],
+ ['电脑','采购补货','打开店务电脑'],
+ ['service_desk','接待售后','前往服务台'],
+ ['设计','设计新款','前往设计台']
+]
 function floorMap(){
- const pin=(a,name,img,x,y,cls='')=>'<button class="mapPin '+cls+'" data-a="'+a+'" style="left:'+x+'%;top:'+y+'%">'+icon(img)+'<span>'+name+'</span></button>'
+ const pin=(a,name,img,x,y,cls='')=>{
+  const isTarget=!s.closed&&!carrying()&&!(d.activeInvite||d.work)&&a===mapTaskKey
+  return '<button class="mapPin '+cls+(isTarget?' mapTargetPin':'')+'" data-a="'+a+'" style="left:'+x+'%;top:'+y+'%">'+icon(img)+'<span>'+name+'</span></button>'
+ }
  const actJob=d.activeInvite||d.work
  let nodes=s.closed?'':
   pin('裁剪','改衣','cut',12,22)+pin('收银','收银','cash',37,25)+pin('电脑','电脑','pc',57,17)+pin('service_desk','服务台','tea',71,22)+pin('整理','试衣'+(leftItems().length?'·'+leftItems().length:''),'shirt',86,21)+
-  pin('补货','后场收货','box',12,33)+pin('设计','设计','shirt',74,78)
+  pin('补货','后场收货','box',12,42)+pin('设计','设计','shirt',74,78)
  if(!s.closed&&!carrying()&&!actJob){
-  nodes+=pin('联机','好友','people',26,15,'propPin')+pin('定价','价签','coin',67,36,'propPin')+
-   pin('commissions','委托'+(readyCommissions()?'·'+readyCommissions():''),'gift',21,32,'propPin')+
-   pin('经营','账本','chart',31,39,'propPin')+pin('日报','日报','receipt',50,36,'propPin')+
-   pin('商城','设施','bag',11,45,'propPin')+pin('edit','布局','hammer',11,62,'propPin')+
-   pin('floors',(s.floorMeta?.[String(s.currentFloor??1)]?.label||'1F')+'梯','door',90,34,'propPin')+
-   pin('分店','分店图','shop',90,50,'propPin')+pin('ambiance','光影','bulb',90,66,'propPin')+
-   pin('fashion_show','B1活动','crown',90,82,'propPin')+
-   pin('staff','员工','people',45,11,'propPin')+pin('推销','推销','call',51,54)+
-   pin('poster','海报','sign',35,86,'propPin')+pin('时间','营业牌','sun',60,86,'propPin')
+  nodes+=pin('推销','推销','call',51,54)
   if(s.layout.some(a=>a[0]===8))nodes+=pin('self_checkout','自助','cash',29,53)
  }
  if(carrying())nodes=pin('rack','去挂衣','shirt',51,42)+pin('退箱','退箱','box',19,77)
  if(d.activeInvite&&!carrying())nodes=pin(d.activeInvite.service,d.activeInvite.service,'bag',50,45)+pin('联机','协店详情','people',28,22,'propPin')+pin('leaveInvite:'+d.activeInvite.id,'返回本店','door',72,22,'propPin')
  else if(d.work&&!carrying())nodes=pin(d.work.role,d.work.role,'bag',50,45)+pin('联机','协店','phone',28,22,'propPin')+pin('leave','离岗','door',72,22,'propPin')
- const sysTools=[['剧情','star','剧情回顾'],['commissions','gift','VIP 委托赏金'],['audio','music','音乐音效'],['ambiance','bulb','光影调节'],['floors','door','8层扩建与电扶梯'],['staff','people','员工与原店托管'],['分店','shop','全局分店地图'],['联机','people','邀请制好友协作'],['轮盘','wheel','轮盘操控设置'],['showcaseConfirm','crown','高配与初体验切换'],['帮助','sign','操作指引']].map(([k,i,t])=>'<button class="iconOnly" data-a="'+k+'" title="'+t+'" aria-label="'+t+'">'+icon(i)+'</button>').join('')
- return '<div class="floorMap"><div id="miniStore"></div>'+nodes+'</div>'+
- '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+'</div><div class="sysIcons">'+sysTools+'</div><b>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%　'+icon('coin')+fmt(d.cash)+'</b></div>'
+ const showTasks=!s.closed&&!carrying()&&!actJob
+ const curTask=MAP_TASKS.find(t=>t[0]===mapTaskKey)||MAP_TASKS[0]
+ const taskRail=showTasks?'<div class="mapTaskRail" role="group" aria-label="按任务找工位">'+
+  MAP_TASKS.map(([k,lbl])=>'<button type="button" class="mapTaskBtn'+(k===curTask[0]?' active':'')+'" data-a="mapTask:'+k+'">'+lbl+'</button>').join('')+
+  '<button type="button" class="mapTaskGo" data-a="'+curTask[0]+'">'+curTask[2]+' →</button></div>':''
+ const mapBody='<div class="floorMap"><div id="miniStore"></div>'+nodes+'</div>'
+ return '<div class="'+(showTasks?'mapTaskLayout':'mapSoloLayout')+'">'+taskRail+mapBody+'</div>'+
+ '<div class="row dayBar mapFooter"><div class="dayOps">'+(s.closed?btn('开门','open','green','shop'):!actJob?(!s.peak?btn('高峰','rush','','call'):'')+btn('宣传','宣传','','call')+btn('打烊','关店','green','receipt'):'')+
+ '<button type="button" class="mapMoreBtn" data-a="openOpsFromMap">更多店务 ›</button></div>'+
+ '<b class="mapStatusMeta"><span>'+moodFace(s.satisfaction)+' '+s.satisfaction+'%</span><span>'+icon('coin')+fmt(d.cash)+'</span></b></div>'
 }
 let nextDelivery=false,pcSku=0,pcDept=-1,extSku=6,pcWsFilter='',floorBuildTab='upper',floorStylePick='f_men_british',floorB1Pick='b1_runway',floorTplPick='T01',floorTargetZone='omni',floorLockConfirm=false,sellBranchIdx=null,sellBranchConfirm=false
 const itemShapes={
@@ -862,7 +872,7 @@ function desk(){
  '<div class="statBadges"><span>'+icon('shirt')+'<b>'+shelfQty+'</b><small>在架</small></span><span>'+icon('box')+'<b>'+stockQty+'</b><small>待上架</small></span><span>'+icon('coin')+'<b>¥'+curPrice+'</b><small>售价</small></span></div></div>'+
  '<div class="pcCart"><div class="catalogScroll">'+list.map(it=>{
   const ok=it.id<6?s.suppliers.includes(it.id):(s.extUnlocked||[]).includes(it.id)
-  return '<button type="button" data-a="pickExtSku:'+it.id+'" class="catTile'+(it.id===cur.id?' picked':'')+(ok?'':' lockedTile')+'">'+catIcon(it)+'<span>'+it.name+'</span><small>'+(ok?it.code+' ¥'+it.cost:'未解锁 ¥'+Math.max(35,it.cost))+'</small></button>'
+  return '<button type="button" data-a="pickExtSku:'+it.id+'" class="catTile'+(it.id===cur.id?' picked':'')+(ok?'':' lockedTile')+'">'+catIcon(it)+'<span class="catMeta"><b>'+it.name+'</b><small>'+(ok?it.code+' ¥'+it.cost:'未解锁 ¥'+Math.max(35,it.cost))+'</small></span></button>'
  }).join('')+'</div>'+
  (unlocked?(isCore?btn('在核心工坊订购此款','pcDept:-1','green wide','box'):
   '<div class="extOps">'+[1,3,6,10].map(q=>'<button type="button" class="crateBtn" data-a="buyExt:'+cur.id+':'+q+':instant"><b>急送 ×'+q+'</b><small>¥'+fmt(q*cur.cost)+'</small></button>').join('')+'</div>'+
@@ -1855,7 +1865,23 @@ function updateLesson(){
  '<div class="coachActions"><button data-a="dismissOnboard">跳过教学</button>'+action('book','看图解')+(route&&!ready?action('route','带我过去'):step<2?action('next','已会，下一步'):'')+'</div>')
 }
 
-function guideManualHtml(){return fieldBook.render()}
+let o8Step=0,o8Paused=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||false
+const O8_STEPS=[
+ {label:'第 1 步',text:'拖起待结衣物放到收银台感应区',webp:'/lessons/placeanim.webp',poster:'/lessons/placestill.webp'},
+ {label:'第 2 步',text:'按住扫码枪并对准条码，停到变绿',webp:'/lessons/scananim.webp',poster:'/lessons/scanstill.webp'},
+ {label:'第 3 步',text:'扫完进入收款界面，完成后装袋交付',webp:'/lessons/checkoutanim.webp',poster:'/lessons/checkoutstill.webp'}
+]
+function o8DemoHtml(){
+ const cur=O8_STEPS[o8Step]||O8_STEPS[0]
+ const mediaSrc=o8Paused?cur.poster:cur.webp
+ return '<div class="o8Wrap"><div class="o8Stage"><img id="o8Media" src="'+mediaSrc+'" alt="'+cur.text+'"></div>'+
+  '<div class="o8Bar"><div class="o8Prompt"><b id="o8StepLbl">'+cur.label+'</b><span id="o8StepTxt">'+cur.text+'</span></div>'+
+  '<div class="o8Ctrls"><div class="o8Dots" role="group" aria-label="演示步骤">'+
+  O8_STEPS.map((st,i)=>'<button type="button" class="o8Dot'+(i===o8Step?' on':'')+'" data-a="o8Step:'+i+'">'+(i+1)+'</button>').join('')+
+  '</div><button type="button" class="o8PauseBtn" id="o8PauseBtn" data-a="o8TogglePause">'+(o8Paused?'继续演示':'暂停演示')+'</button></div></div>'+
+  '<details class="o8Fold"><summary>展开 42 篇完整图解手册与速查目录</summary><div class="o8FoldBody">'+fieldBook.render()+'</div></details></div>'
+}
+function guideManualHtml(){return o8DemoHtml()}
 
 let legalTab=0
 function legalDocHtml(tab=legalTab){
@@ -2454,8 +2480,33 @@ function renderServiceHint(){
   host.append(hint)
  }
 }
+let stationDockOpen=innerHeight>520&&innerWidth>=900
+function renderStationDock(){
+ const host=$('.play')
+ if(!host)return
+ const show=s?.setup&&!s.closed&&!d.activeInvite&&!d.work
+ let dock=$('#stationDock')
+ if(!show){dock?.remove();return}
+ if(!dock){
+  dock=document.createElement('aside')
+  dock.id='stationDock'
+  dock.className='stationDock'
+  dock.setAttribute('aria-label','快捷工位')
+  host.append(dock)
+ }
+ dock.classList.toggle('collapsed',!stationDockOpen)
+ const listHtml=stationDockOpen?'<div class="stationList">'+
+  '<button type="button" data-a="warp:收银">收银台</button>'+
+  '<button type="button" data-a="warp:裁剪">改衣台</button>'+
+  '<button type="button" data-a="电脑">店务电脑</button>'+
+  '<button type="button" data-a="warp:设计">设计台</button>'+
+ '</div>':''
+ const nextHtml='<button type="button" class="stationHead" data-a="toggleStationDock" aria-expanded="'+stationDockOpen+'"><span>前往工位</span><em>'+(stationDockOpen?'×':'▴')+'</em></button>'+listHtml
+ if(dock._html!==nextHtml){dock._html=nextHtml;dock.innerHTML=nextHtml}
+}
 function renderStoryHud(){
  renderServiceHint()
+ renderStationDock()
  const el=$('#storyGuide'),now=performance.now()
  if(!el||!s||!window.floor3d)return
  const track=$('#chapterTrack')
@@ -2964,12 +3015,19 @@ function openPage(a,showOffers=modal.open&&page==='perks'&&!!$('.perkGrid')){
  }else if(a==='ambiance'){
  title='装潢与灯光'
  const lm=s.lightMode??0,th=s.theme??0,themes=window.BOUTIQUE_DATA?.DECOR_THEMES||[]
+ const lt=window.floor3d?.getLightTune?.()||{temp:50,bright:100}
+ const tempTxt=lt.temp<38?'暖光':lt.temp>62?'冷光':'自然'
  const lights=[['晨光暖阳','清新日光与柔和暖灯','#f7d27a,#fff3ce'],['暮色鎏金','温暖黄昏与柔焦金辉','#e89b5a,#5c3a4d'],['霓虹夜场','复古午夜与蓝紫霓虹','#62a0f2,#1c2a4d'],['樱花柔光','柔和粉霞与柔光滤镜','#f4a6c2,#fde2ec']]
- const groups=['华丽美观','朴素典雅','质感时尚']
- html='<div class="split2"><div class="splitCol"><div class="secHead"><b>实时灯光氛围</b><small>随时自由切换</small></div><div class="lightGrid">'+
+ html='<div class="ambianceDrawer">'+
+ '<div class="lightTuneBox">'+
+  '<label class="tuneRow"><span>色温</span><input id="lightTemp" type="range" min="0" max="100" value="'+lt.temp+'"><b id="lightTempVal">'+tempTxt+'</b></label>'+
+  '<label class="tuneRow"><span>亮度</span><input id="lightBright" type="range" min="55" max="135" value="'+lt.bright+'"><b id="lightBrightVal">'+lt.bright+'%</b></label>'+
+  '<div class="tuneFoot"><small>实时预览，不改变已锁定楼层主题</small><button type="button" class="tuneReset" data-a="resetLightTune">恢复默认</button></div>'+
+ '</div>'+
+ '<div class="lightGrid">'+
  lights.map(([t,sub,grad],idx)=>'<button type="button" data-a="setLight:'+idx+'" class="lightCard'+(lm===idx?' picked':'')+'"><i class="orb" style="background:linear-gradient(135deg,'+grad+')"></i><b>'+t+'</b><small>'+sub+'</small></button>').join('')+
- '</div><div class="cleanCard"><small>已建成楼层的主体装潢风格永久锁定，灯光氛围可随时调整。</small></div></div><div class="splitCol">'+
- groups.map(grp=>'<div class="secHead"><b>'+grp+'</b></div><div class="decorGrid">'+themes.filter(x=>x.style===grp).map(x=>'<button type="button" data-a="setTheme:'+x.id+'" class="decorCard'+(th===x.id?' picked':'')+'"><i class="decorOrb" style="background:linear-gradient(135deg,'+x.wall+' 58%,'+x.trim+' 58%)"></i><div><b>'+x.name+'</b><small>'+x.desc+'</small></div></button>').join('')+'</div>').join('')+'</div></div>'
+ '</div>'+
+ '<div class="decorGrid">'+themes.map(x=>'<button type="button" data-a="setTheme:'+x.id+'" class="decorCard'+(th===x.id?' picked':'')+'"><i class="decorOrb" style="background:linear-gradient(135deg,'+x.wall+' 58%,'+x.trim+' 58%)"></i><div><b>'+x.name+'</b><small>'+x.desc+'</small></div></button>').join('')+'</div></div>'
  }else if(a==='service_desk'){
  title='服务台与售后'
  const cd=Math.max(0,Math.ceil((s.serviceDeskAt||0)-d.now))
@@ -3140,12 +3198,17 @@ function openPage(a,showOffers=modal.open&&page==='perks'&&!!$('.perkGrid')){
   (lockedB1?btn('去建 B1 地下秀场 →','openB1Floors','btnSoft wide'):btn(live?'进行中（'+left+'s）':'举办 · ¥'+(ev.cost||0),'runB1Event:'+ev.id,live?'btnSoft wide':'gold wide'))+'</div>'
  }).join('')+'</div></div>'
  }else if(a==='audio'){
- title='音乐与音效'
+ title='设置与音效'
  const st=window.sfx?.state()||{bgm:true,sfx:true,vol:0.55}
- html='<div class="audioConsole"><div class="vinyl'+(st.bgm?' spin':'')+'"><i class="vinylHole"></i></div><div class="audioBtns">'+
+ html='<div class="settingsStack"><div class="audioConsole"><div class="vinyl'+(st.bgm?' spin':'')+'"><i class="vinylHole"></i></div><div class="audioBtns">'+
  '<button type="button" data-a="toggleBgm" class="audioCard'+(st.bgm?' on':'')+'">'+icon('music')+'<b>店内轻音乐</b><small>'+(st.bgm?'播放中':'已暂停')+'</small></button>'+
  '<button type="button" data-a="toggleSfx" class="audioCard'+(st.sfx?' on':'')+'">'+icon('call')+'<b>交互音效</b><small>'+(st.sfx?'已开启':'已关闭')+'</small></button></div>'+
- '<div class="row volRow"><span>音量</span><input id="audioVol" type="range" min="0" max="100" value="'+Math.round(st.vol*100)+'"><b id="volVal">'+Math.round(st.vol*100)+'%</b></div></div>'
+ '<div class="row volRow"><span>音量</span><input id="audioVol" type="range" min="0" max="100" value="'+Math.round(st.vol*100)+'"><b id="volVal">'+Math.round(st.vol*100)+'%</b></div></div>'+
+ '<div class="settingsRail" role="group" aria-label="触屏与合规设置">'+
+ '<button type="button" class="settingsRow primary" data-a="轮盘"><span>触屏与移动</span><small>调整摇杆与按钮位置 ›</small></button>'+
+ '<button type="button" class="settingsRow" data-a="legalTab:0"><span>隐私政策</span><small>数据收集与授权说明 ›</small></button>'+
+ '<button type="button" class="settingsRow" data-a="legalTab:1"><span>用户协议</span><small>无内购与自愿激励条款 ›</small></button>'+
+ '</div></div>'
  }else if(a==='showcaseConfirm'){
  title='切换门店模式'
  html='<div class="vipBox"><p><b>精品旗舰店</b>：Lv.8、¥28,800、5 层展厅（B1 与 1F–4F）、3 间连锁分店与好友协作。</p>'+
@@ -3340,17 +3403,18 @@ function openPage(a,showOffers=modal.open&&page==='perks'&&!!$('.perkGrid')){
  modal.classList.toggle('pcMode',a==='电脑')
  renderOnboardPopup()
  if(a==='菜单'){
-  if(touchPlay()){
-   const tray=document.createElement('div')
-   tray.className='mapShortcuts'
-   for(const shortcut of document.querySelectorAll('.floorMap .propPin')){
-    shortcut.className='mapShortcut'
-    shortcut.removeAttribute('style')
-    tray.append(shortcut)
-   }
-   if(tray.childElementCount)$('.floorMap').after(tray)
-  }
   floor3d.preview(-1,$('#miniStore'))
+ }
+ if(a==='ambiance'){
+  const tEl=$('#lightTemp'),bEl=$('#lightBright'),tVal=$('#lightTempVal'),bVal=$('#lightBrightVal')
+  const applyTune=()=>{
+   const temp=+(tEl?.value??50),bright=+(bEl?.value??100)
+   if(tVal)tVal.textContent=temp<38?'暖光':temp>62?'冷光':'自然'
+   if(bVal)bVal.textContent=bright+'%'
+   window.floor3d?.setLightTune?.({temp,bright})
+  }
+  if(tEl)tEl.oninput=applyTune
+  if(bEl)bEl.oninput=applyTune
  }
  if(a==='电脑'){
   if(pcDept===-1){floor3d.preview(pcSku,$('#turntable'));$('#qty'+pcSku).oninput=priceOrder;priceOrder()}
@@ -3638,7 +3702,7 @@ if(a.startsWith('streetCast:')){
  if(a==='dismissOnboard'){dismissOnboard(false);return}
  if(a==='openGuideFromOnboard'){dismissOnboard(true);return}
  if(a==='account'||a==='guide'||a==='legal'||a==='perks'){openPage(a);return}
- if(a.startsWith('legalTab:')){legalTab=+a.slice(9);if(modal.open&&page==='legal')openPage('legal');return}
+ if(a.startsWith('legalTab:')){legalTab=+a.slice(9);openPage('legal');return}
  if(a==='authDelete'){doDeleteAccount();return}
  if(a==='clearLocalData'){clearLocalData();return}
 
@@ -3647,6 +3711,48 @@ if(a.startsWith('streetCast:')){
    window.sfx?.play('click')
    toast('已回正水平视角')
   }
+  return
+ }
+ if(a==='toggleStationDock'){
+  stationDockOpen=!stationDockOpen
+  renderStationDock()
+  return
+ }
+ if(a==='resetLightTune'){
+  const lt=window.floor3d?.resetLightTune?.()||{temp:50,bright:100}
+  if($('#lightTemp'))$('#lightTemp').value=lt.temp
+  if($('#lightBright'))$('#lightBright').value=lt.bright
+  if($('#lightTempVal'))$('#lightTempVal').textContent='自然'
+  if($('#lightBrightVal'))$('#lightBrightVal').textContent=lt.bright+'%'
+  return
+ }
+ if(a.startsWith('mapTask:')){
+  mapTaskKey=a.slice(8)
+  const cur=MAP_TASKS.find(t=>t[0]===mapTaskKey)||MAP_TASKS[0]
+  for(const btnEl of document.querySelectorAll('.mapTaskBtn'))btnEl.classList.toggle('active',btnEl.dataset.a===a)
+  for(const pinEl of document.querySelectorAll('.floorMap .mapPin'))pinEl.classList.toggle('mapTargetPin',pinEl.dataset.a===cur[0])
+  const goBtn=$('.mapTaskGo')
+  if(goBtn){goBtn.dataset.a=cur[0];goBtn.textContent=cur[2]+' →'}
+  return
+ }
+ if(a==='openOpsFromMap'){
+  modal.close()
+  opsDrawerOpen=true
+  const dr=$('#opsDrawer'),ob=$('#opsBtn')
+  if(dr)dr.hidden=false
+  if(ob)ob.setAttribute('aria-expanded','true')
+  return
+ }
+ if(a.startsWith('o8Step:')||a==='o8TogglePause'){
+  if(a==='o8TogglePause')o8Paused=!o8Paused
+  else o8Step=Math.max(0,Math.min(O8_STEPS.length-1,+a.slice(7)))
+  const cur=O8_STEPS[o8Step]||O8_STEPS[0]
+  const img=$('#o8Media'),lbl=$('#o8StepLbl'),txt=$('#o8StepTxt'),pb=$('#o8PauseBtn')
+  if(img){img.src=o8Paused?cur.poster:cur.webp;img.alt=cur.text}
+  if(lbl)lbl.textContent=cur.label
+  if(txt)txt.textContent=cur.text
+  if(pb)pb.textContent=o8Paused?'继续演示':'暂停演示'
+  for(const dot of document.querySelectorAll('.o8Dot'))dot.classList.toggle('on',dot.dataset.a==='o8Step:'+o8Step)
   return
  }
  if(a==='toggleWarpMenu'){

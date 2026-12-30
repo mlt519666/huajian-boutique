@@ -403,8 +403,18 @@ const fillLight=new T.DirectionalLight(0xedf2f8,.32);fillLight.position.set(5.5,
 const roomLights=[]
 for(let x of [-3.2,0,3.2]){let l=new T.PointLight(0xfff0d6,x?2.25:2.45,10.8,1.55);l.position.set(x,3.12,x?-1.8:1.4);scene.add(l);roomLights.push(l)}
 let appliedLight=-1
-function applyLightMode(m=0){
- if(appliedLight===m)return
+const LIGHT_TUNE_KEY='fleur-light-tune-v1'
+let lightTune=(()=>{
+ try{
+  const raw=JSON.parse(localStorage.getItem(LIGHT_TUNE_KEY)||'null')
+  if(raw&&Number.isFinite(raw.temp)&&Number.isFinite(raw.bright)){
+   return {temp:Math.max(0,Math.min(100,Math.round(raw.temp))),bright:Math.max(55,Math.min(135,Math.round(raw.bright)))}
+  }
+ }catch{}
+ return {temp:50,bright:100}
+})()
+function applyLightMode(m=0,force=false){
+ if(appliedLight===m&&!force)return
  appliedLight=m
  const presets=[
   {bg:'#ebe6de',fog:0xf0ebe3,sky:0xfffbf4,gnd:0xa99b88,si:.70,sun:0xfff6e8,suni:1.82,pt:0xfff0d6,pti:2.30,exp:.96},
@@ -413,12 +423,22 @@ function applyLightMode(m=0){
   {bg:'#f1e6eb',fog:0xf4eaee,sky:0xfff6f9,gnd:0xb5a2aa,si:.68,sun:0xffe8f0,suni:1.74,pt:0xffe4ee,pti:2.35,exp:.95}
  ]
  const cfg=presets[m]||presets[0]
- scene.background=new T.Color(cfg.bg)
- scene.fog.color.setHex(cfg.fog)
- sky.color.setHex(cfg.sky);sky.groundColor.setHex(cfg.gnd);sky.intensity=cfg.si
- sun.color.setHex(cfg.sun);sun.intensity=cfg.suni
- R.toneMappingExposure=cfg.exp
- for(const l of roomLights){l.color.setHex(cfg.pt);l.intensity=cfg.pti}
+ const bScale=lightTune.bright/100
+ const tNorm=(lightTune.temp-50)/50 // -1 warm .. 0 neutral .. +1 cool
+ const warmTint=new T.Color(0xffcfa0),coolTint=new T.Color(0xc8e0ff)
+ const tintColor=(hex,strength)=>{
+  const c=new T.Color(hex)
+  if(tNorm<-0.01)c.lerp(warmTint,Math.min(0.45,-tNorm*strength))
+  else if(tNorm>0.01)c.lerp(coolTint,Math.min(0.45,tNorm*strength))
+  return c
+ }
+ scene.background=tintColor(cfg.bg,0.16)
+ scene.fog.color.copy(tintColor(cfg.fog,0.16))
+ sky.color.copy(tintColor(cfg.sky,0.34));sky.groundColor.setHex(cfg.gnd);sky.intensity=cfg.si*(0.75+0.25*bScale)
+ sun.color.copy(tintColor(cfg.sun,0.42));sun.intensity=cfg.suni*bScale
+ R.toneMappingExposure=Math.max(0.55,Math.min(1.42,cfg.exp*(0.55+0.45*bScale)))
+ const ptCol=tintColor(cfg.pt,0.46)
+ for(const l of roomLights){l.color.copy(ptCol);l.intensity=cfg.pti*bScale}
  R.shadowMap.needsUpdate=true
 }
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true
@@ -7199,6 +7219,17 @@ const actions={
  },
  outside(){goal=route(player.x,player.z,0,6.65+depth)},
  byRack,showStock,
+ getLightTune(){return {...lightTune}},
+ setLightTune(patch={}){
+  if(Number.isFinite(patch.temp))lightTune.temp=Math.max(0,Math.min(100,Math.round(patch.temp)))
+  if(Number.isFinite(patch.bright))lightTune.bright=Math.max(55,Math.min(135,Math.round(patch.bright)))
+  try{localStorage.setItem(LIGHT_TUNE_KEY,JSON.stringify(lightTune))}catch{}
+  applyLightMode(appliedLight<0?0:appliedLight,true)
+  return {...lightTune}
+ },
+ resetLightTune(){
+  return actions.setLightTune({temp:50,bright:100})
+ },
  pose(){return [player.x,player.z,yaw%(2*pi)].map(n=>n.toFixed(3))},
  castStatus(){
   const activeSkins=new Set()

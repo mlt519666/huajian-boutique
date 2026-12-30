@@ -549,7 +549,13 @@ body.editing #fleurCastBookBtn, body.working #fleurCastBookBtn { display: none !
 .fcb-metric-sub { font-size: 10.5px; color: #7a5c28; margin-top: 2px; font-family: "Cascadia Mono", "Consolas", monospace; }
 .fcb-sec { border-top: 1px solid rgba(43, 36, 30, 0.10); padding-top: 10px; margin-top: 10px; }
 .fcb-sec-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #826b4f; margin-bottom: 6px; }
-.fcb-sec-body { font-size: 12.5px; line-height: 1.56; color: #362e26; margin: 0; }
+.fcb-sec-body { font-size: 12.5px; line-height: 1.65; color: #362e26; margin: 0; }
+.fcb-more { border-top: 1px solid rgba(43, 36, 30, 0.10); padding-top: 9px; margin-top: 10px; }
+.fcb-more summary { font-size: 11.5px; font-weight: 600; color: #7e684c; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+.fcb-more summary::-webkit-details-marker { display: none; }
+.fcb-more summary::after { content: '展开 ▾'; font-size: 11px; color: #8c765a; }
+.fcb-more[open] summary::after { content: '收起 ▴'; }
+.fcb-more-body { display: grid; gap: 8px; padding-top: 8px; }
 .fcb-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .fcb-tag {
   font-size: 11.5px; font-weight: 600; color: #3d3227;
@@ -997,20 +1003,13 @@ function renderCard(entry, stats = null) {
       <p class="fcb-sec-body"><strong>偏好面料：</strong>${entry.fabricPrefs}<br/><strong>活跃区域：</strong>${entry.floors}</p>
     </div>
 
-    <div class="fcb-sec">
-      <div class="fcb-sec-title">身形体态与穿搭特征</div>
-      <p class="fcb-sec-body">${entry.bodyBuild}。${entry.outfitDesc}</p>
-    </div>
-
-    <div class="fcb-sec">
-      <div class="fcb-sec-title">人物语录</div>
-      <blockquote class="fcb-quote">${entry.quote}</blockquote>
-    </div>
-
-    <div class="fcb-sec">
-      <div class="fcb-sec-title">实时 3D 资产规格</div>
-      <div class="fcb-spec-line">${specTxt}</div>
-    </div>
+    <details class="fcb-more">
+      <summary>穿搭特征与人物语录</summary>
+      <div class="fcb-more-body">
+        <p class="fcb-sec-body">${entry.bodyBuild}。${entry.outfitDesc}</p>
+        <blockquote class="fcb-quote">${entry.quote}</blockquote>
+      </div>
+    </details>
   `
 }
 
