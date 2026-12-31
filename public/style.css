@@ -2670,3 +2670,923 @@ dialog:has(#panel[data-view="帮助"]){width:min(920px,94vw)!important}
  .o8Bar{padding:8px 12px;gap:8px}
  .o8Prompt{font-size:13px;gap:8px}
 }
+
+/* ============================================================================
+ * FLEUR · 3D-Matched Boutique Light-Object UI System (同源取色 · 暖雾分层)
+ * Sampled directly from the 3D boutique:
+ *   Plaster/Sofa #f6f1e8 · Warm Wall #e7dcc8 · Herringbone Oak #ece4d5
+ *   Brushed Brass #b08d57 · Walnut #6b5a49 · Espresso Track #2f2a24 / #3b3027
+ * Zero pure #ffffff, zero cold black/grey, zero bright cyan/emerald slabs
+ * ============================================================================ */
+:root{
+ --bg-mist:#f6f1e8;
+ --bg-paper:#f6f1e8;
+ --bg-paper-hi:#faf6ee;
+ --bg-paper-2:#ece4d5;
+ --line:#d6c8b2;
+ --line-strong:#c2ad8e;
+ --line-brass:rgba(176,141,87,.42);
+ --ink:#2f2a24;
+ --ink-soft:#6b5a49;
+ --ink-mute:#8f7d69;
+ --btn-dark:#3b3027;
+ --btn-dark-hover:#4e4034;
+ --accent-brass:#b08d57;
+ --accent-terra:#a65a3a;
+ --accent-green:#1f4d40;
+ --accent-ad:#9c7a45;
+ --r-xs:2px;
+ --r-sm:4px;
+ --r-md:6px;
+ --r-lg:8px;
+ --shadow-float:0 6px 20px rgba(47,42,36,.12);
+ --shadow-panel:0 10px 30px rgba(36,30,24,.18);
+ --shadow-inset:inset 0 1px 0 rgba(255,253,248,.48);
+ --ease:160ms cubic-bezier(.22,1,.36,1);
+}
+
+/* 0. Unified Warm Ambient Vignette (Normal alpha — zero WebGL multiply readback stall) */
+.scene-grade{
+ position:fixed;inset:0;z-index:1;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 42%,transparent 48%,rgba(47,42,36,.08) 80%,rgba(30,24,18,.18) 100%);
+}
+
+/* 1. Static Reading Layer (Matte Warm Ivory Paper #f6f1e8, 8px max radius, vh+dvh fallback, Warm DoF Backdrop) */
+body dialog:not(:has(.storeEntry)){
+ background:var(--bg-paper)!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ border:1px solid var(--line-strong)!important;
+ border-radius:var(--r-lg)!important;
+ box-shadow:var(--shadow-panel),var(--shadow-inset)!important;
+ color:var(--ink)!important;
+ max-height:calc(100vh - 24px)!important;
+ max-height:calc(100dvh - 24px)!important;
+}
+body dialog::backdrop{
+ background:radial-gradient(circle at 50% 45%,rgba(47,42,36,.28),rgba(24,20,16,.58))!important;
+ backdrop-filter:blur(3px)!important;
+ -webkit-backdrop-filter:blur(3px)!important;
+}
+body dialog:has(#panel[data-view="ambiance"])::backdrop,
+body dialog:has(#panel[data-view="audio"])::backdrop{
+ background:radial-gradient(circle at 30% 48%,rgba(47,42,36,.05),rgba(24,20,16,.24))!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+body dialog #panel .panelTitle{
+ border-bottom:1px solid var(--line)!important;
+ padding-bottom:10px!important;margin:0 0 14px!important;
+}
+body dialog #panel .panelTitle h2{
+ font-family:"Songti SC","Noto Serif SC",Georgia,serif!important;
+ font-size:18px!important;font-weight:600!important;color:var(--ink)!important;letter-spacing:.02em!important;
+}
+body dialog #panel .panelTitle button{
+ width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;padding:0!important;
+ background:transparent!important;color:var(--ink-soft)!important;
+ border:1px solid var(--line-brass)!important;border-radius:var(--r-sm)!important;
+ box-shadow:none!important;font-size:14px!important;line-height:1!important;
+}
+body dialog #panel .panelTitle button:hover{background:var(--bg-paper-2)!important;color:var(--ink)!important}
+
+/* 2. Floating Edge Layer (Dark-Wood & Bright-Floor Silhouette Separation: >=0.84 Opacity + Inner Sheen + Warm Shadow) */
+body #head .hudCluster,
+body #head .hudRight,
+body #stationDock,
+body #serviceHint,
+body #chapterTrack,
+body #toast,
+body #work.sideDesk #deskTray,
+body .editing #buildTray,
+body dialog:has(#panel[data-view="ambiance"]),
+body dialog:has(#panel[data-view="audio"]){
+ background:rgba(246,241,232,.96)!important;
+ border:1px solid rgba(107,90,73,.28)!important;
+ box-shadow:0 6px 20px rgba(47,42,36,.16),inset 0 1px 0 rgba(255,253,248,.68)!important;
+ color:var(--ink)!important;
+ transition:background-color 140ms ease,border-color 140ms ease;
+}
+@supports (backdrop-filter:blur(1px)){
+ body #head .hudCluster,
+ body #head .hudRight,
+ body #stationDock,
+ body #serviceHint,
+ body #chapterTrack,
+ body #toast,
+ body #work.sideDesk #deskTray,
+ body .editing #buildTray,
+ body dialog:has(#panel[data-view="ambiance"]),
+ body dialog:has(#panel[data-view="audio"]){
+  background:rgba(246,241,232,.84)!important;
+  backdrop-filter:blur(12px) saturate(1.06)!important;
+  -webkit-backdrop-filter:blur(12px) saturate(1.06)!important;
+ }
+}
+/* Blur Budget Guard (JS body.dialog-open + :has fallback): Smoothly pause underlying HUD blur -> opaque warm paper 96% */
+body.dialog-open :is(#head .hudCluster,#head .hudRight,#chapterTrack,#stationDock,#serviceHint,#storyGuide,#onboardPopup,#toast),
+body:has(dialog[open]) :is(#head .hudCluster,#head .hudRight,#chapterTrack,#stationDock,#serviceHint,#storyGuide,#onboardPopup,#toast){
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ background:rgba(246,241,232,.96)!important;
+}
+@media (prefers-reduced-transparency:reduce){
+ body #head .hudCluster,body #head .hudRight,body #stationDock,body #serviceHint,
+ body #chapterTrack,body #toast,body #storyGuide,body #onboardPopup,
+ body #work.sideDesk #deskTray,body .editing #buildTray,
+ body dialog:has(#panel[data-view="ambiance"]),body dialog:has(#panel[data-view="audio"]){
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  background:rgba(246,241,232,.97)!important;
+ }
+}
+
+/* Right Floating Drawers (O4 Lighting, O6 Settings, G3 Workbenches) */
+body dialog:has(#panel[data-view="ambiance"]),
+body dialog:has(#panel[data-view="audio"]){
+ margin:max(46px,4.5vh) 12px auto auto!important;
+ width:min(340px,42vw)!important;min-width:min(300px,90vw)!important;
+ max-height:calc(100dvh - 58px)!important;
+ border:1px solid var(--line-brass)!important;
+ border-radius:var(--r-md)!important;
+ padding:14px 16px!important;
+}
+@media(max-width:740px){
+ body dialog:has(#panel[data-view="ambiance"]),
+ body dialog:has(#panel[data-view="audio"]){width:min(340px,88vw)!important;margin:10px 10px auto auto!important}
+}
+
+/* 3. Clean Minimalist Button Hierarchy (1 Warm Walnut-Espresso Primary per Screen) */
+body dialog #panel button{
+ background:transparent;color:var(--ink);
+ border:1px solid var(--line-strong);border-radius:var(--r-md);
+ box-shadow:none;font-weight:500;
+ transition:background var(--ease),border-color var(--ease),color var(--ease),transform 90ms var(--ease);
+}
+body dialog #panel button:hover:not(:disabled){background:var(--bg-paper-2);border-color:var(--accent-brass)}
+body dialog #panel button.plate,
+body dialog #panel button.green,
+body dialog #panel button.gold:not(.adBtn),
+body dialog #panel button.picked,
+body dialog #panel button.active,
+body dialog #panel button.on,
+body dialog #panel button[aria-pressed="true"]{
+ background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;
+ border:1px solid var(--btn-dark)!important;border-radius:var(--r-md)!important;
+ box-shadow:none!important;font-weight:600;
+}
+body dialog #panel button:is(.plate,.green,.gold:not(.adBtn),.picked,.active,.on,[aria-pressed="true"]):hover:not(:disabled){
+ background:var(--btn-dark-hover)!important;
+}
+body dialog #panel button:is(.plate,.green,.gold:not(.adBtn),.picked,.active,.on,[aria-pressed="true"]) small{
+ color:rgba(250,246,238,.78)!important;
+}
+body dialog #panel button.plate--brass,
+body dialog #panel button.btnSoft{
+ background:transparent!important;color:var(--ink)!important;
+ border:1px solid var(--line-strong)!important;border-radius:var(--r-md)!important;
+ font-weight:500;
+}
+body dialog #panel button.plate--brass:hover:not(:disabled),
+body dialog #panel button.btnSoft:hover:not(:disabled){background:var(--bg-paper-2)!important}
+body dialog #panel button.plate--ad,
+body dialog #panel button.adBtn{
+ background:var(--bg-paper)!important;color:var(--ink)!important;
+ border:1px solid var(--accent-ad)!important;border-radius:var(--r-md)!important;
+ font-weight:500;
+}
+body dialog #panel button.plate--ad .adTag,
+body dialog #panel button.adBtn .adTag{
+ background:var(--accent-ad)!important;color:#fbf9f4!important;border-radius:var(--r-xs)!important;
+}
+body dialog #panel button.btnDanger{
+ background:transparent!important;color:var(--accent-terra)!important;
+ border:1px solid rgba(166,90,58,.4)!important;border-radius:var(--r-md)!important;
+}
+body dialog #panel button.textLink{
+ background:transparent!important;border:0!important;padding:4px 0!important;min-height:28px!important;
+ color:var(--ink-soft)!important;text-decoration:underline;text-underline-offset:4px;font-size:12.5px;
+}
+body dialog #panel button.textLink:hover{color:var(--ink)!important}
+
+/* 4. Crisp Modern Micro-Tags (2px, NO Punched Holes, Scoped Away from Market) */
+body #panel:not([data-view="商城"]) :is(span,em).tag,.stepChip.tag,body .fcb-tag{
+ display:inline-flex!important;align-items:center;gap:4px;
+ padding:2px 7px!important;
+ border:1px solid var(--line)!important;border-radius:var(--r-xs)!important;
+ background:var(--bg-paper-2)!important;
+ font-size:11.5px!important;font-weight:500!important;line-height:1.4!important;
+ color:var(--ink-soft)!important;font-style:normal!important;white-space:nowrap;
+}
+.tag--stockout{border-color:rgba(166,90,58,.45)!important;color:var(--accent-terra)!important;background:#fdf6f2!important}
+.tag--trend{border-color:rgba(176,141,87,.5)!important;color:var(--accent-brass)!important;background:#fbf7ee!important}
+
+/* 5. Clean Matte Warm Paper Surface (.receipt — NO Pure White, NO Serrated Edge) */
+.receipt{
+ position:relative;background:var(--bg-paper-hi)!important;
+ border:1px solid var(--line)!important;border-radius:var(--r-md)!important;
+ box-shadow:none!important;padding:14px 16px!important;color:var(--ink)!important;
+}
+.receipt::after{content:none!important}
+
+/* 6. Single-Column 46px Ledger Rows (.objList / .objRow) Replacing Card Walls */
+.objList,.wsList,.decorList{
+ display:flex;flex-direction:column;background:transparent;
+ border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;
+}
+.objRow{
+ display:grid!important;grid-template-columns:28px minmax(0,1fr) auto!important;
+ gap:10px!important;align-items:center!important;
+ width:100%;min-height:46px!important;padding:6px 8px!important;
+ border:0!important;border-bottom:1px solid var(--line)!important;border-radius:var(--r-sm)!important;
+ background:transparent!important;color:var(--ink)!important;text-align:left!important;box-shadow:none!important;
+}
+.objRow:last-child{border-bottom:0!important}
+.objRow:hover{background:var(--bg-paper-2)!important}
+.objRowMid{display:flex;flex-direction:column;gap:2px;min-width:0}
+.objRowMid b{font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.objRowMid small{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.objRowAct{display:flex;align-items:center;gap:6px;flex:none}
+.objRowAct button{min-height:30px!important;padding:4px 10px!important;font-size:12px!important;white-space:nowrap}
+
+:is(span,i).swatch{
+ width:26px;height:26px;flex:none;border-radius:var(--r-xs);
+ border:1px solid var(--line);background:var(--bg-paper-2);
+ display:inline-grid;place-items:center;overflow:hidden;
+}
+:is(span,i).swatch svg{width:20px;height:20px}
+.wsSwatch{width:34px;height:26px;font:600 11px monospace;color:var(--ink-soft);background:var(--bg-paper-2);border-color:var(--line)}
+
+/* 7. Minimalist Sliders & Toggle Switches (Charcoal + Subtle Brass) */
+input.slider,body dialog input[type="range"]{
+ -webkit-appearance:none!important;appearance:none!important;
+ height:2px!important;min-height:2px!important;padding:0!important;margin:10px 0!important;
+ background:var(--line-strong)!important;border-radius:2px!important;outline:none!important;border:0!important;
+}
+input.slider::-webkit-slider-runnable-track,body dialog input[type="range"]::-webkit-slider-runnable-track{
+ height:2px!important;background:var(--line-strong)!important;border-radius:2px!important;
+}
+input.slider::-webkit-slider-thumb,body dialog input[type="range"]::-webkit-slider-thumb{
+ -webkit-appearance:none!important;appearance:none!important;width:14px!important;height:14px!important;margin-top:-6px!important;
+ border-radius:50%!important;background:var(--btn-dark)!important;border:2px solid var(--bg-paper)!important;
+ box-shadow:0 1px 3px rgba(24,22,18,.28)!important;cursor:pointer;
+}
+.brassSwitch{
+ width:36px;height:20px;border-radius:10px;background:var(--line-strong);border:0;
+ position:relative;flex:none;transition:background var(--ease);
+}
+.brassSwitch i{
+ position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+ background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform var(--ease);
+}
+.brassSwitch.on{background:var(--btn-dark)}
+.brassSwitch.on i{transform:translateX(16px);background:#fbf9f4}
+
+/* 8. Main World HUD (G2) — 3D-Matched Warm Mist Beams, Atelier Task Clip & Brass Station Drawer */
+body #head .hudCluster{border-radius:var(--r-md)!important;padding:4px 12px!important}
+body #head .hudSeg,body #head .hudSeg span,body #head .hudSeg b{color:var(--ink)!important;background:transparent!important}
+body #head .hudSeg .dayLabel{color:var(--ink-soft)!important}
+body #head .hudSeg .spdPill{background:rgba(176,141,87,.16)!important;color:var(--ink)!important;border-radius:var(--r-xs)!important}
+body #head .hudSep{background:var(--line-brass)!important}
+body #head .hudRight{border-radius:var(--r-md)!important;padding:2px 5px!important;gap:2px!important}
+body #head .hudRight .h1Btn{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ border-radius:var(--r-sm)!important;color:var(--ink)!important;min-height:34px!important;padding:0 9px!important;
+}
+body #head .hudRight .h1Btn:hover{background:rgba(176,141,87,.14)!important}
+body #head .hudRight .h1Btn svg{color:var(--ink-soft)!important;stroke:var(--ink-soft)!important;stroke-width:1.5!important}
+body #head .hudRight .h1Btn:hover svg{color:var(--ink)!important;stroke:var(--ink)!important}
+body #head .opsDrawer,body #head .warpMenu{
+ background:rgba(246,241,232,.95)!important;border:1px solid var(--line-brass)!important;
+ border-radius:var(--r-md)!important;box-shadow:var(--shadow-panel)!important;
+}
+body #head .opsDrawer button,body #head .warpMenu button{
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;
+ border-radius:0!important;color:var(--ink)!important;
+}
+body #head .opsDrawer button:hover,body #head .warpMenu button:hover{background:var(--bg-paper-2)!important}
+
+/* Bottom-Right Station Dock: Warm Espresso Anchor When Collapsed -> Translucent Hairline Drawer (max-height 52dvh) */
+body #stationDock{border-radius:var(--r-md)!important;padding:6px 8px!important;width:176px!important}
+body #stationDock.collapsed{
+ width:auto!important;padding:0!important;
+ background:rgba(59,48,39,.92)!important;border-color:rgba(176,141,87,.45)!important;
+}
+body #stationDock .stationHead{
+ background:transparent!important;color:var(--ink)!important;border:0!important;
+ border-bottom:1px solid rgba(107,90,73,.2)!important;border-radius:0!important;
+ min-height:34px!important;padding:4px 6px!important;font-size:12.5px!important;font-weight:600!important;letter-spacing:.04em;
+}
+body #stationDock .stationHead em{color:var(--accent-brass)!important;font-size:12px!important}
+body #stationDock.collapsed .stationHead{
+ color:var(--bg-paper-hi)!important;
+ border-bottom:0!important;padding:7px 14px!important;min-height:36px!important;
+ font-size:13px!important;letter-spacing:.04em;
+}
+body #stationDock.collapsed .stationHead em{color:#e2c488!important}
+body #stationDock .stationList{
+ gap:0!important;margin-top:2px;
+ max-height:52vh;max-height:52dvh;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+}
+body #panel,body .catalogScroll,body .wsList,body .decorList,body .teamRows{
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+@media(max-height:480px){
+ body #stationDock{
+  width:min(176px,42vw)!important;padding:5px 7px!important;
+  bottom:max(10px,env(safe-area-inset-bottom))!important;
+ }
+ body #stationDock .stationList button{min-height:42px!important;padding:4px 8px!important;font-size:12.5px!important}
+}
+body #stationDock .stationList button{
+ background:transparent!important;color:var(--ink)!important;
+ border:0!important;border-bottom:1px solid rgba(107,90,73,.16)!important;border-radius:var(--r-xs)!important;
+ min-height:42px!important;padding:6px 8px!important;font-size:13px!important;font-weight:500!important;
+}
+body #stationDock .stationList button:last-child{border-bottom:0!important}
+body #stationDock .stationList button:hover{
+ background:rgba(107,90,73,.10)!important;box-shadow:inset 2px 0 0 var(--accent-brass)!important;
+}
+
+/* Left Atelier Task Strip: Strict Top-Left Slot (<=180px Single Row Collapsed, 2.5px Brass Left Clip) */
+body #chapterTrack{
+ width:max-content!important;min-width:140px!important;max-width:212px!important;padding:6px 10px!important;
+ border-radius:var(--r-sm)!important;border-left:2.5px solid var(--accent-brass)!important;
+ gap:2px!important;
+}
+body #chapterTrack[data-collapsed="1"]{
+ width:max-content!important;min-width:0!important;max-width:180px!important;padding:5px 8px 5px 10px!important;
+}
+body #chapterTrack *{color:var(--ink)!important}
+body #chapterTrack button{
+ background:transparent!important;border:0!important;border-top:1px solid rgba(107,90,73,.16)!important;
+ border-radius:0!important;padding:5px 2px!important;text-align:left!important;font-size:12px!important;
+}
+body #chapterTrack button.trackMain{
+ border-top:0!important;font-family:"Songti SC","Noto Serif SC",Georgia,serif!important;
+ font-size:12.5px!important;font-weight:600!important;padding:2px 2px 3px!important;white-space:nowrap!important;
+}
+body #chapterTrack button.trackMain em{font-style:normal;font-family:sans-serif;font-size:11px;color:var(--ink-soft)!important;margin-left:4px}
+body #chapterTrack button.trackToggle{
+ border-top:0!important;width:24px!important;min-width:24px!important;height:24px!important;min-height:24px!important;
+ display:inline-flex!important;align-items:center;justify-content:center;gap:3px;color:var(--ink-soft)!important;
+}
+body #chapterTrack .trackBrassDot{width:6px;height:6px;border-radius:50%;background:var(--accent-brass);display:inline-block}
+body #chapterTrack button.trackSub{color:var(--ink-soft)!important;font-size:11.5px!important}
+body #chapterTrack button.commRow{color:var(--ink-soft)!important;font-size:11.5px!important}
+body #chapterTrack button.commRow.ready{color:var(--accent-green)!important;font-weight:600!important}
+body #chapterTrack button:hover{background:rgba(176,141,87,.12)!important}
+
+/* Floating Service & Income Toasts (Zero White Sticker Boxes) */
+body #serviceHint{
+ border-radius:var(--r-md)!important;padding:6px 12px!important;font-size:12.5px!important;
+ bottom:max(18px,env(safe-area-inset-bottom))!important;right:calc(max(18px,env(safe-area-inset-right)) + 98px)!important;
+}
+body:has(#stationDock:not(.collapsed)) #serviceHint{
+ right:calc(max(18px,env(safe-area-inset-right)) + 190px)!important;
+}
+body #toast{
+ border-radius:var(--r-md)!important;padding:6px 14px!important;
+ font-size:12.5px!important;font-weight:500!important;letter-spacing:.02em;
+}
+
+/* 9. G4 Procurement (Image #1 Unchanged 2-Col Grid + 3 Stat Boxes) & O3 Suppliers (Image #1 Unchanged 2-Col Card Wall) */
+body #panel[data-view="电脑"] .desktop{background:transparent!important;border:0!important;box-shadow:none!important}
+body #panel[data-view="电脑"] .pcTop{
+ background:var(--bg-paper-hi)!important;color:var(--ink)!important;
+ border:1px solid var(--line)!important;border-radius:10px!important;padding:7px 12px!important;margin-bottom:8px!important;
+}
+body #panel[data-view="电脑"] .pcTop b,body #panel[data-view="电脑"] .pcTop svg{color:var(--ink)!important}
+body #panel[data-view="电脑"] .pursePill{
+ background:linear-gradient(180deg,#f5e3b3,#e2be70)!important;color:#2b2014!important;
+ border:1px solid #c69744!important;border-radius:8px!important;font-weight:700!important;
+}
+body #panel[data-view="电脑"] .deptTabs{
+ background:transparent!important;border:0!important;padding:2px 0 8px!important;margin-bottom:8px!important;gap:6px!important;
+}
+body #panel[data-view="电脑"] .deptTabs button{border-radius:9px!important;min-height:32px!important;padding:4px 12px!important;font-size:12.5px}
+body #panel[data-view="电脑"] .orderSheet{
+ background:transparent!important;border:0!important;
+ grid-template-columns:minmax(0,52%) minmax(0,1fr)!important;gap:14px!important;
+}
+body #panel[data-view="电脑"] .pcCart{padding:0!important;gap:10px!important}
+body #panel[data-view="电脑"] .catalogScroll{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+ max-height:min(44vh,356px)!important;max-height:min(44dvh,356px)!important;overflow-y:auto!important;padding:2px 4px 4px 2px!important;
+}
+body #panel[data-view="电脑"] .catTile{
+ display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;
+ min-height:54px!important;padding:6px 9px!important;border-radius:10px!important;
+ border:1.5px solid #d8cab3!important;background:linear-gradient(180deg,#fdfaf4,#f2eadb)!important;
+ box-shadow:0 2px 0 rgba(96,76,56,.18)!important;color:var(--ink)!important;text-align:left!important;
+}
+body #panel[data-view="电脑"] .catTile svg.mini{width:34px!important;height:34px!important;flex:none}
+body #panel[data-view="电脑"] .catTile.picked{
+ background:linear-gradient(180deg,#544335,#382c23)!important;color:#fbf5e9!important;
+ border-color:#c99d4c!important;box-shadow:0 3px 0 #231b14!important;
+}
+body #panel[data-view="电脑"] .catTile.picked small{color:#ead094!important}
+body #panel[data-view="电脑"] .pcModel{
+ background:linear-gradient(180deg,#f2eadc,#e9decb)!important;border:1.5px solid #d8cab3!important;
+ border-radius:12px!important;box-shadow:inset 0 1px 0 rgba(255,253,248,.6)!important;padding:14px!important;
+}
+body #panel[data-view="电脑"] .prdMetaPill{
+ background:#faf5ea!important;color:#5c4835!important;border:1px solid #d5c19c!important;border-radius:999px!important;
+}
+body #panel[data-view="电脑"] .statBadges{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;width:100%!important;margin-top:4px}
+body #panel[data-view="电脑"] .statBadges span{
+ background:#faf6ee!important;border:1px solid #d8cab3!important;border-radius:9px!important;
+ box-shadow:0 2px 0 rgba(96,76,56,.12)!important;color:var(--ink)!important;padding:7px 4px!important;
+}
+body #panel[data-view="电脑"] .statBadges b{color:#2f261e!important}
+body #panel[data-view="电脑"] .statBadges small{color:#6b5a49!important}
+body #panel[data-view="电脑"] .extOps{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+body #panel[data-view="电脑"] .extOps .crateBtn{
+ border:1.5px solid #d4c4ab!important;border-radius:9px!important;
+ background:linear-gradient(180deg,#fdfaf4,#f1e8d8)!important;color:#2f261e!important;
+ box-shadow:0 2px 0 rgba(96,76,56,.18)!important;min-height:46px!important;padding:5px 4px!important;
+}
+body #panel[data-view="电脑"] .extOps .crateBtn:hover{border-color:#c69744!important;background:linear-gradient(180deg,#fbf2df,#f0dfb9)!important}
+body #panel[data-view="电脑"] .wsGrid{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+ max-height:min(56vh,500px)!important;max-height:min(56dvh,500px)!important;overflow-y:auto!important;padding:2px 4px 6px 2px!important;
+}
+body #panel[data-view="电脑"] .wsCard{
+ background:linear-gradient(180deg,#fdfaf4,#f5ede0)!important;border:1.5px solid #d8cab3!important;
+ border-radius:11px!important;box-shadow:0 3px 0 rgba(96,76,56,.18)!important;padding:14px 15px!important;
+ color:var(--ink)!important;
+}
+body #panel[data-view="电脑"] .wsCard.signed{border-color:#cbb694!important}
+body #panel[data-view="电脑"] .wsCard .tierTag{
+ background:#efe5d2!important;color:#5e4934!important;border:1px solid #d6c3a1!important;border-radius:6px!important;font-size:11px!important;
+}
+body #panel[data-view="电脑"] .wsCard button.green{
+ background:linear-gradient(180deg,#544335,#382c23)!important;color:#fbf5e9!important;
+ border:1.5px solid #2b211a!important;border-radius:9px!important;box-shadow:0 3px 0 #201812!important;
+}
+body #panel[data-view="电脑"] .wsCard button.green:hover{background:linear-gradient(180deg,#624f3f,#44362b)!important}
+
+/* 10. O4 Lighting Right Floating Drawer */
+.shadeRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:500;color:var(--ink)}
+.shadeGroup{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line-strong);border-radius:var(--r-md);overflow:hidden;flex:1;max-width:196px}
+body dialog #panel .shadeBtn{border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;min-height:32px!important;padding:4px 6px!important;font-size:12px}
+body dialog #panel .shadeBtn:last-child{border-right:0!important}
+body #panel[data-view="ambiance"] .lightTuneBox{
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;
+ border-radius:0!important;box-shadow:none!important;padding:0 0 12px!important;
+}
+.secMini{font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--ink-mute);margin:4px 0 -4px}
+.lightStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lightChip{display:flex!important;align-items:center;gap:7px;padding:7px 9px!important;min-height:36px!important;text-align:left;font-size:12.5px}
+.lightChip .orb{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(35,34,32,.16)}
+.decorList{max-height:244px;overflow-y:auto}
+.decorRow{grid-template-columns:26px minmax(0,1fr) auto!important;min-height:44px!important}
+body dialog #panel .decorRow.picked{background:var(--bg-paper-hi)!important;box-shadow:inset 2px 0 0 var(--accent-brass)!important;color:var(--ink)!important;border-color:var(--line)!important}
+body dialog #panel .decorRow.picked b{color:var(--ink)!important}
+body dialog #panel .decorRow.picked small{color:var(--ink-soft)!important}
+
+/* 11. O6 Settings Right Floating Drawer */
+.toggleRow,.settingsRow{grid-template-columns:minmax(0,1fr) auto!important}
+body #panel[data-view="audio"] .volRow{
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;
+ border-radius:0!important;padding:10px 4px!important;margin:0!important;
+}
+body #panel[data-view="audio"] .settingsRail{border-top:0!important;padding-top:0!important}
+
+/* 12. G6 Story — Clean Single-Chapter Matte Paper (Zero Nesting) */
+.storyTabsBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.storyChapPills{display:flex;flex-wrap:wrap;gap:5px}
+.storyChapBtn{min-height:30px!important;padding:4px 9px!important;font-size:12px!important;border-radius:var(--r-sm)!important}
+body #panel .storyCard.storyMinimalCard{
+ display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)!important;
+ gap:18px!important;align-items:start!important;background:var(--bg-paper-hi)!important;
+}
+.storyMinimalMain{display:grid;gap:12px;min-width:0}
+.storyMinimalMain .storyTop{display:flex;gap:12px;align-items:flex-start}
+.storyMinimalMain .storyPortraitS1{width:62px;height:76px;border-radius:var(--r-sm);object-fit:cover;object-position:center top;border:1px solid var(--line);flex:none;background:var(--bg-paper-2)}
+.storyMinimalMain .quote{margin:5px 0 0;font-size:13.5px;line-height:1.55;color:var(--ink)}
+.storyMinimalDil{
+ background:transparent!important;border:0!important;border-left:1px solid var(--line)!important;
+ border-radius:0!important;box-shadow:none!important;padding:0 0 0 18px!important;display:grid;gap:9px;
+}
+.storyMinimalDil .dilemmaPrompt{margin:0;font-size:14px;line-height:1.55;color:var(--ink)}
+.storyMinimalDil .dilemmaBtns{display:grid;gap:7px;grid-template-columns:1fr}
+.storyMinimalDil .dilemmaOpt{padding:9px 11px!important;text-align:left!important;border-radius:var(--r-sm)!important}
+.storyMinimalDil .dilemmaReply{padding:8px 10px;border-left:2px solid var(--accent-brass);background:var(--bg-paper-2);font-size:12.5px;color:var(--ink)}
+.storyMetaLinks{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:8px;border-top:1px solid var(--line)}
+.storyHookLine{font-size:12px;color:var(--ink-soft)}
+body #panel .orderBook{background:var(--bg-paper-2)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important;margin-top:10px!important}
+body #panel .orderBook summary{color:var(--ink)!important;font-weight:600}
+@media(max-width:740px){
+ body #panel .storyCard.storyMinimalCard{grid-template-columns:1fr!important;gap:12px!important}
+ .storyMinimalDil{border-left:0!important;border-top:1px solid var(--line)!important;padding:12px 0 0!important}
+}
+
+/* 13. G7 Perks Single-Column Rows */
+.perkMetaStrip{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.perkMetaStrip b{font-size:14px;color:var(--ink)}
+.perkMetaStrip small{font-size:12px;color:var(--ink-soft)}
+body #panel[data-view="perks"] .perkGrid{display:flex!important;flex-direction:column!important;gap:0!important}
+.perkReceiptRow{grid-template-columns:minmax(0,1fr) auto!important;padding:10px 4px!important}
+body #panel[data-view="perks"] .perkFold{background:var(--bg-paper-hi)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important;margin-top:10px;padding:6px 12px}
+
+/* 14. O5 360° Cast Lookbook — Clean Matte Side Panels + Dual-Segment Dock */
+body .fcb-drawer,body .fcb-card,body .fcb-dock,body .fcb-brand-pill{
+ background:var(--bg-paper)!important;border:1px solid var(--line)!important;
+ border-radius:var(--r-md)!important;box-shadow:var(--shadow-float)!important;color:var(--ink)!important;
+}
+body .fcb-facts{display:grid;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:8px 0 10px}
+body .fcb-fact{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}
+body .fcb-fact:last-child{border-bottom:0}
+body .fcb-fact span{color:var(--ink-soft);flex:none}
+body .fcb-fact b{color:var(--ink);text-align:right;font-weight:600}
+body .fcb-dock button,body .fcb-close,body .fcb-tabs button,body .fcb-row{border-radius:var(--r-sm)!important}
+body .fcb-dock button.on,body .fcb-row.on,body .fcb-tabs button.on,body .fcb-close{
+ background:var(--btn-dark)!important;color:#fbf9f4!important;border-color:var(--btn-dark)!important;
+}
+
+/* 15. O7 Map + G5 Floors + O8 Guide + O2 Staff Harmonization */
+body dialog.mapMode{background:var(--bg-paper)!important}
+body dialog.mapMode .floorMap{background:var(--bg-paper-2)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important}
+body dialog.mapMode .mapTaskBtn{
+ background:transparent!important;color:var(--ink-soft)!important;
+ border:0!important;border-bottom:1px solid var(--line)!important;border-radius:var(--r-sm)!important;
+}
+body dialog.mapMode .mapTaskBtn.active{background:var(--bg-paper-hi)!important;color:var(--ink)!important;box-shadow:inset 2px 0 0 var(--accent-brass)!important;font-weight:600}
+body dialog.mapMode .mapTaskGo{background:var(--btn-dark)!important;color:#fbf9f4!important;border-color:var(--btn-dark)!important}
+body dialog.mapMode .mapPin,body dialog.mapMode .mapPin span{color:var(--ink)!important}
+body dialog.mapMode .mapPin{
+ background:rgba(251,249,244,.94)!important;border:1px solid var(--line-strong)!important;
+ border-radius:var(--r-sm)!important;box-shadow:0 2px 6px rgba(24,22,18,.08)!important;
+}
+body dialog.mapMode .mapPin span{background:transparent!important;font-weight:600}
+body dialog.mapMode .mapPin svg{color:var(--ink-soft)!important}
+body dialog.mapMode .mapPin.mapTargetPin{background:var(--btn-dark)!important;border-color:var(--btn-dark)!important;box-shadow:0 0 0 3px rgba(176,141,87,.35)!important}
+body dialog.mapMode .mapPin.mapTargetPin,body dialog.mapMode .mapPin.mapTargetPin span,body dialog.mapMode .mapPin.mapTargetPin svg{color:#fbf9f4!important}
+body dialog.mapMode .mapFooter{border-top:1px solid var(--line)!important}
+body dialog.mapMode .mapStatusMeta,body dialog.mapMode .mapStatusMeta svg{color:var(--ink)!important}
+
+body #work.sideDesk #deskTray,body .editing #buildTray{
+ border:1px solid var(--line-strong)!important;border-radius:var(--r-md)!important;
+}
+body .sideDesk #deskTray #cue{color:var(--ink)!important;border-top-color:var(--line)!important}
+
+body #panel[data-view="floors"] .lockWarnBox{
+ background:var(--bg-paper-hi)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important;box-shadow:none!important;
+}
+body #panel[data-view="floors"] .lockChk{
+ background:var(--bg-paper-2)!important;border:1px solid var(--line-strong)!important;color:var(--ink)!important;
+ box-shadow:none!important;animation:none!important;outline:none!important;
+}
+body #panel[data-view="floors"] .elvPanel{background:var(--bg-paper-hi)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important}
+body #panel[data-view="floors"] .elvRow{border-radius:0!important;border:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important}
+body #panel[data-view="floors"] .elvInfo b{color:var(--ink)!important}
+body #panel[data-view="floors"] .elvInfo small{color:var(--ink-soft)!important}
+body .selSummary{background:var(--bg-paper-2)!important;border:1px solid var(--line)!important;border-radius:var(--r-sm)!important}
+body .selSummary b{color:var(--ink)!important}
+body .selSummary small{color:var(--ink-soft)!important}
+body .floorPair>div{background:var(--bg-paper-2)!important;border:1px solid var(--line);border-radius:var(--r-sm)!important}
+body .scalePair i{background:var(--btn-dark)!important}
+body .teamBook .teamRows button{background:var(--bg-paper-hi)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+body .teamBook .hireCost{background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important}
+body .teamBook .hireCost span{color:rgba(250,246,238,.78)!important}
+
+body .o8Stage{border-radius:var(--r-md)!important;border:1px solid var(--line)!important}
+body .o8Bar{background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;border-radius:var(--r-md)!important}
+body .o8Fold{background:var(--bg-paper-hi)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important}
+body dialog[data-screen="时间"] #panel .panelTitle h2{color:var(--ink)!important}
+body dialog[data-screen="时间"] #panel .panelTitle{border-bottom-color:var(--line)!important}
+
+/* 16. O1 Storefront Entry & Auth — Strip Bright Cyan TapTap, Charcoal Primary */
+body .storeEntry{color:var(--ink)!important;background:linear-gradient(90deg,rgba(251,249,244,.94) 0%,rgba(251,249,244,.84) 24%,transparent 62%)!important}
+body .storeEntry strong{color:var(--ink-soft)!important}
+body .storeEntry h1{color:var(--ink)!important}
+body #panel .storeEntry button{color:var(--ink)!important}
+body #panel .storeEntry button:hover{color:var(--accent-brass)!important}
+body #panel .storeEntry button.green{background:var(--btn-dark)!important;color:#fbf9f4!important;border-radius:var(--r-md)!important}
+body #panel button.taptapBtn,body #panel button.tapBtn,body #panel button.btnTapTap{
+ background:var(--bg-paper-hi)!important;color:var(--ink)!important;
+ border:1px solid var(--accent-brass)!important;border-radius:var(--r-md)!important;box-shadow:none!important;
+}
+body #panel button.taptapBtn:hover,body #panel button.tapBtn:hover,body #panel button.btnTapTap:hover:not(:disabled){background:var(--bg-paper-2)!important}
+body #panel button.btnTapTap .tapLogo{background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;border-radius:var(--r-xs)!important}
+body #panel button.btnA1Primary{
+ background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;
+ border:1px solid var(--btn-dark)!important;border-radius:var(--r-md)!important;box-shadow:none!important;
+}
+body #panel button.btnA1Primary:hover:not(:disabled){background:var(--btn-dark-hover)!important}
+body #panel .authCard,body #panel .authBox{background:var(--bg-paper-hi)!important;border:1px solid var(--line)!important;border-radius:var(--r-md)!important}
+body #panel .authTabs{background:var(--bg-paper-2)!important;border-radius:var(--r-md)!important}
+body #panel :is(input[type="text"],input[type="password"],input[type="search"]){
+ background:var(--bg-paper-2)!important;color:var(--ink)!important;
+ border:1px solid var(--line-strong)!important;border-radius:var(--r-sm)!important;
+ transition:border-color 140ms ease,background-color 140ms ease;
+}
+body #panel :is(input[type="text"],input[type="password"],input[type="search"])::placeholder{
+ color:var(--ink-soft)!important;opacity:.78;
+}
+body #panel :is(input[type="text"],input[type="password"],input[type="search"]):focus,
+body #panel :is(input[type="text"],input[type="password"],input[type="search"]):focus-visible{
+ outline:2px solid var(--btn-dark)!important;outline-offset:1px!important;
+ border-color:var(--accent-brass)!important;background:var(--bg-paper-hi)!important;
+}
+body #panel :is(input[type="text"],input[type="password"],input[type="search"]):disabled{
+ opacity:.62;color:var(--ink-soft)!important;cursor:not-allowed;
+}
+body #panel :is(input[type="text"],input[type="password"],input[type="search"]):-webkit-autofill{
+ -webkit-box-shadow:0 0 0 40px var(--bg-paper-2) inset!important;
+ -webkit-text-fill-color:var(--ink)!important;caret-color:var(--ink)!important;
+}
+@media(pointer:coarse),(max-width:900px){
+ body #panel :is(input[type="text"],input[type="password"],input[type="search"]){font-size:16px!important}
+}
+body #panel input[type="checkbox"]{accent-color:var(--btn-dark)!important}
+body #panel .o8PauseBtn{background:var(--bg-paper-hi)!important;color:var(--ink)!important;border-color:var(--line-strong)!important}
+
+/* 17. Coach / Tutorial & Floor Step Bar Harmonization (Zero Residual Emerald) */
+body #coachLine{
+ background:var(--btn-dark)!important;color:#fbf9f4!important;
+ border-radius:var(--r-md)!important;padding:8px 12px!important;font-size:12.5px!important;
+}
+body #coachLine .coachSkipInline{
+ background:transparent!important;border:1px solid rgba(251,249,244,.32)!important;
+ color:#fbf9f4!important;border-radius:var(--r-sm)!important;
+}
+body #onboardPopup{
+ background:rgba(246,241,232,.78)!important;border:1px solid var(--line-brass)!important;
+ border-radius:var(--r-md)!important;box-shadow:var(--shadow-float),var(--shadow-inset)!important;color:var(--ink)!important;
+}
+@supports (backdrop-filter:blur(1px)){
+ body #onboardPopup{backdrop-filter:blur(12px) saturate(1.08)!important;-webkit-backdrop-filter:blur(12px) saturate(1.08)!important}
+}
+body #onboardPopup .coachTrack{background:var(--line)!important;height:3px!important}
+body #onboardPopup .coachTrack i{background:var(--accent-brass)!important}
+body #onboardPopup button{
+ background:transparent!important;color:var(--ink)!important;
+ border:1px solid var(--line-brass)!important;border-radius:var(--r-sm)!important;
+}
+body #onboardPopup .coachActions button:last-child{
+ background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;border-color:var(--btn-dark)!important;
+}
+body #lessonPin{
+ background:rgba(59,48,39,.88)!important;color:var(--bg-paper-hi)!important;
+ border:1px solid var(--accent-brass)!important;border-radius:var(--r-sm)!important;
+ box-shadow:var(--shadow-float)!important;
+}
+body #panel[data-view="floors"] .floorStepBar span{
+ background:var(--bg-paper-2)!important;color:var(--ink-soft)!important;
+ border:1px solid var(--line)!important;border-radius:var(--r-xs)!important;font-weight:500!important;
+}
+body #panel[data-view="floors"] .floorStepBar span.done{
+ background:var(--bg-paper-hi)!important;color:var(--accent-green)!important;border-color:rgba(31,77,64,.35)!important;
+}
+body #panel[data-view="floors"] .floorStepBar span.active{
+ background:var(--btn-dark)!important;color:#fbf9f4!important;border-color:var(--btn-dark)!important;
+}
+body #panel[data-view="floors"] .storeLevel{background:var(--bg-paper)!important;border-top-color:var(--line-strong)!important}
+body #panel[data-view="floors"] .storeLevel.proposed{outline:2px dashed var(--accent-brass)!important}
+
+/* 18. Harmonize #trialEntry (Ad/Trial Semantics + High Contrast), Working State #deskTitle, #storyGuide & #storyCelebrate */
+body #head #trialEntry{
+ background:rgba(176,141,87,.16)!important;color:var(--ink)!important;
+ border:1px solid rgba(176,141,87,.52)!important;border-radius:var(--r-sm)!important;
+ min-height:30px!important;padding:0 8px!important;gap:5px!important;font-size:12px!important;font-weight:600!important;
+}
+body #head #trialEntry .trialAdBadge{
+ display:inline-block;padding:1px 5px;border-radius:2px;font-style:normal;
+ background:var(--btn-dark);color:var(--bg-paper-hi);font-size:10px;font-weight:700;letter-spacing:.04em;line-height:1.35;
+}
+body #head #trialEntry strong{color:var(--ink)!important;font-weight:700!important;font-variant-numeric:tabular-nums}
+body #work.sideDesk #deskTray #deskTitle{
+ font-size:11px!important;font-weight:600!important;letter-spacing:.08em!important;
+ color:var(--ink-soft)!important;text-transform:uppercase;margin-bottom:-4px;
+}
+body #work.sideDesk #deskTray #leaveDesk{
+ background:transparent!important;color:var(--ink)!important;border:1px solid rgba(107,90,73,.34)!important;
+}
+body #work.sideDesk #deskTray #assistWork{
+ background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;border:1px solid var(--btn-dark)!important;
+}
+body #chapterTrack{top:calc(env(safe-area-inset-top) + 64px)!important;left:max(12px,env(safe-area-inset-left))!important}
+body #storyGuide{
+ background:rgba(246,241,232,.84)!important;border:1px solid rgba(107,90,73,.26)!important;
+ border-radius:var(--r-md)!important;box-shadow:0 6px 20px rgba(47,42,36,.15),inset 0 1px 0 rgba(255,253,248,.6)!important;color:var(--ink)!important;
+}
+@supports (backdrop-filter:blur(1px)){
+ body #storyGuide{backdrop-filter:blur(12px) saturate(1.06)!important;-webkit-backdrop-filter:blur(12px) saturate(1.06)!important}
+}
+body #storyCelebrate{
+ background:var(--bg-paper)!important;border:1px solid var(--line-strong)!important;
+ border-radius:var(--r-lg)!important;box-shadow:var(--shadow-panel)!important;color:var(--ink)!important;
+}
+body #storyCelebrate .celRibbon{
+ background:var(--btn-dark)!important;color:var(--bg-paper-hi)!important;
+ border-bottom:1px solid var(--accent-brass)!important;
+}
+body #storyCelebrate .celRibbon::after{content:none!important}
+body #storyCelebrate .rwCard,body #storyCelebrate .celQuote{
+ background:var(--bg-paper-hi)!important;border-color:var(--line)!important;color:var(--ink)!important;
+}
+body #storyCelebrate .celDilemma{
+ background:var(--bg-paper-2)!important;border:1px solid var(--line-strong)!important;
+}
+
+/* ============================================================================
+ * 19. APPROVED SCHEME A · 巴黎古董胡桃瓷釉 (Atelier Walnut & Champagne Enamel)
+ * Global Tactile Game-UI Polish + Reworked G3 / G5 / G6 / G7 / O1 / O2 Modules
+ * ============================================================================ */
+body dialog:not(:has(.storeEntry)){
+ background:#f6f1e8!important;
+ border:2px solid rgba(250,245,235,.94)!important;
+ border-radius:14px!important;
+ box-shadow:0 6px 0 rgba(54,42,31,.42),0 18px 42px rgba(20,15,10,.42)!important;
+ padding:0!important;overflow:hidden!important;
+}
+body dialog:not(:has(.storeEntry)) #panel{padding:0 18px 16px!important}
+body dialog:not(:has(.storeEntry)) #panel .panelTitle{
+ margin:0 -18px 14px!important;padding:11px 18px!important;
+ background:linear-gradient(180deg,#544336 0%,#3a2e25 100%)!important;
+ border-bottom:2px solid #c99d4c!important;
+}
+body dialog:not(:has(.storeEntry)) #panel .panelTitle h2{color:#fbf5e9!important;font-size:17px!important}
+body dialog:not(:has(.storeEntry)) #panel .panelTitle button{
+ background:rgba(255,248,236,.14)!important;border:1.5px solid rgba(248,242,231,.72)!important;
+ color:#fbf5e9!important;border-radius:8px!important;
+}
+body dialog:not(:has(.storeEntry)) #panel .panelTitle button:hover{background:rgba(232,201,130,.28)!important}
+
+/* Tactile Scheme A Buttons (Walnut Enamel & Champagne Gold Bevel) */
+body dialog #panel button:is(.plate,.gold:not(.adBtn),.btnA1Primary){
+ background:linear-gradient(180deg,#e9cb85 0%,#c69744 100%)!important;
+ color:#291f14!important;border:1.5px solid #9f752b!important;border-radius:9px!important;
+ box-shadow:0 3px 0 #7b591e,inset 0 1px 0 rgba(255,252,240,.62)!important;font-weight:700!important;
+}
+body dialog #panel button:is(.plate,.gold:not(.adBtn),.btnA1Primary):hover:not(:disabled){filter:brightness(1.04)}
+body dialog #panel button:is(.green,.picked,.active,.on,[aria-pressed="true"]):not(.catTile):not(.decorRow){
+ background:linear-gradient(180deg,#544336 0%,#3a2e25 100%)!important;
+ color:#fbf5e9!important;border:1.5px solid #c99d4c!important;border-radius:9px!important;
+ box-shadow:0 3px 0 #231b14,inset 0 1px 0 rgba(255,248,235,.22)!important;font-weight:700!important;
+}
+body dialog #panel button:is(.green,.picked,.active,.on,[aria-pressed="true"]):not(.catTile):not(.decorRow) small{color:#ead094!important}
+body dialog #panel button:not(.plate):not(.green):not(.gold):not(.picked):not(.active):not(.on):not([aria-pressed="true"]):not(.btnA1Primary):not(.catTile):not(.objRow):not(.textLink):not(.btnDanger):not(.btnTapTap):not(.adBtn):not(.plate--ad){
+ background:linear-gradient(180deg,#fdfaf4,#efe6d6)!important;color:#33281f!important;
+ border:1.5px solid #d2c2a8!important;border-radius:9px!important;
+ box-shadow:0 2px 0 rgba(96,76,56,.18)!important;
+}
+body dialog #panel button:is(.adBtn,.plate--ad){
+ background:linear-gradient(180deg,#fbf4e2,#f0dfb8)!important;color:#3a2813!important;
+ border:1.5px solid #c69744!important;border-radius:9px!important;
+ box-shadow:0 2px 0 #8a6421!important;font-weight:700!important;
+}
+
+/* Tactile Scheme A HUD (G2 / G8 / G1) */
+body #head .hudCluster{
+ background:linear-gradient(180deg,rgba(54,44,36,.88),rgba(38,31,25,.92))!important;
+ border:1.5px solid rgba(226,204,162,.68)!important;border-radius:11px!important;
+ box-shadow:0 3px 0 rgba(24,18,12,.45),0 6px 16px rgba(20,15,10,.26),inset 0 1px 0 rgba(255,248,235,.22)!important;
+}
+body #head .hudSeg,body #head .hudSeg span,body #head .hudSeg b{color:#fbf5e9!important}
+body #head .hudSeg em{color:#e2cca0!important}
+body #head .hudSeg .dayLabel{color:#e7c882!important}
+body #head .hudSeg .spdPill{background:rgba(231,200,130,.22)!important;color:#f5dda1!important}
+body #head .hudRight{
+ background:linear-gradient(180deg,rgba(54,44,36,.88),rgba(38,31,25,.92))!important;
+ border:1.5px solid rgba(226,204,162,.68)!important;border-radius:11px!important;
+ box-shadow:0 3px 0 rgba(24,18,12,.45),0 6px 16px rgba(20,15,10,.26),inset 0 1px 0 rgba(255,248,235,.22)!important;
+}
+body #head .hudRight .h1Btn{color:#fbf5e9!important}
+body #head .hudRight .h1Btn svg{color:#e8c77b!important;stroke:#e8c77b!important}
+body #head .hudRight .h1Btn:hover{background:rgba(231,200,130,.18)!important}
+body #head #trialEntry{
+ background:linear-gradient(180deg,#e9cb85,#c69744)!important;color:#291f14!important;
+ border:1.5px solid #fff5db!important;border-radius:8px!important;box-shadow:0 2px 0 #7b591e!important;
+}
+body #head #trialEntry strong{color:#291f14!important}
+body #chapterTrack{
+ background:linear-gradient(180deg,rgba(54,44,36,.88),rgba(38,31,25,.92))!important;
+ border:1.5px solid rgba(226,204,162,.6)!important;border-left:3px solid #e7c882!important;
+ border-radius:10px!important;box-shadow:0 3px 0 rgba(24,18,12,.45),0 6px 16px rgba(20,15,10,.24)!important;
+}
+body #chapterTrack *,body #chapterTrack button.trackMain,body #chapterTrack button.trackToggle{color:#fbf5e9!important}
+body #chapterTrack button.trackMain em,body #chapterTrack button.trackSub{color:#e7c882!important}
+body #chapterTrack button{border-top-color:rgba(226,204,162,.2)!important}
+body #stationDock.collapsed{
+ background:linear-gradient(180deg,#59483a,#3a2e24)!important;
+ border:1.5px solid rgba(250,244,234,.9)!important;border-radius:11px!important;
+ box-shadow:0 3px 0 #231b14,0 6px 14px rgba(20,14,10,.30)!important;
+}
+body #stationDock:not(.collapsed){
+ background:rgba(246,241,232,.95)!important;border:2px solid #c99d4c!important;border-radius:12px!important;
+ box-shadow:0 4px 0 #3a2e25,0 12px 24px rgba(20,14,10,.3)!important;
+}
+body #serviceHint{
+ background:rgba(246,241,232,.95)!important;border:1.5px solid #c99d4c!important;border-radius:11px!important;
+ box-shadow:0 3px 0 rgba(54,42,31,.38),0 6px 14px rgba(20,14,10,.24)!important;
+}
+body #panel .storeEntry button.green{
+ background:linear-gradient(180deg,#e8c982,#c69744)!important;color:#291f14!important;
+ border:1.5px solid #fff6e0!important;box-shadow:0 4px 0 #7b591e!important;border-radius:11px!important;
+}
+body.dialog-open :is(#head .hudCluster,#head .hudRight,#chapterTrack),
+body:has(dialog[open]) :is(#head .hudCluster,#head .hudRight,#chapterTrack){
+ background:#3a2e25!important;
+}
+
+/* Reworked G3 Workbench Right Drawer (Molded Walnut Header + Champagne Primary) */
+body #work.sideDesk #deskTray{
+ background:#f6f1e8!important;border:2px solid rgba(248,243,233,.94)!important;
+ border-radius:13px!important;box-shadow:0 5px 0 rgba(54,42,31,.42),0 14px 30px rgba(20,14,10,.36)!important;
+ padding:0 12px 12px!important;gap:10px!important;overflow:hidden!important;
+}
+body #work.sideDesk #deskTray #deskTitle{
+ display:block;margin:0 -12px 2px!important;padding:9px 12px!important;
+ background:linear-gradient(180deg,#544336,#3a2e25)!important;border-bottom:2px solid #c99d4c!important;
+ color:#fbf5e9!important;font-size:13px!important;font-weight:700!important;letter-spacing:.06em!important;
+}
+body #work.sideDesk #deskTray #cue{
+ border-top:0!important;padding:6px 8px!important;border-radius:8px!important;
+ background:#efe7d8!important;border:1px solid #d8cab3!important;color:#2f261e!important;font-size:13px!important;
+}
+body #work.sideDesk #deskTray #assistWork{
+ background:linear-gradient(180deg,#e9cb85,#c69744)!important;color:#291f14!important;
+ border:1.5px solid #9f752b!important;border-radius:9px!important;box-shadow:0 3px 0 #7b591e!important;font-weight:700!important;
+}
+body #work.sideDesk #deskTray #leaveDesk{
+ background:linear-gradient(180deg,#fdfaf4,#efe6d6)!important;color:#33281f!important;
+ border:1.5px solid #d2c2a8!important;border-radius:9px!important;box-shadow:0 2px 0 rgba(96,76,56,.18)!important;
+}
+
+/* Reworked G5 / G6 / G7 Layered Sub-Navigation & Clean Modular Cards */
+.subModNav{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line);
+}
+.subModTabs{display:flex;gap:6px;flex-wrap:wrap}
+.subModTabs button{min-height:34px!important;padding:5px 13px!important;font-size:13px!important}
+.storyFocusedCard{
+ background:var(--bg-paper-hi);border:1.5px solid #d8cab3;border-radius:11px;
+ padding:14px 16px;display:grid;gap:12px;box-shadow:0 2px 0 rgba(96,76,56,.12);
+}
+.storyArchiveGrid,.floorScaleGrid,.floorBuildSplit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.dilemmaBtns.twoCol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.storyActEnd{margin-top:4px;padding-top:10px;border-top:1px solid var(--line);align-items:center;justify-content:space-between}
+.heirList{display:grid;gap:8px;max-height:260px;overflow-y:auto}
+.heirRow{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:8px 10px;border-radius:9px;background:#f5ede0;border:1px solid #dfd2bc;
+}
+.heirRow b{display:block;font-size:13px;color:var(--ink)}
+.heirRow small{display:block;font-size:11.5px;color:var(--ink-soft)}
+.storyHookBox{margin:0;padding:9px 11px;border-left:3px solid #c69744;background:#f5ede0;border-radius:0 8px 8px 0;font-size:12.5px;color:var(--ink)}
+
+/* Reworked G7 Perks Split Blocks */
+.perkCards2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.perkTile{
+ display:flex;flex-direction:column;gap:7px;padding:12px 14px;border-radius:11px;
+ background:var(--bg-paper-hi);border:1.5px solid #d8cab3;box-shadow:0 2px 0 rgba(96,76,56,.12);
+}
+.perkTile.active{border-color:#c69744;background:#fdf8ec}
+.perkTile b{font-size:13.5px;color:var(--ink)}
+.perkTile small{font-size:12px;line-height:1.45;color:var(--ink-soft);flex:1}
+.perkTileFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px solid var(--line)}
+.perkFootLinks{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+
+/* Reworked O1 Account: Compact Direct Dialog (ZERO Box-in-Box Nesting!) */
+body dialog:has(#panel[data-view="account"]){width:min(460px,94vw)!important}
+.accDirect{display:grid;gap:12px;padding:2px 0}
+.accDirect .authTabsA1{background:#e9dfce!important;padding:4px!important;border-radius:10px!important}
+.accDirect .accPrivacy{margin-top:2px;border:1px solid var(--line);border-radius:9px;background:#efe7d8;padding:7px 11px}
+
+/* Reworked O2 Staff: Spacious Separated Floor Assignment & Bottom Action Bar */
+.staffFooterClean{display:grid!important;gap:12px!important;margin-top:12px!important;padding-top:12px!important;border-top:1px solid var(--line)!important}
+.staffAssignBlock,.staffOpsBlock{display:grid;gap:6px}
+.staffSecLbl{font-size:11.5px;font-weight:700;color:var(--ink-soft);letter-spacing:.04em}
+.staffAssignBlock .floorChips{display:flex;flex-wrap:wrap;gap:6px}
+.staffAssignBlock .floorChips button{min-height:32px!important;padding:4px 11px!important;font-size:12px!important}
+.staffOpsBar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.staffOpsMain{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.staffOpsBar button{min-height:36px!important;padding:6px 13px!important;font-size:12.5px!important}
+
+/* O5 Cast Lookbook Harmonized to Scheme A */
+body .fcb-drawer,body .fcb-card,body .fcb-dock,body .fcb-brand-pill{
+ border:1.5px solid #c99d4c!important;border-radius:12px!important;
+ box-shadow:0 4px 0 rgba(58,46,35,.32),0 10px 24px rgba(20,14,10,.22)!important;
+}
+body .fcb-dock button.on,body .fcb-row.on,body .fcb-tabs button.on,body .fcb-close{
+ background:linear-gradient(180deg,#544336,#3a2e25)!important;color:#fbf5e9!important;border-color:#c99d4c!important;
+}
+
+@media(max-width:740px){
+ .storyArchiveGrid,.floorScaleGrid,.floorBuildSplit,.dilemmaBtns.twoCol,.perkCards2{grid-template-columns:1fr}
+}
+@media(max-height:500px){
+ body dialog:not(:has(.storeEntry)) #panel .panelTitle{padding:7px 14px!important;margin:0 -14px 8px!important}
+ body dialog:not(:has(.storeEntry)) #panel{padding:0 14px 10px!important}
+ body #panel[data-view="电脑"] .catalogScroll{max-height:clamp(112px,34dvh,184px)!important}
+ body #panel[data-view="电脑"] .wsGrid{max-height:min(54dvh,215px)!important}
+}
+
+@media(max-height:500px){
+ body #panel[data-view="电脑"] .catalogScroll{max-height:clamp(112px,35dvh,184px)!important}
+ body #panel[data-view="电脑"] .wsList{max-height:min(54dvh,215px)!important}
+ body .decorList{max-height:135px!important}
+}

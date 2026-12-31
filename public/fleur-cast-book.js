@@ -970,31 +970,15 @@ function renderCard(entry, stats = null) {
     <h2 class="fcb-title">${entry.name}</h2>
     <div class="fcb-identity">${entry.identity}</div>
 
-    <div class="fcb-metrics">
-      <div class="fcb-metric">
-        <div class="fcb-metric-k">年龄区间</div>
-        <div class="fcb-metric-v">${entry.ageRange}</div>
-        <div class="fcb-metric-sub">${entry.groupLabel}客层</div>
-      </div>
-      <div class="fcb-metric">
-        <div class="fcb-metric-k">购买力评级</div>
-        <div class="fcb-metric-v" style="color:#a4721d">${stars}</div>
-        <div class="fcb-metric-sub">${entry.powerLabel}</div>
-      </div>
-      <div class="fcb-metric">
-        <div class="fcb-metric-k">客单预算 / 专长</div>
-        <div class="fcb-metric-v">${entry.budgetRange}</div>
-      </div>
-      <div class="fcb-metric">
-        <div class="fcb-metric-k">解锁与到店状态</div>
-        <div class="fcb-metric-v">${stateLabel}</div>
-      </div>
+    <div class="fcb-facts">
+      <div class="fcb-fact"><span>年龄与评级</span><b>${entry.ageRange} · <em style="color:#a4721d;font-style:normal">${stars}</em></b></div>
+      <div class="fcb-fact"><span>预算与状态</span><b>${entry.budgetRange} · ${stateLabel}</b></div>
     </div>
 
     <div class="fcb-sec">
       <div class="fcb-sec-title">核心购买偏好</div>
       <div class="fcb-tags">
-        ${entry.preferences.map((p) => `<span class="fcb-tag">${p}</span>`).join('')}
+        ${entry.preferences.slice(0, 4).map((p) => `<span class="fcb-tag">${p}</span>`).join('')}
       </div>
     </div>
 
