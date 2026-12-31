@@ -757,7 +757,7 @@ export function createWorkshop(lib){
  phase='waitingNext'
  stand.visible=true;buyer.visible=false
  const pending=Object.values(s.trials).some(t=>t.i===k&&!t.leave&&['trying','returning'].includes(t.state))
- cue(g.ok?'连续收银 · 等待下一位顾客':s.shelf[k]?'超出顾客预算 · 离开工位后调整售价':pending?'顾客正在试穿 · 归还后自动继续收银':'架上缺货 · 请整理试衣间或补货')
+ cue(g.ok?'等待下一位顾客':s.shelf[k]?'超出顾客预算 · 离开工位后调整售价':pending?'顾客正在试穿 · 归还后自动继续收银':'架上缺货 · 请整理试衣间或补货')
  return
  }
  window.beginCheckout()
@@ -767,7 +767,6 @@ export function createWorkshop(lib){
  cashierBoy=person(g.n);buyer=cashierBoy.root;buyer.position.set(-.69,0,-4.36)
  }
  stand.visible=false;buyer.visible=true
- const customer=window.checkoutProfile?.(g.profile)
  const multi=g.basket.length>1
  const bundle=multi?group(table,-.625,.136,-.232):null
  const pieces=g.basket.map((id,n)=>{
@@ -792,7 +791,7 @@ export function createWorkshop(lib){
  const progress=batchMode?('共 '+pieces.length+' 件　'+window.itemName(id)+(pieces.length>1?' 等':'')):((slot+1)+' / '+pieces.length+'　'+window.itemName(id))
  const total=ticket?'　已扫 ¥'+ticket.value:''
  const startPos=batchMode?pos(-.625,.221,-.232):pos(-.625,item.position.y+.085,-.232)
- carry(item,startPos,pos(-.32,.095,.19),(slot===0&&customer?customer[0]+' · '+customer[1]+'  ':'')+progress+(batchMode?' · 整叠拖到柜台光圈':' · 拖到柜台光圈')+total,async()=>{
+ carry(item,startPos,pos(-.32,.095,.19),progress+(batchMode?' · 整叠拖到柜台光圈':' · 拖到柜台光圈')+total,async()=>{
  item.rotation.set(0,0,0);await fly(item,pos(-.32,.014,.19),175,.03)
  const tagY=batchMode?(.148+(pieces.length-1)*.105):.148
  const tag=pos(-.233,tagY,.24)
@@ -1192,7 +1191,11 @@ export function createWorkshop(lib){
  }
  }
  function begin(a){
- close();action=a;document.body.classList.add('working');document.querySelector('#toast').textContent=''
+ close();action=a
+ const title=({收银:'收银台',裁剪:'改衣台',设计:'原创设计'})[a]
+ div.classList.toggle('sideDesk',!!title)
+ document.querySelector('#deskTitle').textContent=title||''
+ document.body.classList.add('working');document.querySelector('#toast').textContent=''
  phase='';root.visible=true
  if(a==='裁剪'){
  locateStation(-3.65,.967,-3.8,0)

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLEUR · 方案 A 巴黎古董胡桃瓷釉 16/16 全模块实装对照台</title>
+<style>
+:root{
+ --bg:#f5efe4;--surface:#fbf7ef;--sand:#efe7d8;--ink:#2f261e;--muted:#6a5b4a;
+ --walnut:#3a2e25;--brass:#c69744;--line:#d8cab3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 20px 64px}
+header{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:end;padding-bottom:22px;border-bottom:1.5px solid var(--line)}
+.kicker{font-size:12px;letter-spacing:.16em;color:var(--brass);font-weight:700;text-transform:uppercase}
+h1{margin:6px 0 10px;font:700 clamp(24px,3vw,36px)/1.22 Georgia,"Songti SC",serif;color:var(--walnut)}
+.lead{margin:0;color:var(--muted);max-width:64ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 2px 0 rgba(96,76,56,.14)}
+.stat b{display:block;font-size:21px;color:var(--walnut);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.toolbar{position:sticky;top:0;z-index:10;background:rgba(245,239,228,.96);border-bottom:1px solid var(--line);padding:10px 0;margin:18px 0 24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pills{display:flex;flex-wrap:wrap;gap:5px}
+.pill{text-decoration:none;padding:5px 10px;border-radius:7px;font-size:12.5px;font-weight:700;background:var(--sand);color:var(--walnut);border:1px solid var(--line)}
+.pill.hi{background:var(--walnut);color:#fbf5e9;border-color:var(--brass)}
+.btnLink{text-decoration:none;font:600 13px/1 inherit;padding:9px 14px;border-radius:8px;background:linear-gradient(180deg,#e9cb85,#c69744);color:#291f14;border:1.5px solid #9f752b;box-shadow:0 2px 0 #7b591e}
+.notice{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:8px;padding:11px 14px;margin-bottom:22px;font-size:13.5px;color:var(--muted)}
+.group{margin-top:28px}
+.groupHead{margin-bottom:12px}
+.groupHead h2{margin:0 0 4px;font:700 20px Georgia,"Songti SC",serif;color:var(--walnut)}
+.groupHead p{margin:0;color:var(--muted);font-size:13.5px}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:0 3px 0 rgba(96,76,56,.12)}
+.cardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.cardHead h3{margin:4px 0 0;font-size:17px;color:var(--ink)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--sand);color:var(--walnut);border:1px solid var(--line)}
+.choice{font-size:12px;font-weight:700;color:#291f14;background:linear-gradient(180deg,#f5e3b3,#e2be70);border:1px solid var(--brass);padding:3px 10px;border-radius:6px}
+.desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.shots{display:grid;gap:12px}
+.shots3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shots2{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;background:#efe7d8;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+figcaption{padding:6px 10px;font-size:12px;font-weight:700;color:var(--walnut);border-bottom:1px solid var(--line);background:var(--sand)}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+dialog#zoom{border:1.5px solid var(--brass);padding:12px;border-radius:12px;background:#241c15;max-width:96vw;max-height:94vh}
+dialog#zoom::backdrop{background:rgba(15,12,9,.8)}
+dialog#zoom img{display:block;max-width:92vw;max-height:84vh;width:auto;height:auto;border-radius:7px}
+dialog#zoom .zTop{display:flex;justify-content:space-between;align-items:center;color:#f5ebd6;margin-bottom:8px;font-size:13px}
+dialog#zoom button{cursor:pointer;background:rgba(255,248,236,.14);color:#fbf5e9;border:1px solid rgba(230,203,145,.5);border-radius:6px;padding:5px 11px;font-weight:600}
+@media(max-width:920px){header,.shots3,.shots2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <div>
+   <div class="kicker">FLEUR · 人靠衣装 · 方案 A 巴黎古董胡桃瓷釉</div>
+   <h1>16 / 16 全模块前端改版实拍对照台</h1>
+   <p class="lead">按《轻立体 8 套筛选 · 评审 1》拍板结果全量实装方案 A（胡桃瓷釉 + 香槟金微倒角）：保留 G4 / O3 原布局换肤，完成 G3 / G5 / G6 / G7 / O1 / O2 六项结构返工。点击任意截图全屏放大。</p>
+  </div>
+  <div class="stats">
+   <div class="stat"><b>16 / 16</b><span>全部模块实装完成</span></div>
+   <div class="stat"><b>方案 A</b><span>巴黎古董胡桃瓷釉</span></div>
+   <div class="stat"><b>0 溢出</b><span>360 / 844 / 1280 回归</span></div>
+  </div>
+ </header>
+
+ <div class="toolbar">
+  <nav class="pills" aria-label="模块跳转">
+   <a href="#G4" class="pill hi">G4 采购</a><a href="#O3" class="pill hi">O3 供应商</a>
+   <a href="#G3" class="pill hi">G3 工位</a><a href="#G5" class="pill hi">G5 扩建</a>
+   <a href="#G6" class="pill hi">G6 剧情</a><a href="#G7" class="pill hi">G7 福利站</a>
+   <a href="#O1" class="pill hi">O1 账号</a><a href="#O2" class="pill hi">O2 员工</a>
+   <a href="#G1" class="pill">G1</a><a href="#G2" class="pill">G2</a><a href="#G8" class="pill">G8</a>
+   <a href="#O4" class="pill">O4</a><a href="#O5" class="pill">O5</a><a href="#O6" class="pill">O6</a><a href="#O7" class="pill">O7</a><a href="#O8" class="pill">O8</a>
+  </nav>
+  <a class="btnLink" href="ai-battle-brief.md" target="_blank" rel="noopener">查看 Markdown 清单 ↗</a>
+ </div>
+
+ <div class="notice">
+  <strong>验证边界说明：</strong>以下全部 <code>r8/</code> 截图均来自本地隔离游戏服务 + 桌面 Edge（<code>1280×820</code> 与模拟横屏 <code>844×390</code>），已通过 <code>verify_panels.py</code>（360/844/1280 零溢出）及后端单元测试。手机真机 15 分钟发热/帧率、TapTap 宿主 WebView 兼容与真实广告回调标注为「待验证 / 未知」。
+ </div>
+
+ <section class="group">
+  <div class="groupHead"><h2>一、原布局保留换肤（G4 采购选品台 &amp; O3 批发商报价墙）</h2><p>严格维持指定原布局结构，仅切换为方案 A 巴黎古董胡桃瓷釉轻立体风格。</p></div>
+  <article class="card" id="G4"><div class="cardHead"><div><span class="tag">G4 · 原布局换肤</span><h3>采购选品台</h3></div><span class="choice">双列选款 + 4 急送 + 3 统计格</span></div><p class="desc">左栏双列瓷面款式卡 + 深胡桃选中态 + 4 枚独立急送钮 + 底行次日折/一键上架/调价；右栏 3D 转台与 3 统计格。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/pc-catalog.jpg" alt="G4 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G4_1280.jpg" alt="G4 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G4_844.jpg" alt="G4 844"></figure></div></article>
+  <article class="card" id="O3"><div class="cardHead"><div><span class="tag">O3 · 原布局换肤</span><h3>批发商报价墙</h3></div><span class="choice">双列齐底卡片墙</span></div><p class="desc">完整保留双列齐底供应商卡片与底部满宽「查看货源选品」深胡桃按钮，统一胡桃瓷釉与香槟标签层级。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/suppliers.jpg" alt="O3 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O3_1280.jpg" alt="O3 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O3_844.jpg" alt="O3 844"></figure></div></article>
+ </section>
+
+ <section class="group">
+  <div class="groupHead"><h2>二、评审返工重构（G3 / G5 / G6 / G7 / O1 / O2）</h2><p>逐项按评审意见减负分层、去套框与舒展操作区，全部统一方案 A 胡桃瓷釉。</p></div>
+  <article class="card" id="O1"><div class="cardHead"><div><span class="tag">O1 · 返工完成</span><h3>登录 / 注册账号</h3></div><span class="choice">460px 紧凑窗 · 去套框</span></div><p class="desc">去掉外宽内窄的大框套小框；460px 紧凑瓷面窗直接排布页签、暖木输入框、香槟金主钮与黄铜边 TapTap（彻底清除亮青色）。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/login.jpg" alt="O1 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O1_1280.jpg" alt="O1 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O1_844.jpg" alt="O1 844"></figure></div></article>
+  <article class="card" id="O2"><div class="cardHead"><div><span class="tag">O2 · 返工完成</span><h3>员工管理与档案</h3></div><span class="choice">右栏舒展分层</span></div><p class="desc">右侧档案拆为「值守调派」与「人员操作」两层，特训香槟主钮居左、解雇独立右移，不再拥挤堆积。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/staff.jpg" alt="O2 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O2_1280.jpg" alt="O2 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O2_844.jpg" alt="O2 844"></figure></div></article>
+  <article class="card" id="G5"><div class="cardHead"><div><span class="tag">G5 · 返工完成</span><h3>楼层管理与扩建</h3></div><span class="choice">三层页签减负</span></div><p class="desc">拆分为「楼层总览」「扩建新楼层」「面积与通道」三个子页，附当前楼层提示条与前后楼层对照。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/floors.jpg" alt="G5 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G5_1280.jpg" alt="G5 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G5_844.jpg" alt="G5 844"></figure></div></article>
+  <article class="card" id="G6"><div class="cardHead"><div><span class="tag">G6 · 返工完成</span><h3>花间物语剧情手账</h3></div><span class="choice">相关性三分置</span></div><p class="desc">按相关性拆分为「当前章节」「本幕抉择」「珍宝与成就」三个子区，主屏不再堆叠无关信息。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/story.jpg" alt="G6 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G6_1280.jpg" alt="G6 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G6_844.jpg" alt="G6 844"></figure></div></article>
+  <article class="card" id="G7"><div class="cardHead"><div><span class="tag">G7 · 返工完成</span><h3>店铺福利站</h3></div><span class="choice">分块查看 · 去冗长</span></div><p class="desc">拆为「旗舰体验」与「日常激励」两块，日常项改用双列清爽卡片并保留合规广告标识。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ads.jpg" alt="G7 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G7_1280.jpg" alt="G7 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G7_844.jpg" alt="G7 844"></figure></div></article>
+  <article class="card" id="G3"><div class="cardHead"><div><span class="tag">G3 · 返工完成</span><h3>工位操作（收银 / 改衣 / 设计）</h3></div><span class="choice">胡桃顶栏轻抽屉</span></div><p class="desc">胡桃雕花顶栏 + 暖纸步进提示框 + 微倒角离开钮；工位态自动隐藏右下工位牌与售后条。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cashier.jpg" alt="G3 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G3_1280.jpg" alt="G3 1280"></figure></div></article>
+ </section>
+
+ <section class="group">
+  <div class="groupHead"><h2>三、其余 8 个已拍板模块（统一方案 A 胡桃瓷釉）</h2><p>G1 / G2 / G8 / O4 / O5 / O6 / O7 / O8 均已统一材质与交互规范并更新最新实拍。</p></div>
+  <article class="card" id="G2"><div class="cardHead"><div><span class="tag">G2</span><h3>卖场 HUD 与工位快捷列</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/hud.jpg" alt="G2 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G2_1280.jpg" alt="G2 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G2_844.jpg" alt="G2 844"></figure></div></article>
+  <article class="card" id="O4"><div class="cardHead"><div><span class="tag">O4</span><h3>右侧悬浮实时调灯与装潢</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ambiance.jpg" alt="O4 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O4_1280.jpg" alt="O4 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O4_844.jpg" alt="O4 844"></figure></div></article>
+  <article class="card" id="O5"><div class="cardHead"><div><span class="tag">O5</span><h3>360° 人物图鉴</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cast.jpg" alt="O5 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O5_1280.jpg" alt="O5 1280"></figure></div></article>
+  <article class="card" id="O6"><div class="cardHead"><div><span class="tag">O6</span><h3>店内设置与音效</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/audio.jpg" alt="O6 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O6_1280.jpg" alt="O6 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O6_844.jpg" alt="O6 844"></figure></div></article>
+  <article class="card" id="O7"><div class="cardHead"><div><span class="tag">O7</span><h3>任务优先平面地图</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/menu.jpg" alt="O7 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O7_1280.jpg" alt="O7 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O7_844.jpg" alt="O7 844"></figure></div></article>
+  <article class="card" id="O8"><div class="cardHead"><div><span class="tag">O8</span><h3>全宽分步实机动态说明书</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/help.jpg" alt="O8 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O8_1280.jpg" alt="O8 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O8_844.jpg" alt="O8 844"></figure></div></article>
+  <article class="card" id="G1"><div class="cardHead"><div><span class="tag">G1</span><h3>全景开场门面</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/welcome.jpg" alt="G1 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G1_1280.jpg" alt="G1 1280"></figure></div></article>
+  <article class="card" id="G8"><div class="cardHead"><div><span class="tag">G8</span><h3>服务台售后轻提醒</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/global-states.jpg" alt="G8 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G8_1280.jpg" alt="G8 1280"></figure></div></article>
+ </section>
+</div>
+
+<dialog id="zoom">
+ <div class="zTop"><span id="zCap"></span><button type="button" id="zClose">关闭 ×</button></div>
+ <img id="zImg" alt="">
+</dialog>
+<script>
+const dlg=document.getElementById('zoom'),zImg=document.getElementById('zImg'),zCap=document.getElementById('zCap');
+document.querySelectorAll('figure img').forEach(img=>{
+ img.onclick=()=>{zImg.src=img.src;zCap.textContent=img.alt;dlg.showModal();};
+});
+document.getElementById('zClose').onclick=zImg.onclick=()=>dlg.close();
+</script>
+</body>
+</html>

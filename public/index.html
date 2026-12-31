@@ -18,14 +18,14 @@ body #load{position:fixed;z-index:90;align-content:end;pointer-events:auto;backg
 @media(orientation:portrait){body> :not(#rotateGate):not(script){visibility:hidden!important}body{background:#1a4b3f!important}}
 </style>
 
-<canvas id="world"></canvas><div id="load"><span role="status">正在读取店铺</span></div>
+<canvas id="world"></canvas><div class="scene-grade" aria-hidden="true"></div><div id="load"><span role="status">正在读取店铺</span></div>
 <div id="coachBackdrop" hidden aria-hidden="true"></div><div class="play"><header id="head"></header><div id="guide"></div><aside id="chapterTrack" hidden aria-label="剧情进度"></aside><aside id="storyGuide" hidden></aside><aside id="storyCelebrate" hidden></aside><aside id="onboardPopup" hidden role="dialog" aria-label="新手玩法与操作指引"></aside><button id="lessonPin" type="button" hidden></button><div id="propHover" hidden></div><div id="queue"></div><div id="tools"></div>
 <div id="pad" title="单轮盘移动（拖动行走）"><i></i><span>移动</span></div><div id="focus"></div><div id="service"></div><nav id="nav"></nav></div>
 <section hidden id="controlEdit"><strong>拖动移动轮盘、地图和互动键</strong><div><label>轮盘大小 <input type="range" id="diameter" min="84" max="178" step="2"><output id="wheelSize">116px</output></label><button data-a="resetControls">重置</button><button class="gold" data-a="saveControls">完成</button></div></section>
 <div id="builder"><select hidden id="furniture"></select><select hidden id="merch"></select>
-<div id="spots"></div><div class="bar" id="tools9"></div><div class="bar bench"><small id="choice"></small><div id="fixtures"></div><div id="goods"></div></div></div>
+<div id="spots"></div><aside id="buildTray"><div class="bar" id="tools9"></div><div class="bar bench"><small id="choice"></small><div id="fixtures"></div><div id="goods"></div></div></aside></div>
 <button id="thought" hidden></button>
-<div id="work"><div id="cue"></div><button id="assistWork" type="button" hidden>辅助完成本步</button><button id="leaveDesk">离开工位</button><div id="pins"></div><div id="choices"></div></div>
+<div id="work"><aside id="deskTray"><strong id="deskTitle"></strong><div id="cue"></div><button id="assistWork" type="button" hidden>辅助完成本步</button><button id="leaveDesk">离开工位</button><div id="choices"></div></aside><div id="pins"></div></div>
 <dialog><div id="panel"></div></dialog><aside id="trialBanner" hidden aria-label="旗舰店体验日进度"></aside><div id="toast" role="status"></div>
 <template id="landscapeNotice">
 <dialog id="rotateGate" aria-labelledby="rotateTitle"><div class="rotateCard">

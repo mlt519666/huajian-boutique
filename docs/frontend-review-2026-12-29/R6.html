@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FLEUR · 第三轮实景复选</title>
+<link rel="stylesheet" href="r5.css"><style>
+#who{color:#173f35;background:#fff9ed;padding:7px;border-radius:3px}
+#image figure,#fullscreen{position:relative;margin:0}
+#image figure img{max-height:none}
+#fullscreen{width:min(100vw, (100dvh - 62px) * 1.6);margin:auto}
+#fullscreen img{height:auto}
+.motion{position:absolute;pointer-events:none}
+aside small{line-height:1.45}
+@media(max-width:650px){header{gap:5px}header b{font-size:12px}}
+</style><body>
+<header><b>F L E U R　 /　06</b><span>第三轮实景复选</span><select id="who" aria-label="评审席位"><option value="1">评审一</option><option value="2">评审二</option></select><small id="progress"></small><button id="save">导出清单 ↓</button></header>
+<main><nav id="nav"></nav><section><div class="row"><h1 id="name"></h1><button id="grid">四稿并排</button><button id="big">全屏看图</button></div>
+<div id="tabs"></div><div id="image"></div><div id="extra"></div><div id="caption"></div></section>
+<aside id="choices"></aside></main>
+<dialog><div class="row"><button id="prev">←</button><b id="label"></b><button id="next">→</button><button id="close">关闭 ×</button></div><div id="fullscreen"><img id="large"></div></dialog>
+<script src="r3-data.js"></script><script src="r6.js"></script>

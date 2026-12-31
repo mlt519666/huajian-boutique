@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLEUR · 前端设计选择板 R3（64 套视觉方案）</title>
+<link rel="stylesheet" href="r3-board.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">FLEUR BOUTIQUE · R3 DESIGN SELECTION BOARD · 2026-12-30</div>
+        <h1>前端重做与优化 · 多方案选择板</h1>
+        <p class="lead">本版彻底修复了上一版优化模块乱码、G7/G8 复用与 A/C 稿过简的问题。现在 <strong>G1–G8 重做模块</strong> 与 <strong>O1–O8 优化模块</strong> 共 16 组，每组都提供 <strong>4 套结构真正不同的视觉稿（A / B / C / D）</strong>，默认 2×2 并排同屏对比，支持直接拍板、标记“都不满意·重做”并写修改意见，最后一键导出 Markdown 清单。当前仍是评审稿，未修改游戏前端或 3D 建模。</p>
+        <div class="hero-meta">
+          <span><strong>16</strong> 组评审模块（G1–G8 + O1–O8）</span>
+          <span class="sep">|</span>
+          <span><strong>64</strong> 套独立视觉稿（每组 A/B/C/D）</span>
+          <span class="sep">|</span>
+          <span><strong>G3</strong> 支持收银 / 改衣 / 原创 / 装修 4 场景切换</span>
+          <span class="sep">|</span>
+          <span><strong>9</strong> 类保留模块只做兼容回归</span>
+        </div>
+      </div>
+      <aside class="guide-card">
+        <strong>怎么快速拍板？</strong>
+        <ol>
+          <li>默认 <strong>四方案并排</strong>，直接扫一眼 A / B / C / D 差异；点“精看”可放大单方案。</li>
+          <li>每组底部点 <strong>选 A / B / C / D</strong>，全都不喜欢就点 <strong>都不满意·重做</strong> 并写明想怎么改。</li>
+          <li>选完点右下角 <strong>生成拍板清单</strong>，复制 Markdown 贴回对话即可。</li>
+        </ol>
+        <div class="guide-foot">
+          <span>自动保存在本机浏览器</span>
+          <span>暖纸墨绿 · 去模板感</span>
+        </div>
+      </aside>
+    </div>
+  </header>
+
+  <div class="toolbar-wrap">
+    <div class="toolbar">
+      <div class="filters" role="tablist" aria-label="筛选模块">
+        <button class="pill active" data-filter="all">全部 <span class="cnt" id="cntAll">16</span></button>
+        <button class="pill" data-filter="redesign">重做 G1–G8 <span class="cnt" id="cntRedesign">8</span></button>
+        <button class="pill" data-filter="optimize">优化 O1–O8 <span class="cnt" id="cntOptimize">8</span></button>
+        <button class="pill" data-filter="pending">待拍板 <span class="cnt" id="cntPending">16</span></button>
+        <button class="pill" data-filter="decided">已选定 <span class="cnt" id="cntDecided">0</span></button>
+        <button class="pill warn" data-filter="reject">需返工 <span class="cnt" id="cntReject">0</span></button>
+        <button class="pill" data-filter="keep">保留清单</button>
+      </div>
+      <div class="view-controls">
+        <span class="muted" style="font-size:11.5px">视图：</span>
+        <div class="seg" role="group" aria-label="切换方案视图">
+          <button data-view="grid" class="active">四方案并排</button>
+          <button data-view="single">单方案精看</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="scope-grid">
+    <article class="scope-card">
+      <h3><span>保留 · 只做兼容回归</span><span class="eyebrow">9 类</span></h3>
+      <p>核心美术资产、已拍板的收银规则与商业逻辑不换方向，只补齐状态与横屏回归。</p>
+      <div class="scope-tags">
+        <span>3D 场景角色</span><span>服装材质</span><span>收银规则</span><span>定价库存</span><span>剧情判定</span><span>存档协议</span><span>珍宝鉴赏</span>
+      </div>
+    </article>
+    <article class="scope-card opt">
+      <h3><span>优化 · 4 套细节处理</span><span class="eyebrow">O1–O8</span></h3>
+      <p>保留原入口与数据结构，针对层级、密度、立绘、对比度与触控给出 4 种不同细节打法。</p>
+      <div class="scope-tags">
+        <span>登录存档</span><span>员工</span><span>供应商</span><span>主题灯光</span><span>人物图鉴</span><span>设置法律</span><span>平面地图</span><span>图解说明</span>
+      </div>
+    </article>
+    <article class="scope-card red">
+      <h3><span>重做 · 4 套结构方向</span><span class="eyebrow">G1–G8</span></h3>
+      <p>拆开混杂页面，提供保守重排（A）、工作台（B）、场景优先（C）、掌柜效率版（D）四套完整稿。</p>
+      <div class="scope-tags">
+        <span>开场首单</span><span>卖场 HUD</span><span>四大工位</span><span>采购日报</span><span>楼层分店</span><span>剧情回执</span><span>福利营销</span><span>全局状态</span>
+      </div>
+    </article>
+  </section>
+
+  <nav class="jump-strip" id="jumpStrip" aria-label="模块快捷跳转"></nav>
+
+  <div class="band-head" id="redesignBand">
+    <div>
+      <div class="eyebrow">REDESIGN MODULES · G1–G8</div>
+      <h2>重做模块（每组 A / B / C / D 四套结构稿）</h2>
+      <p>参考默认标记在 B，但 4 套稿均按同等精修标准制作。左侧可一键切换「现状截图」与「R1 旧提案」做对照；点图片可放大查看。</p>
+    </div>
+    <span class="status-badge" style="color:var(--red);border-color:#d8a39b;background:var(--red-soft)">32 套视觉稿</span>
+  </div>
+  <section id="redesignList"></section>
+
+  <div class="band-head opt-band" id="optimizeBand">
+    <div>
+      <div class="eyebrow">OPTIMIZE MODULES · O1–O8</div>
+      <h2>优化模块（沿着原思路的 4 套细节处理稿）</h2>
+      <p>包含原 O1–O6（已全部重写并修复乱码，加入真实角色头像与店面实景），并补齐 DECISIONS 中标记优化的 O7 平面地图、O8 图解说明书。</p>
+    </div>
+    <span class="status-badge" style="color:#7d5921;border-color:#dac08f;background:var(--gold-soft)">32 套细节稿</span>
+  </div>
+  <section id="optimizeList"></section>
+
+  <section class="keep-section" id="keepSection">
+    <div class="eyebrow">KEEP &amp; REGRESSION ONLY</div>
+    <h2 style="margin-top:3px">保留模块清单（不参与方案重选）</h2>
+    <p class="muted" style="margin:4px 0 0;font-size:12.5px">以下内容已锁定，本轮只做横屏适配、状态一致性、旧存档兼容与交互回归。</p>
+    <div class="keep-grid" id="keepList"></div>
+  </section>
+</main>
+
+<footer class="dock" aria-label="拍板进度与导出">
+  <div class="dock-inner">
+    <div class="dock-stats">
+      <div class="dock-progress"><i id="dockBar" style="width:0%"></i></div>
+      <span id="dockText" class="tnum">已拍板 0 / 16 · 待定 16</span>
+    </div>
+    <div class="dock-actions">
+      <button class="dock-btn" id="btnJumpPending">跳到待定项</button>
+      <button class="dock-btn" id="btnFillRec">待定项先按参考 B</button>
+      <button class="dock-btn" id="btnClear">清空选择</button>
+      <button class="dock-btn primary" id="btnExport">生成拍板清单</button>
+    </div>
+  </div>
+</footer>
+
+<div class="modal-bg" id="viewerModal" role="dialog" aria-modal="true" aria-label="放大查看截图">
+  <div class="viewer-box">
+    <button class="modal-close" id="closeViewer" aria-label="关闭">×</button>
+    <img id="viewerImg" alt="">
+    <div class="viewer-cap" id="viewerCap"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="exportModal" role="dialog" aria-modal="true" aria-label="导出拍板清单">
+  <div class="export-card">
+    <button class="modal-close" id="closeExport" aria-label="关闭">×</button>
+    <div class="eyebrow">DECISION EXPORT</div>
+    <h2 style="margin-top:3px">你的 R3 拍板清单</h2>
+    <p class="muted" style="margin:4px 0 0;font-size:12.5px">复制下面内容直接发回对话，我只会按你拍板的方案与修改意见动工；标为“需返工”的我会继续出新稿。</p>
+    <textarea id="exportText" readonly></textarea>
+    <div class="export-foot">
+      <span class="muted" style="font-size:11.5px">本机已自动保存，刷新不丢失</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn-outline" id="btnDownloadExport">下载 .md</button>
+        <button class="btn-solid" id="btnCopyExport">一键复制清单</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="r3-data.js"></script>
+<script src="r3-mocks-g.js"></script>
+<script src="r3-mocks-o.js"></script>
+<script src="r3-app.js"></script>
+</body>
+</html>
