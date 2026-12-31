@@ -3,203 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FLEUR · 前端去 AI 味改版预览与 AI Battle 评估台</title>
+<title>FLEUR · 方案 A 巴黎古董胡桃瓷釉 16/16 全模块实装对照台</title>
 <style>
 :root{
-  --bg:#faf6ee;--surface:#fffdf8;--sand:#f1e9da;--ink:#231e18;--muted:#65594b;
-  --emerald:#173f35;--brass:#b88c46;--terra:#a9532d;--line:#dfd2bc;
+ --bg:#f5efe4;--surface:#fbf7ef;--sand:#efe7d8;--ink:#2f261e;--muted:#6a5b4a;
+ --walnut:#3a2e25;--brass:#c69744;--line:#d8cab3;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif}
 .wrap{max-width:1280px;margin:0 auto;padding:28px 20px 64px}
-header{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:end;padding-bottom:22px;border-bottom:1px solid var(--line)}
-.kicker{font-size:12px;letter-spacing:.18em;color:var(--brass);font-weight:700;text-transform:uppercase}
-h1{margin:6px 0 10px;font:700 clamp(26px,3.2vw,38px)/1.2 Georgia,"Songti SC",serif;color:var(--emerald)}
-.lead{margin:0;color:var(--muted);max-width:62ch}
+header{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:end;padding-bottom:22px;border-bottom:1.5px solid var(--line)}
+.kicker{font-size:12px;letter-spacing:.16em;color:var(--brass);font-weight:700;text-transform:uppercase}
+h1{margin:6px 0 10px;font:700 clamp(24px,3vw,36px)/1.22 Georgia,"Songti SC",serif;color:var(--walnut)}
+.lead{margin:0;color:var(--muted);max-width:64ch}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.stat b{display:block;font-size:22px;color:var(--emerald);font-variant-numeric:tabular-nums}
+.stat{background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 2px 0 rgba(96,76,56,.14)}
+.stat b{display:block;font-size:21px;color:var(--walnut);font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--muted)}
-.toolbar{position:sticky;top:0;z-index:10;background:rgba(250,246,238,.96);border-bottom:1px solid var(--line);padding:10px 0;margin:18px 0 26px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.pills{display:flex;flex-wrap:wrap;gap:6px}
-.pill{text-decoration:none;padding:5px 10px;border-radius:6px;font-size:12.5px;font-weight:700;background:var(--sand);color:var(--emerald);border:1px solid var(--line)}
-.pill.latest{background:var(--emerald);color:#fff8e8;border-color:var(--emerald)}
-.pill.rework{background:#f7e4da;color:var(--terra);border-color:#dfb19b}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-button,.btnLink{cursor:pointer;font:600 13px/1 inherit;padding:9px 14px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--emerald);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-button.primary{background:var(--emerald);color:#fff9ec;border-color:var(--emerald)}
-.battleBox{background:var(--surface);border:1px solid var(--brass);border-radius:10px;padding:18px 20px;margin-bottom:28px}
-.battleBox h2{margin:0 0 8px;font:700 18px Georgia,"Songti SC",serif;color:var(--emerald)}
-.battleBox pre{margin:10px 0 0;padding:14px;border-radius:7px;background:#f5efe3;border:1px solid var(--line);font:12.5px/1.6 Consolas,monospace;white-space:pre-wrap;max-height:240px;overflow:auto;color:#2c241d}
-.group{margin-top:32px}
-.groupHead{margin-bottom:14px}
-.groupHead h2{margin:0 0 4px;font:700 22px Georgia,"Songti SC",serif;color:var(--emerald)}
-.groupHead p{margin:0;color:var(--muted);font-size:14px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
-.card.rework{border-color:#d89c80;background:#fffaf6}
+.toolbar{position:sticky;top:0;z-index:10;background:rgba(245,239,228,.96);border-bottom:1px solid var(--line);padding:10px 0;margin:18px 0 24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pills{display:flex;flex-wrap:wrap;gap:5px}
+.pill{text-decoration:none;padding:5px 10px;border-radius:7px;font-size:12.5px;font-weight:700;background:var(--sand);color:var(--walnut);border:1px solid var(--line)}
+.pill.hi{background:var(--walnut);color:#fbf5e9;border-color:var(--brass)}
+.btnLink{text-decoration:none;font:600 13px/1 inherit;padding:9px 14px;border-radius:8px;background:linear-gradient(180deg,#e9cb85,#c69744);color:#291f14;border:1.5px solid #9f752b;box-shadow:0 2px 0 #7b591e}
+.notice{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:8px;padding:11px 14px;margin-bottom:22px;font-size:13.5px;color:var(--muted)}
+.group{margin-top:28px}
+.groupHead{margin-bottom:12px}
+.groupHead h2{margin:0 0 4px;font:700 20px Georgia,"Songti SC",serif;color:var(--walnut)}
+.groupHead p{margin:0;color:var(--muted);font-size:13.5px}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:0 3px 0 rgba(96,76,56,.12)}
 .cardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.cardHead h3{margin:4px 0 0;font-size:18px;color:var(--ink)}
-.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--sand);color:var(--emerald)}
-.card.rework .tag{background:#f7e4da;color:var(--terra)}
-.choice{font-size:12.5px;font-weight:700;color:var(--brass);background:#fbf4e4;border:1px solid #e6d0a3;padding:4px 10px;border-radius:6px}
-.desc{margin:0 0 14px;color:var(--muted);font-size:14px}
+.cardHead h3{margin:4px 0 0;font-size:17px;color:var(--ink)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--sand);color:var(--walnut);border:1px solid var(--line)}
+.choice{font-size:12px;font-weight:700;color:#291f14;background:linear-gradient(180deg,#f5e3b3,#e2be70);border:1px solid var(--brass);padding:3px 10px;border-radius:6px}
+.desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 .shots{display:grid;gap:12px}
 .shots3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .shots2{grid-template-columns:repeat(2,minmax(0,1fr))}
-figure{margin:0;background:#f4ede0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-figcaption{padding:7px 10px;font-size:12px;font-weight:700;color:var(--emerald);border-bottom:1px solid var(--line);background:var(--sand)}
+figure{margin:0;background:#efe7d8;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+figcaption{padding:6px 10px;font-size:12px;font-weight:700;color:var(--walnut);border-bottom:1px solid var(--line);background:var(--sand)}
 figure img{display:block;width:100%;height:auto;cursor:zoom-in}
-details.tokens{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
-details.tokens summary{cursor:pointer;font-weight:700;color:var(--emerald)}
-details.tokens pre{margin:10px 0 0;padding:12px;background:#f5efe3;border-radius:6px;overflow:auto;font:12px/1.55 Consolas,monospace}
-dialog#zoom{border:0;padding:12px;border-radius:10px;background:#191612;max-width:96vw;max-height:94vh}
-dialog#zoom::backdrop{background:rgba(15,12,9,.78)}
-dialog#zoom img{display:block;max-width:92vw;max-height:84vh;width:auto;height:auto;border-radius:6px}
+dialog#zoom{border:1.5px solid var(--brass);padding:12px;border-radius:12px;background:#241c15;max-width:96vw;max-height:94vh}
+dialog#zoom::backdrop{background:rgba(15,12,9,.8)}
+dialog#zoom img{display:block;max-width:92vw;max-height:84vh;width:auto;height:auto;border-radius:7px}
 dialog#zoom .zTop{display:flex;justify-content:space-between;align-items:center;color:#f5ebd6;margin-bottom:8px;font-size:13px}
+dialog#zoom button{cursor:pointer;background:rgba(255,248,236,.14);color:#fbf5e9;border:1px solid rgba(230,203,145,.5);border-radius:6px;padding:5px 11px;font-weight:600}
 @media(max-width:920px){header,.shots3,.shots2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <div class="kicker">FLEUR · 人靠衣装 · 去 AI 味前端改版</div>
-      <h1>在线预览与 AI Battle 评审工作台</h1>
-      <p class="lead">汇总 15 / 16 个已完成实装模块（含本轮第一批 G4/O3/O5/O6 与第二批 G2/O4/O7/O8）以及唯一待返工项 G6。点击任意截图可全屏放大核对细节。</p>
-    </div>
-    <div class="stats">
-      <div class="stat"><b>15 / 16</b><span>已实装评审模块</span></div>
-      <div class="stat"><b>8 项</b><span>本轮新增实装</span></div>
-      <div class="stat"><b>0 溢出</b><span>360 / 844 / 1280 校验</span></div>
-    </div>
-  </header>
-
-  <div class="toolbar">
-    <nav class="pills" aria-label="模块跳转"><a href="#G2" class="pill latest">G2</a><a href="#G4" class="pill latest">G4</a><a href="#O3" class="pill latest">O3</a><a href="#O4" class="pill latest">O4</a><a href="#O5" class="pill latest">O5</a><a href="#O6" class="pill latest">O6</a><a href="#O7" class="pill latest">O7</a><a href="#O8" class="pill latest">O8</a><a href="#G1" class="pill prior">G1</a><a href="#G3" class="pill prior">G3</a><a href="#G5" class="pill prior">G5</a><a href="#G7" class="pill prior">G7</a><a href="#G8" class="pill prior">G8</a><a href="#O1" class="pill prior">O1</a><a href="#O2" class="pill prior">O2</a><a href="#G6" class="pill rework">G6</a></nav>
-    <div class="actions">
-      <button type="button" class="primary" id="copyBtn">复制发给其他 AI 的 Battle 提示词</button>
-      <a class="btnLink" href="ai-battle-brief.md" target="_blank" rel="noopener">查看 Markdown 评审包 ↗</a>
-    </div>
+ <header>
+  <div>
+   <div class="kicker">FLEUR · 人靠衣装 · 方案 A 巴黎古董胡桃瓷釉</div>
+   <h1>16 / 16 全模块前端改版实拍对照台</h1>
+   <p class="lead">按《轻立体 8 套筛选 · 评审 1》拍板结果全量实装方案 A（胡桃瓷釉 + 香槟金微倒角）：保留 G4 / O3 原布局换肤，完成 G3 / G5 / G6 / G7 / O1 / O2 六项结构返工。点击任意截图全屏放大。</p>
   </div>
+  <div class="stats">
+   <div class="stat"><b>16 / 16</b><span>全部模块实装完成</span></div>
+   <div class="stat"><b>方案 A</b><span>巴黎古董胡桃瓷釉</span></div>
+   <div class="stat"><b>0 溢出</b><span>360 / 844 / 1280 回归</span></div>
+  </div>
+ </header>
 
-  <section class="battleBox">
-    <h2>发给其他 AI（Claude / GPT / Gemini / DeepSeek）的 Battle 提示词</h2>
-    <p class="desc" style="margin:0">可直接点上方绿色按钮一键复制，连同本页公网链接或离线 ZIP 一起发给其他 AI 做“去 AI 味”对抗挑刺。</p>
-    <pre id="promptText">你现在是一名极其挑剔、审美极高的高级游戏 UI 艺术总监 &amp; 前端设计负责人。
-请评估一款 3D 服装店模拟经营 Web/H5 游戏《FLEUR · 人靠衣装》的“去 AI 味”前端改版成果，与当前设计方案正面 Battle，毫不留情地挑刺并给出可落地的升级方案。
+ <div class="toolbar">
+  <nav class="pills" aria-label="模块跳转">
+   <a href="#G4" class="pill hi">G4 采购</a><a href="#O3" class="pill hi">O3 供应商</a>
+   <a href="#G3" class="pill hi">G3 工位</a><a href="#G5" class="pill hi">G5 扩建</a>
+   <a href="#G6" class="pill hi">G6 剧情</a><a href="#G7" class="pill hi">G7 福利站</a>
+   <a href="#O1" class="pill hi">O1 账号</a><a href="#O2" class="pill hi">O2 员工</a>
+   <a href="#G1" class="pill">G1</a><a href="#G2" class="pill">G2</a><a href="#G8" class="pill">G8</a>
+   <a href="#O4" class="pill">O4</a><a href="#O5" class="pill">O5</a><a href="#O6" class="pill">O6</a><a href="#O7" class="pill">O7</a><a href="#O8" class="pill">O8</a>
+  </nav>
+  <a class="btnLink" href="ai-battle-brief.md" target="_blank" rel="noopener">查看 Markdown 清单 ↗</a>
+ </div>
 
-【项目气质与硬约束】
-- 题材与气质：法式圣日耳曼精品高定服装店（暖纸 #faf6ee、深墨绿 #173f35、哑光黄铜 #b88c46、胡桃木与亚麻；严禁紫蓝渐变、玻璃拟态、大圆角 SaaS 模板感）。
-- 视口要求：桌面 1280×820 与手机横屏 844×390 双端兼容（竖屏只提示横置，不扩竖屏）。
-- 工程约束：不改 3D 模型、经济数值、存档协议与后端接口；所有建议必须可落到 CSS/HTML/交互层。
-- 当前进度：16 个模块已完成 15 个实装（本轮最新实装 G2/G4/O3/O4/O5/O6/O7/O8，前序已实装 G1/G3/G5/G7/G8/O1/O2）；仅 G6（剧情与委托）因“文字与信息要素太多、拥挤臃肿”退回待重做。
+ <div class="notice">
+  <strong>验证边界说明：</strong>以下全部 <code>r8/</code> 截图均来自本地隔离游戏服务 + 桌面 Edge（<code>1280×820</code> 与模拟横屏 <code>844×390</code>），已通过 <code>verify_panels.py</code>（360/844/1280 零溢出）及后端单元测试。手机真机 15 分钟发热/帧率、TapTap 宿主 WebView 兼容与真实广告回调标注为「待验证 / 未知」。
+ </div>
 
-【在线预览与资料地址】
-- 图文对比工作台（含原版 vs 桌面 1280 vs 横屏 844 截图）：https://mlt519666.github.io/huajian-boutique/frontend-review-2026-12-29/ai-battle.html
-- 结构化评审文档（含全部图片直链与 Design Tokens）：https://mlt519666.github.io/huajian-boutique/frontend-review-2026-12-29/ai-battle-brief.md
+ <section class="group">
+  <div class="groupHead"><h2>一、原布局保留换肤（G4 采购选品台 &amp; O3 批发商报价墙）</h2><p>严格维持指定原布局结构，仅切换为方案 A 巴黎古董胡桃瓷釉轻立体风格。</p></div>
+  <article class="card" id="G4"><div class="cardHead"><div><span class="tag">G4 · 原布局换肤</span><h3>采购选品台</h3></div><span class="choice">双列选款 + 4 急送 + 3 统计格</span></div><p class="desc">左栏双列瓷面款式卡 + 深胡桃选中态 + 4 枚独立急送钮 + 底行次日折/一键上架/调价；右栏 3D 转台与 3 统计格。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/pc-catalog.jpg" alt="G4 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G4_1280.jpg" alt="G4 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G4_844.jpg" alt="G4 844"></figure></div></article>
+  <article class="card" id="O3"><div class="cardHead"><div><span class="tag">O3 · 原布局换肤</span><h3>批发商报价墙</h3></div><span class="choice">双列齐底卡片墙</span></div><p class="desc">完整保留双列齐底供应商卡片与底部满宽「查看货源选品」深胡桃按钮，统一胡桃瓷釉与香槟标签层级。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/suppliers.jpg" alt="O3 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O3_1280.jpg" alt="O3 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O3_844.jpg" alt="O3 844"></figure></div></article>
+ </section>
 
-【请你按以下 6 个维度严苛打分（10分制）并正面 Battle】
-1. 去 AI 味与反模板感：哪些界面依然有“AI 生成的弹窗/卡片堆叠/网页后台”味道，不像精品独立游戏？
-2. 视觉克制与层级节奏：配色、边框、字号层级、留白、对齐和主次焦点哪里还不够干净？
-3. 3D 场景融合度：UI 是“生硬盖在 3D 上的网页框”，还是能与木质/石材/光线融为一体的实体器物感？
-4. 信息密度与真实感：尤其针对 G4 采购、O4 调灯、O7 地图，以及退回返工的 G6 剧情，怎么大刀阔斧做减法？
-5. 横屏 844×390 可玩性：哪些按钮密度、层级遮挡、触控热区或滚动区在矮屏横屏下仍有隐患？
-6. 具体可落地的“下一档质感”改造清单：请拒绝空泛形容词，按 P0/P1/P2 输出【具体模块 + 具体问题 + 可直接写的 CSS/布局/动效/材质细节改造方案】，并单独给 G6（剧情手账）画出一套极简减负结构方案。</pre>
-  </section>
+ <section class="group">
+  <div class="groupHead"><h2>二、评审返工重构（G3 / G5 / G6 / G7 / O1 / O2）</h2><p>逐项按评审意见减负分层、去套框与舒展操作区，全部统一方案 A 胡桃瓷釉。</p></div>
+  <article class="card" id="O1"><div class="cardHead"><div><span class="tag">O1 · 返工完成</span><h3>登录 / 注册账号</h3></div><span class="choice">460px 紧凑窗 · 去套框</span></div><p class="desc">去掉外宽内窄的大框套小框；460px 紧凑瓷面窗直接排布页签、暖木输入框、香槟金主钮与黄铜边 TapTap（彻底清除亮青色）。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/login.jpg" alt="O1 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O1_1280.jpg" alt="O1 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O1_844.jpg" alt="O1 844"></figure></div></article>
+  <article class="card" id="O2"><div class="cardHead"><div><span class="tag">O2 · 返工完成</span><h3>员工管理与档案</h3></div><span class="choice">右栏舒展分层</span></div><p class="desc">右侧档案拆为「值守调派」与「人员操作」两层，特训香槟主钮居左、解雇独立右移，不再拥挤堆积。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/staff.jpg" alt="O2 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O2_1280.jpg" alt="O2 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O2_844.jpg" alt="O2 844"></figure></div></article>
+  <article class="card" id="G5"><div class="cardHead"><div><span class="tag">G5 · 返工完成</span><h3>楼层管理与扩建</h3></div><span class="choice">三层页签减负</span></div><p class="desc">拆分为「楼层总览」「扩建新楼层」「面积与通道」三个子页，附当前楼层提示条与前后楼层对照。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/floors.jpg" alt="G5 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G5_1280.jpg" alt="G5 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G5_844.jpg" alt="G5 844"></figure></div></article>
+  <article class="card" id="G6"><div class="cardHead"><div><span class="tag">G6 · 返工完成</span><h3>花间物语剧情手账</h3></div><span class="choice">相关性三分置</span></div><p class="desc">按相关性拆分为「当前章节」「本幕抉择」「珍宝与成就」三个子区，主屏不再堆叠无关信息。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/story.jpg" alt="G6 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G6_1280.jpg" alt="G6 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G6_844.jpg" alt="G6 844"></figure></div></article>
+  <article class="card" id="G7"><div class="cardHead"><div><span class="tag">G7 · 返工完成</span><h3>店铺福利站</h3></div><span class="choice">分块查看 · 去冗长</span></div><p class="desc">拆为「旗舰体验」与「日常激励」两块，日常项改用双列清爽卡片并保留合规广告标识。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ads.jpg" alt="G7 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G7_1280.jpg" alt="G7 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G7_844.jpg" alt="G7 844"></figure></div></article>
+  <article class="card" id="G3"><div class="cardHead"><div><span class="tag">G3 · 返工完成</span><h3>工位操作（收银 / 改衣 / 设计）</h3></div><span class="choice">胡桃顶栏轻抽屉</span></div><p class="desc">胡桃雕花顶栏 + 暖纸步进提示框 + 微倒角离开钮；工位态自动隐藏右下工位牌与售后条。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cashier.jpg" alt="G3 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G3_1280.jpg" alt="G3 1280"></figure></div></article>
+ </section>
 
-  <section class="group"><div class="groupHead"><h2>本轮最新实装（8 个模块）</h2><p>第一批（G4/O3/O5/O6）与第二批（G2/O4/O7/O8），均含原版、桌面 1280×820 与模拟横屏 844×390 实景对照。</p></div><article class="card latest" id="G2"><div class="cardHead"><div><span class="tag">G2 · 第二批</span><h3>卖场 HUD 与工位快捷列</h3></div><span class="choice">R6 丙 · 右下工位列</span></div><p class="desc">左上保留经营时间、余额与楼层胶囊；右下新增可折叠纵向「前往工位」列（收银台/改衣台/店务电脑/设计台），保留右上核心入口，并避让售后提醒与横屏触控。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/hud.jpg" alt="G2 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/G2_1280.jpg" alt="G2 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/G2_844.jpg" alt="G2 横屏 844"></figure></div></article><article class="card latest" id="G4"><div class="cardHead"><div><span class="tag">G4 · 第一批</span><h3>采购工作台与库存选品</h3></div><span class="choice">R6 丙 · 清单配大图</span></div><p class="desc">左栏双列紧凑横向款式清单 + 4 格急送 + 单行次日折扣/一键上架/调价；右栏大图 3D 实时样衣预览与在架/待上架/售价徽章。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/pc-catalog.jpg" alt="G4 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/G4_1280.jpg" alt="G4 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/G4_844.jpg" alt="G4 横屏 844"></figure></div></article><article class="card latest" id="O3"><div class="cardHead"><div><span class="tag">O3 · 第一批</span><h3>批发商与供应链报价墙</h3></div><span class="choice">R6 甲 · 双列报价墙</span></div><p class="desc">保留原版双列批发商卡片，不使用无数据支撑的假色样；统一内边距与排版层级，底部签约/选品按钮严格水平对齐。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/suppliers.jpg" alt="O3 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O3_1280.jpg" alt="O3 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O3_844.jpg" alt="O3 横屏 844"></figure></div></article><article class="card latest" id="O4"><div class="cardHead"><div><span class="tag">O4 · 第二批</span><h3>装潢主题与实时调灯</h3></div><span class="choice">R6 丁 · 场景右侧调灯</span></div><p class="desc">透明遮罩 + 右侧悬浮调灯抽屉，左侧 3D 卖场完全可见；接入 Three.js 真实实时色温（暖/自然/冷）与亮度滑条、一键恢复默认，以及 2 列氛围与装潢主题。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ambiance.jpg" alt="O4 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O4_1280.jpg" alt="O4 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O4_844.jpg" alt="O4 横屏 844"></figure></div></article><article class="card latest" id="O5"><div class="cardHead"><div><span class="tag">O5 · 第一批</span><h3>360° 人物图鉴与角色检视</h3></div><span class="choice">R6 甲 · 精简原版</span></div><p class="desc">3D 全身人物居中完整可见；左栏去冗余计数条，右栏自适应内容高度并取消底部遮罩截断；穿搭细节与语录收入底部可展开折叠区。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cast.jpg" alt="O5 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O5_1280.jpg" alt="O5 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O5_844.jpg" alt="O5 横屏 844"></figure></div></article><article class="card latest" id="O6"><div class="cardHead"><div><span class="tag">O6 · 第一批</span><h3>音频、触屏与隐私设置</h3></div><span class="choice">R6 甲 · 分组单列</span></div><p class="desc">收窄为 660px 单列分组弹窗：上方黑胶/轻音乐/音效/音量控制台，下方顺序直达「触屏与移动（轮盘编辑）」「隐私政策」「用户协议」。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/audio.jpg" alt="O6 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O6_1280.jpg" alt="O6 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O6_844.jpg" alt="O6 横屏 844"></figure></div></article><article class="card latest" id="O7"><div class="cardHead"><div><span class="tag">O7 · 第二批</span><h3>平面地图与任务找路</h3></div><span class="choice">R6 甲 · 任务找路 + 精简底栏</span></div><p class="desc">左侧按任务选目标（结账/改衣/补货/售后/设计）并高亮对应工位与直达按钮；隐藏杂乱次级钉子；按评审意见将底栏 11 个圆图标收归单个「更多店务 ›」，并修复浅色标题对比度。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/menu.jpg" alt="O7 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O7_1280.jpg" alt="O7 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O7_844.jpg" alt="O7 横屏 844"></figure></div></article><article class="card latest" id="O8"><div class="cardHead"><div><span class="tag">O8 · 第二批</span><h3>玩法说明书与分步演示</h3></div><span class="choice">R6 丁 · 全宽分步演示</span></div><p class="desc">全宽 16:9 实机操作动图演示（3 张原 8.4MB GIF 压成 1.36MB 动图 WebP + 静帧回退），下方仅留一句当前提示 + 1/2/3 步切换 + 暂停定格，42 篇完整图文目录默认折叠。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/help.jpg" alt="O8 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r7/O8_1280.jpg" alt="O8 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r7/O8_844.jpg" alt="O8 横屏 844"></figure></div></article></section><section class="group"><div class="groupHead"><h2>前序已实装（7 个模块）</h2><p>R3/R4 共识方案已在评审分支运行，供整体风格一致性评估。</p></div><article class="card prior" id="G1"><div class="cardHead"><div><span class="tag">G1 · 前序已实装</span><h3>开场与门店全景入口</h3></div><span class="choice">R4 甲 · 全景开场</span></div><p class="desc">满屏门店实景开场，去除遮挡卡片与大段介绍文字，保留品牌标题与直接入口。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/welcome.jpg" alt="G1 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r6/G1.jpg" alt="G1 桌面 1280"></figure></div></article><article class="card prior" id="G3"><div class="cardHead"><div><span class="tag">G3 · 前序已实装</span><h3>收银、改衣、设计与装修工位</h3></div><span class="choice">R3 A · 单侧窄抽屉 + 光圈</span></div><p class="desc">保留 3D 场景直操作与光圈引导，将工位提示与确认收进右侧窄抽屉，释放桌面操作空间。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cashier.jpg" alt="G3 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r4-cash.jpg" alt="G3 桌面 1280"></figure></div></article><article class="card prior" id="G5"><div class="cardHead"><div><span class="tag">G5 · 前序已实装</span><h3>楼层管理与扩建对比</h3></div><span class="choice">R4 丙 · 扩建前后楼层对照</span></div><p class="desc">左侧并排展示扩建前后楼层示意，右侧选新层风格与模板，底部核对锁定与建造费用。</p><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/floors.jpg" alt="G5 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r6/G5.jpg" alt="G5 桌面 1280"></figure><figure><figcaption>改版实装 · 模拟横屏 844</figcaption><img loading="lazy" src="r6/G5touch.jpg" alt="G5 横屏 844"></figure></div></article><article class="card prior" id="G7"><div class="cardHead"><div><span class="tag">G7 · 前序已实装</span><h3>店铺福利站与旗舰海报</h3></div><span class="choice">R4 乙 · 满版海报单入口</span></div><p class="desc">首屏改用满版实景旗舰海报 + 单入口「查看店铺福利 →」，去除多卡堆叠的营销感。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ads.jpg" alt="G7 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r6/G7.jpg" alt="G7 桌面 1280"></figure></div></article><article class="card prior" id="G8"><div class="cardHead"><div><span class="tag">G8 · 前序已实装</span><h3>服务台与售后提醒</h3></div><span class="choice">R4 乙 · 角色按需轻提醒</span></div><p class="desc">平时不占屏，仅在出现售后需求时浮出轻量角色头像提醒，一键进入服务台。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/global-states.jpg" alt="G8 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r6/G8.jpg" alt="G8 桌面 1280"></figure></div></article><article class="card prior" id="O1"><div class="cardHead"><div><span class="tag">O1 · 前序已实装</span><h3>登录、注册与游客入口</h3></div><span class="choice">R4 乙 · 无框竖排门面</span></div><p class="desc">取消 SaaS 表单外框，在实景门面左缘竖排登录、注册、游客三个入口。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/login.jpg" alt="O1 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r6/O1.jpg" alt="O1 桌面 1280"></figure></div></article><article class="card prior" id="O2"><div class="cardHead"><div><span class="tag">O2 · 前序已实装</span><h3>员工招聘、调岗与档案</h3></div><span class="choice">R3 B · 名单与档案分栏</span></div><p class="desc">左侧统一列出在岗员工与可招岗位，右侧单独查看个人业绩/调楼层/特训或确认招募。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/staff.jpg" alt="O2 原版"></figure><figure><figcaption>改版实装 · 桌面 1280</figcaption><img loading="lazy" src="r4-staff.jpg" alt="O2 桌面 1280"></figure></div></article></section><section class="group"><div class="groupHead"><h2>唯一待返工模块（G6）</h2><p>评审反馈“文字与信息要素太多，特别拥挤与臃肿”，保留现状图供其他 AI 一并 Battle 减负方案。</p></div><article class="card rework" id="G6"><div class="cardHead"><div><span class="tag">G6 · 待返工（第三批）</span><h3>剧情、VIP 委托与手账</h3></div><span class="choice">评审退回返工</span></div><p class="desc">【当前痛点】评审明确反馈“文字以及信息要素太多了，特别拥挤与臃肿”。单卡同时堆叠了背景引语、珍宝栏、章末预告、任务条件、两栏经营抉择与奖励回执，欢迎参与 Battle 的 AI 重点给出大刀阔斧的减负重构方案。</p><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/story.jpg" alt="G6 原版"></figure><figure><figcaption>现状参考（待返工）</figcaption><img loading="lazy" src="r6/G63.jpg" alt="G6 桌面 1280"></figure></div></article></section>
-
-  <details class="tokens">
-    <summary>查看当前核心 Design Tokens（暖纸 / 墨绿 / 黄铜）</summary>
-    <pre>:root {
-  --bg-ivory: #faf6ee;
-  --bg-linen: #f3ece0;
-  --bg-paper: #fffdf8;
-  --bg-espresso: #2c241d;
-  --bg-emerald: #194439;
-  --accent-brass: #b88c46;
-  --accent-brass-soft: #e2c58a;
-  --text-ink: #231e18;
-  --text-muted: #65594b;
-  --border-hairline: #dfd2bc;
-  --border-brass: #c7a466;
-  --r-sm: 4px;
-  --r-md: 8px;
-  --r-lg: 12px;
-  --shadow-card: 0 1px 2px rgba(28, 22, 16, 0.06), 0 4px 12px rgba(28, 22, 16, 0.05);
-  --shadow-dialog: 0 16px 44px rgba(20, 16, 12, 0.28);
-  --ease-ui: 180ms cubic-bezier(.22, 1, .36, 1);
-}
-dialog {
-  background: var(--bg-ivory);
-  border: 1px solid var(--border-brass);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-dialog);
-  color: var(--text-ink);
-}
-dialog::backdrop {
-  background: rgba(20, 17, 13, 0.56);
-  backdrop-filter: none;
-}
-button, select, input {
-  border-radius: var(--r-md);
-  transition: background-color var(--ease-ui), border-color var(--ease-ui), transform var(--ease-ui), color var(--ease-ui);
-}
-button:hover { filter: none; }
-dialog button:hover:not(:disabled) { border-color: var(--border-brass); }
-button:focus-visible, select:focus-visible, input:focus-visible {
-  outline: 2px solid var(--accent-brass);
-  outline-offset: 2px;
-}
-button:disabled { opacity: 0.48; cursor: not-allowed; }
-.cleanCard, .boutiqueCard, .showcaseRackCard, .perkCard, .storyCard, .bpCard, .ledgerDrawer {
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-card);
-}
-.perkBanner, .boutiqueHero, .scaleBar, .elvPanel {
-  border-radius: var(--r-lg);
-}
-.pillTag, .npcBadge, .bpPrice, .adBtn .adTag {
-  border-radius: var(--r-sm);
-}
-#head button, #queue, #cue, #toast {
-  backdrop-filter: none;
-  border-radius: var(--r-md);
-}
-#head .clock { border-radius: var(--r-md); }
-#head .round { border-radius: 50%; }
-#head .perkChip.hasPending { box-shadow: 0 2px 10px rgba(184, 140, 70, 0.34); }
-.led { box-shadow: none; background: #2f8b63; }
-#satTxt, .kpiMini b, .receipt b, .cashEntry b, .pursePill, .bpPrice, .hireCost, .metaRow span, .perkRow span {
-  font-variant-numeric: tabular-nums;
-}
-.statusDot {
-  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: #2f8b63; margin-right: 5px; vertical-align: middle;
-}
-.statusDot.muted { background: #9b8d7a; }
-.statusDot.gold { background: var(--accent-brass); }</pre>
-  </details>
+ <section class="group">
+  <div class="groupHead"><h2>三、其余 8 个已拍板模块（统一方案 A 胡桃瓷釉）</h2><p>G1 / G2 / G8 / O4 / O5 / O6 / O7 / O8 均已统一材质与交互规范并更新最新实拍。</p></div>
+  <article class="card" id="G2"><div class="cardHead"><div><span class="tag">G2</span><h3>卖场 HUD 与工位快捷列</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/hud.jpg" alt="G2 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G2_1280.jpg" alt="G2 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/G2_844.jpg" alt="G2 844"></figure></div></article>
+  <article class="card" id="O4"><div class="cardHead"><div><span class="tag">O4</span><h3>右侧悬浮实时调灯与装潢</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/ambiance.jpg" alt="O4 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O4_1280.jpg" alt="O4 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O4_844.jpg" alt="O4 844"></figure></div></article>
+  <article class="card" id="O5"><div class="cardHead"><div><span class="tag">O5</span><h3>360° 人物图鉴</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/cast.jpg" alt="O5 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O5_1280.jpg" alt="O5 1280"></figure></div></article>
+  <article class="card" id="O6"><div class="cardHead"><div><span class="tag">O6</span><h3>店内设置与音效</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/audio.jpg" alt="O6 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O6_1280.jpg" alt="O6 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O6_844.jpg" alt="O6 844"></figure></div></article>
+  <article class="card" id="O7"><div class="cardHead"><div><span class="tag">O7</span><h3>任务优先平面地图</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/menu.jpg" alt="O7 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O7_1280.jpg" alt="O7 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O7_844.jpg" alt="O7 844"></figure></div></article>
+  <article class="card" id="O8"><div class="cardHead"><div><span class="tag">O8</span><h3>全宽分步实机动态说明书</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots3"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/help.jpg" alt="O8 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/O8_1280.jpg" alt="O8 1280"></figure><figure><figcaption>方案 A 实装 · 横屏 844</figcaption><img loading="lazy" src="r8/O8_844.jpg" alt="O8 844"></figure></div></article>
+  <article class="card" id="G1"><div class="cardHead"><div><span class="tag">G1</span><h3>全景开场门面</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/welcome.jpg" alt="G1 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G1_1280.jpg" alt="G1 1280"></figure></div></article>
+  <article class="card" id="G8"><div class="cardHead"><div><span class="tag">G8</span><h3>服务台售后轻提醒</h3></div><span class="choice">方案 A 胡桃瓷釉</span></div><div class="shots shots2"><figure><figcaption>原版基准</figcaption><img loading="lazy" src="screens/global-states.jpg" alt="G8 原版"></figure><figure><figcaption>方案 A 实装 · 桌面 1280</figcaption><img loading="lazy" src="r8/G8_1280.jpg" alt="G8 1280"></figure></div></article>
+ </section>
 </div>
 
 <dialog id="zoom">
-  <div class="zTop"><span id="zCap"></span><button type="button" id="zClose">关闭 ×</button></div>
-  <img id="zImg" alt="">
+ <div class="zTop"><span id="zCap"></span><button type="button" id="zClose">关闭 ×</button></div>
+ <img id="zImg" alt="">
 </dialog>
 <script>
-const z=document.getElementById('zoom'),zi=document.getElementById('zImg'),zc=document.getElementById('zCap');
+const dlg=document.getElementById('zoom'),zImg=document.getElementById('zImg'),zCap=document.getElementById('zCap');
 document.querySelectorAll('figure img').forEach(img=>{
-  img.onclick=()=>{zi.src=img.src;zc.textContent=img.alt;z.showModal()};
+ img.onclick=()=>{zImg.src=img.src;zCap.textContent=img.alt;dlg.showModal();};
 });
-document.getElementById('zClose').onclick=()=>z.close();
-z.onclick=e=>{if(e.target===z)z.close()};
-document.getElementById('copyBtn').onclick=async()=>{
-  const txt=document.getElementById('promptText').textContent;
-  try{await navigator.clipboard.writeText(txt);document.getElementById('copyBtn').textContent='已复制 Battle 提示词 ✓';}
-  catch{const ta=document.createElement('textarea');ta.value=txt;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();document.getElementById('copyBtn').textContent='已复制 Battle 提示词 ✓';}
-  setTimeout(()=>document.getElementById('copyBtn').textContent='复制发给其他 AI 的 Battle 提示词',2200);
-};
+document.getElementById('zClose').onclick=zImg.onclick=()=>dlg.close();
 </script>
 </body>
 </html>

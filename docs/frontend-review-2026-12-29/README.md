@@ -1,4 +1,4 @@
-**[前端去 AI 味实装预览 & AI Battle 评审台（15/16 已实装）](ai-battle.html)** · 含本轮 Batch 1+2 桌面/横屏对照、[Markdown 评审包](ai-battle-brief.md)与一键复制 Battle 提示词。
+**[方案 A · 巴黎古董胡桃瓷釉实装对照台（16/16 全模块实装）](ai-battle.html)** · 含全部 16 模块最新 `r8/` 桌面 1280 与模拟横屏 844 实拍对照、[Markdown 评审说明](ai-battle-brief.md)（已替换全部旧版截图）。
 
 **[R6 第三轮实景复选](R6.html)** · 7 项已同选，9 组各 4 稿。甲与乙按两份 R4 文件提供顺序区分。
 
